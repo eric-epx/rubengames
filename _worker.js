@@ -49,9 +49,19 @@ const GAMES = [
     "title": "Door Dasher",
     "emoji": "🍕",
     "color": "#d23a2a"
+  },
+  {
+    "id": "snow",
+    "title": "Snow Stunts",
+    "emoji": "🏂",
+    "color": "#2f7fd8"
   }
 ];
 const LB_GAMES = {
+  "snow": {
+    "maxPerSecond": 90,
+    "maxScore": 7000
+  },
   "duck": {
     "maxPerSecond": 0.6,
     "maxScore": 300
