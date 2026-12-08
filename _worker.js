@@ -52,7 +52,7 @@ const GAMES = [
   },
   {
     "id": "snow",
-    "title": "Snow Stunts",
+    "title": "Chimney",
     "emoji": "🏂",
     "color": "#2f7fd8"
   }

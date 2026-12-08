@@ -4,9 +4,9 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Snow Stunts · Ruben Games</title>
+<title>Chimney · Ruben Games</title>
 <meta name="description" content="Snowboard a deep, snowy canyon halfpipe. Carve the walls, fly natural kickers through gold rings, grind rails and land your spins and flips.">
-<meta property="og:title" content="Snow Stunts · Ruben Games"><meta property="og:description" content="Snowboard a deep, snowy canyon halfpipe. Carve the walls, fly natural kickers through gold rings, grind rails and land your spins and flips."><meta property="og:site_name" content="Ruben Games">
+<meta property="og:title" content="Chimney · Ruben Games"><meta property="og:description" content="Snowboard a deep, snowy canyon halfpipe. Carve the walls, fly natural kickers through gold rings, grind rails and land your spins and flips."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="rg-api.js"></script>
@@ -779,7 +779,7 @@ window.RubenLB = (function () {
 <button id="downBtn" class="steer small" type="button" aria-label="Front flip">▼</button>
 <button id="ollieBtn" class="steer ollie" type="button" aria-label="Ollie">OLLIE</button>
 <div id="overlay">
-  <h1>Snow Stunts</h1>
+  <h1>Chimney</h1>
   <p id="msg">Snowboard down a deep, snowy canyon halfpipe to the ski lodge!<br>
     Carve up the walls, hit the <b>natural kickers</b> at just the right angle to fly through the
     <span class="gold"><b>gold rings</b></span>, grind <b>rails</b> sideways and grab the rare <span class="gold"><b>gold coins</b></span>.
@@ -1465,11 +1465,12 @@ window.RubenLB = (function () {
       var wave = flail ? Math.sin(now * 9 + i * 2) * 0.5 * flail : 0;
       var grabbing = grab > 0 && ar.s === hand;
       if (grab > 0 && !grabbing) {                       // the free arm goes up and out for balance
-        ar.sh.rotation.set(ar.s * (1.05 + 0.6 * grab + wave), 0, 0.25 - 1.0 * grab);
-        ar.elbow.rotation.set(0, 0, -0.35 + 0.1 * grab);
+        ar.sh.rotation.set(-ar.s * (0.95 + 0.85 * grab + wave), 0, 0.3 - 0.7 * grab);
+        ar.elbow.rotation.set(0, 0, 0.35 - 0.2 * grab);
       } else {
-        ar.sh.rotation.set(ar.s * (1.05 + wave), 0, 0.25 + crouch * 0.3);
-        ar.elbow.rotation.set(0, 0, -0.35 - crouch * 0.3);
+        // arms held out from the body for balance, a little forward, elbows softly bent
+        ar.sh.rotation.set(-ar.s * (0.85 + 0.15 * Math.min(crouch, 1) + wave), 0, 0.3 + crouch * 0.25);
+        ar.elbow.rotation.set(0, 0, 0.45 + crouch * 0.2);
       }
       if (!grabbing) return;
       // two-bone reach: from the shoulder down to the toe edge of the board between the feet
@@ -1980,6 +1981,12 @@ window.RubenLB = (function () {
     // the board has to line up with the way you're flying: nose first or tail first (switch) both count
     var yaw = P.heading - P.spin, slip = wrapAngle(yaw - Math.atan2(P.vu, P.vd));
     var fwd = Math.abs(slip), sw = Math.abs(wrapAngle(slip - Math.PI));
+    // flying off the canyon walls you often travel partly sideways: a board pointing generally downhill
+    // (down the canyon, or down the local slope of the wall, nose or tail first) always lands fine
+    var gx = groundAt(P.u + 0.5, P.d) - groundAt(P.u - 0.5, P.d), gz = groundAt(P.u, P.d + 0.5) - groundAt(P.u, P.d - 0.5);
+    var fall = Math.atan2(-gx, -gz), DOWNHILL_TOL = 75 * Math.PI / 180;
+    var downA = Math.min(Math.abs(wrapAngle(yaw)), Math.abs(wrapAngle(yaw - Math.PI)), Math.abs(wrapAngle(yaw - fall)), Math.abs(wrapAngle(yaw - fall - Math.PI)));
+    if (Math.abs(P.u) > 7 && downA <= DOWNHILL_TOL) fwd = 0;      // only on the walls; the floor keeps the normal rule
     var spinA = Math.min(fwd, sw) * 180 / Math.PI, flipA = Math.abs(wrapAngle(P.flip)) * 180 / Math.PI, tol = L.landTol;
     var halves = Math.floor((Math.abs(P.spinTot) * 180 / Math.PI + tol) / 180);
     var flips = Math.floor((Math.abs(P.flipTot) * 180 / Math.PI + tol) / 360);
@@ -2406,7 +2413,7 @@ window.RubenLB = (function () {
       }
       updateHud();
     } catch (e) {
-      if (window.console) console.error('Snow Stunts:', e);
+      if (window.console) console.error('Chimney:', e);
     }
   }
 
@@ -2501,9 +2508,9 @@ window.RubenLB = (function () {
     C = makeCourse(level);
     buildCourse3D();
   } catch (e) {
-    if (window.console) console.error('Snow Stunts 3D:', e);
+    if (window.console) console.error('Chimney 3D:', e);
     renderer = null;
-    msg.innerHTML = 'Sorry, this browser can\'t show the 3D canyon Snow Stunts needs.<br>Try an up-to-date Chrome, Safari, Edge or Firefox.';
+    msg.innerHTML = 'Sorry, this browser can\'t show the 3D canyon Chimney needs.<br>Try an up-to-date Chrome, Safari, Edge or Firefox.';
     btn.style.display = 'none';
   }
   resize();
