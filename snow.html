@@ -123,6 +123,8 @@
     .diff button, .rider button { font-size: 16px; padding: 5px 16px; }
     #home { margin-top: 10px; font-size: 15px; }
   }
+  #speed { min-width: 5.2em; text-align: center; transition: background 0.2s, color 0.2s; }
+  #speed.fast { background: #ff7a1a; color: #fff; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -765,6 +767,7 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="score">⭐ 0</span>
   <span class="pill" id="coins">🪙 0</span>
+  <span class="pill" id="speed">0 km/h</span>
 </div>
 <div id="prog" hidden><i id="progFill"></i><span id="progIcon">🏂</span><span id="progFlag">🏁</span></div>
 <button id="sndHud" type="button" title="Sound on/off (M)" hidden>🔊</button>
@@ -821,15 +824,15 @@ window.RubenLB = (function () {
   var FLIP_POINTS = [0, 100, 250, 400];            // 0, 1, 2, 3+ flips
 
   var LEVELS = {
-    easy:   { speed: 15, length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
+    easy:   { speed: 15, vMin: 13.5, vMax: 16.5, acc: 0.35, brake: 1.6, rampAngle: [0, 8], length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
               ringR: 3.2, ringOff: 3.0, landTol: 70, guide: true,
-              note: 'Gentle speed, big rings, fewer rocks and trees. An aiming dot shows where you\'ll fly.' },
-    medium: { speed: 18, length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
+              note: 'Steady speed, big rings, fewer rocks and trees. An aiming dot shows where you\'ll fly.' },
+    medium: { speed: 18, vMin: 13, vMax: 22.5, acc: 0.8, brake: 3.6, rampAngle: [3, 15], length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
               ringR: 2.7, ringOff: 4.5, landTol: 55, guide: true,
-              note: 'Faster, more rocks and trees, and a couple of cliff drops.' },
-    hard:   { speed: 21, length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
+              note: 'You pick up speed pointing downhill: turn across the slope to brake. More rocks, trees and cliffs.' },
+    hard:   { speed: 21, vMin: 12, vMax: 28, acc: 1.3, brake: 6, rampAngle: [6, 20], length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
               ringR: 2.3, ringOff: 5.5, landTol: 45, guide: false,
-              note: 'Full speed, small rings, no aiming dot, and mostly ollie-only rails.' }
+              note: 'Big speed swings: brake hard or lose control. Small rings, angled kickers, no aiming dot.' }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   var LEVEL_KEY = 'snowStuntsLevel', SOUND_KEY = 'snowStuntsSound';
@@ -930,7 +933,7 @@ window.RubenLB = (function () {
     c.cliffs.forEach(function (cl) {
       var vyEdge = (baseH(cl.d) - baseH(cl.d - 0.5)) / 0.5 * c.speed;
       cl.air = flightTime(baseH(cl.d), vyEdge, cl.d, cl.d + CLIFF_LEN);
-      c.clear.push({ d0: cl.d - 30, d1: cl.d + c.speed * cl.air + 25, u0: -30, u1: 30 });
+      c.clear.push({ d0: cl.d - 30, d1: cl.d + c.cfg.vMax * cl.air * 1.15 + 25, u0: -30, u1: 30 });
     });
     c.clear.push({ d0: -50, d1: 70, u0: -30, u1: 30 });
     c.clear.push({ d0: len - 60, d1: len + FINISH_RUNOUT, u0: -30, u1: 30 });
@@ -965,7 +968,7 @@ window.RubenLB = (function () {
         if (!isClear(cu, cdd, 7)) continue;
         // keep a wide way through: no two patches side by side across the canyon
         if (lastClusters.some(function (q) { return Math.abs(q.d - cdd) < 22 && Math.abs(q.u - cu) < 16; })) continue;
-        if (c.ramps.some(function (r) { return Math.abs(r.lip - cdd) < 14 && Math.abs(r.u - cu) < 9; })) continue;
+        if (c.ramps.some(function (r) { return Math.abs(r.lip - cdd) < 14 && Math.abs(r.lipU - cu) < 10; })) continue;
         var trees = Math.random() < (Math.abs(cu) > 8 ? 0.7 : 0.5), n = Math.round(rand(cfg.clusterSize[0], cfg.clusterSize[1])), rad = rand(3, 5.5);
         for (var m = 0; m < n; m++) {
           var a2 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * rad, ou = clamp(cu + Math.cos(a2) * rr, -20, 20), od = cdd + Math.sin(a2) * rr * 1.3;
@@ -983,7 +986,7 @@ window.RubenLB = (function () {
     for (i = 0; i < cfg.coins; i++) {
       for (tries = 0; tries < 40; tries++) {
         var cd = rand(90, len - 70), cu = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(12, 19) : rand(-8, 8);
-        var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + 4 && Math.abs(cu - r.u) < r.W / 2 + 2; }) ||
+        var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + 4 && Math.abs(cu - (r.u + r.lipU) / 2) < r.W / 2 + 4; }) ||
                         c.rails.some(function (r) { return cd > r.d0 - 8 && cd < r.d1 + 3 && Math.abs(cu - r.u) < 2.5; });
         if (nearThing || c.obs.some(function (o) { return Math.hypot(o.u - cu, o.d - cd) < 4 + o.r; })) continue;
         if (c.coins.some(function (q) { return Math.abs(q.d - cd) < 50; })) continue;
@@ -994,36 +997,52 @@ window.RubenLB = (function () {
     c.coins.sort(function (a, b) { return a.d - b.d; });
     return c;
   }
+  // A kicker is laid out along its own axis (s) and across it (v); psi turns it away from straight downhill.
+  function rampFrame(r) {
+    r.cs = Math.cos(r.psi); r.sn = Math.sin(r.psi);
+    r.lipU = r.u + r.L * r.sn; r.lip = r.d0 + r.L * r.cs;
+  }
+  function rampPoint(r, s, v) { return { u: r.u + s * r.sn + v * r.cs, d: r.d0 + s * r.cs - v * r.sn }; }
   function addRamp(c, d0, style) {
     // 'wall': a natural kicker partway up the canyon wall · 'boulder': a drift against a boulder on the floor ·
     // 'ledge': a drift banked against a rocky ledge near the foot of the wall
-    var side = Math.random() < 0.5 ? -1 : 1;
-    var u = style === 'wall' ? side * rand(10, 13.5) : style === 'ledge' ? side * rand(3, 4.5) : rand(-3, 3);
-    var r = { u: u, d0: d0, L: RAMP_L, W: RAMP_W, H: RAMP_H, lip: d0 + RAMP_L, style: style, big: true };
-    launchOf(c, r);
+    var side = Math.random() < 0.5 ? -1 : 1, ang = c.cfg.rampAngle;
+    var u = style === 'wall' ? side * rand(10, 13.5) : style === 'ledge' ? side * rand(3, 4.5) : rand(-4, 4);
+    var psi = rand(ang[0], ang[1]) * Math.PI / 180 * (style === 'boulder' ? (Math.random() < 0.5 ? -1 : 1) : -side);
+    var r = { u: u, d0: d0, L: rand(7.5, 10.5), W: rand(6.5, 8.5), H: rand(1.9, 3.0), psi: psi, style: style, big: true };
+    r.H = clamp(r.H, r.L * 0.2, r.L * 0.37);                      // take-off angles from gentle to steep
+    rampFrame(r);
+    launchOf(c, r, c.speed);
     c.ramps.push(r);
-    // the ring: on a wall kicker it hangs out over the canyon; on the floor it can be to either side
-    var off = style === 'wall' ? -side * rand(0.8, c.cfg.ringOff + 1) : rand(-c.cfg.ringOff, c.cfg.ringOff);
-    if (Math.abs(off) < 0.8) off = off < 0 ? -0.8 : 0.8;          // always needs a little aim
-    var t = RING_T;
-    var ring = { u: clamp(u + off, -15, 15), d: r.lip + c.speed * t, y: r.y0 + r.vy * t - 0.5 * G * t * t + 1.0, R: c.cfg.ringR, ramp: r, done: false };
-    if (ring.y - 1 < groundAt(ring.u, ring.d) + 1.2) ring.u = clamp(u + off * 0.3, -15, 15);
+    // the ring sits on the flight path of a rider following the kicker's line at the level's normal speed,
+    // plus a little extra offset so it still needs aim
+    var t = RING_T, S = c.speed, drift = S * Math.tan(psi) * t;
+    var extra = rand(-c.cfg.ringOff, c.cfg.ringOff) * 0.45;
+    var ring = { u: clamp(r.lipU + drift + extra, -15, 15), d: r.lip + S * t, y: r.y0 + r.vy * t - 0.5 * G * t * t + 1.0, R: c.cfg.ringR, ramp: r, done: false };
+    if (ring.y - 1 < groundAt(ring.u, ring.d) + 1.2) ring.u = clamp(r.lipU + drift * 0.5, -15, 15);
     r.ring = ring; c.rings.push(ring);
-    c.clear.push({ d0: d0 - 45, d1: r.lip + c.speed * r.air + 22, u0: Math.min(u, ring.u) - 11, u1: Math.max(u, ring.u) + 11 });
-    c.clear.push({ d0: r.lip, d1: r.lip + c.speed * r.air + 22, u0: -24, u1: 24 });
+    var reach = c.speed * r.air * Math.pow(c.cfg.vMax / c.speed, 2) + 22;          // landing room even at top speed
+    c.clear.push({ d0: d0 - 45, d1: r.lip + reach, u0: Math.min(u, ring.u) - 11, u1: Math.max(u, ring.u) + 11 });
+    c.clear.push({ d0: r.lip, d1: r.lip + reach, u0: -24, u1: 24 });
   }
   function addPillow(c, d0, u) {
-    var r = { u: u, d0: d0, L: rand(5.5, 6.5), W: rand(4.4, 5.4), H: rand(0.75, 1.0), style: 'pillow', big: false };
-    r.lip = d0 + r.L;
-    launchOf(c, r);
+    var r = { u: u, d0: d0, L: rand(5.5, 6.5), W: rand(4.4, 5.4), H: rand(0.75, 1.0), psi: rand(-0.25, 0.25), style: 'pillow', big: false };
+    rampFrame(r);
+    launchOf(c, r, c.speed);
     c.ramps.push(r);
-    c.clear.push({ d0: d0 - 15, d1: r.lip + c.speed * r.air + 8, u0: u - 6, u1: u + 6 });
+    c.clear.push({ d0: d0 - 15, d1: r.lip + c.speed * r.air * Math.pow(c.cfg.vMax / c.speed, 2) + 8, u0: Math.min(u, r.lipU) - 6, u1: Math.max(u, r.lipU) + 6 });
   }
-  function launchOf(c, r) {     // exact take-off speed and height off the lip, and how long the flight lasts
-    var slopeAtLip = (groundAt(r.u, r.lip + 0.05) - groundAt(r.u, r.lip - 0.05)) / 0.1;
-    r.vy = c.speed * (2 * r.H / r.L + slopeAtLip);
-    r.y0 = groundAt(r.u, r.lip) + r.H;
-    r.air = flightTime(r.y0, r.vy, r.lip, 0, r.u);
+  // Launch off the lip for a rider moving down the hill at speed S and sideways at vu
+  function launchVy(r, S, vu, e, u) {
+    var along = S * r.cs + vu * r.sn;                                            // how fast you climb the kicker's axis
+    var gd = (groundAt(u, r.lip + 0.05) - groundAt(u, r.lip - 0.05)) / 0.1;
+    return 2 * r.H * e / r.L * along + S * gd + vu * wallSlope(u, r.lip);
+  }
+  function launchOf(c, r, S) {     // take-off speed and height off the lip (following the kicker's line), and flight time
+    var vu = S * Math.tan(r.psi);
+    r.vy = launchVy(r, S, vu, 1, r.lipU);
+    r.y0 = groundAt(r.lipU, r.lip) + r.H;
+    r.air = flightTime(r.y0, r.vy, r.lip, 0, r.lipU, vu);
   }
   function addRail(c, d0, ollie) {
     var len = rand(11, 16), u = rand(-3.5, 3.5);
@@ -1031,23 +1050,26 @@ window.RubenLB = (function () {
     c.rails.push(rail);
     c.clear.push({ d0: d0 - 40, d1: rail.d1 + 30, u0: u - 9, u1: u + 9 });
   }
-  function flightTime(y0, vy, d0, minD, u) {    // how long a straight jump stays in the air
+  function flightTime(y0, vy, d0, minD, u, vu) {    // how long a jump stays in the air
     var t = 0, dt = 1 / 120, y = y0, v = vy;
     while (t < 6) {
       t += dt; y += v * dt - 0.5 * G * dt * dt; v -= G * dt;
       var d = d0 + C.speed * t;
-      if (d > (minD || 0) && y <= groundAt(u || 0, d)) return t;
+      if (d > (minD || 0) && y <= groundAt((u || 0) + (vu || 0) * t, d)) return t;
     }
     return t;
   }
   // Snow on a kicker: a smooth drift rising to the lip, rounding off at its edges
+  function rampLocal(r, u, d) { var du = u - r.u, dd = d - r.d0; return { s: dd * r.cs + du * r.sn, v: -dd * r.sn + du * r.cs }; }
   function rampAt(u, d) {
     if (!C) return null;
     for (var i = 0; i < C.ramps.length; i++) {
-      var r = C.ramps[i], s = d - r.d0, du = Math.abs(u - r.u) / (r.W / 2);
-      if (s >= 0 && s <= r.L && du < 1) {
-        var e = 1 - Math.pow(du, r.big ? 6 : 2.5);
-        return { r: r, s: s, e: e, h: r.H * (s / r.L) * (s / r.L) * e };
+      var r = C.ramps[i];
+      if (d < r.d0 - r.W || d > r.lip + r.W) continue;
+      var q = rampLocal(r, u, d), dv = Math.abs(q.v) / (r.W / 2);
+      if (q.s >= 0 && q.s <= r.L && dv < 1) {
+        var e = 1 - Math.pow(dv, r.big ? 6 : 2.5);
+        return { r: r, s: q.s, e: e, h: r.H * (q.s / r.L) * (q.s / r.L) * e };
       }
     }
     return null;
@@ -1141,15 +1163,19 @@ window.RubenLB = (function () {
     var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
     s.buffer = noise(a); s.loop = true; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0.0001;
     s.connect(f); f.connect(g); g.connect(a.destination); s.start();
-    wind = { s: s, f: f, g: g };
+    var cs = a.createBufferSource(), cf = a.createBiquadFilter(), cg = a.createGain();
+    cs.buffer = noise(a); cs.loop = true; cf.type = 'bandpass'; cf.frequency.value = 1700; cf.Q.value = 0.8; cg.gain.value = 0.0001;
+    cs.connect(cf); cf.connect(cg); cg.connect(a.destination); cs.start(0, 0.7);
+    wind = { s: s, f: f, g: g, cs: cs, cg: cg };
   }
-  function windSet(level01, air) {
+  function windSet(level01, air, brake) {
     if (!wind || !actx) return;
     var t = actx.currentTime;
+    if (wind.cg) wind.cg.gain.setTargetAtTime(soundOn ? 0.0001 + 0.16 * (brake || 0) : 0.0001, t, 0.06);    // the edge scraping the snow
     wind.g.gain.setTargetAtTime(soundOn ? 0.02 + 0.07 * level01 + (air ? 0.06 : 0) : 0.0001, t, 0.2);
     wind.f.frequency.setTargetAtTime(380 + 900 * level01 + (air ? 700 : 0), t, 0.2);
   }
-  function windStop() { if (wind) { try { wind.s.stop(); } catch (e) {} wind = null; } grindStop(); }
+  function windStop() { if (wind) { try { wind.s.stop(); wind.cs.stop(); } catch (e) {} wind = null; } grindStop(); }
   function setSound(on) {
     soundOn = on;
     try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch (e) {}
@@ -1269,79 +1295,166 @@ window.RubenLB = (function () {
     });
   }
 
-  // ---- the snowboarder: a jointed rider so the knees can bend ----
+  // ---- the snowboarder: a jointed rider so the knees can bend and a hand can grab the board ----
   var playerObj, rig = {}, shadow;
-  function mat(c) { return new THREE.MeshLambertMaterial({ color: c }); }
-  function seg(len, r0, r1, color) {          // a limb that hangs down from its pivot
-    var g = new THREE.CylinderGeometry(r0, r1, len, 8); g.translate(0, -len / 2, 0);
-    return new THREE.Mesh(g, mat(color));
+  function mat(c, shiny) { return shiny ? new THREE.MeshPhongMaterial({ color: c, shininess: shiny, specular: 0x333333 }) : new THREE.MeshLambertMaterial({ color: c }); }
+  function seg(len, r0, r1, m) {          // a rounded limb that hangs down from its pivot
+    var grp = new THREE.Group();
+    var g = new THREE.CylinderGeometry(r0, r1, len, 14, 3); g.translate(0, -len / 2, 0);
+    grp.add(new THREE.Mesh(g, m));
+    var j = new THREE.Mesh(new THREE.SphereGeometry(r0 * 1.02, 14, 10), m); grp.add(j);      // a round joint at the top
+    return grp;
+  }
+  function boardGeometry() {
+    // a twin-tip board: sidecut waist, rounded nose and tail that curve up off the snow
+    var Lh = 0.78, W = 0.15, sh = new THREE.Shape(), N = 40, pts = [];
+    for (var i = 0; i <= N; i++) {                                   // one edge, nose to tail
+      var t = i / N, z = -Lh * 0.82 + t * Lh * 1.64, w = W * (1.0 - 0.09 * Math.cos((t - 0.5) * Math.PI) );
+      pts.push([w, z]);
+    }
+    for (i = 0; i <= 16; i++) { var a2 = i / 16 * Math.PI; pts.push([W * Math.cos(a2), Lh * 0.82 + W * 0.85 * Math.sin(a2)]); }
+    for (i = N; i >= 0; i--) pts.push([-pts[i][0], pts[i][1]]);
+    for (i = 0; i <= 16; i++) { a2 = Math.PI + i / 16 * Math.PI; pts.push([W * Math.cos(a2), -Lh * 0.82 + W * 0.85 * Math.sin(a2)]); }
+    sh.moveTo(pts[0][0], pts[0][1]); for (i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+    var g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 4 });
+    g.rotateX(Math.PI / 2);                          // lay it flat: the shape's y becomes z (along the board)
+    g = g.toNonIndexed ? g.toNonIndexed() : g;
+    var p = g.attributes.position, col = [];
+    for (i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i), over = Math.max(0, Math.abs(z) - 0.55);
+      p.setY(i, y + 0.03 + over * over * 1.6);                   // nose and tail rise
+      var top = y > -0.015, stripe = Math.abs(Math.abs(z) - 0.42) < 0.05, logo = Math.abs(z) < 0.08 && Math.abs(x) < 0.09;
+      var c = !top ? [0.1, 0.12, 0.16] : stripe ? [0.09, 0.2, 0.31] : logo ? [1, 0.95, 0.8] : [1, 0.48, 0.1];
+      col.push(c[0], c[1], c[2]);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
   }
   function buildPlayer() {
     playerObj = new THREE.Group(); world.add(playerObj);
     var tilt = new THREE.Group(); playerObj.add(tilt);           // leans with the carve
-    var jacket = 0x16a3a3, pants = 0x24324a, skin = 0xf1c7a1, LEG = 0.46;
+    var LEG = 0.46, UA = 0.34, FA = 0.33;
+    var M = { jacket: mat(0x16a3a3, 18), jacket2: mat(0x0f7a7a, 18), pants: mat(0x2a3550, 8), skin: mat(0xf1c7a1),
+              dark: mat(0x1b1f27, 30), helmet: mat(0x222b3a, 60), white: mat(0xf4f6f8, 10), glove: mat(0x2b2f38, 10),
+              lens: new THREE.MeshPhongMaterial({ color: 0xffa21a, emissive: 0x6a2e00, specular: 0xffffff, shininess: 140 }) };
     // the board points down the hill (−z); the rider stands across it, chest facing +x
-    var boardMat = mat(0xff7a1a);
-    var board = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 1.5), boardMat); board.position.y = 0.05; tilt.add(board);
-    [-0.75, 0.75].forEach(function (z) {
-      var tip = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14, 1, false, 0, Math.PI), boardMat);
-      tip.position.set(0, 0.05, z); tip.rotation.y = z < 0 ? Math.PI / 2 : -Math.PI / 2; tilt.add(tip);
-      var stripe = new THREE.Mesh(new THREE.BoxGeometry(0.345, 0.052, 0.08), mat(0x17324f)); stripe.position.set(0, 0.05, z * 0.55); tilt.add(stripe);
-    });
+    var board = new THREE.Mesh(boardGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 40, specular: 0x444444 }));
+    board.position.y = 0.0; tilt.add(board);
     var body = new THREE.Group(); tilt.add(body);
     var legs = [];
     [-0.27, 0.27].forEach(function (z) {
-      var binding = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.16), mat(0x1b1f27)); binding.position.set(0, 0.12, z); tilt.add(binding);
-      var hip = new THREE.Group(); hip.position.set(0, 1, z * 0.75); body.add(hip);
-      var thigh = seg(LEG, 0.12, 0.1, pants); hip.add(thigh);
+      // binding: base plate and a highback behind the heel
+      var plate = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.18), M.dark); plate.position.set(0, 0.075, z); tilt.add(plate);
+      var hb = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12, 1, true, Math.PI * 0.75, Math.PI * 1.5), M.dark);
+      hb.material.side = THREE.DoubleSide; hb.position.set(-0.02, 0.19, z); hb.scale.set(1, 1, 0.8); tilt.add(hb);
+      var strap = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 14, Math.PI), M.dark); strap.position.set(0.04, 0.15, z); strap.rotation.y = Math.PI / 2; tilt.add(strap);
+      var hip = new THREE.Group(); hip.position.set(0, 1, z * 0.68); body.add(hip);
+      var thigh = seg(LEG, 0.125, 0.105, M.pants); hip.add(thigh);
       var knee = new THREE.Group(); knee.position.y = -LEG; thigh.add(knee);
-      var shin = seg(LEG, 0.1, 0.085, pants); knee.add(shin);
-      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.16), mat(0x2b2f38)); boot.position.y = -LEG - 0.02; shin.add(boot);
-      legs.push({ hip: hip, thigh: thigh, knee: knee, shin: shin, z: z });
+      var shin = seg(LEG, 0.108, 0.1, M.pants); knee.add(shin);
+      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.08, 14), M.pants); cuff.position.y = -LEG + 0.12; shin.add(cuff);
+      // boot: a rounded shell with a toe
+      var boot = new THREE.Group(); boot.position.y = -LEG; shin.add(boot);
+      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.16, 14), M.glove); shaft.position.y = 0.02; boot.add(shaft);
+      var foot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), M.glove); foot.scale.set(0.16, 0.075, 0.095); foot.position.set(0.05, -0.06, 0); boot.add(foot);
+      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.15), M.dark); sole.position.set(0.04, -0.105, 0); boot.add(sole);
+      legs.push({ hip: hip, thigh: thigh, knee: knee, shin: shin, boot: boot, z: z });
     });
     var torso = new THREE.Group(); body.add(torso);
-    var chest = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.68, 10), mat(jacket)); chest.position.y = 0.36; torso.add(chest);
-    var band = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.275, 0.09, 10), mat(0xffffff)); band.position.y = 0.12; torso.add(band);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), mat(skin)); head.position.y = 0.88; torso.add(head);
-    var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.215, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0x222b3a)); helmet.position.y = 0.91; torso.add(helmet);
-    var goggles = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.32), new THREE.MeshPhongMaterial({ color: 0xffa21a, emissive: 0x7a3a00, shininess: 120 }));
-    goggles.position.set(0.17, 0.9, 0); torso.add(goggles);
+    // jacket: a lathe-turned, slightly puffy shape (wider across the shoulders than front to back)
+    var prof = [[0.01, -0.1], [0.2, -0.08], [0.245, 0.0], [0.27, 0.12], [0.285, 0.3], [0.285, 0.46], [0.265, 0.56], [0.2, 0.64], [0.11, 0.69], [0.07, 0.72]]
+      .map(function (q) { return new THREE.Vector2(q[0], q[1]); });
+    var jg = new THREE.LatheGeometry(prof, 22); jg.scale(0.78, 1, 1);
+    var chest = new THREE.Mesh(jg, M.jacket); torso.add(chest);
+    var hem = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.03, 8, 22), M.jacket2); hem.rotation.x = Math.PI / 2; hem.scale.set(0.8, 1, 1); hem.position.y = -0.03; torso.add(hem);
+    var zip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.035), M.white); zip.position.set(0.215, 0.32, 0); zip.rotation.z = -0.03; torso.add(zip);
+    var stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.288, 0.288, 0.07, 22, 1, true), M.white); stripe.scale.set(0.78, 1, 1); stripe.position.y = 0.38; torso.add(stripe);
+    var pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), M.pants); pelvis.scale.set(0.19, 0.13, 0.26); pelvis.position.y = -0.06; torso.add(pelvis);
+    var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.12, 16), M.jacket2); collar.position.y = 0.73; torso.add(collar);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 12), M.dark); neck.position.y = 0.8; torso.add(neck);
+    var headG = new THREE.Group(); headG.position.y = 0.95; torso.add(headG);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), M.skin); head.scale.set(1, 1.1, 0.95); headG.add(head);
+    var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), M.helmet); helmet.position.set(-0.01, 0.015, 0); headG.add(helmet);
+    var brim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.014, 6, 24), M.helmet); brim.rotation.x = Math.PI / 2; brim.position.y = -0.015; headG.add(brim);
+    // goggles: a curved lens wrapped around the front of the face, strap around the helmet
+    var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.162, 0.085, 20, 1, true, Math.PI / 2 - 0.95, 1.9), M.lens);
+    lens.material.side = THREE.DoubleSide; lens.position.y = -0.03; headG.add(lens);
+    var frame = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 24), M.dark); frame.rotation.x = Math.PI / 2; frame.position.y = -0.075; headG.add(frame);
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M.skin); nose.position.set(0.15, -0.09, 0); headG.add(nose);
+    var mouth = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.012, 0.05), mat(0x9a5a4a)); mouth.position.set(0.142, -0.13, 0); headG.add(mouth);
     var arms = [];
     [-1, 1].forEach(function (s) {
-      var sh = new THREE.Group(); sh.position.set(0, 0.64, s * 0.26); torso.add(sh);
-      var upper = seg(0.34, 0.085, 0.075, jacket); sh.add(upper);
-      var elbow = new THREE.Group(); elbow.position.y = -0.34; upper.add(elbow);
-      var fore = seg(0.32, 0.07, 0.06, jacket); elbow.add(fore);
-      var glove = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), mat(0x1b1f27)); glove.position.y = -0.34; fore.add(glove);
+      var sh = new THREE.Group(); sh.position.set(-0.01, 0.57, s * 0.2); torso.add(sh);
+      var upper = seg(UA, 0.085, 0.074, M.jacket); sh.add(upper);
+      var elbow = new THREE.Group(); elbow.position.y = -UA; upper.add(elbow);
+      var fore = seg(FA, 0.075, 0.064, M.jacket); elbow.add(fore);
+      var cuffA = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.072, 0.06, 12), M.jacket2); cuffA.position.y = -FA + 0.02; fore.add(cuffA);
+      // a mitten with a thumb
+      var hand = new THREE.Group(); hand.position.y = -FA - 0.06; fore.add(hand);
+      var mitt = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.glove); mitt.scale.set(0.06, 0.085, 0.05); hand.add(mitt);
+      var thumb = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.glove); thumb.scale.set(0.025, 0.045, 0.025); thumb.position.set(0.045, 0.02, 0); thumb.rotation.z = -0.5; hand.add(thumb);
       arms.push({ sh: sh, elbow: elbow, s: s });
     });
-    rig = { tilt: tilt, body: body, legs: legs, torso: torso, arms: arms, LEG: LEG };
-    poseRider(0.35, 0, 0);
+    rig = { tilt: tilt, body: body, legs: legs, torso: torso, head: headG, arms: arms, LEG: LEG, UA: UA, FA: FA + 0.06 };
+    poseRider(0.35, 0, 0, 0);
     // a soft round shadow on the snow (helps judge height in the air)
     shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x1d3550, transparent: true, opacity: 0.3, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; world.add(shadow);
   }
-  // crouch 0 = standing tall, 1 = knees deeply bent; flail = arms windmilling; lean = upper body lean
-  function poseRider(crouch, flail, lean) {
+  // crouch 0 = standing tall, 1 = knees deeply bent (more = tucked up in the air); flail = arms windmilling;
+  // lean = upper body lean; grab 0..1 = one hand reaching down to hold the board's edge
+  var _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
+  function poseRider(crouch, flail, lean, grab, hand) {
+    grab = grab || 0;
+    crouch = crouch + 0.45 * grab;                       // pull the knees up toward the chest to meet the hand
     var a = 0.22 + 0.85 * crouch;                       // thigh angle from vertical
-    var LEG = rig.LEG, ankleY = 0.16;
+    var LEG = rig.LEG, ankleY = 0.19;
     var hipY = ankleY + 2 * LEG * Math.cos(a);
     rig.legs.forEach(function (l) {
       l.hip.position.y = hipY;
       l.thigh.rotation.z = a;                            // knees push toward the toes (+x)
       l.knee.rotation.z = -2 * a;
+      l.boot.rotation.z = a;                             // the boot stays flat on the board
     });
-    rig.torso.position.set(-0.05 - crouch * 0.08, hipY, 0);
-    rig.torso.rotation.z = -0.12 - crouch * 0.35 + lean;
+    var th = -0.12 - Math.min(crouch, 1) * 0.35 + lean - 0.45 * grab;
+    rig.torso.position.set(-0.05 - Math.min(crouch, 1) * 0.08 - 0.06 * grab, hipY, 0);
+    rig.torso.rotation.z = th;
+    rig.head.rotation.z = -th * 0.7;                     // keep looking ahead
     rig.arms.forEach(function (ar, i) {
       var wave = flail ? Math.sin(now * 9 + i * 2) * 0.5 * flail : 0;
-      ar.sh.rotation.set(ar.s * (1.05 + wave), 0, 0.25 + crouch * 0.3);
-      ar.elbow.rotation.set(0, 0, -0.35 - crouch * 0.3);
+      var grabbing = grab > 0 && ar.s === hand;
+      if (grab > 0 && !grabbing) {                       // the free arm goes up and out for balance
+        ar.sh.rotation.set(ar.s * (1.05 + 0.6 * grab + wave), 0, 0.25 - 1.0 * grab);
+        ar.elbow.rotation.set(0, 0, -0.35 + 0.1 * grab);
+      } else {
+        ar.sh.rotation.set(ar.s * (1.05 + wave), 0, 0.25 + crouch * 0.3);
+        ar.elbow.rotation.set(0, 0, -0.35 - crouch * 0.3);
+      }
+      if (!grabbing) return;
+      // two-bone reach: from the shoulder down to the toe edge of the board between the feet
+      var tx = 0.16, ty = 0.06, tz = ar.s * 0.06;                     // target in the rider's (tilt) frame
+      var px = tx - rig.torso.position.x, py = ty - rig.torso.position.y, c = Math.cos(th), sn = Math.sin(th);
+      var T = _v1.set(px * c + py * sn, -px * sn + py * c, tz);         // into the torso's frame
+      var S = ar.sh.position, d = _v2.copy(T).sub(S), D = Math.min(d.length(), rig.UA + rig.FA - 0.01);
+      var dir = d.normalize();
+      var pole = _v3.set(-0.2, 0.1, ar.s).addScaledVector(dir, -(-0.2 * dir.x + 0.1 * dir.y + ar.s * dir.z)).normalize();   // the elbow points out
+      var ca = clamp((rig.UA * rig.UA + D * D - rig.FA * rig.FA) / (2 * rig.UA * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
+      var up = new THREE.Vector3().copy(dir).multiplyScalar(ca).addScaledVector(pole, sa).normalize();   // upper-arm direction
+      var foreDir = new THREE.Vector3().copy(dir).multiplyScalar(D).addScaledVector(up, -rig.UA).normalize();
+      _q0.copy(ar.sh.quaternion);
+      _q1.setFromUnitVectors(DOWN, up);
+      ar.sh.quaternion.copy(_q0).slerp(_q1, grab);
+      var inv = ar.sh.quaternion.clone().invert ? ar.sh.quaternion.clone().invert() : ar.sh.quaternion.clone().inverse();
+      var localFore = foreDir.clone().applyQuaternion(inv);
+      _q0.copy(ar.elbow.quaternion);
+      _q1.setFromUnitVectors(DOWN, localFore);
+      ar.elbow.quaternion.copy(_q0).slerp(_q1, grab);
     });
   }
 
   // ---- particles: snow spray, gently falling snow, confetti ----
-  var spray, sprayData = [], SPRAY_N = 900, flakesNear, flakesFar, confetti, confData = [], CONF_N = 320;
+  var spray, sprayData = [], SPRAY_N = 1300, flakesNear, flakesFar, flakesBig, confetti, confData = [], CONF_N = 320;
   function dotTexture() {
     return colorTex(32, 32, function (x) {
       var g = x.createRadialGradient(16, 16, 0, 16, 16, 15);
@@ -1364,8 +1477,9 @@ window.RubenLB = (function () {
     spray = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, map: dotTex, transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 }));
     spray.frustumCulled = false; world.add(spray);
     for (var i = 0; i < SPRAY_N; i++) sprayData.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0 });
-    flakesNear = makeFlakes(500, 0.16, 0.95);           // gently falling snow, two layers for depth
-    flakesFar = makeFlakes(900, 0.32, 0.7);
+    flakesNear = makeFlakes(1200, 0.16, 0.95);          // falling snow, three layers for depth
+    flakesFar = makeFlakes(2000, 0.32, 0.72);
+    flakesBig = makeFlakes(260, 0.5, 0.9);
     var cg = new THREE.BufferGeometry();
     cg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(CONF_N * 3), 3));
     var cc = new Float32Array(CONF_N * 3), palette = [[1, 0.25, 0.3], [1, 0.82, 0.2], [0.2, 0.7, 1], [0.35, 0.9, 0.45], [0.85, 0.4, 1]];
@@ -1404,6 +1518,7 @@ window.RubenLB = (function () {
     spray.geometry.attributes.position.needsUpdate = true;
     driftFlakes(flakesNear, dt, 0.8);
     driftFlakes(flakesFar, dt, 1.0);
+    driftFlakes(flakesBig, dt, 1.25);
     var c = confetti.geometry.attributes.position.array;
     for (i = 0; i < CONF_N; i++) {
       var q = confData[i];
@@ -1509,7 +1624,7 @@ window.RubenLB = (function () {
           var h = av < 1 ? hTop * (1 - Math.pow(av, ex)) : 0;
           if (av >= 0.85) h = Math.max(h, hTop * 0.35 * clamp((1.6 - av) / 0.75, 0, 1));      // drift skirts
           if (s < 0) h = 0;
-          var u = r.u + v * hw, d = r.d0 + s;
+          var rp = rampPoint(r, s, v * hw), u = rp.u, d = rp.d;
           pos.push(wx(u, d), groundAt(u, d) + h - (av > 1.5 ? 0.3 : 0) + 0.02, wz(d));
           var lift = clamp(h / r.H, 0, 1), shade = 0.9 + 0.08 * lift + 0.02 * Math.random();
           col.push(shade * (0.93 + 0.06 * lift), shade * (0.96 + 0.03 * lift), 1);
@@ -1525,22 +1640,23 @@ window.RubenLB = (function () {
       geo.setIndex(idx); geo.computeVertexNormals();
       var m = new THREE.Mesh(geo, snowMat); m.userData.ownMat = false;
       courseGroup.add(m);
-      var gl = groundAt(r.u, r.lip);
+      var gl = groundAt(r.lipU, r.lip), yaw = -r.psi;
+      function at(sAx, vAx) { return rampPoint(r, sAx, vAx); }
       if (r.style === 'pillow') {
         // a boulder buried in snow: the snowy hump you pop off
-        rock(GEO.rock, MAT.rock, hw * 0.9, r.H * 0.75, 1.3, r.u, gl + r.H * 0.25, r.lip + 0.7, rand(-0.4, 0.4));
+        var pp = at(r.L + 0.7, 0); rock(GEO.rock, MAT.rock, hw * 0.9, r.H * 0.75, 1.3, pp.u, gl + r.H * 0.25, pp.d, yaw + rand(-0.4, 0.4));
       } else if (r.style === 'boulder') {
         // the snow-capped boulder the drift piled up against: its top is the lip
-        rock(GEO.rock, MAT.rock, hw * 1.05, r.H * 0.62, 1.7, r.u, gl + r.H * 0.36, r.lip + 1.1, rand(-0.2, 0.2));
+        var bp = at(r.L + 1.1, 0); rock(GEO.rock, MAT.rock, hw * 1.05, r.H * 0.62, 1.7, bp.u, gl + r.H * 0.36, bp.d, yaw + rand(-0.2, 0.2));
       } else {
         // 'ledge' and 'wall': bare rock outcrop under the lip, and bare rock alongside (that part is solid)
-        rock(GEO.rockBare, MAT.rock, hw * 0.95, r.H * 0.5, 1.0, r.u, gl + r.H * 0.42, r.lip + 0.6, rand(-0.2, 0.2));
-        var side = r.u < 0 ? -1 : 1, lu = r.u + side * (hw + 1.6);
+        var fp = at(r.L + 0.6, 0); rock(GEO.rockBare, MAT.rock, hw * 0.95, r.H * 0.5, 1.0, fp.u, gl + r.H * 0.42, fp.d, yaw + rand(-0.2, 0.2));
+        var side = (r.u + r.lipU) / 2 < 0 ? -1 : 1, sv = side * (hw + 1.6) * (r.cs > 0 ? 1 : -1);
         for (var q = 0; q < 4; q++) {
-          var ld = r.d0 - 0.5 + q * (r.L + 2) / 3, sz = rand(1.9, 2.6) * (q === 3 ? 1.1 : 1), uq = lu + side * rand(-0.3, 0.5);
-          rock(GEO.rockBare, MAT.rock, sz * 0.9, sz * (0.75 + q * 0.12), sz * 1.25, uq, groundAt(uq, ld) + sz * 0.35 + q * 0.25, ld, rand(-0.4, 0.4));
+          var lp = at(-0.5 + q * (r.L + 2) / 3, sv), sz = rand(1.9, 2.6) * (q === 3 ? 1.1 : 1), uq = lp.u + side * rand(-0.3, 0.5);
+          rock(GEO.rockBare, MAT.rock, sz * 0.9, sz * (0.75 + q * 0.12), sz * 1.25, uq, groundAt(uq, lp.d) + sz * 0.35 + q * 0.25, lp.d, yaw + rand(-0.4, 0.4));
         }
-        for (var z = r.d0 - 1; z <= r.lip + 2; z += 2.2) C.obs.push({ type: 'rock', u: lu, d: z, r: 1.4, h: r.H + 1.6, s: 0, hidden: true });
+        for (var z = -1; z <= r.L + 2; z += 2.2) { var hp = at(z, sv); C.obs.push({ type: 'rock', u: hp.u, d: hp.d, r: 1.4, h: r.H + 1.6, s: 0, hidden: true }); }
         C.obs.sort(function (a2, b2) { return a2.d - b2.d; });
       }
     });
@@ -1749,7 +1865,7 @@ window.RubenLB = (function () {
 
   function newPlayer() {
     return { u: 0, d: 0, y: groundAt(0, 0), vu: 0, vy: 0, gvy: 0, heading: 0, turnIn: 0, air: false, airFrom: '',
-             spin: 0, spinTot: 0, flip: 0, flipTot: 0, stance: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
+             spin: 0, spinTot: 0, flip: 0, flipTot: 0, stance: 0, S: L.speed, brake: 0, grab: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
              crashed: false, crashT: 0, crashSpd: 0, onRamp: null, onFeeder: null, grind: null, grindT: 0, sideT: 0,
              airT: 0, prevY: 0, prevD: 0, prevU: 0, finished: false, roll: 0, pitch: 0, bank: 0, what: '' };
   }
@@ -1791,7 +1907,7 @@ window.RubenLB = (function () {
   function crash(what) {
     if (P.crashed || state !== 'playing') return;
     if (P.grind) { P.grind = null; grindStop(); }
-    P.crashed = true; P.crashT = 0; P.crashSpd = C.speed; P.pending = []; P.what = what;
+    P.crashed = true; P.crashT = 0; P.crashSpd = P.S; P.pending = []; P.what = what;
     P.crashYaw = -Math.atan2(centerX(P.d + 1) - centerX(P.d - 1), 2) - P.heading + P.spin; P.crashSide = Math.random() < 0.5 ? -1 : 1;
     sfxCrash();
     var w = P3(P.u, P.y + 0.3, P.d); puff(w.x, w.y, w.z, 40, 2.2);
@@ -1851,7 +1967,7 @@ window.RubenLB = (function () {
   }
 
   function takeoff(vy, from, keepSpin) {
-    P.air = true; P.vy = vy; P.airT = 0; P.onRamp = null; P.onFeeder = null; P.airFrom = from;
+    P.air = true; P.vy = vy; P.airT = 0; P.onRamp = null; P.onFeeder = null; P.airFrom = from; P.grabHand = Math.random() < 0.5 ? -1 : 1;
     if (!keepSpin) { P.spin = P.stance; P.spinTot = 0; P.flip = 0; P.flipTot = 0; }
     else { P.spinTot = wrapAngle(P.spin); P.flipTot = 0; }
     // keys already held at take-off don't start a spin or flip (no accidental tricks off a jump)
@@ -1902,9 +2018,18 @@ window.RubenLB = (function () {
       if (P.crashT > 1.7) endGame('crash');
       return;
     }
-    var spd = P.finished ? Math.max(0, C.speed * (1 - (now - finishT) / 2.2)) : C.speed;
     var input = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     P.turnIn = P.air || P.grind ? 0 : input;
+    // ---- speed: you gather momentum pointing downhill (up to a top speed), and scrub it off by turning across ----
+    P.brake = 0;
+    if (P.finished) P.S = Math.max(0, P.S - 9 * dt);
+    else if (!P.air && !P.grind) {
+      var cosH = Math.cos(P.heading), across = Math.pow(Math.sin(P.heading) / Math.sin(MAX_HEADING), 2);
+      var vT = L.vMin + (L.vMax - L.vMin) * Math.pow(cosH, 4);              // the fastest this line will let you go
+      if (P.S < vT) P.S = Math.min(vT, P.S + L.acc * cosH * cosH * dt);
+      else { var drop = (L.brake * across + 0.4) * dt; P.S = Math.max(vT, P.S - drop); P.brake = across * clamp((P.S - vT) / 2 + 0.5, 0, 1); }
+    }
+    var spd = P.S;
     P.d += spd * dt;
 
     // ---- grinding a rail: the arrows turn the board on the rail ----
@@ -1944,11 +2069,12 @@ window.RubenLB = (function () {
       if (overCliff) {
         takeoff(P.gvy, 'cliff');                 // over the edge of a cliff drop!
         pop('CLIFF DROP!', 'small');
-      } else if (P.onRamp && !ramp && P.d >= P.onRamp.lip) {
+      } else if (P.onRamp && !ramp && rampLocal(P.onRamp, P.u, P.d).s >= P.onRamp.L) {
         // off the lip of a kicker: launch with the exact speed the ramp gives
-        var r = P.onRamp, e = P.onRampE || 1, tt = (P.d - r.lip) / spd;
-        var vy0 = spd * (2 * r.H * e / r.L + (groundAt(P.u, r.lip + 0.05) - groundAt(P.u, r.lip - 0.05)) / 0.1) + P.vu * wallSlope(P.u, r.lip);
-        P.y = groundAt(P.u, r.lip) + r.H * e + vy0 * tt - 0.5 * G * tt * tt;
+        var r = P.onRamp, e = P.onRampE || 1, along = spd * r.cs + P.vu * r.sn;
+        var tt = clamp((rampLocal(r, P.u, P.d).s - r.L) / Math.max(1, along), 0, dt);
+        var vy0 = launchVy(r, spd, P.vu, e, P.u);
+        P.y = groundAt(P.u - P.vu * tt, P.d - spd * tt) + r.H * e + vy0 * tt - 0.5 * G * tt * tt;
         takeoff(vy0 - G * tt, 'ramp');
       } else if (P.onFeeder && !feed && P.d >= P.onFeeder.d0 && Math.abs(P.u - P.onFeeder.u) < 0.9) {
         startGrind(P.onFeeder); afterMove(); return;     // up the run-up and onto the rail
@@ -1956,7 +2082,8 @@ window.RubenLB = (function () {
         takeoff(P.gvy, 'ollie');                         // dropped off something small
       } else {
         P.y = g2; P.gvy = (P.y - P.prevY) / Math.max(dt, 1e-4);
-        if (ramp) { P.onRamp = ramp.r; P.onRampE = ramp.e; } else if (P.onRamp && P.d >= P.onRamp.lip) P.onRamp = null;
+        if (ramp) { P.onRamp = ramp.r; P.onRampE = ramp.e; } else if (P.onRamp && rampLocal(P.onRamp, P.u, P.d).s >= P.onRamp.L) P.onRamp = null;
+        else if (P.onRamp && !ramp) P.onRamp = null;           // slid off the side
         if (feed) P.onFeeder = feed.rail; else if (P.onFeeder && P.d > P.onFeeder.d0 + 1) P.onFeeder = null;
       }
     }
@@ -1985,9 +2112,10 @@ window.RubenLB = (function () {
     }
     // powder spray off the board: a steady plume, and a big rooster tail thrown out when you carve
     if (!P.air) {
-      var w2 = P3(P.u, P.y + 0.08, P.d + 0.5), carve = Math.abs(P.turnIn) + Math.abs(P.vu) / 12;
-      var out = P.turnIn ? -P.turnIn : (P.vu > 0 ? -1 : 1);
+      var w2 = P3(P.u, P.y + 0.08, P.d + 0.5), carve = Math.abs(P.turnIn) + Math.abs(P.vu) / 12 + P.brake * 2.5;
+      var out = P.heading ? (P.heading > 0 ? -1 : 1) : (P.turnIn ? -P.turnIn : 1);
       puff(w2.x, w2.y, w2.z, 1 + Math.round(carve * 2 + Math.random()), 0.7 + carve * 0.5, out * (2 + carve * 3), 1.5 + spd * 0.12);
+      if (P.brake > 0.3) puff(w2.x, w2.y + 0.2, w2.z - 0.3, Math.round(P.brake * 3), 1.6, out * 5, spd * 0.3);
     }
     afterMove();
   }
@@ -2058,7 +2186,7 @@ window.RubenLB = (function () {
     if (!P) {                     // on the start screen the rider waits at the top
       var mw = P3(0, groundAt(0, menuD + 9), menuD + 9);
       playerObj.position.copy(mw); playerObj.rotation.set(Math.atan(-SLOPE), -Math.atan2(centerX(menuD + 10) - centerX(menuD + 8), 2), 0, 'YXZ');
-      rig.tilt.rotation.z = 0; poseRider(0.38, 0, 0);
+      rig.tilt.rotation.z = 0; poseRider(0.38, 0, 0, 0);
       shadow.position.copy(P3(0, groundAt(0, menuD + 9) + 0.06, menuD + 9)); shadow.scale.setScalar(1); return;
     }
     var pw = P3(P.u, P.y, P.d);
@@ -2088,13 +2216,25 @@ window.RubenLB = (function () {
       var k = smooth01(P.crashT / 0.45), tumble = Math.sin(Math.min(1, P.crashT / 0.45) * Math.PI) * 0.6;
       playerObj.rotation.set(P.pitch * (1 - k) + tumble * 0.3, P.crashYaw + tumble * P.crashSide, P.crashSide * k * 1.45, 'YXZ');
       rig.tilt.rotation.z = 0;
-      poseRider(0.25 + 0.2 * k, 0, 0.3 * k);
+      P.grab = 0; poseRider(0.25 + 0.2 * k, 0, 0.3 * k, 0);
     } else {
       playerObj.rotation.set(P.pitch + P.flip, -canyonYaw - P.heading + P.spin, P.bank, 'YXZ');      // stand square to the wall
       rig.tilt.rotation.z = P.lean;
-      poseRider(P.crouch, P.air && P.airT > 0.2 ? 0.25 : 0, 0);
+      // grab the board in the air, letting go just before touching down
+      var grabT = P.air && P.airT > 0.15 && P.airFrom !== 'ollie' && timeToLand() > 0.3 ? 1 : 0;
+      if (P.air && P.airFrom === 'ollie' && P.airT > 0.15 && timeToLand() > 0.45) grabT = 1;      // a big drop off something
+      P.grab += (grabT - P.grab) * Math.min(1, dt * (grabT ? 9 : 16));
+      poseRider(P.crouch, P.air && P.airT > 0.2 && P.grab < 0.3 ? 0.25 : 0, 0, P.grab, P.grabHand);
     }
     var g = surfaceAt(P.u, P.d), hgt2 = Math.max(0, P.y - g);
+    function timeToLand() {             // when will the board touch the snow on this flight path?
+      var y = P.y, v = P.vy, st = 1 / 30;
+      for (var t = 0; t < 4; t += st) {
+        if (y <= surfaceAt(P.u + P.vu * t, P.d + P.S * t) + 0.05) return t;
+        y += v * st - 0.5 * G * st * st; v -= G * st;
+      }
+      return 4;
+    }
     if (P.grind) g = groundAt(P.u, P.d);
     shadow.position.copy(P3(P.u, g + 0.06, P.d));
     shadow.material.opacity = clamp(0.3 - hgt2 * 0.025, 0.07, 0.3);
@@ -2119,14 +2259,16 @@ window.RubenLB = (function () {
     for (var i = 0; i < C.ramps.length; i++) {
       var r = C.ramps[i];
       if (P.d > r.lip || P.d < r.d0 - 55) continue;
-      var tLip = (r.lip - P.d) / C.speed, uLip = P.u + P.vu * tLip, ur = uLip + P.vu * RING_T;
       if (!r.big) continue;
-      if (Math.abs(uLip - r.u) > r.W / 2 * 0.9) return;
-      var ring = r.ring;
-      if (Math.abs(ur - ring.u) > ring.R * 2.5) return;
+      var S = P.S, tLip = (r.lip - P.d) / S, uLip = P.u + P.vu * tLip, ring = r.ring;
+      var lq = rampLocal(r, uLip, r.lip);
+      if (Math.abs(lq.v) > r.W / 2 * 0.9) return;
+      var tr = (ring.d - r.lip) / S, ur = uLip + P.vu * tr;
+      var yr = groundAt(uLip, r.lip) + r.H + launchVy(r, S, P.vu, 1, uLip) * tr - 0.5 * G * tr * tr + 1.0;
+      if (Math.hypot(ur - ring.u, yr - ring.y) > ring.R * 2.5) return;
       guideDot.visible = true;
-      guideDot.position.copy(P3(ur, ring.y, ring.d - 0.1));
-      var off = Math.abs(ur - ring.u);
+      guideDot.position.copy(P3(ur, yr, ring.d - 0.1));
+      var off = Math.hypot(ur - ring.u, yr - ring.y);
       guideDot.material.color.setHex(off < ring.R * 0.35 ? 0x3cff7a : off < ring.R - 0.25 ? 0xffd23f : 0xff5a4a);
       return;
     }
@@ -2148,6 +2290,9 @@ window.RubenLB = (function () {
   }
   function updateHud() {
     if (!P || !C) return;
+    var kmh = Math.round(P.S * 3.6), sp = $('speed');
+    if (sp.textContent !== kmh + ' km/h') sp.textContent = kmh + ' km/h';
+    sp.className = 'pill' + (P.S > L.vMax - 0.6 && L.vMax - L.vMin > 4 ? ' fast' : '');
     var f = clamp(P.d / C.len, 0, 1);
     $('progFill').style.width = (f * 100) + '%';
     $('progIcon').style.left = (f * 100) + '%';
@@ -2165,7 +2310,7 @@ window.RubenLB = (function () {
       if (state === 'playing') {
         var steps = Math.ceil(dt / 0.012), h = dt / steps;
         for (var i = 0; i < steps && state === 'playing'; i++) updatePlayer(h);
-        windSet(clamp(C.speed / 22, 0, 1) * (P.crashed ? 0.3 : 1), P.air);
+        windSet(clamp(P.S / 24, 0, 1) * (P.crashed ? 0.3 : 1), P.air, P.air || P.crashed ? 0 : P.brake);
       }
       if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('hint').classList.remove('on'); }
       if (state === 'menu') menuD = 20 + Math.sin(now * 0.15) * 4;
