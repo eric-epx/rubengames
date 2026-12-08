@@ -59,8 +59,8 @@ const GAMES = [
 ];
 const LB_GAMES = {
   "snow": {
-    "maxPerSecond": 90,
-    "maxScore": 7000
+    "maxPerSecond": 200,
+    "maxScore": 12000
   },
   "duck": {
     "maxPerSecond": 0.6,
