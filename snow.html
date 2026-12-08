@@ -811,23 +811,23 @@ window.RubenLB = (function () {
   var SPIN_RATE = 9;         // spin speed in the air (≈ 515°/s)
   var FLIP_RATE = 7;         // flip speed in the air (≈ 400°/s)
   var OLLIE_V = 6.2;         // ollie pop (m/s straight up)
-  var RAMP_L = 9, RAMP_W = 7.5, RAMP_H = 2.4;      // the natural kickers
+  var RAMP_L = 9, RAMP_W = 7.5, RAMP_H = 2.4;      // the big natural kickers (snow pillows are smaller)
   var RING_T = 0.95;         // rings float where a straight jump is ~1 second after the lip
   var CLIFF_LEN = 2.2;       // a cliff ledge drops over this many metres
   var FINISH_RUNOUT = 150;   // past the finish line: the canyon opens up around the lodge
   var SIDEWAYS_TOL = 0.62;   // how close to sideways the board must be on a rail (≈ ±35°)
   var POINTS = { perfect: 150, ring: 100, land: 25, coin: 25, finish: 100, rail: 100, ollieRail: 200 };
-  var SPIN_POINTS = [0, 50, 125, 200];             // 0, 360, 720, 1080+ degrees
+  var SPIN_POINTS = [0, 25, 50, 90, 125, 160, 200];   // 0, 180, 360, 540, 720, 900, 1080+ degrees
   var FLIP_POINTS = [0, 100, 250, 400];            // 0, 1, 2, 3+ flips
 
   var LEVELS = {
-    easy:   { speed: 15, length: 1450, jumps: 6, cliffs: 1, rails: [2, 1], rowGap: 34, perRow: [1, 2], coins: 10,
+    easy:   { speed: 15, length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
               ringR: 3.2, ringOff: 3.0, landTol: 70, guide: true,
               note: 'Gentle speed, big rings, fewer rocks and trees. An aiming dot shows where you\'ll fly.' },
-    medium: { speed: 18, length: 1750, jumps: 8, cliffs: 2, rails: [3, 2], rowGap: 24, perRow: [1, 3], coins: 11,
+    medium: { speed: 18, length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
               ringR: 2.7, ringOff: 4.5, landTol: 55, guide: true,
               note: 'Faster, more rocks and trees, and a couple of cliff drops.' },
-    hard:   { speed: 21, length: 2000, jumps: 10, cliffs: 3, rails: [2, 4], rowGap: 17, perRow: [2, 3], coins: 12,
+    hard:   { speed: 21, length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
               ringR: 2.3, ringOff: 5.5, landTol: 45, guide: false,
               note: 'Full speed, small rings, no aiming dot, and mostly ollie-only rails.' }
   };
@@ -924,7 +924,7 @@ window.RubenLB = (function () {
     c.cliffs.sort(function (a, b) { return a.d - b.d; });
     kinds.forEach(function (k, n) {
       var d0 = slots[n];
-      if (k === 'jump') addRamp(c, d0);
+      if (k === 'jump') addRamp(c, d0, Math.random() < 0.5 ? 'wall' : (Math.random() < 0.5 ? 'boulder' : 'ledge'));
       else addRail(c, d0, k === 'ollie');
     });
     c.cliffs.forEach(function (cl) {
@@ -948,20 +948,34 @@ window.RubenLB = (function () {
       }
       return true;
     }
-    // ---- rocks and pines on the floor and lower walls, in loose rows that always leave a way through ----
-    for (var d = 80; d < len - 60; d += cfg.rowGap * rand(0.7, 1.3)) {
-      var n2 = Math.round(rand(cfg.perRow[0], cfg.perRow[1] + 0.49));
-      for (var k = 0; k < n2; k++) {
-        for (var tries = 0; tries < 12; tries++) {
-          var ou = rand(-17, 17), od = d + rand(-6, 6);
-          if (!isClear(ou, od, 3) || !farFromObs(ou, od, 9)) continue;
-          var tree = Math.random() < (Math.abs(ou) > 7 ? 0.6 : 0.35);
-          c.obs.push(tree ? { type: 'tree', u: ou, d: od, r: 1.15, h: rand(8, 12), s: rand(0.8, 1.1) }
-                          : { type: 'rock', u: ou, d: od, r: 0, h: 0, s: rand(1.1, 2.1) });
-          var o = c.obs[c.obs.length - 1];
-          if (o.type === 'rock') { o.r = o.s * 0.95; o.h = o.s * 1.2; }
-          break;
+    // ---- snow pillows: snow-buried boulders you can pop off (they're little kickers, not obstacles) ----
+    for (var d = 95; d < len - 80; d += cfg.pillowGap * rand(0.7, 1.3)) {
+      for (var tries = 0; tries < 10; tries++) {
+        var pu = rand(-15, 15);
+        if (!isClear(pu, d, 4)) continue;
+        addPillow(c, d, pu);
+        break;
+      }
+    }
+    // ---- stands of pines and piles of bare rock: dense patches you have to pick a line through ----
+    var lastClusters = [];
+    for (d = 75; d < len - 60; d += cfg.clusterGap * rand(0.65, 1.35)) {
+      for (tries = 0; tries < 14; tries++) {
+        var cu = rand(-17, 17), cdd = d + rand(-5, 5);
+        if (!isClear(cu, cdd, 7)) continue;
+        // keep a wide way through: no two patches side by side across the canyon
+        if (lastClusters.some(function (q) { return Math.abs(q.d - cdd) < 22 && Math.abs(q.u - cu) < 16; })) continue;
+        if (c.ramps.some(function (r) { return Math.abs(r.lip - cdd) < 14 && Math.abs(r.u - cu) < 9; })) continue;
+        var trees = Math.random() < (Math.abs(cu) > 8 ? 0.7 : 0.5), n = Math.round(rand(cfg.clusterSize[0], cfg.clusterSize[1])), rad = rand(3, 5.5);
+        for (var m = 0; m < n; m++) {
+          var a2 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * rad, ou = clamp(cu + Math.cos(a2) * rr, -20, 20), od = cdd + Math.sin(a2) * rr * 1.3;
+          if (c.obs.some(function (o) { return Math.hypot(o.u - ou, o.d - od) < 1.6; })) continue;
+          if (trees && Math.random() > 0.2) c.obs.push({ type: 'tree', u: ou, d: od, r: 1.15, h: rand(8, 12), s: rand(0.75, 1.15) });
+          else { var rs = rand(0.9, 1.9); c.obs.push({ type: 'rock', u: ou, d: od, r: rs * 0.95, h: rs * 1.2, s: rs }); }
         }
+        lastClusters.push({ u: cu, d: cdd });
+        if (lastClusters.length > 6) lastClusters.shift();
+        break;
       }
     }
     c.obs.sort(function (a, b) { return a.d - b.d; });
@@ -969,7 +983,7 @@ window.RubenLB = (function () {
     for (i = 0; i < cfg.coins; i++) {
       for (tries = 0; tries < 40; tries++) {
         var cd = rand(90, len - 70), cu = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(12, 19) : rand(-8, 8);
-        var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + 4 && Math.abs(cu - r.u) < RAMP_W / 2 + 2; }) ||
+        var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + 4 && Math.abs(cu - r.u) < r.W / 2 + 2; }) ||
                         c.rails.some(function (r) { return cd > r.d0 - 8 && cd < r.d1 + 3 && Math.abs(cu - r.u) < 2.5; });
         if (nearThing || c.obs.some(function (o) { return Math.hypot(o.u - cu, o.d - cd) < 4 + o.r; })) continue;
         if (c.coins.some(function (q) { return Math.abs(q.d - cd) < 50; })) continue;
@@ -980,22 +994,36 @@ window.RubenLB = (function () {
     c.coins.sort(function (a, b) { return a.d - b.d; });
     return c;
   }
-  function addRamp(c, d0) {
-    var style = Math.random() < 0.5 ? 'boulder' : 'ledge';
-    var u = style === 'ledge' ? (Math.random() < 0.5 ? -1 : 1) * rand(3, 4.5) : rand(-3, 3);
-    var r = { u: u, d0: d0, lip: d0 + RAMP_L, style: style };
-    var slopeAtLip = (baseH(r.lip + 0.05) - baseH(r.lip - 0.05)) / 0.1;
-    r.vy = c.speed * (2 * RAMP_H / RAMP_L + slopeAtLip);
-    r.y0 = baseH(r.lip) + RAMP_H;
-    r.air = flightTime(r.y0, r.vy, r.lip);
+  function addRamp(c, d0, style) {
+    // 'wall': a natural kicker partway up the canyon wall · 'boulder': a drift against a boulder on the floor ·
+    // 'ledge': a drift banked against a rocky ledge near the foot of the wall
+    var side = Math.random() < 0.5 ? -1 : 1;
+    var u = style === 'wall' ? side * rand(10, 13.5) : style === 'ledge' ? side * rand(3, 4.5) : rand(-3, 3);
+    var r = { u: u, d0: d0, L: RAMP_L, W: RAMP_W, H: RAMP_H, lip: d0 + RAMP_L, style: style, big: true };
+    launchOf(c, r);
     c.ramps.push(r);
-    var off = rand(-c.cfg.ringOff, c.cfg.ringOff);
+    // the ring: on a wall kicker it hangs out over the canyon; on the floor it can be to either side
+    var off = style === 'wall' ? -side * rand(0.8, c.cfg.ringOff + 1) : rand(-c.cfg.ringOff, c.cfg.ringOff);
     if (Math.abs(off) < 0.8) off = off < 0 ? -0.8 : 0.8;          // always needs a little aim
     var t = RING_T;
-    var ring = { u: clamp(u + off, -7, 7), d: r.lip + c.speed * t, y: r.y0 + r.vy * t - 0.5 * G * t * t + 1.0, R: c.cfg.ringR, ramp: r, done: false };
+    var ring = { u: clamp(u + off, -15, 15), d: r.lip + c.speed * t, y: r.y0 + r.vy * t - 0.5 * G * t * t + 1.0, R: c.cfg.ringR, ramp: r, done: false };
+    if (ring.y - 1 < groundAt(ring.u, ring.d) + 1.2) ring.u = clamp(u + off * 0.3, -15, 15);
     r.ring = ring; c.rings.push(ring);
-    c.clear.push({ d0: d0 - 45, d1: r.lip + c.speed * r.air + 22, u0: u - 13, u1: u + 13 });
-    c.clear.push({ d0: r.lip, d1: r.lip + c.speed * r.air + 22, u0: -30, u1: 30 });
+    c.clear.push({ d0: d0 - 45, d1: r.lip + c.speed * r.air + 22, u0: Math.min(u, ring.u) - 11, u1: Math.max(u, ring.u) + 11 });
+    c.clear.push({ d0: r.lip, d1: r.lip + c.speed * r.air + 22, u0: -24, u1: 24 });
+  }
+  function addPillow(c, d0, u) {
+    var r = { u: u, d0: d0, L: rand(5.5, 6.5), W: rand(4.4, 5.4), H: rand(0.75, 1.0), style: 'pillow', big: false };
+    r.lip = d0 + r.L;
+    launchOf(c, r);
+    c.ramps.push(r);
+    c.clear.push({ d0: d0 - 15, d1: r.lip + c.speed * r.air + 8, u0: u - 6, u1: u + 6 });
+  }
+  function launchOf(c, r) {     // exact take-off speed and height off the lip, and how long the flight lasts
+    var slopeAtLip = (groundAt(r.u, r.lip + 0.05) - groundAt(r.u, r.lip - 0.05)) / 0.1;
+    r.vy = c.speed * (2 * r.H / r.L + slopeAtLip);
+    r.y0 = groundAt(r.u, r.lip) + r.H;
+    r.air = flightTime(r.y0, r.vy, r.lip, 0, r.u);
   }
   function addRail(c, d0, ollie) {
     var len = rand(11, 16), u = rand(-3.5, 3.5);
@@ -1003,12 +1031,12 @@ window.RubenLB = (function () {
     c.rails.push(rail);
     c.clear.push({ d0: d0 - 40, d1: rail.d1 + 30, u0: u - 9, u1: u + 9 });
   }
-  function flightTime(y0, vy, d0, minD) {    // how long a straight jump stays in the air
+  function flightTime(y0, vy, d0, minD, u) {    // how long a straight jump stays in the air
     var t = 0, dt = 1 / 120, y = y0, v = vy;
     while (t < 6) {
       t += dt; y += v * dt - 0.5 * G * dt * dt; v -= G * dt;
       var d = d0 + C.speed * t;
-      if (d > (minD || 0) && y <= groundAt(0, d)) return t;
+      if (d > (minD || 0) && y <= groundAt(u || 0, d)) return t;
     }
     return t;
   }
@@ -1016,10 +1044,10 @@ window.RubenLB = (function () {
   function rampAt(u, d) {
     if (!C) return null;
     for (var i = 0; i < C.ramps.length; i++) {
-      var r = C.ramps[i], s = d - r.d0, du = Math.abs(u - r.u) / (RAMP_W / 2);
-      if (s >= 0 && s <= RAMP_L && du < 1) {
-        var e = 1 - Math.pow(du, 6);
-        return { r: r, s: s, e: e, h: RAMP_H * (s / RAMP_L) * (s / RAMP_L) * e };
+      var r = C.ramps[i], s = d - r.d0, du = Math.abs(u - r.u) / (r.W / 2);
+      if (s >= 0 && s <= r.L && du < 1) {
+        var e = 1 - Math.pow(du, r.big ? 6 : 2.5);
+        return { r: r, s: s, e: e, h: r.H * (s / r.L) * (s / r.L) * e };
       }
     }
     return null;
@@ -1213,6 +1241,14 @@ window.RubenLB = (function () {
     rock.computeVertexNormals();
     GEO.rock = rock;
     MAT.rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    var bare = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), bp = bare.attributes.position, bc = [];
+    for (i = 0; i < bp.count; i += 3) {
+      var lump2 = rand(0.8, 1.15), g2 = rand(0.3, 0.42), warm = rand(0, 0.04);
+      for (j = 0; j < 3; j++) { bp.setXYZ(i + j, bp.getX(i + j) * lump2, bp.getY(i + j) * 0.85 * lump2, bp.getZ(i + j) * lump2); bc.push(g2 + warm, g2 + warm * 0.5, g2 * 1.05); }
+    }
+    bare.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+    bare.computeVertexNormals();
+    GEO.rockBare = bare;
     MAT.gold = new THREE.MeshPhongMaterial({ color: 0xffc93a, emissive: 0x8a5a00, specular: 0xfff4c0, shininess: 90 });
     MAT.metal = new THREE.MeshPhongMaterial({ color: 0xb9c3cf, specular: 0xffffff, shininess: 110 });
     MAT.post = new THREE.MeshLambertMaterial({ color: 0x55606c });
@@ -1305,7 +1341,7 @@ window.RubenLB = (function () {
   }
 
   // ---- particles: snow spray, gently falling snow, confetti ----
-  var spray, sprayData = [], SPRAY_N = 260, flakesNear, flakesFar, confetti, confData = [], CONF_N = 320;
+  var spray, sprayData = [], SPRAY_N = 900, flakesNear, flakesFar, confetti, confData = [], CONF_N = 320;
   function dotTexture() {
     return colorTex(32, 32, function (x) {
       var g = x.createRadialGradient(16, 16, 0, 16, 16, 15);
@@ -1325,7 +1361,7 @@ window.RubenLB = (function () {
   function buildParticles() {
     dotTex = dotTexture();
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPRAY_N * 3), 3));
-    spray = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.45, map: dotTex, transparent: true, depthWrite: false, color: 0xffffff }));
+    spray = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, map: dotTex, transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 }));
     spray.frustumCulled = false; world.add(spray);
     for (var i = 0; i < SPRAY_N; i++) sprayData.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0 });
     flakesNear = makeFlakes(500, 0.16, 0.95);           // gently falling snow, two layers for depth
@@ -1339,11 +1375,11 @@ window.RubenLB = (function () {
     confetti.frustumCulled = false; world.add(confetti);
   }
   var sprayNext = 0;
-  function puff(x, y, z, n, power) {
+  function puff(x, y, z, n, power, dx, dz) {    // dx, dz: an extra push (powder thrown off the board's edge)
     for (var i = 0; i < n; i++) {
       var p = sprayData[sprayNext]; sprayNext = (sprayNext + 1) % SPRAY_N;
-      p.life = rand(0.5, 1.0); p.x = x + rand(-0.4, 0.4); p.y = y + rand(0, 0.3); p.z = z + rand(-0.4, 0.4);
-      p.vx = rand(-1, 1) * power; p.vy = rand(1, 3) * power; p.vz = rand(-1, 1) * power;
+      p.life = rand(0.45, 1.0); p.x = x + rand(-0.4, 0.4); p.y = y + rand(0, 0.3); p.z = z + rand(-0.4, 0.4);
+      p.vx = rand(-1, 1) * power + (dx || 0) * rand(0.6, 1.2); p.vy = rand(1, 3) * power; p.vz = rand(-1, 1) * power + (dz || 0) * rand(0.6, 1.2);
     }
   }
   function driftFlakes(pts, dt, fall) {
@@ -1456,22 +1492,26 @@ window.RubenLB = (function () {
     courseGroup.add(new THREE.Mesh(geo, lambertVC));
   }
 
-  // ---- natural kickers: a drift piled against a boulder, or a cut in a rock ledge ----
+  // ---- natural kickers: drifts piled against boulders, ledges and outcrops on the walls; small snow pillows ----
   function buildRamps() {
     var snowMat = own(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    function rock(g, m, sx, sy, sz, u, y, d, ry) {
+      var o = shared(new THREE.Mesh(g, m)); o.scale.set(sx, sy, sz); o.rotation.y = ry || 0;
+      o.position.set(wx(u, d), y, wz(d)); courseGroup.add(o); return o;
+    }
     C.ramps.forEach(function (r) {
-      var hw = RAMP_W / 2, nS = 14, nV = 16, pos = [], col = [], idx = [];
+      var hw = r.W / 2, nS = r.big ? 14 : 9, nV = 16, pos = [], col = [], idx = [], ex = r.big ? 6 : 2.5;
       for (var i = 0; i <= nS; i++) {
-        var s = -2 + (RAMP_L + 2) * i / nS;
+        var s = -2 + (r.L + 2) * i / nS;
         for (var j = 0; j <= nV; j++) {
-          var v = -1.6 + 3.2 * j / nV, av = Math.abs(v), sc = clamp(s, 0, RAMP_L);
-          var hTop = RAMP_H * (sc / RAMP_L) * (sc / RAMP_L);
-          var h = av < 1 ? hTop * (1 - Math.pow(av, 6)) : 0;
-          if (av >= 0.85) h = Math.max(h, hTop * 0.35 * clamp((1.6 - av) / 0.75, 0, 1) * (1 - Math.pow(Math.min(av, 1), 6) * 0.2));   // drift skirts
-          if (s < 0) h *= 0;
+          var v = -1.6 + 3.2 * j / nV, av = Math.abs(v), sc = clamp(s, 0, r.L);
+          var hTop = r.H * (sc / r.L) * (sc / r.L);
+          var h = av < 1 ? hTop * (1 - Math.pow(av, ex)) : 0;
+          if (av >= 0.85) h = Math.max(h, hTop * 0.35 * clamp((1.6 - av) / 0.75, 0, 1));      // drift skirts
+          if (s < 0) h = 0;
           var u = r.u + v * hw, d = r.d0 + s;
           pos.push(wx(u, d), groundAt(u, d) + h - (av > 1.5 ? 0.3 : 0) + 0.02, wz(d));
-          var lift = clamp(h / RAMP_H, 0, 1), shade = 0.9 + 0.08 * lift + 0.02 * Math.random();
+          var lift = clamp(h / r.H, 0, 1), shade = 0.9 + 0.08 * lift + 0.02 * Math.random();
           col.push(shade * (0.93 + 0.06 * lift), shade * (0.96 + 0.03 * lift), 1);
         }
       }
@@ -1486,37 +1526,21 @@ window.RubenLB = (function () {
       var m = new THREE.Mesh(geo, snowMat); m.userData.ownMat = false;
       courseGroup.add(m);
       var gl = groundAt(r.u, r.lip);
-      if (r.style === 'boulder') {
-        // the boulder the drift piled up against: its top is the lip
-        var b1 = new THREE.Mesh(GEO.rock, MAT.rock); shared(b1);
-        b1.scale.set(hw * 1.05, RAMP_H * 0.62, 1.7); b1.rotation.y = rand(-0.2, 0.2);
-        b1.position.set(wx(r.u, r.lip + 1.1), gl + RAMP_H * 0.36, wz(r.lip + 1.1));
-        courseGroup.add(b1);
-        [-1, 1].forEach(function (s) {
-          var b2 = shared(new THREE.Mesh(GEO.rock, MAT.rock));
-          var sz = rand(0.9, 1.5); b2.scale.set(sz, sz * 0.8, sz);
-          var uu = r.u + s * (hw + 0.6);
-          b2.position.set(wx(uu, r.lip + 0.4), groundAt(uu, r.lip) + sz * 0.3, wz(r.lip + 0.4));
-          courseGroup.add(b2);
-        });
+      if (r.style === 'pillow') {
+        // a boulder buried in snow: the snowy hump you pop off
+        rock(GEO.rock, MAT.rock, hw * 0.9, r.H * 0.75, 1.3, r.u, gl + r.H * 0.25, r.lip + 0.7, rand(-0.4, 0.4));
+      } else if (r.style === 'boulder') {
+        // the snow-capped boulder the drift piled up against: its top is the lip
+        rock(GEO.rock, MAT.rock, hw * 1.05, r.H * 0.62, 1.7, r.u, gl + r.H * 0.36, r.lip + 1.1, rand(-0.2, 0.2));
       } else {
-        // a rocky ledge jutting from the canyon wall; the snow has drifted up against it into a kicker
+        // 'ledge' and 'wall': bare rock outcrop under the lip, and bare rock alongside (that part is solid)
+        rock(GEO.rockBare, MAT.rock, hw * 0.95, r.H * 0.5, 1.0, r.u, gl + r.H * 0.42, r.lip + 0.6, rand(-0.2, 0.2));
         var side = r.u < 0 ? -1 : 1, lu = r.u + side * (hw + 1.6);
         for (var q = 0; q < 4; q++) {
-          var ld = r.d0 - 0.5 + q * (RAMP_L + 2) / 3, big = shared(new THREE.Mesh(GEO.rock, MAT.rock));
-          var sz = rand(1.9, 2.6) * (q === 3 ? 1.1 : 1);
-          big.scale.set(sz * 0.9, sz * (0.75 + q * 0.12), sz * 1.25); big.rotation.y = rand(-0.4, 0.4);
-          var uq = lu + side * rand(-0.3, 0.5);
-          big.position.set(wx(uq, ld), groundAt(uq, ld) + sz * 0.35 + q * 0.25, wz(ld));
-          courseGroup.add(big);
+          var ld = r.d0 - 0.5 + q * (r.L + 2) / 3, sz = rand(1.9, 2.6) * (q === 3 ? 1.1 : 1), uq = lu + side * rand(-0.3, 0.5);
+          rock(GEO.rockBare, MAT.rock, sz * 0.9, sz * (0.75 + q * 0.12), sz * 1.25, uq, groundAt(uq, ld) + sz * 0.35 + q * 0.25, ld, rand(-0.4, 0.4));
         }
-        // exposed rock face under the lip
-        var face = shared(new THREE.Mesh(GEO.rock, MAT.rock));
-        face.scale.set(hw * 0.95, RAMP_H * 0.5, 0.9);
-        face.position.set(wx(r.u, r.lip + 0.55), gl + RAMP_H * 0.42, wz(r.lip + 0.55));
-        courseGroup.add(face);
-        // the ledge is solid rock: don't ride into it
-        for (var z = r.d0 - 1; z <= r.lip + 2; z += 2.2) C.obs.push({ type: 'rock', u: lu, d: z, r: 1.4, h: RAMP_H + 1.6, s: 0, hidden: true });
+        for (var z = r.d0 - 1; z <= r.lip + 2; z += 2.2) C.obs.push({ type: 'rock', u: lu, d: z, r: 1.4, h: r.H + 1.6, s: 0, hidden: true });
         C.obs.sort(function (a2, b2) { return a2.d - b2.d; });
       }
     });
@@ -1580,7 +1604,15 @@ window.RubenLB = (function () {
     });
     shared(im); courseGroup.add(im);
     // boulders: on the run, along cliff ledges, and tumbled along the foot of the walls
-    var rocks = C.obs.filter(function (o) { return o.type === 'rock' && !o.hidden; }).map(function (o) { return { u: o.u, d: o.d, s: o.s }; });
+    var bareRocks = C.obs.filter(function (o) { return o.type === 'rock' && !o.hidden; });
+    var bm = new THREE.InstancedMesh(GEO.rockBare, MAT.rock, Math.max(1, bareRocks.length));
+    bareRocks.forEach(function (r, i) {
+      q.setFromEuler(new THREE.Euler(rand(-0.2, 0.2), Math.random() * 6.28, rand(-0.2, 0.2)));
+      s.set(r.s * rand(0.95, 1.2), r.s * rand(0.9, 1.15), r.s * rand(0.95, 1.2)); p.set(wx(r.u, r.d), groundAt(r.u, r.d) - r.s * 0.12, wz(r.d));
+      m.compose(p, q, s); bm.setMatrixAt(i, m);
+    });
+    bm.count = bareRocks.length; shared(bm); courseGroup.add(bm);
+    var rocks = [];
     C.cliffs.forEach(function (cl) {
       for (var u2 = -24; u2 <= 24; u2 += rand(2.5, 5)) rocks.push({ u: u2, d: cl.d + rand(0.6, 1.6), s: rand(0.9, 1.8), face: true });
     });
@@ -1717,7 +1749,7 @@ window.RubenLB = (function () {
 
   function newPlayer() {
     return { u: 0, d: 0, y: groundAt(0, 0), vu: 0, vy: 0, gvy: 0, heading: 0, turnIn: 0, air: false, airFrom: '',
-             spin: 0, spinTot: 0, flip: 0, flipTot: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
+             spin: 0, spinTot: 0, flip: 0, flipTot: 0, stance: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
              crashed: false, crashT: 0, crashSpd: 0, onRamp: null, onFeeder: null, grind: null, grindT: 0, sideT: 0,
              airT: 0, prevY: 0, prevD: 0, prevU: 0, finished: false, roll: 0, pitch: 0, bank: 0, what: '' };
   }
@@ -1760,6 +1792,7 @@ window.RubenLB = (function () {
     if (P.crashed || state !== 'playing') return;
     if (P.grind) { P.grind = null; grindStop(); }
     P.crashed = true; P.crashT = 0; P.crashSpd = C.speed; P.pending = []; P.what = what;
+    P.crashYaw = -Math.atan2(centerX(P.d + 1) - centerX(P.d - 1), 2) - P.heading + P.spin; P.crashSide = Math.random() < 0.5 ? -1 : 1;
     sfxCrash();
     var w = P3(P.u, P.y + 0.3, P.d); puff(w.x, w.y, w.z, 40, 2.2);
     pop('WIPEOUT!', 'big bad');
@@ -1788,23 +1821,26 @@ window.RubenLB = (function () {
 
   // ---- landing: board straight and right-way-up = points; otherwise a wipeout ----
   function land() {
-    var spinA = Math.abs(wrapAngle(P.spin)) * 180 / Math.PI, flipA = Math.abs(wrapAngle(P.flip)) * 180 / Math.PI, tol = L.landTol;
-    var spins = Math.floor((Math.abs(P.spinTot) * 180 / Math.PI + tol) / 360);
+    // the board just has to point (mostly) down the hill: left foot forward or right foot forward (switch)
+    var fwd = Math.abs(wrapAngle(P.spin)), sw = Math.abs(wrapAngle(P.spin - Math.PI));
+    var spinA = Math.min(fwd, sw) * 180 / Math.PI, flipA = Math.abs(wrapAngle(P.flip)) * 180 / Math.PI, tol = L.landTol;
+    var halves = Math.floor((Math.abs(P.spinTot) * 180 / Math.PI + tol) / 180);
+    var newStance = fwd <= sw ? 0 : Math.PI;
     var flips = Math.floor((Math.abs(P.flipTot) * 180 / Math.PI + tol) / 360);
     var from = P.airFrom, hard = P.airT > 1.6;
     P.air = false; P.landT = now;
     if (spinA > tol || flipA > tol) { crash(flipA > tol ? 'the snow head-first' : 'the snow sideways'); return; }
-    P.spin = 0; P.flip = 0;
+    P.stance = newStance; P.spin = newStance; P.flip = 0;
     sfxLand(hard);
-    var w = P3(P.u, P.y, P.d); puff(w.x, w.y, w.z, 26, 1.6);
+    var w = P3(P.u, P.y, P.d); puff(w.x, w.y, w.z, hard ? 70 : 45, hard ? 2.2 : 1.7);
     var gained = 0, names = [];
     P.pending.forEach(function (p) { gained += p.pts; });
     var tricky = from !== 'ollie';       // flat-ground ollie tricks look cool but don't score
-    if (spins > 0) names.push(spins * 360 + '°');
+    if (halves > 0) names.push(halves * 180 + '°');
     if (flips > 0) names.push(flips === 1 ? (P.flipTot > 0 ? 'backflip' : 'front flip') : flips + 'x ' + (P.flipTot > 0 ? 'backflip' : 'front flip'));
     if (tricky) {
       if (P.airT > 0.6) { gained += POINTS.land; stats.landings++; }
-      if (spins > 0) { gained += SPIN_POINTS[Math.min(spins, SPIN_POINTS.length - 1)]; stats.best = Math.max(stats.best, spins * 360); }
+      if (halves > 0) { gained += SPIN_POINTS[Math.min(halves, SPIN_POINTS.length - 1)]; stats.best = Math.max(stats.best, halves * 180); }
       if (flips > 0) { gained += FLIP_POINTS[Math.min(flips, FLIP_POINTS.length - 1)]; stats.flips += flips; }
     }
     if (names.length) pop(names.join(' + ') + (tricky ? '!' : ' (style!)'), 'gold big');
@@ -1816,7 +1852,7 @@ window.RubenLB = (function () {
 
   function takeoff(vy, from, keepSpin) {
     P.air = true; P.vy = vy; P.airT = 0; P.onRamp = null; P.onFeeder = null; P.airFrom = from;
-    if (!keepSpin) { P.spin = 0; P.spinTot = 0; P.flip = 0; P.flipTot = 0; }
+    if (!keepSpin) { P.spin = P.stance; P.spinTot = 0; P.flip = 0; P.flipTot = 0; }
     else { P.spinTot = wrapAngle(P.spin); P.flipTot = 0; }
     // keys already held at take-off don't start a spin or flip (no accidental tricks off a jump)
     P.block = keepSpin ? {} : { left: keys.left, right: keys.right, up: keys.up, down: keys.down };
@@ -1858,7 +1894,7 @@ window.RubenLB = (function () {
     P.prevY = P.y; P.prevD = P.d; P.prevU = P.u;
     if (P.crashed) {
       P.crashT += dt;
-      P.crashSpd = Math.max(0, P.crashSpd - 18 * dt);
+      P.crashSpd = Math.max(0, P.crashSpd - 22 * dt);
       P.d += P.crashSpd * dt; P.u += P.vu * dt; P.vu *= Math.max(0, 1 - 3 * dt);
       P.u = clamp(P.u, -U_MAX, U_MAX);
       var g = groundAt(P.u, P.d);
@@ -1911,8 +1947,8 @@ window.RubenLB = (function () {
       } else if (P.onRamp && !ramp && P.d >= P.onRamp.lip) {
         // off the lip of a kicker: launch with the exact speed the ramp gives
         var r = P.onRamp, e = P.onRampE || 1, tt = (P.d - r.lip) / spd;
-        var vy0 = spd * (2 * RAMP_H * e / RAMP_L + (baseH(r.lip + 0.05) - baseH(r.lip - 0.05)) / 0.1);
-        P.y = groundAt(P.u, r.lip) + RAMP_H * e + vy0 * tt - 0.5 * G * tt * tt;
+        var vy0 = spd * (2 * r.H * e / r.L + (groundAt(P.u, r.lip + 0.05) - groundAt(P.u, r.lip - 0.05)) / 0.1) + P.vu * wallSlope(P.u, r.lip);
+        P.y = groundAt(P.u, r.lip) + r.H * e + vy0 * tt - 0.5 * G * tt * tt;
         takeoff(vy0 - G * tt, 'ramp');
       } else if (P.onFeeder && !feed && P.d >= P.onFeeder.d0 && Math.abs(P.u - P.onFeeder.u) < 0.9) {
         startGrind(P.onFeeder); afterMove(); return;     // up the run-up and onto the rail
@@ -1947,10 +1983,11 @@ window.RubenLB = (function () {
       var gnd = groundAt(P.u, P.d) + (ramp ? ramp.h : 0) + (feed ? feed.h : 0);
       if (P.y <= gnd) { P.y = gnd; P.gvy = Math.max(P.vy, -SLOPE * spd); land(); if (P.crashed) return; }
     }
-    // spray while carving
-    if (!P.air && (Math.abs(P.turnIn) > 0 || Math.random() < 0.3)) {
-      var w2 = P3(P.u, P.y + 0.05, P.d + 0.6);
-      puff(w2.x, w2.y, w2.z, Math.abs(P.turnIn) ? 2 : 1, 0.6 + Math.abs(P.vu) * 0.08);
+    // powder spray off the board: a steady plume, and a big rooster tail thrown out when you carve
+    if (!P.air) {
+      var w2 = P3(P.u, P.y + 0.08, P.d + 0.5), carve = Math.abs(P.turnIn) + Math.abs(P.vu) / 12;
+      var out = P.turnIn ? -P.turnIn : (P.vu > 0 ? -1 : 1);
+      puff(w2.x, w2.y, w2.z, 1 + Math.round(carve * 2 + Math.random()), 0.7 + carve * 0.5, out * (2 + carve * 3), 1.5 + spd * 0.12);
     }
     afterMove();
   }
@@ -2047,9 +2084,11 @@ window.RubenLB = (function () {
     var bankT = P.air || P.grind ? P.bank * 0.97 : Math.atan(wallSlope(P.u, P.d));
     P.bank += (bankT - P.bank) * Math.min(1, dt * 8);
     if (P.crashed) {
-      P.roll += dt * 9;
-      playerObj.rotation.set(P.roll * 0.7, -canyonYaw + P.spin + P.roll * 0.4, P.roll, 'YXZ');
-      poseRider(0.6, 1, 0);
+      // a quick tumble, then lying still in the snow
+      var k = smooth01(P.crashT / 0.45), tumble = Math.sin(Math.min(1, P.crashT / 0.45) * Math.PI) * 0.6;
+      playerObj.rotation.set(P.pitch * (1 - k) + tumble * 0.3, P.crashYaw + tumble * P.crashSide, P.crashSide * k * 1.45, 'YXZ');
+      rig.tilt.rotation.z = 0;
+      poseRider(0.25 + 0.2 * k, 0, 0.3 * k);
     } else {
       playerObj.rotation.set(P.pitch + P.flip, -canyonYaw - P.heading + P.spin, P.bank, 'YXZ');      // stand square to the wall
       rig.tilt.rotation.z = P.lean;
@@ -2063,14 +2102,14 @@ window.RubenLB = (function () {
   }
   function placeCamera(dt) {
     var d = P ? P.d : menuD, u = P ? P.u : 0, y = P ? P.y : groundAt(0, menuD);
-    var back = 9.5, up = 4.4;
-    var behind = groundAt(u * 0.7, d - back);
-    var cy = Math.max(behind + 2.6, y + up - (P && P.air ? Math.min(3, (y - groundAt(u, d)) * 0.35) : 0));
-    camPos.copy(P3(u * 0.7, cy, d - back));
-    var lookD = d + 14;
-    camLook.copy(P3(u * 0.8, Math.max(groundAt(u * 0.8, lookD) + 1.2, y - 2.2), lookD));
+    var back = 7, up = 3.3;
+    var behind = groundAt(u * 0.8, d - back);
+    var cy = Math.max(behind + 2.0, y + up - (P && P.air ? Math.min(2.5, (y - groundAt(u, d)) * 0.35) : 0));
+    camPos.copy(P3(u * 0.8, cy, d - back));
+    var lookD = d + 11;
+    camLook.copy(P3(u * 0.88, Math.max(groundAt(u * 0.88, lookD) + 1.1, y - 1.6), lookD));
     if (camSnap) { camera.position.copy(camPos); camSnap = false; }
-    else camera.position.lerp(camPos, Math.min(1, dt * 6));
+    else camera.position.lerp(camPos, Math.min(1, dt * 7));
     camera.lookAt(camLook);
   }
   function guide() {
@@ -2081,7 +2120,8 @@ window.RubenLB = (function () {
       var r = C.ramps[i];
       if (P.d > r.lip || P.d < r.d0 - 55) continue;
       var tLip = (r.lip - P.d) / C.speed, uLip = P.u + P.vu * tLip, ur = uLip + P.vu * RING_T;
-      if (Math.abs(uLip - r.u) > RAMP_W / 2 * 0.9) return;
+      if (!r.big) continue;
+      if (Math.abs(uLip - r.u) > r.W / 2 * 0.9) return;
       var ring = r.ring;
       if (Math.abs(ur - ring.u) > ring.R * 2.5) return;
       guideDot.visible = true;
