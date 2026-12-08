@@ -60,7 +60,7 @@ const GAMES = [
 const LB_GAMES = {
   "snow": {
     "maxPerSecond": 200,
-    "maxScore": 12000
+    "maxScore": 25000
   },
   "duck": {
     "maxPerSecond": 0.6,
