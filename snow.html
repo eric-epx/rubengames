@@ -2092,6 +2092,16 @@ window.RubenLB = (function () {
         }
       } else {
         P.heading = wrapAngle(P.heading + input * TURN_RATE * dt);
+        // high on the walls the board swings back toward the local fall line (nose or tail, whichever is nearer),
+        // the way a board stalls and drops back in on a halfpipe wall; your arrows are stronger than this
+        var hi = clamp((Math.abs(P.u) - 14) / 7, 0, 1);
+        if (hi > 0) {
+          var gx = groundAt(P.u + 0.3, P.d) - groundAt(P.u - 0.3, P.d), gz = groundAt(P.u, P.d + 0.3) - groundAt(P.u, P.d - 0.3);
+          var fallA = Math.atan2(-gx, -gz), dA = wrapAngle(fallA - P.heading);
+          if (dA > Math.PI / 2) dA -= Math.PI; else if (dA < -Math.PI / 2) dA += Math.PI;
+          var seek = (input && Math.sign(input) === Math.sign(dA) ? 0 : 1) * (0.5 + 1.6 * hi * hi);
+          P.heading = wrapAngle(P.heading + clamp(dA, -seek * dt, seek * dt));
+        }
         P.vd += gd * dt; P.vu += gu * dt;
         // carving: bend the path toward the way the board points (nose or tail, it's a twin-tip)
         var vAng = Math.atan2(P.vu, P.vd), v = Math.hypot(P.vu, P.vd);
@@ -2139,9 +2149,9 @@ window.RubenLB = (function () {
     }
 
     P.u += P.vu * dt;
-    if (Math.abs(P.u) > U_MAX) {            // top of the halfpipe: you can't ride out of the canyon
+    if (Math.abs(P.u) > U_MAX) {            // top of the halfpipe: you can't ride out of the canyon; the lip knocks you back in
       P.u = clamp(P.u, -U_MAX, U_MAX);
-      if (P.vu * P.u > 0) P.vu = 0;
+      if (P.vu * P.u > 0) P.vu = -Math.sign(P.u) * Math.max(1.5, Math.abs(P.vu) * 0.25);
     }
     var ramp = rampAt(P.u, P.d), feed = feederAt(P.u, P.d);
     var g2 = groundAt(P.u, P.d) + (ramp ? ramp.h : 0) + (feed ? feed.h : 0);
