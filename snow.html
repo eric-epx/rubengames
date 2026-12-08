@@ -784,7 +784,7 @@ window.RubenLB = (function () {
     Carve up the walls, hit the <b>natural kickers</b> at just the right angle to fly through the
     <span class="gold"><b>gold rings</b></span>, grind <b>rails</b> sideways and grab the rare <span class="gold"><b>gold coins</b></span>.
     Rocks and pine trees end your run!<br>
-    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> carve &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp;
+    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> turn (sideways = brake) &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp;
     in the air: <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> <span class="keys">↓</span> flip &nbsp;·&nbsp; land straight!</span></p>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
@@ -806,9 +806,11 @@ window.RubenLB = (function () {
   // =====================================================================
   var SLOPE = 0.27;          // how steep the canyon floor runs downhill
   var G = 13;                // gravity (a bit stronger than real life, so jumps feel snappy)
-  var TURN_RATE = 1.9;       // how fast the arrows turn the board (radians per second)
-  var MAX_HEADING = 0.95;    // the most the board can point across the canyon (about 54°)
-  var GRIP = 3.2;            // how firmly the board's edge holds its line
+  var TURN_RATE = 2.6;       // how fast the arrows turn the board (radians per second); it can turn all the way round
+  var CARVE = 5;             // how quickly a sharp edge bends your path toward where the board points
+  var MU = 0.3;              // snow friction (m/s² of slowing)
+  var VD_MIN = 2.5;          // you always keep sliding down the hill at least this fast (m/s)
+  var RAIL_MIN = 8;          // slower than this on a rail and you slide off the side (m/s)
   var WALL_PULL = 1.0;       // how strongly the halfpipe walls pull you back to the middle
   var U_MAX = 21.8;          // highest point up the walls you can carve (the walls are near-vertical beyond)
   var SPIN_RATE = 9;         // spin speed in the air (≈ 515°/s)
@@ -824,15 +826,15 @@ window.RubenLB = (function () {
   var FLIP_POINTS = [0, 100, 250, 400];            // 0, 1, 2, 3+ flips
 
   var LEVELS = {
-    easy:   { speed: 15, vMin: 13.5, vMax: 16.5, acc: 0.35, brake: 1.6, rampAngle: [0, 8], length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
+    easy:   { speed: 15, vMin: 11, vMax: 16.5, skidMax: 2.5, rampAngle: [0, 8], length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
               ringR: 3.2, ringOff: 3.0, landTol: 70, guide: true,
               note: 'Steady speed, big rings, fewer rocks and trees. An aiming dot shows where you\'ll fly.' },
-    medium: { speed: 18, vMin: 13, vMax: 22.5, acc: 0.8, brake: 3.6, rampAngle: [3, 15], length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
+    medium: { speed: 18, vMin: 7, vMax: 22.5, skidMax: 5, rampAngle: [3, 15], length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
               ringR: 2.7, ringOff: 4.5, landTol: 55, guide: true,
-              note: 'You pick up speed pointing downhill: turn across the slope to brake. More rocks, trees and cliffs.' },
-    hard:   { speed: 21, vMin: 12, vMax: 28, acc: 1.3, brake: 6, rampAngle: [6, 20], length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
+              note: 'Point downhill to build speed, turn the board sideways to skid and slow down. Too slow and you\'ll slide off rails!' },
+    hard:   { speed: 21, vMin: 5, vMax: 28, skidMax: 8, rampAngle: [6, 20], length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
               ringR: 2.3, ringOff: 5.5, landTol: 45, guide: false,
-              note: 'Big speed swings: brake hard or lose control. Small rings, angled kickers, no aiming dot.' }
+              note: 'Real momentum: huge top speed, slow side-slips. Small rings, angled kickers, no aiming dot.' }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   var LEVEL_KEY = 'snowStuntsLevel', SOUND_KEY = 'snowStuntsSound';
@@ -1375,12 +1377,34 @@ window.RubenLB = (function () {
     var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 12), M.dark); neck.position.y = 0.8; torso.add(neck);
     var headG = new THREE.Group(); headG.position.y = 0.95; torso.add(headG);
     var head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), M.skin); head.scale.set(1, 1.1, 0.95); headG.add(head);
-    var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.175, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), M.helmet); helmet.position.set(-0.01, 0.015, 0); headG.add(helmet);
-    var brim = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.014, 6, 24), M.helmet); brim.rotation.x = Math.PI / 2; brim.position.y = -0.015; headG.add(brim);
+    // a slouchy knit beanie with a fold-up cuff and a pom-pom
+    var knit = mat(0xc8323c, 4), knit2 = mat(0x9e2430, 4), hairM = mat(0x6b4226, 12);
+    var beanie = new THREE.Mesh(new THREE.SphereGeometry(0.163, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), knit);
+    beanie.scale.set(1.02, 1.3, 1.02); beanie.position.set(-0.012, 0.02, 0); headG.add(beanie);
+    var cuffB = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.172, 0.075, 26, 1, true), knit2); cuffB.material.side = THREE.DoubleSide;
+    cuffB.position.set(-0.012, 0.035, 0); headG.add(cuffB);
+    for (var rb = 0; rb < 18; rb++) {           // ribbing on the cuff
+      var ang = rb / 18 * Math.PI * 2, rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.072, 0.02), knit2);
+      rib.position.set(-0.012 + Math.cos(ang) * 0.172, 0.035, Math.sin(ang) * 0.172); rib.rotation.y = -ang; headG.add(rib);
+    }
+    var pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), mat(0xf3ede2, 2)); pom.position.set(-0.03, 0.235, 0); headG.add(pom);
+    // long, flowing brown hair spilling out from under the beanie
+    var hairBack = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hairM); hairBack.scale.set(0.12, 0.13, 0.16); hairBack.position.set(-0.07, -0.04, 0); headG.add(hairBack);
+    var strands = [];
+    for (var hs = 0; hs < 24; hs++) {
+      var th0 = Math.PI * (0.55 + 0.9 * (hs % 12) / 11) + rand(-0.08, 0.08);          // from one ear round the back to the other
+      var root = new THREE.Group(); root.position.set(Math.cos(th0) * 0.15 - 0.012, (hs >= 12 ? 0.03 : 0) + rand(-0.02, 0.02), Math.sin(th0) * 0.15); headG.add(root);
+      var parent = root, segs = [], n = 4, len = rand(0.085, 0.115) * (hs >= 12 ? 0.85 : 1), r = rand(0.03, 0.04);
+      for (var sg = 0; sg < n; sg++) {
+        var piece = seg(len, r * (1 - sg / n * 0.7), r * (1 - (sg + 1) / n * 0.7), hairM); parent.add(piece);
+        var joint = new THREE.Group(); joint.position.y = -len; piece.add(joint); segs.push(piece); parent = joint;
+      }
+      strands.push({ root: root, segs: segs, out: new THREE.Vector3(Math.cos(th0), 0, Math.sin(th0)), ph: Math.random() * 6.28 });
+    }
     // goggles: a curved lens wrapped around the front of the face, strap around the helmet
     var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.162, 0.085, 20, 1, true, Math.PI / 2 - 0.95, 1.9), M.lens);
     lens.material.side = THREE.DoubleSide; lens.position.y = -0.03; headG.add(lens);
-    var frame = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 24), M.dark); frame.rotation.x = Math.PI / 2; frame.position.y = -0.075; headG.add(frame);
+    var strapG = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.012, 6, 24), M.dark); strapG.rotation.x = Math.PI / 2; strapG.position.y = -0.03; headG.add(strapG);
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M.skin); nose.position.set(0.15, -0.09, 0); headG.add(nose);
     var mouth = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.012, 0.05), mat(0x9a5a4a)); mouth.position.set(0.142, -0.13, 0); headG.add(mouth);
     var arms = [];
@@ -1396,11 +1420,27 @@ window.RubenLB = (function () {
       var thumb = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.glove); thumb.scale.set(0.025, 0.045, 0.025); thumb.position.set(0.045, 0.02, 0); thumb.rotation.z = -0.5; hand.add(thumb);
       arms.push({ sh: sh, elbow: elbow, s: s });
     });
-    rig = { tilt: tilt, body: body, legs: legs, torso: torso, head: headG, arms: arms, LEG: LEG, UA: UA, FA: FA + 0.06 };
+    rig = { tilt: tilt, body: body, legs: legs, torso: torso, head: headG, arms: arms, strands: strands, LEG: LEG, UA: UA, FA: FA + 0.06 };
     poseRider(0.35, 0, 0, 0);
     // a soft round shadow on the snow (helps judge height in the air)
     shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x1d3550, transparent: true, opacity: 0.3, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; world.add(shadow);
+  }
+  var _hq = new THREE.Quaternion(), _wind = new THREE.Vector3(), _hd = new THREE.Vector3();
+  function blowHair(vx, vy, vz) {          // world velocity of the rider: hair streams the other way and flutters
+    rig.head.getWorldQuaternion(_hq); _hq.invert ? _hq.invert() : _hq.inverse();
+    _wind.set(-vx, -vy, -vz).applyQuaternion(_hq);
+    var sp = _wind.length(), k = Math.min(1.6, sp / 12);
+    if (sp > 0.01) _wind.multiplyScalar(1 / sp);
+    rig.strands.forEach(function (st, i) {
+      _hd.set(0, -1, 0).addScaledVector(st.out, 0.35).addScaledVector(_wind, k * 1.6);
+      _hd.y -= 0.15; _hd.normalize();
+      st.root.quaternion.setFromUnitVectors(DOWN, _hd);
+      for (var j = 0; j < st.segs.length; j++) {
+        var f = Math.sin(now * (9 + k * 6) + st.ph + j * 1.3) * (0.08 + 0.2 * k) * (j + 1) / st.segs.length;
+        st.segs[j].rotation.set(f, 0, f * 0.7);
+      }
+    });
   }
   // crouch 0 = standing tall, 1 = knees deeply bent (more = tucked up in the air); flail = arms windmilling;
   // lean = upper body lean; grab 0..1 = one hand reaching down to hold the board's edge
@@ -1408,17 +1448,17 @@ window.RubenLB = (function () {
   function poseRider(crouch, flail, lean, grab, hand) {
     grab = grab || 0;
     crouch = crouch + 0.45 * grab;                       // pull the knees up toward the chest to meet the hand
-    var a = 0.22 + 0.85 * crouch;                       // thigh angle from vertical
+    var a = 0.14 + 0.82 * crouch;                       // thigh angle from vertical
     var LEG = rig.LEG, ankleY = 0.19;
-    var hipY = ankleY + 2 * LEG * Math.cos(a);
+    var hipY = ankleY + 2 * LEG * Math.cos(a), hipX = 0.05 * Math.min(crouch, 1);   // hips stay over the bindings
     rig.legs.forEach(function (l) {
-      l.hip.position.y = hipY;
+      l.hip.position.y = hipY; l.hip.position.x = hipX;
       l.thigh.rotation.z = a;                            // knees push toward the toes (+x)
       l.knee.rotation.z = -2 * a;
       l.boot.rotation.z = a;                             // the boot stays flat on the board
     });
-    var th = -0.12 - Math.min(crouch, 1) * 0.35 + lean - 0.45 * grab;
-    rig.torso.position.set(-0.05 - Math.min(crouch, 1) * 0.08 - 0.06 * grab, hipY, 0);
+    var th = -0.08 - Math.min(crouch, 1) * 0.3 + lean - 0.45 * grab;
+    rig.torso.position.set(hipX - 0.02 - 0.06 * grab, hipY, 0);
     rig.torso.rotation.z = th;
     rig.head.rotation.z = -th * 0.7;                     // keep looking ahead
     rig.arms.forEach(function (ar, i) {
@@ -1865,7 +1905,7 @@ window.RubenLB = (function () {
 
   function newPlayer() {
     return { u: 0, d: 0, y: groundAt(0, 0), vu: 0, vy: 0, gvy: 0, heading: 0, turnIn: 0, air: false, airFrom: '',
-             spin: 0, spinTot: 0, flip: 0, flipTot: 0, stance: 0, S: L.speed, brake: 0, grab: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
+             spin: 0, spinTot: 0, flip: 0, flipTot: 0, vd: L.speed, S: L.speed, brake: 0, perp: 0, grab: 0, wobble: 0, block: {}, pending: [], lean: 0, crouch: 0.35, landT: -9, popT: -9,
              crashed: false, crashT: 0, crashSpd: 0, onRamp: null, onFeeder: null, grind: null, grindT: 0, sideT: 0,
              airT: 0, prevY: 0, prevD: 0, prevU: 0, finished: false, roll: 0, pitch: 0, bank: 0, what: '' };
   }
@@ -1901,13 +1941,13 @@ window.RubenLB = (function () {
     windStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true;
-    hint(isTouch ? 'Hold ◀ ▶ to carve up the walls. Line up the kickers with the gold rings!' : '← → carve up the walls · Space to ollie. Line up the kickers with the gold rings!', 4);
+    hint(isTouch ? '◀ ▶ turn the board. Point downhill for speed, turn sideways to skid and slow down!' : '← → turn the board · point downhill for speed, turn sideways to skid and slow down · Space to ollie', 4.5);
   }
 
   function crash(what) {
     if (P.crashed || state !== 'playing') return;
     if (P.grind) { P.grind = null; grindStop(); }
-    P.crashed = true; P.crashT = 0; P.crashSpd = P.S; P.pending = []; P.what = what;
+    P.crashed = true; P.crashT = 0; P.crashSpd = P.vd; P.pending = []; P.what = what;
     P.crashYaw = -Math.atan2(centerX(P.d + 1) - centerX(P.d - 1), 2) - P.heading + P.spin; P.crashSide = Math.random() < 0.5 ? -1 : 1;
     sfxCrash();
     var w = P3(P.u, P.y + 0.3, P.d); puff(w.x, w.y, w.z, 40, 2.2);
@@ -1925,7 +1965,7 @@ window.RubenLB = (function () {
     $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true;
     var lines = [];
     if (outcome === 'finish') lines.push('🏁 You made it to the lodge! Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
-    else lines.push('💥 Wipeout! You hit ' + P.what + ' ' + stats.crashedAt + ' m down the canyon.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
+    else lines.push('💥 Wipeout! ' + (P.what.charAt(0) === '!' ? P.what.slice(1) : 'You hit ' + P.what) + ' ' + stats.crashedAt + ' m down the canyon.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
     lines.push('<span class="breakdown">Rings: ' + stats.rings + (stats.perfect ? ' (' + stats.perfect + ' perfect)' : '') + ' &nbsp;·&nbsp; Rail grinds: ' + stats.grinds +
       ' &nbsp;·&nbsp; Coins: ' + coinsGot + ' &nbsp;·&nbsp; Clean landings: ' + stats.landings +
       (stats.best ? ' &nbsp;·&nbsp; Biggest spin: ' + stats.best + '°' : '') + (stats.flips ? ' &nbsp;·&nbsp; Flips: ' + stats.flips : '') + '</span>');
@@ -1937,16 +1977,16 @@ window.RubenLB = (function () {
 
   // ---- landing: board straight and right-way-up = points; otherwise a wipeout ----
   function land() {
-    // the board just has to point (mostly) down the hill: left foot forward or right foot forward (switch)
-    var fwd = Math.abs(wrapAngle(P.spin)), sw = Math.abs(wrapAngle(P.spin - Math.PI));
+    // the board has to line up with the way you're flying: nose first or tail first (switch) both count
+    var yaw = P.heading - P.spin, slip = wrapAngle(yaw - Math.atan2(P.vu, P.vd));
+    var fwd = Math.abs(slip), sw = Math.abs(wrapAngle(slip - Math.PI));
     var spinA = Math.min(fwd, sw) * 180 / Math.PI, flipA = Math.abs(wrapAngle(P.flip)) * 180 / Math.PI, tol = L.landTol;
     var halves = Math.floor((Math.abs(P.spinTot) * 180 / Math.PI + tol) / 180);
-    var newStance = fwd <= sw ? 0 : Math.PI;
     var flips = Math.floor((Math.abs(P.flipTot) * 180 / Math.PI + tol) / 360);
     var from = P.airFrom, hard = P.airT > 1.6;
     P.air = false; P.landT = now;
     if (spinA > tol || flipA > tol) { crash(flipA > tol ? 'the snow head-first' : 'the snow sideways'); return; }
-    P.stance = newStance; P.spin = newStance; P.flip = 0;
+    P.heading = wrapAngle(yaw); P.spin = 0; P.flip = 0;
     sfxLand(hard);
     var w = P3(P.u, P.y, P.d); puff(w.x, w.y, w.z, hard ? 70 : 45, hard ? 2.2 : 1.7);
     var gained = 0, names = [];
@@ -1968,7 +2008,7 @@ window.RubenLB = (function () {
 
   function takeoff(vy, from, keepSpin) {
     P.air = true; P.vy = vy; P.airT = 0; P.onRamp = null; P.onFeeder = null; P.airFrom = from; P.grabHand = Math.random() < 0.5 ? -1 : 1;
-    if (!keepSpin) { P.spin = P.stance; P.spinTot = 0; P.flip = 0; P.flipTot = 0; }
+    if (!keepSpin) { P.spin = 0; P.spinTot = 0; P.flip = 0; P.flipTot = 0; }
     else { P.spinTot = wrapAngle(P.spin); P.flipTot = 0; }
     // keys already held at take-off don't start a spin or flip (no accidental tricks off a jump)
     P.block = keepSpin ? {} : { left: keys.left, right: keys.right, up: keys.up, down: keys.down };
@@ -1988,8 +2028,10 @@ window.RubenLB = (function () {
   // ---- rails ----
   function startGrind(rail) {
     P.grind = rail; P.grindT = 0; P.sideT = 0; P.air = false;
-    P.y = railTop(rail, P.d); P.vu = 0; P.heading = 0; P.onFeeder = null;
-    P.spinTot = 0;
+    P.y = railTop(rail, P.d); P.vu = 0; P.onFeeder = null;
+    P.spin = -wrapAngle(P.heading - P.spin); P.heading = 0;           // keep the board's angle, measured along the rail
+    P.spinTot = 0; P.wobble = 0;
+    if (P.vd < RAIL_MIN) { pop('Too slow!', 'small bad'); if (!stats.toldSlow) { stats.toldSlow = true; hint('Hit rails with more speed or you\'ll slide off the side!', 3); } }
     grindStart();
     if (!stats.toldRail) { stats.toldRail = true; hint(isTouch ? 'Turn the board sideways with ◀ ▶, then straighten before you land!' : 'Turn the board sideways with ← →, then straighten it before you land!', 3); }
   }
@@ -2019,17 +2061,55 @@ window.RubenLB = (function () {
       return;
     }
     var input = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    P.turnIn = P.air || P.grind ? 0 : input;
-    // ---- speed: you gather momentum pointing downhill (up to a top speed), and scrub it off by turning across ----
+    P.turnIn = P.air || P.grind || P.finished ? 0 : input;
     P.brake = 0;
-    if (P.finished) P.S = Math.max(0, P.S - 9 * dt);
-    else if (!P.air && !P.grind) {
-      var cosH = Math.cos(P.heading), across = Math.pow(Math.sin(P.heading) / Math.sin(MAX_HEADING), 2);
-      var vT = L.vMin + (L.vMax - L.vMin) * Math.pow(cosH, 4);              // the fastest this line will let you go
-      if (P.S < vT) P.S = Math.min(vT, P.S + L.acc * cosH * cosH * dt);
-      else { var drop = (L.brake * across + 0.4) * dt; P.S = Math.max(vT, P.S - drop); P.brake = across * clamp((P.S - vT) / 2 + 0.5, 0, 1); }
+    if (!P.air && !P.grind) {
+      // ---- the board on the snow: gravity pulls you down the fall line (and back off the walls);
+      // a board pointing where you're going carves cleanly, a board turned across your path skids and slows you ----
+      var sd = groundAt(P.u, P.d - 0.5) - groundAt(P.u, P.d + 0.5), gd = G * sd / Math.sqrt(1 + sd * sd);
+      var sl = wallSlope(P.u, P.d), gu = -G * WALL_PULL * sl / (1 + 0.35 * sl * sl);
+      if (P.finished) {
+        // hockey stop in front of the crowd: snap the board across your path and dig in the edge
+        var vA = Math.atan2(P.vu, P.vd), t1 = vA + Math.PI / 2, t2 = vA - Math.PI / 2;
+        if (P.stopTo === undefined) P.stopTo = Math.abs(wrapAngle(t1 - P.heading)) < Math.abs(wrapAngle(t2 - P.heading)) ? 1 : -1;
+        var tgt = P.stopTo > 0 ? t1 : t2;
+        P.heading = wrapAngle(P.heading + clamp(wrapAngle(tgt - P.heading), -10 * dt, 10 * dt));
+        var sp0 = Math.hypot(P.vu, P.vd), room = Math.max(3, C.len + 24 - P.d), dec = clamp(sp0 * sp0 / (2 * room), 6, 24);
+        var sp1 = Math.max(0, sp0 - dec * dt), k = sp0 > 0.01 ? sp1 / sp0 : 0;
+        P.vu *= k; P.vd *= k;
+        P.perp = P.vu * Math.cos(P.heading) - P.vd * Math.sin(P.heading);
+        P.brake = sp1 > 0.5 ? 1 : 0;
+        if (sp1 > 0.6) {
+          var ws = P3(P.u, P.y + 0.1, P.d);
+          puff(ws.x, ws.y, ws.z, 3 + Math.round(sp1 / 3), 1.8, P.vu * 1.25, -P.vd * 1.25);     // a wall of powder thrown ahead
+        }
+      } else {
+        P.heading = wrapAngle(P.heading + input * TURN_RATE * dt);
+        P.vd += gd * dt; P.vu += gu * dt;
+        // carving: bend the path toward the way the board points (nose or tail, it's a twin-tip)
+        var vAng = Math.atan2(P.vu, P.vd), v = Math.hypot(P.vu, P.vd);
+        var slip = wrapAngle(vAng - P.heading);
+        if (slip > Math.PI / 2) slip -= Math.PI; else if (slip < -Math.PI / 2) slip += Math.PI;
+        var eff = Math.max(0, 1 - slip * slip / 0.9);
+        vAng -= slip * Math.min(1, CARVE * eff * dt);
+        P.vu = v * Math.sin(vAng); P.vd = v * Math.cos(vAng);
+        // skidding: whatever moves across the board scrapes away (falling leaf: sideways you slip slowly down)
+        var bx = Math.sin(P.heading), bz = Math.cos(P.heading);
+        var par = P.vu * bx + P.vd * bz, perp = P.vu * bz - P.vd * bx;
+        var skid = Math.min(L.skidMax, gd / L.vMin * Math.abs(perp)) * dt;
+        var perp2 = Math.sign(perp) * Math.max(0, Math.abs(perp) - skid);
+        P.brake = clamp(Math.abs(perp) / 5, 0, 1) * clamp((Math.abs(slip) - 0.25) / 0.5, 0, 1);
+        P.perp = perp2;
+        P.vu = par * bx + perp2 * bz; P.vd = par * bz - perp2 * bx;
+        // air drag and snow friction set a top speed you can't go past
+        var drag = (G * SLOPE / Math.sqrt(1 + SLOPE * SLOPE) - MU) / (L.vMax * L.vMax);
+        v = Math.hypot(P.vu, P.vd);
+        if (v > 0.01) { var v2 = Math.max(0, v - (MU + drag * v * v) * dt); P.vu *= v2 / v; P.vd *= v2 / v; }
+        if (P.vd < VD_MIN) P.vd = VD_MIN;                        // never stopped: always sliding down the hill
+      }
     }
-    var spd = P.S;
+    P.S = Math.hypot(P.vu, P.vd);
+    var spd = P.vd;
     P.d += spd * dt;
 
     // ---- grinding a rail: the arrows turn the board on the rail ----
@@ -2038,7 +2118,11 @@ window.RubenLB = (function () {
       P.grindT += dt;
       P.spin -= input * SPIN_RATE * 0.75 * dt;          // same direction as spinning in the air (← = counter-clockwise)
       if (Math.abs(Math.abs(wrapAngle(P.spin)) - Math.PI / 2) < SIDEWAYS_TOL) P.sideT += dt;
-      P.u += (rl.u - P.u) * Math.min(1, dt * 20);
+      if (P.vd < RAIL_MIN) {                                  // too slow: wobble, then slide off the side
+        P.wobble += dt;
+        P.u = rl.u + Math.sin(P.wobble * 18) * 0.12 * P.wobble * 3;
+        if (P.wobble > 0.35) { P.grind = null; grindStop(); P.vu = (Math.random() < 0.5 ? -1 : 1) * 2; P.y = railTop(rl, P.d); P.air = true; P.vy = 0; crash('!You were too slow and slid off a rail'); return; }
+      } else P.u += (rl.u - P.u) * Math.min(1, dt * 20);
       P.y = railTop(rl, P.d);
       P.gvy = (P.y - P.prevY) / Math.max(dt, 1e-4);
       var w = P3(P.u, P.y, P.d); if (Math.random() < 0.5) puff(w.x, w.y, w.z + 0.3, 1, 0.5);
@@ -2047,18 +2131,10 @@ window.RubenLB = (function () {
       return;
     }
 
-    if (!P.air) {
-      // carving: the board's angle decides where you go; the halfpipe walls pull you back toward the middle
-      if (P.finished) P.heading *= Math.max(0, 1 - 3 * dt);
-      else P.heading = clamp(P.heading + input * TURN_RATE * dt, -MAX_HEADING, MAX_HEADING);
-      var target = spd * Math.sin(P.heading), sl = wallSlope(P.u, P.d);
-      P.vu += (target - P.vu) * Math.min(1, GRIP * dt) - G * WALL_PULL * sl / (1 + 0.35 * sl * sl) * dt;
-    }
     P.u += P.vu * dt;
-    if (Math.abs(P.u) > U_MAX) {            // top of the halfpipe: the wall turns you back down
+    if (Math.abs(P.u) > U_MAX) {            // top of the halfpipe: you can't ride out of the canyon
       P.u = clamp(P.u, -U_MAX, U_MAX);
       if (P.vu * P.u > 0) P.vu = 0;
-      if (!P.air && P.heading * P.u > 0) P.heading *= -0.35;
     }
     var ramp = rampAt(P.u, P.d), feed = feederAt(P.u, P.d);
     var g2 = groundAt(P.u, P.d) + (ramp ? ramp.h : 0) + (feed ? feed.h : 0);
@@ -2112,10 +2188,11 @@ window.RubenLB = (function () {
     }
     // powder spray off the board: a steady plume, and a big rooster tail thrown out when you carve
     if (!P.air) {
-      var w2 = P3(P.u, P.y + 0.08, P.d + 0.5), carve = Math.abs(P.turnIn) + Math.abs(P.vu) / 12 + P.brake * 2.5;
-      var out = P.heading ? (P.heading > 0 ? -1 : 1) : (P.turnIn ? -P.turnIn : 1);
-      puff(w2.x, w2.y, w2.z, 1 + Math.round(carve * 2 + Math.random()), 0.7 + carve * 0.5, out * (2 + carve * 3), 1.5 + spd * 0.12);
-      if (P.brake > 0.3) puff(w2.x, w2.y + 0.2, w2.z - 0.3, Math.round(P.brake * 3), 1.6, out * 5, spd * 0.3);
+      var w2 = P3(P.u, P.y + 0.08, P.d + 0.5), carve = Math.abs(P.turnIn) * 0.6 + P.brake * 2;
+      var out = P.turnIn ? -P.turnIn : (P.vu > 0 ? -1 : 1);
+      puff(w2.x, w2.y, w2.z, 1 + Math.round(carve * 1.5 + Math.random()), 0.7 + carve * 0.4, out * (1.5 + carve * 2), 1.5 + spd * 0.12);
+      // the edge biting in throws powder the way you're sliding
+      if (P.brake > 0.15 && !P.finished) puff(w2.x, w2.y + 0.15, w2.z - 0.5, Math.round(1 + P.brake * 4), 1.4 + P.brake, P.vu * 0.9, -P.vd * 0.7);
     }
     afterMove();
   }
@@ -2186,17 +2263,19 @@ window.RubenLB = (function () {
     if (!P) {                     // on the start screen the rider waits at the top
       var mw = P3(0, groundAt(0, menuD + 9), menuD + 9);
       playerObj.position.copy(mw); playerObj.rotation.set(Math.atan(-SLOPE), -Math.atan2(centerX(menuD + 10) - centerX(menuD + 8), 2), 0, 'YXZ');
-      rig.tilt.rotation.z = 0; poseRider(0.38, 0, 0, 0);
+      rig.tilt.rotation.z = 0; rig.body.rotation.z = 0; poseRider(0.38, 0, 0, 0); playerObj.updateMatrixWorld(true); blowHair(0, 0, 0);
       shadow.position.copy(P3(0, groundAt(0, menuD + 9) + 0.06, menuD + 9)); shadow.scale.setScalar(1); return;
     }
     var pw = P3(P.u, P.y, P.d);
     playerObj.position.copy(pw);
     var canyonYaw = Math.atan2(centerX(P.d + 1) - centerX(P.d - 1), 2);
     // body language: carve lean, bend the knees to pop and land, tuck in the air
-    var leanT = P.air || P.grind ? 0 : -P.turnIn * 0.24 - P.heading * 0.06;
+    // lean a little into a carve; lean back against a skid (uphill, away from the way you're sliding)
+    var leanT = P.air || P.grind ? 0 : -P.turnIn * 0.12 + (P.perp > 0 ? 1 : -1) * 0.32 * P.brake;
     P.lean += (leanT - P.lean) * Math.min(1, dt * 8);
     var cT = 0.38;
     if (P.grind) cT = 0.5;
+    else if (P.brake > 0.3) cT = 0.38 + 0.3 * P.brake;       // sink down into a skid
     else if (P.air) {
       var hgt = P.y - surfaceAt(P.u, P.d);
       cT = now - P.popT < 0.14 ? 0.0 : (P.vy < 0 && hgt < 0.9 ? 0.4 : 0.78);
@@ -2216,21 +2295,24 @@ window.RubenLB = (function () {
       var k = smooth01(P.crashT / 0.45), tumble = Math.sin(Math.min(1, P.crashT / 0.45) * Math.PI) * 0.6;
       playerObj.rotation.set(P.pitch * (1 - k) + tumble * 0.3, P.crashYaw + tumble * P.crashSide, P.crashSide * k * 1.45, 'YXZ');
       rig.tilt.rotation.z = 0;
-      P.grab = 0; poseRider(0.25 + 0.2 * k, 0, 0.3 * k, 0);
+      P.grab = 0; rig.body.rotation.z = 0; poseRider(0.25 + 0.2 * k, 0, 0.3 * k, 0); playerObj.updateMatrixWorld(true); blowHair(0, 0, 0);
     } else {
       playerObj.rotation.set(P.pitch + P.flip, -canyonYaw - P.heading + P.spin, P.bank, 'YXZ');      // stand square to the wall
       rig.tilt.rotation.z = P.lean;
+      rig.body.rotation.z = -P.bank * 0.4;                        // the upper body stays nearer upright on the walls
       // grab the board in the air, letting go just before touching down
       var grabT = P.air && P.airT > 0.15 && P.airFrom !== 'ollie' && timeToLand() > 0.3 ? 1 : 0;
       if (P.air && P.airFrom === 'ollie' && P.airT > 0.15 && timeToLand() > 0.45) grabT = 1;      // a big drop off something
       P.grab += (grabT - P.grab) * Math.min(1, dt * (grabT ? 9 : 16));
       poseRider(P.crouch, P.air && P.airT > 0.2 && P.grab < 0.3 ? 0.25 : 0, 0, P.grab, P.grabHand);
+      playerObj.updateMatrixWorld(true);
+      blowHair(P.vu, P.air ? P.vy : 0, -P.vd);
     }
     var g = surfaceAt(P.u, P.d), hgt2 = Math.max(0, P.y - g);
     function timeToLand() {             // when will the board touch the snow on this flight path?
       var y = P.y, v = P.vy, st = 1 / 30;
       for (var t = 0; t < 4; t += st) {
-        if (y <= surfaceAt(P.u + P.vu * t, P.d + P.S * t) + 0.05) return t;
+        if (y <= surfaceAt(P.u + P.vu * t, P.d + P.vd * t) + 0.05) return t;
         y += v * st - 0.5 * G * st * st; v -= G * st;
       }
       return 4;
@@ -2260,7 +2342,7 @@ window.RubenLB = (function () {
       var r = C.ramps[i];
       if (P.d > r.lip || P.d < r.d0 - 55) continue;
       if (!r.big) continue;
-      var S = P.S, tLip = (r.lip - P.d) / S, uLip = P.u + P.vu * tLip, ring = r.ring;
+      var S = Math.max(1, P.vd), tLip = (r.lip - P.d) / S, uLip = P.u + P.vu * tLip, ring = r.ring;
       var lq = rampLocal(r, uLip, r.lip);
       if (Math.abs(lq.v) > r.W / 2 * 0.9) return;
       var tr = (ring.d - r.lip) / S, ur = uLip + P.vu * tr;
@@ -2392,7 +2474,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">◀</span> <span class="keys">▶</span> to carve &nbsp;·&nbsp; <span class="keys">OLLIE</span> to pop &nbsp;·&nbsp; ' +
+    $('howto').innerHTML = 'Hold <span class="keys">◀</span> <span class="keys">▶</span> to turn (sideways = brake) &nbsp;·&nbsp; <span class="keys">OLLIE</span> to pop &nbsp;·&nbsp; ' +
       'in the air: <span class="keys">◀</span> <span class="keys">▶</span> spin, <span class="keys">▲</span> <span class="keys">▼</span> flip &nbsp;·&nbsp; land straight!';
   }
 
