@@ -55,9 +55,19 @@ const GAMES = [
     "title": "Chimney",
     "emoji": "🏂",
     "color": "#2f7fd8"
+  },
+  {
+    "id": "dino",
+    "title": "Jurassic Paint",
+    "emoji": "🦖",
+    "color": "#4d8a22"
   }
 ];
 const LB_GAMES = {
+  "dino": {
+    "maxPerSecond": 150,
+    "maxScore": 40000
+  },
   "snow": {
     "maxPerSecond": 200,
     "maxScore": 25000
