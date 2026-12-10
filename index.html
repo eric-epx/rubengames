@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruben Games</title>
-<meta name="description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty and Door Dasher. Play on any computer, tablet or phone.">
-<meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty and Door Dasher. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
+<meta name="description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty, Door Dasher and Chimney. Play on any computer, tablet or phone.">
+<meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty, Door Dasher and Chimney. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games"><meta property="og:image" content="https://rubengames.com/logo.png">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="rg-api.js"></script>
@@ -22,7 +22,10 @@
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
   body { min-height: 100vh;
     background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240,166,74,0.08), transparent 60%), var(--bg); }
-  header { max-width: 1060px; margin: 0 auto; padding: 48px 20px 6px; display: flex; align-items: center; gap: 16px; }
+  header { max-width: 1060px; margin: 0 auto; padding: 56px 20px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  header h1 { margin: 0; line-height: 0; width: 100%; display: flex; justify-content: center; }
+  .brand-logo { display: block; width: min(560px, 100%); height: auto; aspect-ratio: 1200 / 398;
+    filter: drop-shadow(0 8px 22px rgba(73, 230, 0, 0.18)); }
   .logo { width: 50px; height: 50px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center;
     background: linear-gradient(145deg, #f6b765, #c9662a); color: #1a0e05;
     font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: 0.5px;
@@ -56,16 +59,13 @@
   .foot { max-width: 1060px; margin: -40px auto 0; padding: 0 20px 28px; text-align: right; }
   .foot a { color: #5d6675; font-size: 12.5px; text-decoration: none; }
   .foot a:hover { color: var(--muted); text-decoration: underline; }
-  @media (max-width: 480px) { header { padding-top: 30px; } main { padding-top: 18px; gap: 16px; } }
+  @media (max-width: 480px) { header { padding-top: 66px; } main { padding-top: 18px; gap: 16px; } }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">RG</div>
-  <div>
-    <h1>Ruben Games</h1>
-    <p>Pick a game to play</p>
-  </div>
+  <h1><img class="brand-logo" src="logo.png" alt="Ruben Games" width="1200" height="398"></h1>
+  <p>Pick a game to play</p>
 </header>
 <main id="grid"></main>
 <footer class="foot"><a href="admin" target="_top">Admin</a></footer>
