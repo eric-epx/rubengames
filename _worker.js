@@ -148,7 +148,8 @@ const API = {
   /** The "Who's playing?" list: every player's user name and leaderboard name, nothing else. */
   async authList(c) {
     const rows = await c.all('SELECT username, display_name FROM players WHERE username IS NOT NULL ORDER BY lower(display_name) LIMIT 3000');
-    return rows.map(r => ({ u: r.username, n: r.display_name || r.username }));
+    return rows.filter(r => !isRude(r.display_name) && !isRude(r.username))       // existing rude names stay off the public list
+               .map(r => ({ u: r.username, n: r.display_name || r.username }));
   },
 
   /** Create a new player (no password). */
@@ -473,7 +474,7 @@ class Ctx {
       board.best = m.best; board.rank = (rk ? rk.n : 0) + 1;
     }
     for (const r of top.results || []) {
-      board.rows.push({ name: r.name, score: r.score, day: niceDay(r.played_at), mine: !!r.mine, latest: !!r.latest });
+      board.rows.push({ name: !r.mine && isRude(r.name) ? 'Player' : r.name, score: r.score, day: niceDay(r.played_at), mine: !!r.mine, latest: !!r.latest });
     }
     return board;
   }
@@ -546,7 +547,51 @@ function cleanName(raw) {
   if (/@/.test(v)) return { ok: false, error: 'Please don\'t use an email address as your name.' };
   if (!/^[A-Za-z0-9À-ÖØ-öø-ÿ .'_\-]+$/.test(v)) return { ok: false, error: 'Use letters, numbers, spaces and . \' - _ only.' };
   if (!/[A-Za-z0-9À-ÖØ-öø-ÿ]/.test(v)) return { ok: false, error: 'Names need at least one letter or number.' };
+  if (isRude(v)) return { ok: false, error: 'Ruben Games is a family-friendly arcade, so that name isn\'t allowed. Please pick a different one.' };
   return { ok: true, value: v };
+}
+
+// ---------------------------------------------------------------- family-friendly names
+// Kept on the server only, so the list never reaches a player's browser.
+// RUDE_ANYWHERE: blocked even inside a longer name ("xXbullshitXx"). Only words that are
+//   almost never part of an innocent name live here (so "Ishita", "Hancock", "Dickens" and
+//   "Swanky" stay fine).
+// RUDE_WORDS: blocked as a whole word or name part ("Big Ass", "BigAss", "big_ass", "D1ck").
+const RUDE_ANYWHERE = ['fuck', 'fukk', 'fvck', 'cunt', 'bitch', 'biatch', 'whore', 'slut', 'nigger', 'nigga', 'faggot',
+  'motherf', 'asshol', 'arsehol', 'dickhead', 'bullshit', 'shithead', 'horseshit', 'shitty', 'jackass', 'dumbass',
+  'fatass', 'asswipe', 'asshat', 'assclown', 'dildo', 'jizz', 'porn', 'pussy', 'penis', 'vagina', 'retard', 'rapist',
+  'hitler', 'wanker', 'cocksuck', 'twat', 'bastard', 'bollock', 'piss', 'testicle', 'scrotum',
+  'blowjob', 'handjob', 'orgasm', 'masturbat', 'ejaculat', 'kkk', 'cumshot', 'goddamn', 'buttplug', 'butthole', 'nipple'];
+const RUDE_WORDS = new Set(['shit', 'shits', 'shat', 'fk', 'fck', 'fcuk', 'phuk', 'phuck', 'ass', 'asses', 'arse', 'dick',
+  'dicks', 'cock', 'cocks', 'cum', 'sex', 'sexy', 'sexi', 'anal', 'anus', 'tit', 'tits', 'titty', 'titties', 'hell',
+  'damn', 'dammit', 'crap', 'fag', 'fags', 'hoe', 'hoes', 'nude', 'nudes', 'naked', 'rape', 'raped', 'wank', 'horny',
+  'boner', 'milf', 'dyke', 'homo', 'spic', 'chink', 'kike', 'coon', 'tranny', 'prick', 'bugger', 'wtf', 'stfu', 'nsfw',
+  'xxx', 'kys', 'gtfo', 'lmfao', 'vibrator', 'semen', 'sperm', 'nutsack', 'fuk', 'fuks', 'nazi', 'nazis', 'boob', 'boobs',
+  'boobies', 'booby', 'hooker', 'hookers', 'stripper', 'erection', 'thong', 'suicide']);
+const LEET = { '0': 'o', '1': 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g' };
+function deaccent(t) { return t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function leet(t) { return t.replace(/[0-9]/g, ch => LEET[ch]); }
+function squeeze(t) { return t.replace(/(.)\1+/g, '$1'); }              // "shiiit" -> "shit"
+function isRude(name) {
+  const raw = deaccent(String(name || ''));
+  // name parts: split on spaces/punctuation and on camelCase ("BigAss" -> "Big", "Ass")
+  const parts = raw.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const forms = new Set();
+  const addForms = t => { if (!t) return; forms.add(t); forms.add(squeeze(t)); };
+  for (const p of parts) {
+    addForms(p.replace(/[0-9]+/g, ''));          // "shit99" -> "shit"
+    addForms(leet(p));                            // "d1ck"   -> "dick"
+  }
+  for (const f of forms) if (RUDE_WORDS.has(f)) return true;
+  // the whole name squashed together catches "s h i t", "f.u.c.k" and anything hidden in a longer name
+  const whole = raw.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const squashed = [whole, leet(whole), whole.replace(/[0-9]+/g, '')];
+  squashed.push(...squashed.map(squeeze));
+  for (const w of squashed) {
+    if (RUDE_WORDS.has(w)) return true;
+    for (const bad of RUDE_ANYWHERE) if (w.includes(bad)) return true;
+  }
+  return false;
 }
 function cleanUser(raw) {
   const v = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
