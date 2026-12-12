@@ -792,7 +792,8 @@ window.RubenLB = (function () {
     You have <b>2 minutes</b> to score as many points as you can. Harder tricks score more, and chaining tricks into a
     <span class="gold"><b>combo</b></span> multiplies them. Bail and you lose the combo, plus the time it takes to get back up!<br>
     <span id="howto"><span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp; <span class="keys">↓</span> on the ground to slow down<br>
-    <span class="keys">Space</span> with <span class="keys">↑</span>+<span class="keys">←</span> kickflip, with <span class="keys">↑</span>+<span class="keys">→</span> heelflip (keep holding for a double, triple…)<br>
+    <span class="keys">Space</span> with <span class="keys">↑</span>+<span class="keys">←</span> kickflip, with <span class="keys">↑</span>+<span class="keys">→</span> heelflip (keep holding for a double, triple…)
+    &nbsp;·&nbsp; or one key: <span class="keys">Q</span> kickflip, <span class="keys">E</span> heelflip<br>
     In the air: <span class="keys">↓</span> backflip, <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> grab &nbsp;·&nbsp;
     land on a rail or ledge with the board straight for a <b>truck slide</b> or sideways for a <b>boardslide</b>.</span></p>
   <button id="sndBtn" type="button">🔊 Sound on</button>
@@ -814,7 +815,7 @@ window.RubenLB = (function () {
   // Southbank — tunables (metres, seconds). x runs along the river, z away from it (the river is at -z).
   // =====================================================================
   var G = 8.5;                // gravity (a touch stronger than real life so tricks feel snappy)
-  var OLLIE_V = 4.2;         // pop speed of an ollie (about 0.95 m high)
+  var OLLIE_V = 4.6;         // pop speed of an ollie (about 0.95 m high)
   var STEP = 0.14;           // the tallest bump you roll over without ollieing
   var RIDER_R = 0.32;        // how wide the rider is for bumping into walls and pillars
   var TIME_LIMIT = 120;      // two minutes
@@ -1797,7 +1798,7 @@ window.RubenLB = (function () {
     var footY = s > 0.5 ? _ft[0].y : Math.min(_ft[0].y, _ft[1].y) * 0.5 + Math.max(_ft[0].y, _ft[1].y) * 0.5;
     var hy = footY + reach - contact * 0.13 * o.push;
     _hip.set(hx, hy, hz);
-    var torso = rig.torso, lean = 0.3 + 0.22 * Math.min(o.crouch, 1.3) + o.lean + s * 0.12 + 0.1 * contact * o.push + 0.25 * o.tuck;
+    var torso = rig.torso, lean = 0.42 + 0.25 * Math.min(o.crouch, 1.3) + o.lean + s * 0.1 + 0.1 * contact * o.push + 0.3 * o.tuck + 0.35 * o.grab;
     torso.position.copy(_hip);
     torso.rotation.set(o.side, bodyYaw, -lean);
     rig.head.rotation.set(0, (Math.PI / 2 - bodyYaw) * 0.85, lean * 0.6 - 0.22);   // chin down, eyes forward
@@ -1815,7 +1816,7 @@ window.RubenLB = (function () {
     }
     // ---- arms ----
     rig.arms.forEach(function (ar, ai) {
-      var out = 0.42 + 0.7 * o.armsUp + 0.15 * o.crouch, fwd = 0.25 + 0.2 * o.crouch;
+      var out = 0.38 + 0.7 * o.armsUp + 0.12 * o.crouch, fwd = 0.4 + 0.25 * o.crouch;
       var sw = o.swing * Math.sin(o.pushPh * Math.PI * 2 + (ai ? Math.PI : 0));
       ar.sh.rotation.set(-ar.s * out, 0, fwd + sw);
       ar.elbow.rotation.set(0, 0, 0.35 + 0.25 * o.crouch + 0.2 * o.armsUp);
@@ -1847,9 +1848,9 @@ window.RubenLB = (function () {
   try { var savedL = localStorage.getItem(LEVEL_KEY); if (LEVELS[savedL]) level = savedL; } catch (e) {}
   var L = LEVELS[level];
   var state = 'loading', now = 0, endT = 0, P = null, score = 0, timeLeft = TIME_LIMIT, buzzT = 0, stats = null;
-  var keys = { left: false, right: false, up: false, down: false };
+  var keys = { left: false, right: false, up: false, down: false, kick: false, heel: false };
   var overlay = $('overlay'), btn = $('btn'), msg = $('msg');
-  var PTS_SCALE = 0.1, AIR_SLOW = 0.85, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
+  var PTS_SCALE = 0.1, AIR_SLOW = 0.72, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
   var TAU = Math.PI * 2;
   function dirOf(yaw) { return { x: -Math.sin(yaw), z: -Math.cos(yaw) }; }
 
@@ -2079,17 +2080,20 @@ window.RubenLB = (function () {
   function qpNormal(f) { return f.axis === '+x' ? { x: 1, z: 0 } : f.axis === '-x' ? { x: -1, z: 0 } : f.axis === '+z' ? { x: 0, z: 1 } : { x: 0, z: -1 }; }
   function launch(s, d) {
     var cs = 1 / Math.sqrt(1 + s * s), sn = s * cs;
-    P.pushing = false; P.launchV = P.v * sn;
+    P.pushing = false;
     P.air = true; P.airT = 0;
     P.vx = d.x * P.v * cs; P.vz = d.z * P.v * cs; P.vy = P.v * sn;
     resetTricks(P);
+    P.qp = false;
+    P.launchV = P.v * sn;                                  // how hard the ramp threw you up (kickers and banks give big air)
   }
   function qpLaunch(f, d, s) {
     var cs = 1 / Math.sqrt(1 + s * s), sn = s * cs, n = qpNormal(f);
     var hx = d.x * P.v * cs, hz = d.z * P.v * cs, along = hx * n.x + hz * n.z;
     var lx = hx - along * n.x, lz = hz - along * n.z, back = 0.22 + along * 0.04;
     P.air = true; P.airT = 0;
-    P.vx = lx - n.x * back; P.vz = lz - n.z * back;
+    P.vx = lx * 0.55 - n.x * back; P.vz = lz * 0.55 - n.z * back;
+    P.qpYaw = Math.atan2(n.x, n.z);                        // the way back down the ramp
     P.vy = capVy(P.v * sn * 1.05, P.y, P.x, P.z);
     P.y = Math.max(P.y, f.h - 0.02);
     resetTricks(P);
@@ -2103,6 +2107,7 @@ window.RubenLB = (function () {
     P.air = true; P.airT = 0;
     P.vx = hx - along * n.x - n.x * 0.5; P.vz = hz - along * n.z - n.z * 0.5;
     P.vy = capVy(Math.max(2.5, P.v * sn + along * 0.6), P.y, P.x, P.z);
+    P.qpYaw = Math.atan2(n.x, n.z);
     resetTricks(P); P.qp = true;
     sfxCoping();
   }
@@ -2122,7 +2127,8 @@ window.RubenLB = (function () {
     P.vy = capVy(P.vy + OLLIE_V, P.y, P.x, P.z);
     P.ollied = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
-    if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
+    if (keys.kick || keys.heel) P.flipQueued = keys.kick ? -1 : 1;
+    else if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     sfxPop();
   }
 
@@ -2150,7 +2156,7 @@ window.RubenLB = (function () {
   function airTricks(h) {
     var up = keys.up, lt = keys.left, rt = keys.right, dn = keys.down;
     // ↑ + ← kickflip, ↑ + → heelflip: the board rolls under your feet; keep holding for a double, triple…
-    var want = up && lt !== rt ? (lt ? -1 : 1) : 0;
+    var want = keys.kick ? -1 : keys.heel ? 1 : up && lt !== rt ? (lt ? -1 : 1) : 0;
     if (P.flipQueued && P.airT > 0.07) { if (!P.rollDir) { P.rollDir = P.flipQueued; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); } P.flipQueued = 0; }
     if (!P.rollDir && want && !P.flipQueued && (P.airT > 0.07 || !P.ollied)) { P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); }
     if (P.rollDir) {
@@ -2161,6 +2167,11 @@ window.RubenLB = (function () {
     }
     // ← → on their own: spin the whole body and board
     if (!up && lt !== rt && !P.flipQueued) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
+    // off a quarter pipe or bank with no spin pressed: the skater lines the board up to come straight back down it
+    if (P.qp && P.qpYaw !== undefined && lt === rt) {
+      var tq = P.qpYaw, e0 = wrapAngle(tq - P.boardYaw), e1 = wrapAngle(tq + Math.PI - P.boardYaw), e = Math.abs(e0) < Math.abs(e1) ? e0 : e1;
+      P.boardYaw += clamp(e, -2.6 * h, 2.6 * h);
+    }
     // ↓ backflip: once started it comes round to the top on its own
     if (dn || P.flipMore) {
       var before = P.flip; P.flip += FLIP_RATE * h;
@@ -2185,7 +2196,16 @@ window.RubenLB = (function () {
     if (P.airT < 0.12 && !P.rollDir && !P.spinTot && !P.flip) { settle(travel, a1 < a0, hs); return; }   // tiny bump, nothing to judge
     if (flipOff > tol) { crash(P.flip % TAU > Math.PI ? 'Under-rotated the backflip' : 'Over-rotated the backflip'); return; }
     if (rollLeft > L.kickTol) { crash('The board was still flipping'); return; }
-    if (Math.min(a0, a1) > tol) { crash('Landed sideways'); return; }
+    if (Math.min(a0, a1) > tol) {
+      // coming back into a ramp: lined up with the slope you land on (nose or tail first) counts as straight too
+      var gx = slopeX(P.x, P.z), gz = slopeZ(P.x, P.z);
+      if (gx * gx + gz * gz > 0.06 || wasQp0) {
+        var fall = gx * gx + gz * gz > 0.06 ? Math.atan2(gx, gz) : P.qpYaw, qtol = tol * 1.3;
+        var f0 = Math.abs(wrapAngle(P.boardYaw - fall)), f1 = Math.abs(wrapAngle(P.boardYaw - fall - Math.PI));
+        if (Math.min(f0, f1) <= qtol) { travel = fall; a0 = f0; a1 = f1; }
+      }
+    }
+    if (Math.min(a0, a1) > tol * (wasQp0 ? 1.3 : 1)) { crash('Landed sideways'); return; }
     if (rollLeft > 0) P.rollN++;
     var drop = P.takeoffY - P.y, height = P.maxY - Math.max(P.y, P.takeoffY);
     var spinTot = P.spinTot, flipTot = P.flip, rollDir = P.rollDir, wasQp = wasQp0;
@@ -2206,6 +2226,7 @@ window.RubenLB = (function () {
     if (backs > 0) { pts += backs === 1 ? PTS.backflip : PTS.doubleBack * (backs - 1); kinds++; name.push(backs === 1 ? 'Backflip' : backs === 2 ? 'Double Backflip' : backs + 'x Backflip'); stats.backflips += backs; }
     if (P.grabT > 0.3) { pts += 60 + Math.round(P.grabT * 60); kinds++; name.push('Indy Grab'); }
     if (kinds === 0 && P.ollied) { pts += PTS.ollie; name.push(halves ? '' : 'Ollie'); }
+    if (wasQp && P.airT > 0.5) { pts += 60 + 60 * Math.max(0, height); if (kinds === 0) name.push('Air'); }
     if (kinds >= 2) pts *= 1.5;
     if (P.airT > 1.2 && pts > 0) pts += PTS.air + PTS.airPerHalfM * Math.floor(Math.max(0, height) / 0.5);
     if (pts > 0) {
@@ -2215,7 +2236,7 @@ window.RubenLB = (function () {
       addTrick(nm, pts);
       if (P.airT > 0.9 || drop > 0.8) stats.landings++;
     }
-    if (drop > 0.8) addTrick(drop > 1.1 ? 'Big Drop Gap' : 'Gap', PTS.gap + Math.round((drop - 0.8) * 120), 'small');
+    if (drop > 0.8 && !wasQp) addTrick(drop > 1.1 ? 'Big Drop Gap' : 'Gap', PTS.gap + Math.round((drop - 0.8) * 120), 'small');
   }
   function settle(travel, sw, hs) {
     P.landT = 0; P.sinceLand = 0; P.lastImpact = Math.abs(P.vy); P.grabK = 0; P.grabbing = false;
@@ -2543,7 +2564,7 @@ window.RubenLB = (function () {
         o.spread = kick; o.feetLift[0] = 0.2 * kick; o.feetLift[1] = 0.16 * kick;
         o.board.lift = 0.06 * kick;
       } else {
-        o.crouch = 0.35; o.tuck = 0.45 * coming; o.armsUp = 0.6;
+        o.crouch = 0.6; o.tuck = 0.5 * coming; o.armsUp = 0.6;
       }
       if (P.rollDir) {
         // the front foot flicks off the board, both feet lift clear while it spins, then stomp back down on it
@@ -2559,16 +2580,16 @@ window.RubenLB = (function () {
         o.tuck = Math.max(o.tuck, 0.6 * clear);
       }
       P.grabK = clamp((P.grabK || 0) + (P.grabbing ? dt * 6 : -dt * 7), 0, 1);
-      if (P.grabK > 0) { o.grab = smooth(P.grabK); o.tuck = Math.max(o.tuck, 0.75 * o.grab); }
+      if (P.grabK > 0) { o.grab = smooth(P.grabK); o.tuck = Math.max(o.tuck, 0.95 * o.grab * coming + 0.3 * o.grab); }
       posePlayer(o);
       var f = P.flip;                                             // backflip about the hips
       if (f) { tilt.rotation.z = f; tilt.position.set(0.9 * Math.sin(f), 0.9 - 0.9 * Math.cos(f), 0); }
     } else if (P.grind) {
-      o.crouch = 0.5; o.armsUp = 0.55;
+      o.crouch = 0.7; o.armsUp = 0.55;
       o.board.y = (P.grind.kind === 'board' ? 0.006 : 0.042) * BOARD_S - BOARD_Y;
       posePlayer(o);
     } else {
-      o.crouch = (P.braking ? 0.5 : 0.22 + 0.12 * clamp(P.v / 8, 0, 1)) + absorb;
+      o.crouch = (P.braking ? 0.75 : 0.55 + 0.12 * clamp(P.v / 8, 0, 1)) + absorb;      // knees bent, weight low
       if (P.windup > 0) o.crouch = Math.max(o.crouch, 1.3 * smooth(1 - P.windup / WINDUP));
       o.armsUp = 0.1 + 0.25 * (1 - o.stance);
       posePlayer(o);
@@ -2754,13 +2775,15 @@ window.RubenLB = (function () {
       case 'ArrowRight': case 'd': case 'D': return 'right';
       case 'ArrowUp': case 'w': case 'W': return 'up';
       case 'ArrowDown': case 's': case 'S': return 'down';
+      case 'q': case 'Q': return 'kick';            // one key: ollie + kickflip (hold for doubles)
+      case 'e': case 'E': return 'heel';            // one key: ollie + heelflip
     }
     return null;
   }
   var playing = function () { return state === 'playing' || state === 'buzzer'; };
   window.addEventListener('keydown', function (e) {
     var k = keyOf(e);
-    if (k && playing()) { keys[k] = true; e.preventDefault(); return; }
+    if (k && playing()) { var was = keys[k]; keys[k] = true; e.preventDefault(); if ((k === 'kick' || k === 'heel') && !was && !e.repeat) ollie(); return; }
     if ((e.key === 'm' || e.key === 'M') && playing()) { setSound(!soundOn); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       if (document.activeElement && /INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName) && !playing()) {
