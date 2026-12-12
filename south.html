@@ -888,10 +888,10 @@ window.RubenLB = (function () {
     You have <b>2 minutes</b> to score as many points as you can. Harder tricks score more, and chaining tricks into a
     <span class="gold"><b>combo</b></span> multiplies them.</p>
   <table id="moves">
-    <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
-    <tr><td><b>3. Indy grab</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span></td><td><b>4. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td></tr>
-    <tr><td><b>5. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td><td><b>6. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td></tr>
-    <tr><td><b>7. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td><td><b>8. Backflip</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> (big air only)</td></tr>
+    <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Indy grab</b></td><td><span class="keys">↑</span></td></tr>
+    <tr><td><b>3. Backflip</b></td><td><span class="keys">↓</span> (big air only)</td><td><b>4. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
+    <tr><td><b>5. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td><td><b>6. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td></tr>
+    <tr><td><b>7. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td><td><b>8. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td></tr>
   </table>
   <div id="keycheck">Key check: hold a key combo here to see what your keyboard sends</div>
   <button id="sndBtn" type="button">🔊 Sound on</button>
@@ -902,7 +902,7 @@ window.RubenLB = (function () {
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
-  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r14</div>
+  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r15</div>
 </div>
 
 <script>
@@ -1326,13 +1326,7 @@ window.RubenLB = (function () {
     r.n = f.axis === '+x' ? { x: 1, z: 0 } : f.axis === '-x' ? { x: -1, z: 0 } : f.axis === '+z' ? { x: 0, z: 1 } : { x: 0, z: -1 };
     RAILS.push(r); f.coping = r;
   });
-  // ...and the top edge of the banks that run up the walls
-  FEAT.forEach(function (f) {
-    if (!f.wallTop) return;
-    var x = f.axis === '+x' ? f.x1 - 0.55 : f.x0 + 0.55, y = featHeight(f, x, (f.z0 + f.z1) / 2);
-    var r = { ax: x, az: f.z0 + 0.3, bx: x, bz: f.z1 - 0.3, ay: y, by: y, kind: 'coping', n: { x: f.axis === '+x' ? 1 : -1, z: 0 } };
-    RAILS.push(r); f.coping = r;
-  });
+  // (the banks that run up the walls have no lip at the top, so there's nothing to grind on them)
   // where the Ruben Games paste-ups go (only a handful in the whole map)
   var LOGO_SPOTS = [{ x: -28, z: 10 }, { x: 88, z: 26 }, { x: 20, z: 80 }, { x: -70, z: 30 }];
 
@@ -2297,7 +2291,7 @@ window.RubenLB = (function () {
     P.air = true; P.airT = 0;
     P.vx = hx - along * n.x - n.x * 0.5; P.vz = hz - along * n.z - n.z * 0.5;
     P.vy = capVy(Math.max(2.5, P.v * sn + along * 0.6), P.y, P.x, P.z);
-    P.qpYaw = Math.atan2(n.x, n.z);
+    P.qpYaw = Math.atan2(-P.vx, -P.vz);        // line the board up with the way you'll come back down (at an angle, that's partly along the wall)
     resetTricks(P); P.qp = true;
     sfxCoping();
   }
@@ -2335,6 +2329,8 @@ window.RubenLB = (function () {
     return true;
   }
   function chordTrick(ch) {
+    if (ch === 'grab') return;                                   // holding ↑ in the air is the grab
+    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; P.downSeen = true; return; }
     if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
     else startShove(ch === 'shoveL' ? 1 : -1);
     P.upSeen = ch === 'kick' || ch === 'heel'; P.downSeen = !P.upSeen; P.popLock = true;
@@ -2348,7 +2344,9 @@ window.RubenLB = (function () {
     P.ollied = true; P.airPop = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
     var ch = P.chord; P.chord = null;
-    if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
+    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; }
+    else if (ch === 'grab') { }
+    else if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
     else if (ch === 'shoveL' || ch === 'shoveR') startShove(ch === 'shoveL' ? 1 : -1);
     else if (keys.kick || keys.heel) P.flipQueued = keys.kick ? -1 : 1;
     else if (keys.shoveL || keys.shoveR) startShove(keys.shoveL ? 1 : -1);
@@ -2376,7 +2374,12 @@ window.RubenLB = (function () {
     if (into > 0.01) {
       if (into > L.crashV + 1 && !hitSoft) { P.y = ny; crash('Flew into ' + whatIsAt(), true); return; }
       var vn = P.vx * hitN.x + P.vz * hitN.z;
-      if (vn < 0) { P.vx -= vn * hitN.x * 1.4; P.vz -= vn * hitN.z * 1.4; if (hitSoft) { P.vx *= 0.85; P.vz *= 0.85; } }
+      if (vn < 0) {
+        var h0 = Math.atan2(-P.vx, -P.vz), sp0 = Math.hypot(P.vx, P.vz);
+        P.vx -= vn * hitN.x * 1.4; P.vz -= vn * hitN.z * 1.4; if (hitSoft) { P.vx *= 0.85; P.vz *= 0.85; }
+        // glanced off a wall mid-air: the board turns with you, so a bump doesn't become a sideways landing
+        if (sp0 > 0.3 && Math.hypot(P.vx, P.vz) > 0.3) { var dh = wrapAngle(Math.atan2(-P.vx, -P.vz) - h0); P.boardYaw += dh; P.yaw += dh; if (P.qpYaw !== undefined) P.qpYaw += dh; }
+      }
       sfxBump(into);
     }
     P.y = ny;
@@ -2403,7 +2406,7 @@ window.RubenLB = (function () {
       P.shoveCatch = Math.min(P.airT, 0.35) * SHOVE_RATE;      // started late: spin a little faster to catch up
     }
     if (P.flipQueued) { if (!P.rollDir) { P.rollDir = P.flipQueued; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); } P.flipQueued = 0; }
-    if (!P.rollDir && want && !P.flipQueued && !P.shoveDir) {
+    if (!P.rollDir && want && (early || keys.kick || keys.heel) && !P.flipQueued && !P.shoveDir) {   // later on, ↑ held is a grab and ← → turn it
       P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); P.popLock = true;   // the arrow doesn't also spin you
       if (P.ollied) P.rollCatch = Math.min(P.airT, 0.35) * KICK_RATE;   // the keys arrived late: flick harder to catch up
     }
@@ -2420,7 +2423,7 @@ window.RubenLB = (function () {
       var swant = (dn && (P.shoveDir > 0 ? (lt && !rt) : (rt && !lt))) || (P.shoveDir > 0 ? keys.shoveL : keys.shoveR);
       if (P.shove < P.shoveTarget) { var sr = SHOVE_RATE * h, sx = Math.min(P.shoveCatch || 0, sr); P.shoveCatch = (P.shoveCatch || 0) - sx; P.shove = Math.min(P.shoveTarget, P.shove + sr + sx); if (P.shove >= P.shoveTarget) { P.shoveN++; if (swant && P.shoveN < 2) P.shoveTarget += Math.PI; } }
     }
-    if (!up && lt !== rt && !P.flipQueued && !P.popLock) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
+    if ((!up || (!early && !P.rollDir)) && lt !== rt && !P.flipQueued && !P.popLock) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
     // off a quarter pipe or bank with no spin pressed: the skater lines the board up to come straight back down it
     if (P.qp && P.qpYaw !== undefined && lt === rt) {
       var tq = P.qpYaw, e0 = wrapAngle(tq - P.boardYaw), e1 = wrapAngle(tq + Math.PI - P.boardYaw), e = Math.abs(e0) < Math.abs(e1) ? e0 : e1;
@@ -2444,7 +2447,7 @@ window.RubenLB = (function () {
     if (P.takeoffY - H(P.x, P.z) > 0.45) P.dropping = true;                   // off a platform or down a set of stairs
     var bigAir = P.qp || P.dropping || (P.launchV || 0) > 1.4;                  // quarter pipes, drops, kickers and banks
     var autoGrab = bigAir && !P.rollDir && !P.shoveDir && !P.flipQueued && !P.flip && !P.flipMore && P.airT > 0.12 && (P.vy > 0 || above > 0.3);
-    P.grabbing = (up && !lt && !rt && !P.rollDir) || autoGrab;
+    P.grabbing = (up && !P.rollDir && (!early || lt === rt)) || autoGrab;
     if (P.grabbing) P.grabT += h;
   }
 
@@ -2623,6 +2626,7 @@ window.RubenLB = (function () {
     var pts = base + PTS.grindSec * g.time + (g.slope && Math.abs(g.slope) > 0.15 ? 120 : 0) + g.prePts;
     if (g.pre) { nm = g.pre + ' to ' + nm; pts *= 1.3; }
     if (g.time < 0.12 && !g.pre && !g.stall) pts *= 0.5;
+    if (g.r.kind === 'rail') { pts *= 2; nm = nm.replace('Truck Slide', '50-50') + ' (handrail)'; }   // lining up a handrail takes real skill
     addTrick(nm, pts);
   }
 
@@ -2995,7 +2999,8 @@ window.RubenLB = (function () {
     var t = Math.ceil(timeLeft), txt = '⏱ ' + Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
     if (txt !== lastClock) { lastClock = txt; var c = $('clock'); c.textContent = txt; c.classList.toggle('low', t <= 10); }
     if (P.grind) {                            // show the slide as it happens
-      var g = P.grind, gn = g.r.kind === 'coping' ? (g.stall ? 'Rock to Fakie' : g.kind === 'board' ? 'Lipslide' : 'Coping Grind') : (g.kind === 'board' ? (g.sub === 'nose' ? 'Noseslide' : g.sub === 'tail' ? 'Tailslide' : 'Boardslide') : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE);
+      var g = P.grind, gn = g.r.kind === 'coping' ? (g.stall ? 'Rock to Fakie' : g.kind === 'board' ? 'Lipslide' : 'Coping Grind') : (g.kind === 'board' ? (g.sub === 'nose' ? 'Noseslide' : g.sub === 'tail' ? 'Tailslide' : 'Boardslide') : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE * (g.r.kind === 'rail' ? 2 : 1));
+      if (g.r.kind === 'rail') gn = (gn === 'Truck Slide' ? '50-50' : gn) + ' (handrail)';
       var c = $('combo'), prev = combo.names.slice(-2).join(' + ');
       c.innerHTML = '<span class="cn">' + (prev ? prev + ' + ' : '') + gn + '…</span><b>' + (combo.pot + gp) + (combo.n ? ' × ' + Math.min(3, 1 + 0.5 * combo.n) : '') + '</b>';
       c.classList.add('on'); P.grindShown = true;
@@ -3025,7 +3030,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie (+↑ grab, +↓ backflip) · ↑+← kickflip · ↑+→ heelflip · ↓+← / ↓+→ shove-its · Enter pauses · Esc quits', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : 'Space ollie · ↑ Indy grab · ↓ backflip · ← → steer · ↑+← kickflip · ↑+→ heelflip · ↓+← / ↓+→ shove-its · Enter pauses · Esc quits', 5);
   }
   var menuMsg = null;
   function quitGame() {
@@ -3123,9 +3128,17 @@ window.RubenLB = (function () {
     if (!P || P.crashed || (state !== 'playing' && state !== 'buzzer')) return;
     var v = keys.up && !keys.down ? 'up' : keys.down && !keys.up ? 'down' : null;
     var hz = keys.left !== keys.right ? (keys.left ? 'left' : 'right') : null;
-    if (!v || !hz) return;
-    var other = k === v ? hz : v;
-    if (now - (keyT[other] === undefined ? -9 : keyT[other]) > 0.25) return;   // pressed together, not ↑ held for ages then a steer
+    if (!v) return;
+    var other = hz ? (k === v ? hz : v) : null;
+    if (!hz || now - (keyT[other] === undefined ? -9 : keyT[other]) > 0.25) {
+      // ↑ or ↓ on its own: ollie into an Indy grab or a backflip (← → on their own just steer)
+      if (k !== v) return;
+      var one = v === 'up' ? 'grab' : 'back';
+      if (P.grind) { leaveGrind(true); chordTrick(one); return; }
+      if (P.air) { if (airPop()) chordTrick(one); return; }
+      if (P.windup > 0) { if (!P.chord) P.chord = one; return; }
+      P.chord = one; ollie(); return;
+    }
     var ch = v === 'up' ? (hz === 'left' ? 'kick' : 'heel') : (hz === 'left' ? 'shoveL' : 'shoveR');
     if (P.grind) { leaveGrind(true); chordTrick(ch); return; }          // pop off the rail or ledge into the trick
     if (P.air) { if (airPop()) chordTrick(ch); return; }                // just off a lip: pop + trick (later, airTricks starts it without the pop)
@@ -3180,7 +3193,9 @@ window.RubenLB = (function () {
     el.addEventListener('pointerdown', function (e) {
       if (!playing()) return;
       e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) {}
-      touches[e.pointerId] = BTN[id]; touchKeys();
+      var k = BTN[id], was = keys[k];
+      touches[e.pointerId] = k; touchKeys();
+      if (!was) { keyT[k] = now; chordPop(k); }
     });
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
@@ -3193,8 +3208,8 @@ window.RubenLB = (function () {
   if (isTouch) {
     document.body.classList.add('touch');
     var TK = function (t) { return '<span class="keys">' + t + '</span>'; };
-    var tm = [['Ollie', TK('OLLIE')], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Indy grab', TK('OLLIE') + ' + ' + TK('▲')], ['Kickflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('◀')],
-      ['Heelflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('▶')], ['Backflip', TK('OLLIE') + ' + ' + TK('▼') + ' (big air only)']];
+    var tm = [['Ollie', TK('OLLIE')], ['Indy grab', TK('▲')], ['Backflip', TK('▼') + ' (big air only)'], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Kickflip', TK('▲') + ' + ' + TK('◀')],
+      ['Heelflip', TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('▼') + ' + ' + TK('▶')]];
     var tds = document.querySelectorAll('#moves td');
     for (var ti = 0; ti < 8; ti++) { tds[ti * 2].innerHTML = '<b>' + (ti + 1) + '. ' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
   }
