@@ -1269,11 +1269,11 @@ window.RubenLB = (function () {
     scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0xc8cdd2, 70, 330);
     scene.background = new THREE.Color(0xc8d3dc);
-    camera = new THREE.PerspectiveCamera(66, 1, 0.08, 1500);
+    camera = new THREE.PerspectiveCamera(66, 1, 0.15, 900);
     hemi = new THREE.HemisphereLight(0xe6eef5, 0x6e6a62, 0.95); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff2dc, 0.85);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    var sc = sun.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0006;
+    var sc = sun.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
     scene.add(sun); scene.add(sun.target);
     world = new THREE.Group(); scene.add(world);
     makeTextures();
@@ -1301,7 +1301,7 @@ window.RubenLB = (function () {
       if (c.vault) return;
       var w = c.x1 - c.x0, d = c.z1 - c.z0;
       var m = meshOf(planeUV(new THREE.PlaneGeometry(w, d), w / 9, d / 9), ceilMat, true, true);
-      m.rotation.x = Math.PI / 2; m.position.set((c.x0 + c.x1) / 2, c.y, (c.z0 + c.z1) / 2);
+      m.rotation.x = Math.PI / 2; m.position.set((c.x0 + c.x1) / 2, c.y - 0.02, (c.z0 + c.z1) / 2);
       for (var x = c.x0 + 6; x < c.x1 - 2; x += 12) for (var z = c.z0 + 3; z < c.z1 - 2; z += 6.5) {
         var lp = meshOf(new THREE.BoxGeometry(1.4, 0.05, 0.4), lightMat, false, false); lp.position.set(x, c.y - 0.03, z);
       }
@@ -1330,7 +1330,7 @@ window.RubenLB = (function () {
     // ---- pillars: octagonal columns with flared mushroom tops, smothered in tags ----
     CIRCLES.forEach(function (c, i) {
       if (!c.pillar) return;
-      var mat = stdMat(TEX.pillars[i % TEX.pillars.length], 0xe0ddd6, { transparent: true, opacity: 1 });
+      var mat = stdMat(TEX.pillars[i % TEX.pillars.length], 0xe0ddd6, { transparent: false, opacity: 1 });
       var g = new THREE.Group(), ch = covered(c.x, c.z).y - 0.95;
       var col = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(0.45, 0.45, ch, 8), 1, ch / 2.75), mat); col.position.y = ch / 2; col.castShadow = true; col.receiveShadow = true; g.add(col);
       var cap = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(1.55, 0.45, 0.95, 8, 1, true), 2, 0.35), mat); cap.position.y = ch + 0.475; cap.castShadow = true; g.add(cap);
@@ -1797,10 +1797,10 @@ window.RubenLB = (function () {
     var footY = s > 0.5 ? _ft[0].y : Math.min(_ft[0].y, _ft[1].y) * 0.5 + Math.max(_ft[0].y, _ft[1].y) * 0.5;
     var hy = footY + reach - contact * 0.13 * o.push;
     _hip.set(hx, hy, hz);
-    var torso = rig.torso, lean = 0.1 + 0.28 * Math.min(o.crouch, 1.3) + o.lean + s * 0.12 + 0.1 * contact * o.push + 0.25 * o.tuck;
+    var torso = rig.torso, lean = 0.3 + 0.22 * Math.min(o.crouch, 1.3) + o.lean + s * 0.12 + 0.1 * contact * o.push + 0.25 * o.tuck;
     torso.position.copy(_hip);
     torso.rotation.set(o.side, bodyYaw, -lean);
-    rig.head.rotation.set(0, (Math.PI / 2 - bodyYaw) * 0.85, lean * 0.8);
+    rig.head.rotation.set(0, (Math.PI / 2 - bodyYaw) * 0.85, lean * 0.6 - 0.22);   // chin down, eyes forward
     // ---- legs (two-bone IK) ----
     var cY = Math.cos(bodyYaw), sY = Math.sin(bodyYaw);
     for (var i = 0; i < 2; i++) {
@@ -1849,7 +1849,7 @@ window.RubenLB = (function () {
   var state = 'loading', now = 0, endT = 0, P = null, score = 0, timeLeft = TIME_LIMIT, buzzT = 0, stats = null;
   var keys = { left: false, right: false, up: false, down: false };
   var overlay = $('overlay'), btn = $('btn'), msg = $('msg');
-  var AIR_SLOW = 0.85, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
+  var PTS_SCALE = 0.1, AIR_SLOW = 0.85, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
   var TAU = Math.PI * 2;
   function dirOf(yaw) { return { x: -Math.sin(yaw), z: -Math.cos(yaw) }; }
 
@@ -1861,7 +1861,7 @@ window.RubenLB = (function () {
     return p;
   }
   function resetTricks(p) {
-    p.flipQueued = 0;
+    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false;
     p.spinTot = 0; p.flip = 0; p.flipMore = false; p.roll = 0; p.rollTarget = 0; p.rollDir = 0; p.rollN = 0; p.grabT = 0;
     p.ollied = false; p.takeoffY = p.y; p.maxY = p.y; p.fromGrind = false;
   }
@@ -1871,12 +1871,12 @@ window.RubenLB = (function () {
   function comboMult() { return Math.min(3, 1 + 0.5 * (combo.n - 1)); }
   function addTrick(name, pts, cls) {
     var reps = 0; for (var i = 0; i < combo.names.length; i++) if (combo.names[i] === name) reps++;
-    pts = Math.round(pts * Math.pow(0.6, reps));             // the same trick again and again is worth less each time
+    pts = Math.max(1, Math.round(pts * PTS_SCALE * Math.pow(0.6, reps)));   // a tenth of the raw values; repeats are worth less each time
     combo.pot += pts; combo.n++; combo.names.push(name); combo.t = 0;
     stats.tricks++;
     if (pts > stats.bestPts) { stats.bestPts = pts; stats.best = name; }
-    pop(name + '  +' + pts, cls || (pts >= 400 ? 'gold big' : pts >= 150 ? 'gold' : ''));
-    if (pts >= 400) { cheer(); excite = 1; } else if (pts >= 150) excite = Math.max(excite, 0.5);
+    pop(name + '  +' + pts, cls || (pts >= 40 ? 'gold big' : pts >= 15 ? 'gold' : ''));
+    if (pts >= 40) { cheer(); excite = 1; } else if (pts >= 15) excite = Math.max(excite, 0.5);
     showCombo();
   }
   function bankCombo() {
@@ -1885,7 +1885,7 @@ window.RubenLB = (function () {
     addScore(total);
     if (combo.n > 1) {
       pop('COMBO ×' + m + '  +' + total, 'gold big');
-      if (total >= 700) { cheer(); excite = 1; }
+      if (total >= 70) { cheer(); excite = 1; }
     }
     if (total > stats.bestCombo) stats.bestCombo = total;
     combo.pot = 0; combo.n = 0; combo.names = []; combo.t = 0; showCombo();
@@ -1962,6 +1962,16 @@ window.RubenLB = (function () {
     var s = Math.abs(hf - h0) > STEP * 0.6 ? back : Math.abs(h0 - hb) > STEP * 0.6 ? fwd : (hf - hb) / 0.3;
     return clamp(s, -4, 4);
   }
+  function slopeX(x, z) {           // ground gradient, ignoring the cliff-like edges of blocks and steps
+    var a = H(x + 0.2, z), b = H(x - 0.2, z), c = H(x, z);
+    if (Math.abs((a - c) - (c - b)) > 0.06) return 0;
+    return clamp((a - b) / 0.4, -3, 3);
+  }
+  function slopeZ(x, z) {
+    var a = H(x, z + 0.2), b = H(x, z - 0.2), c = H(x, z);
+    if (Math.abs((a - c) - (c - b)) > 0.06) return 0;
+    return clamp((a - b) / 0.4, -3, 3);
+  }
   function ceilAt(x, z) { var c = covered(x, z); return !c ? 99 : c.vault ? vaultY(c, x, z) : c.y; }
   function capVy(vy, y, x, z) {            // never pop your head into the ceiling
     var room = ceilAt(x, z) - 1.95 - y;
@@ -1994,6 +2004,14 @@ window.RubenLB = (function () {
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z), cs = 1 / Math.sqrt(1 + s * s), sn = s * cs;
 
     P.v -= G * 0.75 * sn * h;                                  // gravity on banks and transitions (you pump a little)
+    // ...and across them: riding along a slope, gravity pulls your path down toward the flat
+    var gx = slopeX(P.x, P.z), gz = slopeZ(P.x, P.z), side = -d.z * gx + d.x * gz;     // rise toward your right-hand side
+    P.sideSlope = side;
+    if (Math.abs(side) > 0.04 && P.v > 0.3) {
+      var aSide = -G * 0.75 * side / Math.sqrt(1 + side * side);                    // sideways pull, toward the low side
+      P.yaw = wrapAngle(P.yaw - aSide * h / Math.max(P.v, 1.2));
+      d = dirOf(P.yaw); s = groundSlope(P.x, P.z, d.x, d.z); cs = 1 / Math.sqrt(1 + s * s); sn = s * cs;
+    }
     P.v -= (0.25 + 0.006 * P.v * P.v) * h;                      // rolling resistance and air
     if (P.v > L.vMax) P.v -= (P.v - L.vMax) * 0.5 * h;         // you can't hold a speed you didn't push for
     P.braking = false; P.sinceLand += h;
@@ -2061,7 +2079,7 @@ window.RubenLB = (function () {
   function qpNormal(f) { return f.axis === '+x' ? { x: 1, z: 0 } : f.axis === '-x' ? { x: -1, z: 0 } : f.axis === '+z' ? { x: 0, z: 1 } : { x: 0, z: -1 }; }
   function launch(s, d) {
     var cs = 1 / Math.sqrt(1 + s * s), sn = s * cs;
-    P.pushing = false;
+    P.pushing = false; P.launchV = P.v * sn;
     P.air = true; P.airT = 0;
     P.vx = d.x * P.v * cs; P.vz = d.z * P.v * cs; P.vy = P.v * sn;
     resetTricks(P);
@@ -2149,8 +2167,13 @@ window.RubenLB = (function () {
       if (!dn && Math.floor(P.flip / TAU) > Math.floor(before / TAU)) { P.flip = Math.floor(P.flip / TAU) * TAU; P.flipMore = false; }
       else P.flipMore = true;
     }
-    // ↑ alone: grab the board
-    if (up && !lt && !rt && !P.rollDir) P.grabT += h;
+    // ↑ alone: grab the board. Big air (ramps, quarter pipes, drops) with no flip started: grab it automatically
+    var above = P.y - H(P.x, P.z);
+    if (P.takeoffY - H(P.x, P.z) > 0.45) P.dropping = true;                   // off a platform or down a set of stairs
+    var bigAir = P.qp || P.dropping || (P.launchV || 0) > 1.4;                  // quarter pipes, drops, kickers and banks
+    var autoGrab = bigAir && !P.rollDir && !P.flipQueued && !P.flip && !P.flipMore && P.airT > 0.12 && (P.vy > 0 || above > 0.3);
+    P.grabbing = (up && !lt && !rt && !P.rollDir) || autoGrab;
+    if (P.grabbing) P.grabT += h;
   }
 
   function land() {
@@ -2195,7 +2218,7 @@ window.RubenLB = (function () {
     if (drop > 0.8) addTrick(drop > 1.1 ? 'Big Drop Gap' : 'Gap', PTS.gap + Math.round((drop - 0.8) * 120), 'small');
   }
   function settle(travel, sw, hs) {
-    P.landT = 0; P.sinceLand = 0; P.lastImpact = Math.abs(P.vy);
+    P.landT = 0; P.sinceLand = 0; P.lastImpact = Math.abs(P.vy); P.grabK = 0; P.grabbing = false;
     P.yaw = travel; P.sw = sw; P.boardYaw = P.yaw + (sw ? Math.PI : 0);
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
     P.v = clamp((hs + P.vy * s) / Math.sqrt(1 + s * s), 0, L.vMax * 1.45);
@@ -2474,10 +2497,16 @@ window.RubenLB = (function () {
     var targetPitch = Math.atan(sb);
     if (P.qp && P.air) targetPitch = P.vy > 0 ? 1.0 : 0;
     P.pitch += (targetPitch - P.pitch) * Math.min(1, dt * (P.air ? 5 : 18));
-    e.x = P.pitch; e.z = 0;
+    e.x = P.pitch;
+    var rollT = 0;
+    if (!P.air && !P.grind) { var bx = Math.cos(P.boardYaw), bz = -Math.sin(P.boardYaw); rollT = Math.atan(clamp(bx * slopeX(P.x, P.z) + bz * slopeZ(P.x, P.z), -2.5, 2.5)); }
+    P.roll3 = (P.roll3 || 0) + (rollT - (P.roll3 || 0)) * Math.min(1, dt * 14);
+    e.z = P.roll3;
     var tilt = rig.tilt, b = rig.board, o = POSE;
     var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    var leanT = !P.air && !P.grind && !P.crashed ? (P.sw ? 1 : -1) * turn * 0.16 * clamp(P.v / 6, 0, 1) : 0;
+    // carve lean toward the turn, plus leaning into the hill when riding across a bank; the board rolls flat to the surface
+    var onG = !P.air && !P.grind && !P.crashed;
+    var leanT = onG ? (P.sw ? -1 : 1) * (turn * 0.3 * clamp(P.v / 5, 0.3, 1) - clamp(P.sideSlope || 0, -1.5, 1.5) * 0.22) : 0;
     P.lean += (leanT - P.lean) * Math.min(1, dt * 8);
     P.landT += dt;
     resetPose(o);
@@ -2529,7 +2558,8 @@ window.RubenLB = (function () {
         o.board.lift = 0.1 * clear;
         o.tuck = Math.max(o.tuck, 0.6 * clear);
       }
-      if (P.grabT > 0 && keys.up && !P.rollDir) { o.grab = Math.min(1, P.grabT * 5); o.tuck = Math.max(o.tuck, 0.7); }
+      P.grabK = clamp((P.grabK || 0) + (P.grabbing ? dt * 6 : -dt * 7), 0, 1);
+      if (P.grabK > 0) { o.grab = smooth(P.grabK); o.tuck = Math.max(o.tuck, 0.75 * o.grab); }
       posePlayer(o);
       var f = P.flip;                                             // backflip about the hips
       if (f) { tilt.rotation.z = f; tilt.position.set(0.9 * Math.sin(f), 0.9 - 0.9 * Math.cos(f), 0); }
@@ -2550,6 +2580,17 @@ window.RubenLB = (function () {
   }
 
   var _ray = { x: 0, z: 0 };
+  var SUN_OFF = new THREE.Vector3(-24, 38, -30), _sd = new THREE.Vector3(), _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _sc = new THREE.Vector3();
+  function placeSun(x, z) {
+    var texel = 64 / 2048;
+    _sd.copy(SUN_OFF).normalize().negate();
+    _sr.set(0, 1, 0).cross(_sd).normalize(); _su.copy(_sd).cross(_sr).normalize();
+    _sc.set(x, 0, z);
+    var a = _sc.dot(_sr), b = _sc.dot(_su), c = _sc.dot(_sd);
+    a = Math.round(a / texel) * texel; b = Math.round(b / texel) * texel;
+    _sc.copy(_sr).multiplyScalar(a).addScaledVector(_su, b).addScaledVector(_sd, c);
+    sun.position.copy(_sc).add(SUN_OFF); sun.target.position.copy(_sc); sun.target.updateMatrixWorld();
+  }
   function placeCamera(dt) {
     var tx, ty, tz, want;
     if (state === 'menu' || state === 'loading' || !P) {
@@ -2578,7 +2619,7 @@ window.RubenLB = (function () {
     camera.lookAt(camLook);
     fadePillars(P.x, P.z);
     // the sun's shadow box follows you
-    sun.position.set(P.x - 24, 38, P.z - 30); sun.target.position.set(P.x, 0, P.z); sun.target.updateMatrixWorld();
+    placeSun(P.x, P.z);
   }
   function rayWalls(x0, z0, x1, z1) {       // fraction along the segment where the first wall is hit (1 = clear)
     var best = 1;
@@ -2598,7 +2639,9 @@ window.RubenLB = (function () {
       var t = clamp(((c.x - cx) * dx + (c.z - cz) * dz) / (l2 || 1), 0, 1), d = Math.hypot(cx + dx * t - c.x, cz + dz * t - c.z);
       var target = d < 1.7 && t > 0.02 && t < 0.98 ? 0.22 : 1;
       pm.mat.opacity += (target - pm.mat.opacity) * 0.2;
-      pm.mat.depthWrite = pm.mat.opacity > 0.95;
+      if (pm.mat.opacity > 0.985) pm.mat.opacity = 1;
+      var tr = pm.mat.opacity < 1;
+      if (tr !== pm.mat.transparent) { pm.mat.transparent = tr; pm.mat.depthWrite = !tr; pm.mat.needsUpdate = true; }
     }
   }
 
@@ -2620,7 +2663,7 @@ window.RubenLB = (function () {
     var t = Math.ceil(timeLeft), txt = '⏱ ' + Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
     if (txt !== lastClock) { lastClock = txt; var c = $('clock'); c.textContent = txt; c.classList.toggle('low', t <= 10); }
     if (P.grind) {                            // show the slide as it happens
-      var g = P.grind, gn = (g.kind === 'board' ? 'Boardslide' : 'Truck Slide'), gp = Math.round((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time);
+      var g = P.grind, gn = (g.kind === 'board' ? 'Boardslide' : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE);
       var c = $('combo'), prev = combo.names.slice(-2).join(' + ');
       c.innerHTML = '<span class="cn">' + (prev ? prev + ' + ' : '') + gn + '…</span><b>' + (combo.pot + gp) + (combo.n ? ' × ' + Math.min(3, 1 + 0.5 * combo.n) : '') + '</b>';
       c.classList.add('on'); P.grindShown = true;

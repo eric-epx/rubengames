@@ -71,8 +71,8 @@ const GAMES = [
 ];
 const LB_GAMES = {
   "south": {
-    "maxPerSecond": 500,
-    "maxScore": 60000
+    "maxPerSecond": 50,
+    "maxScore": 6000
   },
   "dino": {
     "maxPerSecond": 150,
@@ -436,6 +436,16 @@ class Ctx {
   async schema() {
     if (SCHEMA_DONE) return;
     await this.db.batch(SCHEMA.map(s => this.db.prepare(s)));
+    // one-time leaderboard resets (each runs once, then is remembered in settings)
+    for (const r of ONE_TIME_RESETS) {
+      const done = await this.first('SELECT v FROM settings WHERE k = ?', r.key);
+      if (done) continue;
+      await this.db.batch([
+        this.stmt('DELETE FROM scores WHERE game = ?', r.game),
+        this.stmt('DELETE FROM bests WHERE game = ?', r.game),
+        this.stmt('INSERT OR REPLACE INTO settings (k, v) VALUES (?, ?)', r.key, String(Date.now()))
+      ]);
+    }
     SCHEMA_DONE = true;
   }
 
@@ -537,6 +547,8 @@ class Ctx {
 }
 
 let SCHEMA_DONE = false;
+// Southbank's points were rescaled to a tenth of the first version's, so its early test scores are cleared once.
+const ONE_TIME_RESETS = [{ key: 'reset:south:points-v2', game: 'south' }];
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE, display_name TEXT NOT NULL, created_at INTEGER, updated_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS scores (score_id TEXT PRIMARY KEY, game TEXT NOT NULL, difficulty TEXT NOT NULL, player_id TEXT NOT NULL, score INTEGER NOT NULL, outcome TEXT, duration_s REAL, played_at INTEGER NOT NULL)',
