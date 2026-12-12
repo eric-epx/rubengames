@@ -889,11 +889,10 @@ window.RubenLB = (function () {
     <span class="gold"><b>combo</b></span> multiplies them.</p>
   <table id="moves">
     <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
-    <tr><td><b>3. Indy grab</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span></td><td><b>4. Kickflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">←</span></td></tr>
-    <tr><td><b>5. Heelflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">→</span></td><td><b>6. Left shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">←</span></td></tr>
-    <tr><td><b>7. Right shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">→</span></td><td><b>8. Backflip</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> (big air only)</td></tr>
+    <tr><td><b>3. Indy grab</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span></td><td><b>4. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td></tr>
+    <tr><td><b>5. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td><td><b>6. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td></tr>
+    <tr><td><b>7. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td><td><b>8. Backflip</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> (big air only)</td></tr>
   </table>
-  <div id="tip">Tip: for flips and shove-its you can skip Space and just press the two arrows together.</div>
   <div id="keycheck">Key check: hold a key combo here to see what your keyboard sends</div>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
@@ -903,7 +902,7 @@ window.RubenLB = (function () {
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
-  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r13</div>
+  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r14</div>
 </div>
 
 <script>
@@ -1998,7 +1997,7 @@ window.RubenLB = (function () {
     return p;
   }
   function resetTricks(p) {
-    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0; p.upSeen = false; p.downSeen = false; p.rollCatch = 0; p.shoveCatch = 0;
+    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0; p.upSeen = false; p.downSeen = false; p.rollCatch = 0; p.shoveCatch = 0; p.airPop = false;
     p.spinTot = 0; p.flip = 0; p.flipMore = false; p.roll = 0; p.rollTarget = 0; p.rollDir = 0; p.rollN = 0; p.grabT = 0;
     p.ollied = false; p.takeoffY = p.y; p.maxY = p.y; p.fromGrind = false;
   }
@@ -2267,12 +2266,12 @@ window.RubenLB = (function () {
     if (a < Math.PI / 4) P.boardYaw = Math.abs(da) < Math.PI / 2 ? ry : ry + Math.PI;
     else P.boardYaw = wrapAngle(P.boardYaw - ry) > 0 ? ry + Math.PI / 2 : ry - Math.PI / 2;
     P.vx = d.x * P.v; P.vz = d.z * P.v; P.vy = 0;
-    resetTricks(P);
+    resetTricks(P); P.windup = 0; P.chord = null;
     startGrind(r, p, rl, rx, rz, along);
   }
   function rockToFakie(f) {
     var r = f.coping, rl = Math.hypot(r.bx - r.ax, r.bz - r.az), rx = (r.bx - r.ax) / rl, rz = (r.bz - r.az) / rl, p = railPoint(r, P.x, P.z);
-    resetTricks(P);
+    resetTricks(P); P.windup = 0; P.chord = null;
     P.x = p.x; P.z = p.z; P.y = p.y; P.vx = 0; P.vz = 0; P.vy = 0; P.air = false;
     P.grind = { r: r, t: p.t, rl: rl, rx: rx, rz: rz, dir: 1, v: 0, time: 0, badT: 0, slope: 0, kind: 'board', railYaw: Math.atan2(-rx, -rz),
       nx: -rz, nz: rx, off: 0, stall: 0.45, pre: '', prePts: 0 };
@@ -2306,7 +2305,7 @@ window.RubenLB = (function () {
   function ollie() {
     if (!P || P.crashed || (state !== 'playing' && state !== 'buzzer')) return;
     if (P.grind) { leaveGrind(true); return; }
-    if (P.air) { if (P.airT < 0.08 && !P.ollied) { P.vy = capVy(Math.max(P.vy, 0) + OLLIE_V, P.y, P.x, P.z); P.ollied = true; sfxPop(); } return; }
+    if (P.air) { airPop(); return; }
     if (P.windup > 0) return;
     if (P.pivot) { P.pivot = 0; P.sw = false; P.boardYaw = P.yaw; }
     P.windup = WINDUP; P.pushing = false;
@@ -2327,13 +2326,26 @@ window.RubenLB = (function () {
     }
     return best;
   }
+  // just left a lip, kicker, ramp or rail: a pop in the first moment still snaps the tail and adds an ollie's lift
+  var POP_GRACE = 0.25;
+  function airPop() {
+    if (P.airPop || P.airT > POP_GRACE || P.rollDir || P.shoveDir || P.bfStarted) return false;
+    P.vy = capVy(Math.max(P.vy, 0) + OLLIE_V * (P.qp ? 0.6 : 1), P.y, P.x, P.z);
+    P.airPop = true; P.ollied = true; sfxPop();
+    return true;
+  }
+  function chordTrick(ch) {
+    if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
+    else startShove(ch === 'shoveL' ? 1 : -1);
+    P.upSeen = ch === 'kick' || ch === 'heel'; P.downSeen = !P.upSeen; P.popLock = true;
+  }
   function startShove(dir) { P.shoveDir = dir; P.shove = 0; P.shoveTarget = Math.PI; P.shoveN = 0; P.popLock = true; sfxFlick(); }
   function doPop() {                                         // the tail snaps down and the board springs up
     P.windup = 0;
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
     launch(s, d);
-    P.vy = capVy(P.vy + (P.qp ? OLLIE_V * 0.45 : railAssist(d)), P.y, P.x, P.z);   // popping off a ramp face adds a little, not a full ollie
-    P.ollied = true;
+    P.vy = capVy(P.vy + (P.qp ? OLLIE_V * 0.6 : railAssist(d)), P.y, P.x, P.z);   // popping off a ramp face adds a little, not a full ollie
+    P.ollied = true; P.airPop = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
     var ch = P.chord; P.chord = null;
     if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
@@ -2349,6 +2361,10 @@ window.RubenLB = (function () {
   }
 
   function updateAir(h) {
+    if (P.windup > 0) {                 // was crouching to pop when the ramp threw you off its top: pop now, in the air
+      P.windup = 0; var ch = P.chord; P.chord = null;
+      if (airPop()) { if (ch) chordTrick(ch); else if (keys.up && keys.left !== keys.right) chordTrick(keys.left ? 'kick' : 'heel'); else if (keys.down && keys.left !== keys.right) chordTrick(keys.left ? 'shoveL' : 'shoveR'); }
+    }
     P.airT += h;
     P.vy -= G * h;
     airTricks(h);
@@ -2541,8 +2557,10 @@ window.RubenLB = (function () {
     if (rollLeft > 0) P.rollN++;
     var pre = [], pts = 0, halves = Math.round(Math.abs(P.spinTot) / Math.PI);
     if (P.rollN) { pre.push((P.rollN > 1 ? ['', '', 'Double ', 'Triple '][Math.min(P.rollN, 3)] : '') + (P.rollDir > 0 ? 'Heelflip' : 'Kickflip')); pts += (P.rollN > 1 ? PTS.double : PTS.kickflip) * (P.rollN > 2 ? 1.6 : 1); stats.flips += P.rollN; }
+    if (P.shoveDir && P.shove >= P.shoveTarget - L.kickTol) { var sn = Math.max(1, P.shoveN + (P.shove < P.shoveTarget ? 1 : 0)); pre.push(sn > 1 ? '360 Shove-It' : 'Shove-It'); pts += sn >= 2 ? 260 : 90; P.shoveDir = 0; P.shove = 0; }
     if (halves) { pre.push(halves * 180); pts += PTS.spin[Math.min(halves, 6)]; }
     g.pre = pre.join(' '); g.prePts = pts;
+    P.windup = 0; P.chord = null;
     P.grind = g; P.air = false; P.vy = 0; P.flip = 0; P.flipMore = false; P.roll = 0; P.rollDir = 0; P.spinTot = 0;
     P.boardYaw = g.kind === 'truck' ? (Math.abs(wrapAngle(P.boardYaw - g.railYaw)) < Math.PI / 2 ? g.railYaw : g.railYaw + Math.PI)
       : (wrapAngle(P.boardYaw - g.railYaw) > 0 ? g.railYaw + Math.PI / 2 : g.railYaw - Math.PI / 2);
@@ -2594,7 +2612,7 @@ window.RubenLB = (function () {
       var side = wrapAngle(P.boardYaw - g.railYaw) > 0 ? 1 : -1;
       P.vx += -g.rz * side * 1.2; P.vz += g.rx * side * 1.2;
     }
-    if (popped) { P.vy = capVy(Math.max(P.vy, 0) + OLLIE_V * 0.85, P.y, P.x, P.z); P.ollied = false; sfxPop(); }
+    if (popped) { P.vy = capVy(Math.max(P.vy, 0) + OLLIE_V * 0.85, P.y, P.x, P.z); P.ollied = false; P.airPop = true; sfxPop(); }
     P.y += 0.01;
     P.yaw = Math.atan2(-P.vx, -P.vz);
     // points for the slide
@@ -3007,7 +3025,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑ to grab, ↑+←/→ to flip, ↓+←/→ to shove-it, ↓ to backflip · tip: ↑/↓ with ←/→ pressed together pops the trick on its own · Enter pauses · Esc quits', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie (+↑ grab, +↓ backflip) · ↑+← kickflip · ↑+→ heelflip · ↓+← / ↓+→ shove-its · Enter pauses · Esc quits', 5);
   }
   var menuMsg = null;
   function quitGame() {
@@ -3102,14 +3120,17 @@ window.RubenLB = (function () {
   // (↑ and ↓ do nothing else on the ground, and many keyboards can't send Space + two arrows at once.)
   var keyT = {};
   function chordPop(k) {
-    if (!P || P.air || P.grind || P.crashed || P.windup > 0 || (state !== 'playing' && state !== 'buzzer')) return;
+    if (!P || P.crashed || (state !== 'playing' && state !== 'buzzer')) return;
     var v = keys.up && !keys.down ? 'up' : keys.down && !keys.up ? 'down' : null;
     var hz = keys.left !== keys.right ? (keys.left ? 'left' : 'right') : null;
     if (!v || !hz) return;
     var other = k === v ? hz : v;
     if (now - (keyT[other] === undefined ? -9 : keyT[other]) > 0.25) return;   // pressed together, not ↑ held for ages then a steer
-    P.chord = v === 'up' ? (hz === 'left' ? 'kick' : 'heel') : (hz === 'left' ? 'shoveL' : 'shoveR');
-    ollie();
+    var ch = v === 'up' ? (hz === 'left' ? 'kick' : 'heel') : (hz === 'left' ? 'shoveL' : 'shoveR');
+    if (P.grind) { leaveGrind(true); chordTrick(ch); return; }          // pop off the rail or ledge into the trick
+    if (P.air) { if (airPop()) chordTrick(ch); return; }                // just off a lip: pop + trick (later, airTricks starts it without the pop)
+    P.chord = ch;
+    if (P.windup <= 0) ollie();
   }
   window.addEventListener('keydown', function (e) {
     var k = keyOf(e);
