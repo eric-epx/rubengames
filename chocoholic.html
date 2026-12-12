@@ -9,7 +9,7 @@
 <meta property="og:title" content="Confessions of a Chocoholic · Ruben Games"><meta property="og:description" content="Race a Valentine's obstacle course filling your basket with chocolate. Dodge Cupid's arrows!"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="rg-api.js"></script>
+<script src="rg-api.js?v=3"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pacifico&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #ffd6e4;
@@ -347,7 +347,22 @@ window.RubenAuth = (function () {
       .withFailureHandler(function (e) { if (done) return; done = true; clearTimeout(t); if (fail) fail(e); });
     // A function the server doesn't have means the deployed version is missing the newest Leaderboard.gs
     var problem = null;
-    if (typeof r[fn] !== 'function') problem = 'The arcade needs an update (the server has no ' + fn + '). Please tell ' + HELP_CONTACT + '.';
+    // An older copy of rg-api.js kept by the browser may not know a newer request: ask the server directly instead.
+    if (typeof r[fn] !== 'function') {
+      if (typeof fetch !== 'function') problem = 'The arcade needs an update (the server has no ' + fn + '). Please tell ' + HELP_CONTACT + '.';
+      else {
+        fetch('/api', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: fn, args: args }) })
+          .then(function (x) { return x.json(); })
+          .then(function (j) {
+            if (done) return; done = true; clearTimeout(t);
+            if (j && j.ok) { if (ok) ok(j.result); } else if (fail) fail(new Error((j && j.error) || 'Something went wrong. Please try again.'));
+          }, function () {
+            if (done) return; done = true; clearTimeout(t);
+            if (fail) fail(new Error('Couldn\'t reach the Ruben Games server. Check your internet connection and try again.'));
+          });
+        return;
+      }
+    }
     else { try { r[fn].apply(r, args); } catch (err) { problem = (err && err.message) || String(err); } }
     if (problem) { done = true; clearTimeout(t); if (fail) setTimeout(function () { fail(new Error(problem)); }, 0); }
   }
