@@ -68,6 +68,8 @@
   button:disabled { opacity: .6; cursor: wait; }
   #home { margin-top: 22px; color: #b9bcc4; font-size: 18px; text-decoration: none; }
   #home:hover { color: #52f502; }
+  #tip { margin: -8px 0 6px; font-size: 13px; color: #c9ccd2; }
+  body.touch #tip { display: none; }
   #keycheck { margin: -8px 0 12px; font-size: 13px; color: #9aa0a8; min-height: 1.2em; }
   body.touch #keycheck { display: none; }
   #build { margin-top: 10px; font-size: 12px; color: #7d818a; }
@@ -891,6 +893,7 @@ window.RubenLB = (function () {
     <tr><td><b>5. Heelflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">→</span></td><td><b>6. Left shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">←</span></td></tr>
     <tr><td><b>7. Right shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">→</span></td><td><b>8. Backflip</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> (big air only)</td></tr>
   </table>
+  <div id="tip">Tip: for flips and shove-its you can skip Space and just press the two arrows together.</div>
   <div id="keycheck">Key check: hold a key combo here to see what your keyboard sends</div>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
@@ -900,7 +903,7 @@ window.RubenLB = (function () {
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
-  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r12</div>
+  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r13</div>
 </div>
 
 <script>
@@ -1738,7 +1741,7 @@ window.RubenLB = (function () {
   function updateCrowd(t, excite, focus) {
     for (var i = 0; i < crowd.length; i++) {
       var s = crowd[i], near = focus ? clamp(1 - Math.hypot(focus.x - s.x, focus.z - s.z) / 35, 0, 1) : 0;
-      var hop = s.walker ? 0 : Math.max(0, Math.sin(t * (3 + excite * near * 5) + s.ph)) * (0.03 + excite * near * 0.3);
+      var hop = 0;                                   // spectators stand still and just turn to watch you
       var face = s.face;
       if (!s.walker && focus && near > 0) face = Math.atan2(focus.x - s.x, focus.z - s.z);
       if (s.walker) { s.x += Math.sin(s.face) * 0.012; s.z += Math.cos(s.face) * 0.012; if (s.z > -17.5 || s.z < -28 || s.x < -90 || s.x > 110) s.face += Math.PI; }
@@ -2332,7 +2335,10 @@ window.RubenLB = (function () {
     P.vy = capVy(P.vy + (P.qp ? OLLIE_V * 0.45 : railAssist(d)), P.y, P.x, P.z);   // popping off a ramp face adds a little, not a full ollie
     P.ollied = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
-    if (keys.kick || keys.heel) P.flipQueued = keys.kick ? -1 : 1;
+    var ch = P.chord; P.chord = null;
+    if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
+    else if (ch === 'shoveL' || ch === 'shoveR') startShove(ch === 'shoveL' ? 1 : -1);
+    else if (keys.kick || keys.heel) P.flipQueued = keys.kick ? -1 : 1;
     else if (keys.shoveL || keys.shoveR) startShove(keys.shoveL ? 1 : -1);
     else if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     else if (keys.down && keys.left !== keys.right) startShove(keys.left ? 1 : -1);
@@ -2609,7 +2615,7 @@ window.RubenLB = (function () {
     var hv = P.air || P.grind ? { x: P.vx, z: P.vz } : { x: dirOf(P.yaw).x * P.v, z: dirOf(P.yaw).z * P.v };
     if (P.grind) { var g = P.grind; hv = { x: g.rx * g.dir * g.v, z: g.rz * g.dir * g.v }; }
     if (wall) { hv.x *= -0.15; hv.z *= -0.15; }
-    P.grind = null; P.air = false; P.crashed = true; P.crashT = 0; P.what = what; P.pivot = 0;
+    P.grind = null; P.air = false; P.crashed = true; P.crashT = 0; P.what = what; P.pivot = 0; P.chord = null; P.windup = 0;
     P.cvx = hv.x * 0.6; P.cvz = hv.z * 0.6; P.crashSide = Math.random() < 0.5 ? -1 : 1;
     P.y = H(P.x, P.z); P.v = 0; P.vy = 0;
     loseCombo(); P.boost = 0;
@@ -3001,7 +3007,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑ to grab, ↑+←/→ to flip, ↓+←/→ to shove-it, ↓ to backflip · Enter pauses · Esc quits', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑ to grab, ↑+←/→ to flip, ↓+←/→ to shove-it, ↓ to backflip · tip: ↑/↓ with ←/→ pressed together pops the trick on its own · Enter pauses · Esc quits', 5);
   }
   var menuMsg = null;
   function quitGame() {
@@ -3092,9 +3098,28 @@ window.RubenLB = (function () {
     return null;
   }
   var playing = function () { return state === 'playing' || state === 'buzzer'; };
+  // ↑ or ↓ pressed together with ← or → while rolling pops that trick straight away, Space or not.
+  // (↑ and ↓ do nothing else on the ground, and many keyboards can't send Space + two arrows at once.)
+  var keyT = {};
+  function chordPop(k) {
+    if (!P || P.air || P.grind || P.crashed || P.windup > 0 || (state !== 'playing' && state !== 'buzzer')) return;
+    var v = keys.up && !keys.down ? 'up' : keys.down && !keys.up ? 'down' : null;
+    var hz = keys.left !== keys.right ? (keys.left ? 'left' : 'right') : null;
+    if (!v || !hz) return;
+    var other = k === v ? hz : v;
+    if (now - (keyT[other] === undefined ? -9 : keyT[other]) > 0.25) return;   // pressed together, not ↑ held for ages then a steer
+    P.chord = v === 'up' ? (hz === 'left' ? 'kick' : 'heel') : (hz === 'left' ? 'shoveL' : 'shoveR');
+    ollie();
+  }
   window.addEventListener('keydown', function (e) {
     var k = keyOf(e);
-    if (k && playing()) { var was = keys[k]; keys[k] = true; e.preventDefault(); if ((k === 'kick' || k === 'heel' || k === 'shoveL' || k === 'shoveR') && !was && !e.repeat) ollie(); return; }
+    if (k && playing()) {
+      var was = keys[k]; keys[k] = true; e.preventDefault();
+      if (!was) keyT[k] = now;
+      if ((k === 'kick' || k === 'heel' || k === 'shoveL' || k === 'shoveR') && !was && !e.repeat) ollie();
+      else if (!was && !e.repeat && (k === 'up' || k === 'down' || k === 'left' || k === 'right')) chordPop(k);
+      return;
+    }
     if ((e.key === 'm' || e.key === 'M') && playing()) { setSound(!soundOn); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       if (document.activeElement && /INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName) && !playing()) {
