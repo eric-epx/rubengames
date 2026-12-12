@@ -147,7 +147,14 @@ export default {
       const to = (url.searchParams.get('game') || url.searchParams.get('page') || '').replace(/[^a-z0-9_-]/gi, '');
       if (to) return Response.redirect(url.origin + '/' + to, 302);
     }
-    return env.ASSETS.fetch(request);       // every other address is a normal file (pages, images…)
+    // every other address is a normal file (pages, images…). Pages are always re-checked with the server,
+    // so a new version of a game shows up straight away instead of an old copy from the browser's cache.
+    const res = await env.ASSETS.fetch(request);
+    const type = res.headers.get('Content-Type') || '';
+    if (!type.includes('text/html') && !/\.js$/.test(url.pathname)) return res;
+    const out = new Response(res.body, res);
+    out.headers.set('Cache-Control', 'no-cache');
+    return out;
   }
 };
 

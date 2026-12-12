@@ -54,6 +54,81 @@
             lb.setLevel('hard');  lb.beginRun();  lb.finishRun(score, outcome);
      meEl holds the player's head button (menu: Edit Player Name / Switch Player / Sign Out).
      Colours come from CSS variables the game can set on the two elements (see .rlb defaults below). -->
+<script>
+/* Ruben Games pause: in any game, Enter pauses and Enter again carries on. While paused, time stands still for
+   the game: animation frames, performance.now() and the game's sounds are all held, so every game pauses without
+   needing code of its own. Esc while paused carries on and lets the game's own Esc (quit to menu) happen. */
+(function () {
+  if (window.RubenPause) return;
+  var pausedAt = null, held = 0, queue = [], ctxs = [], banner = null;
+  var realNow = performance.now.bind(performance), realRAF = window.requestAnimationFrame.bind(window);
+  performance.now = function () { return (pausedAt !== null ? pausedAt : realNow()) - held; };
+  window.requestAnimationFrame = function (cb) {
+    return realRAF(function (ts) { if (pausedAt !== null) { queue.push(cb); return; } cb(ts - held); });
+  };
+  var RealAC = window.AudioContext || window.webkitAudioContext;
+  if (RealAC) {
+    var AC = function (o) { var c = o ? new RealAC(o) : new RealAC(); ctxs.push(c); return c; };
+    AC.prototype = RealAC.prototype;
+    if (window.AudioContext) window.AudioContext = AC;
+    if (window.webkitAudioContext) window.webkitAudioContext = AC;
+  }
+  function inGame() {
+    var o = document.getElementById('overlay');
+    return !!o && o.hidden && !document.querySelector('.rga-modal:not([hidden])');
+  }
+  function show(on) {
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.setAttribute('role', 'status');
+      banner.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;background:rgba(15,17,20,0.86);' +
+        'color:#fff;font:600 30px/1.3 Fredoka,system-ui,sans-serif;padding:22px 40px;border-radius:18px;text-align:center;cursor:pointer;' +
+        'box-shadow:0 10px 40px rgba(0,0,0,0.45);user-select:none';
+      banner.innerHTML = '⏸ Paused<div style="font-size:16px;font-weight:500;opacity:.85;margin-top:6px">Press Enter to keep playing · Esc to quit</div>';
+      banner.addEventListener('click', function () { resume(); });
+      document.body.appendChild(banner);
+    }
+    banner.hidden = !on;
+  }
+  function pause() {
+    if (pausedAt !== null) return;
+    pausedAt = realNow();
+    ctxs.forEach(function (c) { try { if (c.state === 'running') { c.suspend(); c.__rgHeld = true; } } catch (e) {} });
+    show(true);
+  }
+  function resume() {
+    if (pausedAt === null) return;
+    held += realNow() - pausedAt; pausedAt = null;
+    ctxs.forEach(function (c) { if (c.__rgHeld) { c.__rgHeld = false; try { c.resume(); } catch (e) {} } });
+    show(false);
+    var q = queue; queue = [];
+    q.forEach(function (cb) { realRAF(function (ts) { cb(ts - held); }); });
+  }
+  window.addEventListener('keydown', function (e) {
+    if (pausedAt !== null) {
+      if (e.key === 'Escape') { resume(); return; }                       // the game's own Esc handler quits next
+      if (e.key === 'Enter' && !e.repeat) resume();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+      e.stopImmediatePropagation();                                        // nothing else reaches the game while paused
+      return;
+    }
+    if (e.key !== 'Enter' || e.repeat || !inGame()) return;
+    var a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    pause();
+  }, true);
+  // clicks and taps don't reach a paused game (except on the banner, which carries on)
+  ['pointerdown', 'mousedown', 'touchstart', 'click', 'mousemove', 'wheel'].forEach(function (t) {
+    window.addEventListener(t, function (e) {
+      if (pausedAt === null || (banner && banner.contains(e.target))) return;
+      e.stopImmediatePropagation(); if (t === 'mousedown' || t === 'click') e.preventDefault();
+    }, true);
+  });
+  window.addEventListener('blur', function () { /* keep paused state as is */ });
+  window.RubenPause = { get paused() { return pausedAt !== null; }, pause: pause, resume: resume };
+})();
+</script>
 <!-- Ruben Games sign-in (HTML file named "auth" in Apps Script).
      Every page pulls it in through the shared include (the leaderboard panel includes it for the games).
      It shows the user name / password screen when nobody is signed in, keeps the player signed in for
