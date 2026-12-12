@@ -607,7 +607,7 @@ window.RubenLB = (function () {
     var meBox = o.meEl, box = o.boardEl;
     var hasServer = typeof google !== 'undefined' && google.script && google.script.run;
     var Auth = window.RubenAuth;
-    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null;
+    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null, runGen = 0;
     var boards = {}, loading = {}, gen = 0, ready = !Auth;
 
     meBox.classList.add('rlb', 'rlb-me', 'on'); box.classList.add('rlb', 'rlb-board');
@@ -714,10 +714,20 @@ window.RubenLB = (function () {
         runId = null; finalScore = null; runLevel = level; runToken = tok();
         runPending = !!runToken;
         if (!runToken) return;
+        var gen = ++runGen, t = runToken;
         server('lbStartRun', [runToken, game, runLevel], function (id) {
+          if (gen !== runGen) { server('lbCancelRun', [t, game, id]); return; }   // that game was quit before its ticket arrived
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
-        }, function () { runPending = false; });
+        }, function () { if (gen === runGen) runPending = false; });
+      },
+      /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
+      cancelRun: function () {
+        if (!hasServer) return;
+        runGen++;
+        if (runId && runToken) server('lbCancelRun', [runToken, game, runId]);
+        runId = null; runPending = false; finalScore = null; level = runLevel;
+        render();
       },
       /** Call when a game ends, with the final score. */
       finishRun: function (score, outcome) {
@@ -907,6 +917,7 @@ window.RubenLB = (function () {
 
   // ---- Game flow ----
   function startGame() {
+    if (menuMsg === null) { menuMsg = msg.innerHTML; menuBtn = btn.textContent; }
     lb.beginRun();
     saveAvatar();
     P = { x: 0, y: 0, vx: 0, vy: 0, z: 0, onGround: true, invuln: 0, slow: 0, sad: 0 };
@@ -934,6 +945,22 @@ window.RubenLB = (function () {
     updateHud();
     lb.finishRun(coins, won ? 'chest' : 'out_of_lives');
   }
+  // Esc: quit back to the menu. No score is saved and the play isn't counted.
+  var menuMsg = null, menuBtn = null;
+  function quitGame() {
+    if (!(state === 'playing' || state === 'dying' || state === 'win')) return false;
+    state = 'done'; endedAt = performance.now(); keys.left = keys.right = keys.jump = false; releaseAllTouches(); updateHud();
+    if (menuMsg !== null) { msg.innerHTML = menuMsg; btn.textContent = menuBtn; }
+    overlay.hidden = false;
+    lb.cancelRun();
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (document.querySelector('.rga-modal:not([hidden])')) return;
+    if (quitGame()) e.preventDefault();
+  });
+
 
   function updateHud() {
     var h = '';

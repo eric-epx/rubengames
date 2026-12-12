@@ -636,7 +636,7 @@ window.RubenLB = (function () {
     var meBox = o.meEl, box = o.boardEl;
     var hasServer = typeof google !== 'undefined' && google.script && google.script.run;
     var Auth = window.RubenAuth;
-    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null;
+    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null, runGen = 0;
     var boards = {}, loading = {}, gen = 0, ready = !Auth;
 
     meBox.classList.add('rlb', 'rlb-me', 'on'); box.classList.add('rlb', 'rlb-board');
@@ -743,10 +743,20 @@ window.RubenLB = (function () {
         runId = null; finalScore = null; runLevel = level; runToken = tok();
         runPending = !!runToken;
         if (!runToken) return;
+        var gen = ++runGen, t = runToken;
         server('lbStartRun', [runToken, game, runLevel], function (id) {
+          if (gen !== runGen) { server('lbCancelRun', [t, game, id]); return; }   // that game was quit before its ticket arrived
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
-        }, function () { runPending = false; });
+        }, function () { if (gen === runGen) runPending = false; });
+      },
+      /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
+      cancelRun: function () {
+        if (!hasServer) return;
+        runGen++;
+        if (runId && runToken) server('lbCancelRun', [runToken, game, runId]);
+        runId = null; runPending = false; finalScore = null; level = runLevel;
+        render();
       },
       /** Call when a game ends, with the final score. */
       finishRun: function (score, outcome) {
@@ -1258,8 +1268,40 @@ window.RubenLB = (function () {
   }
   var lambertVC = null;
 
+  // ---- Starting 3D graphics, gently: try a few settings before giving up, then explain how to switch WebGL on ----
+  function makeRenderer(THREEref, canvasEl) {
+    var tries = [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false, powerPreference: 'default' },
+      { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, precision: 'mediump' }], lastErr = null;
+    for (var i = 0; i < tries.length; i++) {
+      try { var o = tries[i]; o.canvas = canvasEl; return new THREEref.WebGLRenderer(o); } catch (e) { lastErr = e; }
+    }
+    var err = new Error('WebGL is not available' + (lastErr && lastErr.message ? ' (' + lastErr.message + ')' : ''));
+    err.noWebGL = true; throw err;
+  }
+  function glFailed(e, gameName, btnEl, msgEl) {
+    var ua = navigator.userAgent, html;
+    var ff = /Firefox\//.test(ua), edge = /Edg\//.test(ua), safari = /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg\//.test(ua);
+    if (e && e.noWebGL) {
+      var how = ff ? 'In Firefox, type <b>about:config</b> in the address bar, check that <b>webgl.disabled</b> is <b>false</b>, and make sure <b>Settings → General → Performance → Use hardware acceleration</b> is on. Then restart Firefox.'
+        : safari ? 'Update Safari (version 15 or newer has 3D built in). On iPhone, iPad or Mac, Lockdown Mode switches it off: add rubengames.com as an exception in Lockdown Mode settings.'
+        : (edge ? 'In Edge, open <b>Settings → System and performance</b>' : 'In Chrome or Chromium, open <b>Settings → System</b>') +
+          ', turn on <b>“Use graphics acceleration when available”</b>, and relaunch the browser. If it’s already on (common on Linux), type <b>' + (edge ? 'edge' : 'chrome') +
+          '://flags</b> in the address bar, turn on <b>“Override software rendering list”</b>, and relaunch.';
+      html = '<b>' + gameName + ' needs 3D graphics (WebGL), and this browser has them switched off.</b><br>' + how +
+        '<br><span class="breakdown">You can check your browser at <a href="https://get.webgl.org" target="_blank" rel="noopener">get.webgl.org</a>. All the other arcade games work without it.</span>';
+    } else {
+      html = '<b>Sorry, something went wrong starting ' + gameName + '.</b><br>Please reload the page and try again.' +
+        '<br><span class="breakdown">Details: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</span>';
+    }
+    msgEl.innerHTML = html;
+    // keep a button on screen: it reloads the page to try again
+    var nb = btnEl.cloneNode(true); nb.textContent = 'Try again'; nb.style.display = '';
+    btnEl.parentNode.replaceChild(nb, btnEl); btnEl.style.display = 'none';      // the old button's keyboard shortcut stays off
+    nb.addEventListener('click', function () { location.reload(); });
+  }
+
   function init3D() {
-    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = makeRenderer(THREE, canvas);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
     scene = new THREE.Scene();
     scene.background = colorTex(4, 256, function (x, w, h) {
@@ -1963,6 +2005,7 @@ window.RubenLB = (function () {
   }
 
   function startGame() {
+    if (menuMsg === null) { menuMsg = msg.innerHTML; menuBtn = btn.textContent; }
     audio();
     C = makeCourse(level);
     buildCourse3D();
@@ -2013,6 +2056,27 @@ window.RubenLB = (function () {
     overlay.hidden = false;
     lb.finishRun(score, outcome);
   }
+  // Esc: quit back to the menu. No score is saved and the play isn't counted.
+  var menuMsg = null, menuBtn = null;
+  function quitGame() {
+    if (state !== 'playing') return false;
+    state = 'done'; endT = now;
+    document.body.classList.remove('playing');
+    windSet(0, false); windStop();
+    for (var k in keys) keys[k] = false;
+    setHeld();
+    $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true;
+    if (menuMsg !== null) { msg.innerHTML = menuMsg; btn.textContent = menuBtn; }
+    overlay.hidden = false;
+    lb.cancelRun();
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (document.querySelector('.rga-modal:not([hidden])')) return;
+    if (quitGame()) e.preventDefault();
+  });
+
 
   // ---- landing: board straight and right-way-up = points; otherwise a wipeout ----
   function land() {
@@ -2576,8 +2640,7 @@ window.RubenLB = (function () {
   } catch (e) {
     if (window.console) console.error('Chimney 3D:', e);
     renderer = null;
-    msg.innerHTML = 'Sorry, this browser can\'t show the 3D canyon Chimney needs.<br>Try an up-to-date Chrome, Safari, Edge or Firefox.';
-    btn.style.display = 'none';
+    glFailed(e, 'Chimney', btn, msg);
   }
   resize();
 

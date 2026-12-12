@@ -239,6 +239,14 @@ const API = {
     return runId;
   },
 
+  /** A game was quit early (Esc): forget its ticket, so it isn't counted as a play and can't save a score. */
+  async lbCancelRun(c, token, game, runId) {
+    checkGame(game);
+    const s = await c.session(token);
+    await c.run('DELETE FROM plays WHERE play_id = ? AND player_id = ? AND game = ? AND done = 0', String(runId || ''), s.id, game);
+    return true;
+  },
+
   /** A game ends: check the score is possible, save it, and return the updated Top 10. */
   async lbSubmitScore(c, token, game, runId, score, outcome) {
     const cfg = checkGame(game);

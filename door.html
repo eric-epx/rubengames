@@ -631,7 +631,7 @@ window.RubenLB = (function () {
     var meBox = o.meEl, box = o.boardEl;
     var hasServer = typeof google !== 'undefined' && google.script && google.script.run;
     var Auth = window.RubenAuth;
-    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null;
+    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null, runGen = 0;
     var boards = {}, loading = {}, gen = 0, ready = !Auth;
 
     meBox.classList.add('rlb', 'rlb-me', 'on'); box.classList.add('rlb', 'rlb-board');
@@ -738,10 +738,20 @@ window.RubenLB = (function () {
         runId = null; finalScore = null; runLevel = level; runToken = tok();
         runPending = !!runToken;
         if (!runToken) return;
+        var gen = ++runGen, t = runToken;
         server('lbStartRun', [runToken, game, runLevel], function (id) {
+          if (gen !== runGen) { server('lbCancelRun', [t, game, id]); return; }   // that game was quit before its ticket arrived
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
-        }, function () { runPending = false; });
+        }, function () { if (gen === runGen) runPending = false; });
+      },
+      /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
+      cancelRun: function () {
+        if (!hasServer) return;
+        runGen++;
+        if (runId && runToken) server('lbCancelRun', [runToken, game, runId]);
+        runId = null; runPending = false; finalScore = null; level = runLevel;
+        render();
       },
       /** Call when a game ends, with the final score. */
       finishRun: function (score, outcome) {
@@ -1742,6 +1752,7 @@ window.RubenLB = (function () {
     else for (q = 0; q < walkers.length; q++) spawnWalker(walkers[q], 60, 900, hidden);
   }
   function startGame() {
+    if (menuMsg === null) { menuMsg = msg.innerHTML; menuBtn = btn.textContent; }
     audio();   // browsers only allow sound after a tap or key press, and Start is one
     lb.beginRun();
     P = newPlayer();
@@ -1774,6 +1785,22 @@ window.RubenLB = (function () {
     updateHud();
     lb.finishRun(money, 'time_up');
   }
+  // Esc: quit back to the menu. No score is saved and the play isn't counted.
+  var menuMsg = null, menuBtn = null;
+  function quitGame() {
+    if (!(state === 'playing')) return false;
+    state = 'done'; endedAt = performance.now(); keys.gas = keys.brake = keys.left = keys.right = false; releaseAllTouches(); navBox.hidden = true; hudBox.hidden = true; updateHud();
+    if (menuMsg !== null) { msg.innerHTML = menuMsg; btn.textContent = menuBtn; }
+    overlay.hidden = false;
+    lb.cancelRun();
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (document.querySelector('.rga-modal:not([hidden])')) return;
+    if (quitGame()) e.preventDefault();
+  });
+
   function updateHud() {
     var t = Math.ceil(timeLeft);
     hudTime.textContent = Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
@@ -2022,9 +2049,41 @@ window.RubenLB = (function () {
     var m = new T.Mesh(g, mat || VC); m.castShadow = SHADOWS; return m;
   };
 
+  // ---- Starting 3D graphics, gently: try a few settings before giving up, then explain how to switch WebGL on ----
+  function makeRenderer(THREEref, canvasEl) {
+    var tries = [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false, powerPreference: 'default' },
+      { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, precision: 'mediump' }], lastErr = null;
+    for (var i = 0; i < tries.length; i++) {
+      try { var o = tries[i]; o.canvas = canvasEl; return new THREEref.WebGLRenderer(o); } catch (e) { lastErr = e; }
+    }
+    var err = new Error('WebGL is not available' + (lastErr && lastErr.message ? ' (' + lastErr.message + ')' : ''));
+    err.noWebGL = true; throw err;
+  }
+  function glFailed(e, gameName, btnEl, msgEl) {
+    var ua = navigator.userAgent, html;
+    var ff = /Firefox\//.test(ua), edge = /Edg\//.test(ua), safari = /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg\//.test(ua);
+    if (e && e.noWebGL) {
+      var how = ff ? 'In Firefox, type <b>about:config</b> in the address bar, check that <b>webgl.disabled</b> is <b>false</b>, and make sure <b>Settings → General → Performance → Use hardware acceleration</b> is on. Then restart Firefox.'
+        : safari ? 'Update Safari (version 15 or newer has 3D built in). On iPhone, iPad or Mac, Lockdown Mode switches it off: add rubengames.com as an exception in Lockdown Mode settings.'
+        : (edge ? 'In Edge, open <b>Settings → System and performance</b>' : 'In Chrome or Chromium, open <b>Settings → System</b>') +
+          ', turn on <b>“Use graphics acceleration when available”</b>, and relaunch the browser. If it’s already on (common on Linux), type <b>' + (edge ? 'edge' : 'chrome') +
+          '://flags</b> in the address bar, turn on <b>“Override software rendering list”</b>, and relaunch.';
+      html = '<b>' + gameName + ' needs 3D graphics (WebGL), and this browser has them switched off.</b><br>' + how +
+        '<br><span class="breakdown">You can check your browser at <a href="https://get.webgl.org" target="_blank" rel="noopener">get.webgl.org</a>. All the other arcade games work without it.</span>';
+    } else {
+      html = '<b>Sorry, something went wrong starting ' + gameName + '.</b><br>Please reload the page and try again.' +
+        '<br><span class="breakdown">Details: ' + String(e && e.message || e).replace(/[<>&]/g, '') + '</span>';
+    }
+    msgEl.innerHTML = html;
+    // keep a button on screen: it reloads the page to try again
+    var nb = btnEl.cloneNode(true); nb.textContent = 'Try again'; nb.style.display = '';
+    btnEl.parentNode.replaceChild(nb, btnEl); btnEl.style.display = 'none';      // the old button's keyboard shortcut stays off
+    nb.addEventListener('click', function () { location.reload(); });
+  }
+
   function init3D() {
     if (!T) throw new Error('3D library did not load');
-    renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    renderer = makeRenderer(T, cv);
     SHADOWS = !touchOn;                         // soft sun shadows on computers; phones skip them to stay smooth
     renderer.shadowMap.enabled = SHADOWS;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -2774,8 +2833,7 @@ window.RubenLB = (function () {
   catch (e) {
     if (window.console) console.error('Door Dasher 3D:', e);
     renderer = null;
-    msg.innerHTML = 'Sorry, this browser can\'t show the 3D streets Door Dasher needs.<br>Try an up-to-date Chrome, Safari, Edge or Firefox.';
-    btn.style.display = 'none';
+    glFailed(e, 'Door Dasher', btn, msg);
   }
   resize();
   populate(false);

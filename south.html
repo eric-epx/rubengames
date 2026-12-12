@@ -648,7 +648,7 @@ window.RubenLB = (function () {
     var meBox = o.meEl, box = o.boardEl;
     var hasServer = typeof google !== 'undefined' && google.script && google.script.run;
     var Auth = window.RubenAuth;
-    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null;
+    var runId = null, runPending = false, finalScore = null, runLevel = level, runToken = null, userKey = null, runGen = 0;
     var boards = {}, loading = {}, gen = 0, ready = !Auth;
 
     meBox.classList.add('rlb', 'rlb-me', 'on'); box.classList.add('rlb', 'rlb-board');
@@ -755,10 +755,20 @@ window.RubenLB = (function () {
         runId = null; finalScore = null; runLevel = level; runToken = tok();
         runPending = !!runToken;
         if (!runToken) return;
+        var gen = ++runGen, t = runToken;
         server('lbStartRun', [runToken, game, runLevel], function (id) {
+          if (gen !== runGen) { server('lbCancelRun', [t, game, id]); return; }   // that game was quit before its ticket arrived
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
-        }, function () { runPending = false; });
+        }, function () { if (gen === runGen) runPending = false; });
+      },
+      /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
+      cancelRun: function () {
+        if (!hasServer) return;
+        runGen++;
+        if (runId && runToken) server('lbCancelRun', [runToken, game, runId]);
+        runId = null; runPending = false; finalScore = null; level = runLevel;
+        render();
       },
       /** Call when a game ends, with the final score. */
       finishRun: function (score, outcome) {
@@ -827,11 +837,11 @@ window.RubenLB = (function () {
   var SPIN_RATE = 6.4, FLIP_RATE = 6.0, KICK_RATE = 19;   // spins, backflips, board flips (radians per second)
 
   var LEVELS = {
-    easy:   { vMax: 6.4, acc: 3.0, turn: 2.6, landTol: 55, catchR: 0.55, crashV: 4.6, grindTol: 0.62, kickTol: 0.9,
+    easy:   { vMax: 6.4, acc: 3.0, turn: 2.6, landTol: 55, catchR: 0.55, crashV: 4.6, grindTol: 0.62, kickTol: 0.9, snap: 0.55,
               note: 'Wide landings, easy rails and soft walls. Great for learning flips.' },
-    medium: { vMax: 7.2, acc: 3.2, turn: 2.5, landTol: 40, catchR: 0.42, crashV: 3.6, grindTol: 0.5, kickTol: 0.65,
+    medium: { vMax: 7.2, acc: 3.2, turn: 2.5, landTol: 40, catchR: 0.42, crashV: 3.6, grindTol: 0.5, kickTol: 0.65, snap: 0.4,
               note: 'Faster pushing. Land straighter and lock rails more precisely.' },
-    hard:   { vMax: 8.0, acc: 3.4, turn: 2.4, landTol: 28, catchR: 0.32, crashV: 2.6, grindTol: 0.4, kickTol: 0.45,
+    hard:   { vMax: 8.0, acc: 3.4, turn: 2.4, landTol: 28, catchR: 0.32, crashV: 2.6, grindTol: 0.4, kickTol: 0.45, snap: 0.25,
               note: 'Full speed and tight landings. Walls and ledges are unforgiving.' }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -1180,7 +1190,9 @@ window.RubenLB = (function () {
   wedge(85.6, 88, 14, 46, '+x', 0, 1.3, 'bank');
   ledge(75, 75.5, 16, 24, 0.45);
   wedge(79.4, 80.6, 30, 31.2, '+z', 0, 0.42, 'kicker');
-  rail(77, 38, 0.4, 77, 46, 0.4, 'flat');
+  rail(82.5, 38, 0.4, 82.5, 46, 0.4, 'flat');
+  wedge(72.2, 78, 29, 34, '+z', 0, 0.75, 'bank'); box(72.2, 78, 34, 37, 0.75, 'platform'); stairs(72.2, 78, 37, 43, '-z', 4, 0.75);   // up and down a little stair set
+  rail(75, 37, 1.25, 75, 43, 0.5, 'rail'); rail(78.02, 34.2, 0.75, 78.02, 36.8, 0.75, 'ledge');
 
   // ---- SOUTH: the courtyard under the railway arches ----
   qp(84.4, 88, 56, 76, '+x', 2.6, 1.8);
@@ -1189,18 +1201,25 @@ window.RubenLB = (function () {
   wedge(16, 22, 56, 62, '-x', 0, 1.0, 'bank'); box(8, 16, 56, 62, 1.0, 'platform'); stairs(4, 8, 56, 62, '+x', 4, 1.0);    // up and over a stair set
   rail(8, 59, 1.5, 4, 59, 0.5, 'rail');
   rail(8.05, 56.2, 1.0, 8.05, 58.2, 1.0, 'ledge'); rail(8.05, 59.8, 1.0, 8.05, 61.8, 1.0, 'ledge');
+  rail(8, 56.02, 1.0, 16, 56.02, 1.0, 'ledge'); rail(8, 61.98, 1.0, 16, 61.98, 1.0, 'ledge');           // the platform's worn side edges
   ledge(-16, -4, 64, 64.6, 0.5);                                      // a long hubba ledge
-  wedge(-27.2, -26, 60, 61.2, '-x', 0, 0.42, 'kicker');
+  wedge(-27.2, -26, 66, 67.2, '-x', 0, 0.42, 'kicker');
+  wedge(-34, -28, 56, 62, '-x', 0, 1.0, 'bank'); box(-40, -34, 56, 62, 1.0, 'platform'); stairs(-47, -40, 56, 62, '+x', 5, 1.0);   // a second stair set
+  rail(-40, 59, 1.5, -47, 59, 0.5, 'rail');
+  rail(-40, 56.02, 1.0, -34, 56.02, 1.0, 'ledge'); rail(-40, 61.98, 1.0, -34, 61.98, 1.0, 'ledge');
   rail(-50, 66, 0.4, -42, 66, 0.4, 'flat');
   qp(-70, -66.6, 56, 76, '-x', 2.4, 1.4);
   [72, 56, 40, 24, 8, -8, -24, -40, -56].forEach(function (x) { tree(x, 75.5); });
-  [62, -30].forEach(function (x) { tree(x, 55); });
+  [62, -12].forEach(function (x) { tree(x, 55); });
 
   // ---- WEST: the extension ----
   wedge(-70, -67.6, 14, 46, '-x', 0, 1.2, 'bank');
   ledge(-54, -53.5, 16, 24, 0.45);
   ledge(-50, -46, 33, 33.6, 0.5, 'hazard');
-  rail(-58, 44, 0.4, -58, 38, 0.4, 'flat');
+  rail(-45, 16, 0.4, -45, 22, 0.4, 'flat');
+  wedge(-58, -50, 49.8, 55.5, '-z', 0, 1.0, 'bank'); box(-58, -50, 44.5, 49.8, 1.0, 'platform'); stairs(-58, -50, 38, 44.5, '+z', 5, 1.0);   // stairs down into the extension
+  rail(-54, 44.5, 1.5, -54, 38, 0.5, 'rail');
+  rail(-58.02, 44.7, 1.0, -58.02, 49.6, 1.0, 'ledge'); rail(-49.98, 44.7, 1.0, -49.98, 49.6, 1.0, 'ledge');
   [18, 30, 42].forEach(function (z) { pillar(-62, z); pillar(-48, z); });
 
   // where the Ruben Games paste-ups go (only a handful in the whole map)
@@ -1862,7 +1881,7 @@ window.RubenLB = (function () {
   function newPlayer() {
     var p = { x: START.x, z: START.z, y: 0, yaw: START.yaw, sw: false, boardYaw: START.yaw, v: 0, vx: 0, vz: 0, vy: 0,
       air: false, airT: 0, grind: null, crashed: false, crashT: 0, pushPh: 0, pushing: false, braking: false, pitch: 0, lean: 0, ollied: false,
-      windup: 0, sinceLand: 9, landT: 9, stanceS: 0, flipEndT: 9 };
+      windup: 0, sinceLand: 9, landT: 9, stanceS: 0, flipEndT: 9, boost: 0 };
     resetTricks(p);
     return p;
   }
@@ -1914,9 +1933,9 @@ window.RubenLB = (function () {
   // =====================================================================
   // Moves the player toward (nx, nz) at height y. Anything taller than a step blocks the way, walls and
   // pillars push you back out. Returns how fast you hit something head-on (0 = clean) and the surface normal.
-  var hitN = { x: 0, z: 0 }, hitWhat = '';
+  var hitN = { x: 0, z: 0 }, hitWhat = '', hitSoft = false;
   function moveTo(nx, nz, y, vx, vz) {
-    var into = 0; hitN.x = 0; hitN.z = 0; hitWhat = '';
+    var into = 0; hitN.x = 0; hitN.z = 0; hitWhat = ''; hitSoft = false;
     var fb;
     // the sides of skate features (axis by axis: every feature is a box lined up with the map)
     if (H(nx, P.z) > y + STEP) { into = Math.max(into, Math.abs(vx)); hitN.x = nx > P.x ? -1 : 1; fb = featAt(nx, P.z); nx = P.x; }
@@ -1931,7 +1950,7 @@ window.RubenLB = (function () {
         if (d < 1e-6) { ex = -dz; ez = dx; d = Math.hypot(ex, ez); }
         ex /= d; ez /= d;
         var vn = -(vx * ex + vz * ez); if (vn > into) into = vn;
-        nx = px + ex * R; nz = pz + ez * R; hitN.x = ex; hitN.z = ez; hitWhat = w.look === 'fence' ? 'the railings' : 'the wall';
+        nx = px + ex * R; nz = pz + ez * R; hitN.x = ex; hitN.z = ez; hitWhat = w.look === 'fence' ? 'the railings' : 'the wall'; hitSoft = true;
       }
     }
     // pillars, people standing about, and low rails you run into below their height
@@ -1940,7 +1959,7 @@ window.RubenLB = (function () {
       if (cd < CR) {
         cx /= cd || 1; cz /= cd || 1;
         var vn2 = -(vx * cx + vz * cz); if (vn2 > into) into = vn2;
-        nx = c.x + cx * CR; nz = c.z + cz * CR; hitN.x = cx; hitN.z = cz; hitWhat = c.pillar ? 'a pillar' : c.planter ? 'a tree planter' : 'a spectator';
+        nx = c.x + cx * CR; nz = c.z + cz * CR; hitN.x = cx; hitN.z = cz; hitWhat = c.pillar ? 'a pillar' : c.planter ? 'a tree planter' : 'a spectator'; hitSoft = true;
       }
     }
     for (i = 0; i < RAILS.length; i++) {
@@ -2019,7 +2038,9 @@ window.RubenLB = (function () {
       d = dirOf(P.yaw); s = groundSlope(P.x, P.z, d.x, d.z); cs = 1 / Math.sqrt(1 + s * s); sn = s * cs;
     }
     P.v -= (0.45 + 0.009 * P.v * P.v) * h;                      // rolling resistance and air
-    if (P.v > L.vMax) P.v -= (P.v - L.vMax) * 0.5 * h;         // you can't hold a speed you didn't push for
+    var cap = L.vMax * (1 + P.boost);                         // pushing for a long stretch builds extra speed
+    if (P.v > cap) P.v -= (P.v - cap) * 0.5 * h;               // you can't hold a speed you didn't push for
+    if (P.v < L.vMax - 2.2) P.boost = Math.max(0, P.boost - 0.25 * h);
     P.braking = false; P.sinceLand += h;
     // landed right foot forward? quickly pivot back to left foot forward before pushing again
     if (P.sw && !P.pivot && P.sinceLand > 0.15 && Math.abs(s) < 0.3 && P.windup <= 0) { P.pivot = 0.001; P.pushing = false; }
@@ -2028,14 +2049,15 @@ window.RubenLB = (function () {
       if (P.pivot >= 1) { P.pivot = 0; P.sw = false; }
     }
     // pushing: a few strong pushes up to top speed, then cruise sideways until you've slowed a bit
-    if (!P.pushing && !P.sw && !P.pivot && P.v < L.vMax - 1.8 && P.sinceLand > 0.45 && P.windup <= 0) { P.pushing = true; P.topped = false; }
-    if (P.v >= L.vMax - 0.05) P.topped = true;
+    if (!P.pushing && !P.sw && !P.pivot && P.v < cap - 1.8 && P.sinceLand > 0.45 && P.windup <= 0) { P.pushing = true; P.topped = false; }
+    if (P.pushing && !P.topped && P.v >= cap - 0.05) { P.topped = true; P.boost = Math.min(0.35, P.boost + 0.07); }   // each push back up to speed builds a bit more
     if (P.pushing && (P.windup > 0 || (P.topped && P.pushPh % 1 > 0.85))) P.pushing = false;     // finish the stroke, then cruise
     if (keys.down && !keys.up) { P.v = Math.max(0, P.v - 7 * h); P.braking = true; P.pushing = false; }        // drag a foot
     else if ((state === 'playing') && P.pushing && Math.abs(s) < 0.15) {
       // each push only drives while the foot is on the ground (the first half of the stroke)
+      var ph0 = Math.floor(P.pushPh);
       P.pushPh += h / 1.3;
-      if (P.pushPh % 1 < 0.5) P.v = Math.min(L.vMax, P.v + 2 * L.acc * h * (P.v < 2 ? 1.3 : 1));
+      if (P.pushPh % 1 < 0.5) P.v = Math.min(cap, P.v + 2 * L.acc * h * (P.v < 2 ? 1.3 : 1));
     }
     if (P.windup > 0) {                                        // crouching for the ollie: pop when the knees are loaded
       P.windup -= h;
@@ -2063,12 +2085,16 @@ window.RubenLB = (function () {
         // rode a wall bank right up to the wall: pop off the top and come back down
         bankPop(d, s); return;
       }
-      if (into > L.crashV) { crash('Slammed into ' + whatIsAt(), true); return; }
-      // glance off: keep the part of your speed that runs along the wall
+      if (into > L.crashV && !hitSoft) { crash('Slammed into ' + whatIsAt(), true); return; }
+      // bounce off: keep the speed along the wall, and a little of the rest comes back at you
       var vx = d.x * P.v, vz = d.z * P.v, vn = vx * hitN.x + vz * hitN.z;
-      if (vn < 0) { vx -= vn * hitN.x * 1.25; vz -= vn * hitN.z * 1.25; }
-      var nv = Math.hypot(vx, vz) * 0.9;
-      if (nv > 0.05) { P.yaw = Math.atan2(-vx, -vz); P.boardYaw = P.yaw + (P.sw ? Math.PI : 0); }
+      if (vn < 0) { var e2 = hitSoft ? 1.35 : 1.25; vx -= vn * hitN.x * e2; vz -= vn * hitN.z * e2; }
+      var nv = Math.hypot(vx, vz) * (hitSoft ? 0.85 : 0.9);
+      if (nv > 0.05) {
+        var oldBoard = P.boardYaw; P.yaw = Math.atan2(-vx, -vz);
+        P.sw = Math.abs(wrapAngle(oldBoard - P.yaw)) > Math.PI / 2;     // bounced backwards: now rolling tail first
+        P.boardYaw = P.yaw + (P.sw ? Math.PI : 0);
+      }
       P.v = nv; sfxBump(into);
     }
     var moved = Math.hypot(P.x - ox, P.z - oz), nh = H(P.x, P.z), expected = P.y + s * moved;
@@ -2137,11 +2163,27 @@ window.RubenLB = (function () {
     if (P.pivot) { P.pivot = 0; P.sw = false; P.boardYaw = P.yaw; }
     P.windup = WINDUP; P.pushing = false;
   }
+  // ollieing onto a handrail that runs the way you're going: pop just high enough to come down on it
+  function railAssist(d) {
+    var best = OLLIE_V;
+    for (var i = 0; i < RAILS.length; i++) {
+      var r = RAILS[i]; if (r.kind !== 'rail') continue;
+      var rl = Math.hypot(r.bx - r.ax, r.bz - r.az), rx = (r.bx - r.ax) / rl, rz = (r.bz - r.az) / rl;
+      if (Math.abs(rx * d.x + rz * d.z) < 0.85) continue;                 // not lined up with it
+      var ahead = d.x * 1.6, aheadZ = d.z * 1.6, p = railPoint(r, P.x + ahead, P.z + aheadZ);
+      if (p.t <= 0.02 || p.t >= 0.95) continue;
+      if (Math.hypot(P.x + ahead - p.x, P.z + aheadZ - p.z) > L.catchR + 0.15) continue;
+      var need = p.y - P.y + 0.3;
+      if (need <= 0.05 || need > 1.4) continue;
+      best = Math.min(best, clamp(Math.sqrt(2 * G * need), 2.4, OLLIE_V));
+    }
+    return best;
+  }
   function doPop() {                                         // the tail snaps down and the board springs up
     P.windup = 0;
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
     launch(s, d);
-    P.vy = capVy(P.vy + OLLIE_V, P.y, P.x, P.z);
+    P.vy = capVy(P.vy + railAssist(d), P.y, P.x, P.z);
     P.ollied = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
     if (keys.kick || keys.heel) P.flipQueued = keys.kick ? -1 : 1;
@@ -2161,9 +2203,9 @@ window.RubenLB = (function () {
     if (P.vy <= 0.8 && tryCatchRail(nx, nz, ny)) return;
     var into = moveTo(nx, nz, Math.max(ny, P.y), P.vx, P.vz);
     if (into > 0.01) {
-      if (into > L.crashV + 1) { P.y = ny; crash('Flew into ' + whatIsAt(), true); return; }
+      if (into > L.crashV + 1 && !hitSoft) { P.y = ny; crash('Flew into ' + whatIsAt(), true); return; }
       var vn = P.vx * hitN.x + P.vz * hitN.z;
-      if (vn < 0) { P.vx -= vn * hitN.x * 1.4; P.vz -= vn * hitN.z * 1.4; }
+      if (vn < 0) { P.vx -= vn * hitN.x * 1.4; P.vz -= vn * hitN.z * 1.4; if (hitSoft) { P.vx *= 0.85; P.vz *= 0.85; } }
       sfxBump(into);
     }
     P.y = ny;
@@ -2277,7 +2319,7 @@ window.RubenLB = (function () {
     P.landT = 0; P.sinceLand = 0; P.lastImpact = Math.abs(P.vy); P.grabK = 0; P.grabbing = false;
     P.yaw = travel; P.sw = sw; P.boardYaw = P.yaw + (sw ? Math.PI : 0);
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
-    P.v = clamp((hs + P.vy * s) / Math.sqrt(1 + s * s), 0, L.vMax * 1.45);
+    P.v = clamp((hs + P.vy * s) / Math.sqrt(1 + s * s), 0, L.vMax * (1 + P.boost) * 1.35);
     P.vy = 0; P.flip = 0; P.flipMore = false; P.roll = 0; P.rollDir = 0; P.spinTot = 0; P.shoveDir = 0; P.shove = 0;
   }
 
@@ -2286,9 +2328,12 @@ window.RubenLB = (function () {
     for (var i = 0; i < RAILS.length; i++) {
       var r = RAILS[i], p = railPoint(r, nx, nz);
       if (p.t <= 0.01 || p.t >= 0.99) continue;
-      if (Math.hypot(nx - p.x, nz - p.z) > L.catchR) continue;
-      if (P.y < p.y - 0.08 || ny > p.y + 0.12) continue;
       var rl = Math.hypot(r.bx - r.ax, r.bz - r.az), rx = (r.bx - r.ax) / rl, rz = (r.bz - r.az) / rl;
+      // sideways onto a ledge you can catch it further out, on the nose or the tail of the board
+      var ra = Math.abs(wrapAngle(P.boardYaw - Math.atan2(-rx, -rz))); ra = Math.min(ra, Math.PI - ra);
+      var reach = r.kind === 'ledge' && ra > Math.PI / 2 - L.grindTol ? Math.max(L.catchR, 0.55) : L.catchR;
+      if (Math.hypot(nx - p.x, nz - p.z) > reach) continue;
+      if (P.y < p.y - 0.08 || ny > p.y + (L.snap || 0.12)) continue;     // a little magnetism helps lock onto rails
       var along = P.vx * rx + P.vz * rz;
       if (Math.abs(along) < 1.0) continue;                       // flying straight across it: no grind
       startGrind(r, p, rl, rx, rz, along);
@@ -2304,6 +2349,8 @@ window.RubenLB = (function () {
     var g = { r: r, t: p.t, rl: rl, rx: rx, rz: rz, dir: along > 0 ? 1 : -1, v: Math.abs(along), time: 0, badT: 0, slope: (r.by - r.ay) / rl };
     g.railYaw = Math.atan2(-rx, -rz);
     var flipOff = Math.abs(wrapAngle(P.flip)), rollLeft = P.rollDir ? P.rollTarget - P.roll : 0, tol = L.landTol * Math.PI / 180;
+    g.nx = -rz; g.nz = rx;
+    var off = (P.x - p.x) * g.nx + (P.z - p.z) * g.nz;
     P.x = p.x; P.z = p.z; P.y = p.y;
     if (flipOff > tol) { crash('Flipped onto the rail'); return; }
     if (rollLeft > L.kickTol) { crash('The board was still flipping'); return; }
@@ -2320,6 +2367,14 @@ window.RubenLB = (function () {
     P.boardYaw = g.kind === 'truck' ? (Math.abs(wrapAngle(P.boardYaw - g.railYaw)) < Math.PI / 2 ? g.railYaw : g.railYaw + Math.PI)
       : (wrapAngle(P.boardYaw - g.railYaw) > 0 ? g.railYaw + Math.PI / 2 : g.railYaw - Math.PI / 2);
     P.sw = false;
+    // sideways on a ledge with your body off to one side: the nose or the tail is what's sliding (noseslide / tailslide)
+    g.off = 0;
+    if (g.kind === 'board' && r.kind === 'ledge' && Math.abs(off) > 0.2) {
+      g.off = (off > 0 ? 1 : -1) * clamp(Math.abs(off), 0.3, 0.42);
+      var bd = dirOf(P.boardYaw), tx = -Math.sign(off) * g.nx, tz = -Math.sign(off) * g.nz;
+      g.sub = bd.x * tx + bd.z * tz > 0 ? 'nose' : 'tail';
+      P.x += g.nx * g.off; P.z += g.nz * g.off;
+    }
     grindStart(r.kind === 'ledge');
     stats.grinds++;
   }
@@ -2330,7 +2385,7 @@ window.RubenLB = (function () {
       P.boardYaw += turn * 2.6 * h;
       var k = grindKind(g);
       if (!k) { g.badT += h; if (g.badT > 0.25) { crash('Lost balance on the ' + (g.r.kind === 'ledge' ? 'ledge' : 'rail')); return; } }
-      else { g.badT = 0; if (k !== g.kind) { g.kind = k; g.switched = true; } }
+      else { g.badT = 0; if (k !== g.kind) { g.kind = k; g.switched = true; if (k === 'truck') { g.off = 0; g.sub = null; } } }
     } else if (!grindKind(g)) { g.badT += h; if (g.badT > 0.25) { crash('Lost balance on the ' + (g.r.kind === 'ledge' ? 'ledge' : 'rail')); return; } }
     var sn = g.slope * g.dir / Math.sqrt(1 + g.slope * g.slope);
     g.v -= G * sn * h + (g.kind === 'board' ? 1.4 : 0.9) * h;
@@ -2338,7 +2393,7 @@ window.RubenLB = (function () {
     if (g.v < 0.7) { leaveGrind(false, true); return; }
     g.t += g.dir * g.v * h / Math.sqrt(1 + g.slope * g.slope) / g.rl;
     var p = { x: g.r.ax + (g.r.bx - g.r.ax) * g.t, z: g.r.az + (g.r.bz - g.r.az) * g.t, y: g.r.ay + (g.r.by - g.r.ay) * g.t };
-    P.x = p.x; P.z = p.z; P.y = p.y;
+    P.x = p.x + g.nx * g.off; P.z = p.z + g.nz * g.off; P.y = p.y;
     if (g.t <= 0 || g.t >= 1) leaveGrind(false);
     sparks(P.x, P.y, P.z, g.r.kind === 'ledge' ? 1 : 3);
   }
@@ -2357,8 +2412,8 @@ window.RubenLB = (function () {
     P.y += 0.01;
     P.yaw = Math.atan2(-P.vx, -P.vz);
     // points for the slide
-    var isLedge = g.r.kind === 'ledge', base = g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty;
-    var nm = (g.kind === 'board' ? 'Boardslide' : 'Truck Slide') + (isLedge ? ' (ledge)' : '');
+    var isLedge = g.r.kind === 'ledge', base = g.kind === 'board' ? (g.sub === 'nose' ? 160 : g.sub === 'tail' ? 150 : PTS.boardslide) : PTS.fiftyfifty;
+    var nm = (g.kind === 'board' ? (g.sub === 'nose' ? 'Noseslide' : g.sub === 'tail' ? 'Tailslide' : 'Boardslide') : 'Truck Slide') + (isLedge && !g.sub ? ' (ledge)' : '');
     if (g.switched) nm = 'Slide Switch-up';
     var pts = base + PTS.grindSec * g.time + (g.slope && Math.abs(g.slope) > 0.15 ? 120 : 0) + g.prePts;
     if (g.pre) { nm = g.pre + ' to ' + nm; pts *= 1.3; }
@@ -2376,7 +2431,7 @@ window.RubenLB = (function () {
     P.grind = null; P.air = false; P.crashed = true; P.crashT = 0; P.what = what; P.pivot = 0;
     P.cvx = hv.x * 0.6; P.cvz = hv.z * 0.6; P.crashSide = Math.random() < 0.5 ? -1 : 1;
     P.y = H(P.x, P.z); P.v = 0; P.vy = 0;
-    loseCombo();
+    loseCombo(); P.boost = 0;
     stats.bails++;
     sfxCrash();
     pop('BAIL!', 'big bad');
@@ -2726,7 +2781,7 @@ window.RubenLB = (function () {
     var t = Math.ceil(timeLeft), txt = '⏱ ' + Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
     if (txt !== lastClock) { lastClock = txt; var c = $('clock'); c.textContent = txt; c.classList.toggle('low', t <= 10); }
     if (P.grind) {                            // show the slide as it happens
-      var g = P.grind, gn = (g.kind === 'board' ? 'Boardslide' : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE);
+      var g = P.grind, gn = (g.kind === 'board' ? (g.sub === 'nose' ? 'Noseslide' : g.sub === 'tail' ? 'Tailslide' : 'Boardslide') : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE);
       var c = $('combo'), prev = combo.names.slice(-2).join(' + ');
       c.innerHTML = '<span class="cn">' + (prev ? prev + ' + ' : '') + gn + '…</span><b>' + (combo.pot + gp) + (combo.n ? ' × ' + Math.min(3, 1 + 0.5 * combo.n) : '') + '</b>';
       c.classList.add('on'); P.grindShown = true;
@@ -2740,6 +2795,7 @@ window.RubenLB = (function () {
   // =====================================================================
   function startGame() {
     if (state === 'loading') return;
+    if (menuMsg === null) menuMsg = msg.innerHTML;
     audio();
     P = newPlayer();
     score = 0; timeLeft = TIME_LIMIT; combo.pot = 0; combo.n = 0; combo.names = []; showCombo();
@@ -2755,8 +2811,29 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑+←/→ to flip, ↓+←/→ to shove-it', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑+←/→ to flip, ↓+←/→ to shove-it · Esc quits to the menu', 5);
   }
+  var menuMsg = null;
+  function quitGame() {
+    if (state !== 'playing' && state !== 'buzzer') return false;
+    state = 'done'; endT = now;
+    document.body.classList.remove('playing');
+    rollSet(0, false, false); rollStop();
+    for (var k in keys) keys[k] = false;
+    setHeld();
+    $('hud').hidden = true; $('sndHud').hidden = true; $('combo').classList.remove('on');
+    hintTimer = 0; $('hint').classList.remove('on');
+    if (menuMsg !== null) msg.innerHTML = menuMsg;
+    btn.textContent = 'Start';
+    overlay.hidden = false;
+    lb.cancelRun();
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat) return;
+    if (document.querySelector('.rga-modal:not([hidden])')) return;
+    if (quitGame()) e.preventDefault();
+  });
   function endGame() {
     if (state === 'done') return;
     state = 'done';
