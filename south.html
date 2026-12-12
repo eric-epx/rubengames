@@ -788,13 +788,13 @@ window.RubenLB = (function () {
 <button id="ollieBtn" class="steer ollie" type="button" aria-label="Ollie">OLLIE</button>
 <div id="overlay">
   <h1>Southbank</h1>
-  <p id="msg">Skate the legendary concrete undercroft on London’s South Bank and the graffiti tunnels beside it.<br>
+  <p id="msg">Skate a big loop around London’s South Bank: the concrete undercroft, a graffiti tunnel and the courtyard under the railway arches.<br>
     You have <b>2 minutes</b> to score as many points as you can. Harder tricks score more, and chaining tricks into a
     <span class="gold"><b>combo</b></span> multiplies them. Bail and you lose the combo, plus the time it takes to get back up!<br>
     <span id="howto"><span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp; <span class="keys">↓</span> on the ground to slow down<br>
-    In the air: <span class="keys">↑</span>+<span class="keys">←</span> kickflip, <span class="keys">↑</span>+<span class="keys">→</span> heelflip (hold for double, triple…),
-    <span class="keys">↓</span> backflip, <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> grab<br>
-    Land on a rail or ledge with the board straight for a <b>truck slide</b> or sideways for a <b>boardslide</b>.</span></p>
+    <span class="keys">Space</span> with <span class="keys">↑</span>+<span class="keys">←</span> kickflip, with <span class="keys">↑</span>+<span class="keys">→</span> heelflip (keep holding for a double, triple…)<br>
+    In the air: <span class="keys">↓</span> backflip, <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> grab &nbsp;·&nbsp;
+    land on a rail or ledge with the board straight for a <b>truck slide</b> or sideways for a <b>boardslide</b>.</span></p>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
@@ -813,12 +813,12 @@ window.RubenLB = (function () {
   // =====================================================================
   // Southbank — tunables (metres, seconds). x runs along the river, z away from it (the river is at -z).
   // =====================================================================
-  var G = 11;                // gravity (a touch stronger than real life so tricks feel snappy)
-  var OLLIE_V = 4.6;         // pop speed of an ollie (about 0.95 m high)
+  var G = 8.5;                // gravity (a touch stronger than real life so tricks feel snappy)
+  var OLLIE_V = 4.2;         // pop speed of an ollie (about 0.95 m high)
   var STEP = 0.14;           // the tallest bump you roll over without ollieing
   var RIDER_R = 0.32;        // how wide the rider is for bumping into walls and pillars
   var TIME_LIMIT = 120;      // two minutes
-  var SPIN_RATE = 7.2, FLIP_RATE = 6.6, KICK_RATE = 15;   // spins, backflips, board flips (radians per second)
+  var SPIN_RATE = 6.4, FLIP_RATE = 6.0, KICK_RATE = 19;   // spins, backflips, board flips (radians per second)
 
   var LEVELS = {
     easy:   { vMax: 6.4, acc: 3.0, turn: 2.6, landTol: 55, catchR: 0.55, crashV: 4.6, grindTol: 0.62, kickTol: 0.9,
@@ -859,10 +859,12 @@ window.RubenLB = (function () {
   var FONT_BUBBLE = "'Rubik Bubbles', 'Arial Black', Impact, sans-serif";
   var FONT_TAG = "'Permanent Marker', 'Brush Script MT', 'Segoe Script', 'Comic Sans MS', cursive";
   var FONT_BLOCK = "'Bungee', 'Arial Black', Impact, sans-serif";
-  var BIG_WORDS = ['RUBEN', 'RUBEN', 'RUBEN GAMES', 'RUBEN', 'RG', 'RUBENGAMES', 'SOUTHBANK', 'RUBEN', 'GAMES', 'SKATE RG'];
-  var THROWS = ['RG', 'RUBEN', 'RG', 'RUBE', 'RG', 'GAMES', 'RGC'];
-  var TAGS = ['Ruben', 'RG', 'RubenGames', 'R.G.', 'RG crew', 'rubengames.com', 'Ruben', 'RG', 'sk8 RG', 'LDN', 'SB', 'Chimney', 'J.Paint',
-    'Door Dash', 'Frosty', 'Duck Dyn', 'Ruben 26', 'RG', 'KSR', 'TYO', 'Moku', 'Zeph', 'Rubes', 'RG', 'LLSB', 'Kiba', 'Bean'];
+  // made-up writers' names and words in the style of the undercroft's walls (no real crews)
+  var BIG_WORDS = ['KAOS', 'DREAM', 'SOFA', 'VEXO', 'ZEBS', 'MOTH', 'RIOT', 'JAZZ', 'NOIZ', 'FUNK', 'BLAZE', 'WAVE', 'PHAT', 'KORE', 'DRIP', 'OTIS', 'PEAK',
+    'SKATE', 'LDN', 'FRESH', 'ROMS', 'GIZMO', 'ZAPP', 'TEKS', 'BOLT', 'SUMO', 'FLEX', 'NOVA'];
+  var THROWS = ['OK', 'SB', 'TBC', 'MOK', 'ZEB', 'VIK', 'DOC', 'UFO', 'KOS', 'BAM', 'LUV', 'POP', 'TKO', 'YES', 'GO'];
+  var TAGS = ['Moku', 'Zeph', 'KSR', 'TYO', 'Kiba', 'Bean', 'LLSB', 'Sk8', 'Vexo', 'Dime', 'Jinx', 'Nomad', 'Rizk', 'Skam', 'Oner', 'Fume', 'Tilt', 'Pez',
+    'Woz', 'Hux', 'LDN', 'SB', 'Krem', 'Dusk', 'Mojo', 'Raze', 'Teck', 'Yoke', 'Zoot', 'Echo', 'Flip', 'Kurb', 'Gnar', 'Wipe', 'Rad', 'Juno'];
   var PALETTES = [
     { a: '#ff3b6b', b: '#ffd23f', line: '#ffffff', shadow: '#2a0b3d' }, { a: '#52f502', b: '#d9ff6a', line: '#111111', shadow: '#0b3d12' },
     { a: '#2fd5ff', b: '#9b5cff', line: '#ffffff', shadow: '#0b1a4a' }, { a: '#ff8a1f', b: '#ff2f2f', line: '#fff3c4', shadow: '#3d0b0b' },
@@ -966,8 +968,7 @@ window.RubenLB = (function () {
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-r * 0.55, r * 0.35); g.quadraticCurveTo(0, r * 0.95, r * 0.55, r * 0.35); g.closePath(); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(-r * 0.3, r * 0.42); g.lineTo(-r * 0.3, r * 0.6); g.moveTo(0, r * 0.45); g.lineTo(0, r * 0.68); g.moveTo(r * 0.3, r * 0.42); g.lineTo(r * 0.3, r * 0.6); g.lineWidth = r * 0.05; g.stroke();
     // a backwards cap with RG on it
-    g.fillStyle = '#52f502'; g.lineWidth = r * 0.1; g.beginPath(); g.ellipse(0, -r * 0.85, r * 0.85, r * 0.35, 0, Math.PI, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#0d0d0f'; g.font = '400 ' + (r * 0.35) + 'px ' + FONT_BLOCK; g.textAlign = 'center'; g.fillText('RG', 0, -r * 0.95);
+    g.fillStyle = pal.b; g.lineWidth = r * 0.1; g.beginPath(); g.ellipse(0, -r * 0.85, r * 0.85, r * 0.35, 0, Math.PI, Math.PI * 2); g.fill(); g.stroke();
     g.restore();
   }
   function stencil(g, text, cx, cy, h) {
@@ -1001,21 +1002,21 @@ window.RubenLB = (function () {
       g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(30, w * 0.25), rand(20, h * 0.25), rand(0, 3), 0, Math.PI * 2); g.fill();
     }
     g.globalAlpha = 1;
-    if (kind === 'wall' || kind === 'brick') {
-      var n = kind === 'brick' ? 1 : 2;
+    if (kind === 'wall' || kind === 'brick' || kind === 'logo') {
+      var n = kind === 'brick' ? 1 : kind === 'logo' ? 1 : 2;
       for (var i = 0; i < n; i++) piece(g, pick(BIG_WORDS), w * (n === 1 ? 0.5 : 0.27 + i * 0.47), h * rand(0.42, 0.55), w * (n === 1 ? 0.72 : 0.42), pick(PALETTES), Math.random() < 0.35 ? FONT_BLOCK : FONT_PIECE);
       if (Math.random() < 0.55) character(g, rand(w * 0.08, w * 0.92), rand(h * 0.3, h * 0.7), rand(h * 0.12, h * 0.2));
       for (var k = 0; k < 3; k++) throwUp(g, pick(THROWS), rand(60, w - 60), rand(h * 0.12, h * 0.9), rand(h * 0.12, h * 0.2), pick(PALETTES).a, pick(['#fff', '#111']));
       if (Math.random() < 0.3) stencil(g, 'LONG LIVE SOUTHBANK', w * 0.5, h * rand(0.1, 0.2), h * 0.07);
-      if (Math.random() < 0.45) poster(g, rand(w * 0.15, w * 0.85), rand(h * 0.2, h * 0.75), w * rand(0.16, 0.24));
+      if (kind === 'logo') poster(g, w * 0.5, h * 0.47, w * 0.52);
       for (var tg = 0; tg < 26; tg++) tag(g, rand(0, w - 100), rand(30, h - 10), rand(18, 40), pick(['#111', '#111', '#fff', '#52f502', '#ff2f6d', '#2fd5ff', '#ffd23f', '#c0c0c0']));
       grime(g, w, h, kind === 'brick' ? 0.6 : 0.9);
     } else if (kind === 'pillar') {
       for (var y = 60; y < h; y += rand(90, 150)) {
         if (Math.random() < 0.5) throwUp(g, pick(THROWS), rand(w * 0.25, w * 0.75), y, rand(60, 100), pick(PALETTES).a, pick(['#fff', '#111']));
-        else piece(g, pick(['RG', 'RUBEN', 'SB', 'RG']), rand(w * 0.3, w * 0.7), y, w * 0.6, pick(PALETTES), FONT_BLOCK);
+        else piece(g, pick(THROWS), rand(w * 0.3, w * 0.7), y, w * 0.6, pick(PALETTES), FONT_BLOCK);
       }
-      for (var tp = 0; tp < 40; tp++) tag(g, rand(0, w - 60), rand(20, h), rand(16, 34), pick(['#111', '#111', '#fff', '#52f502', '#ff2f6d', '#2fd5ff']));
+      for (var tp = 0; tp < 90; tp++) tag(g, rand(0, w - 60), rand(20, h), rand(16, 34), pick(['#111', '#111', '#fff', '#52f502', '#ff2f6d', '#2fd5ff']));
       grime(g, w, h, 0.7);
     } else if (kind === 'bank') {
       for (var q = 0; q < 5; q++) throwUp(g, pick(THROWS), rand(60, w - 60), rand(60, h - 60), rand(70, 120), pick(PALETTES).a, '#fff');
@@ -1040,11 +1041,13 @@ window.RubenLB = (function () {
     var t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 8; return t;
   }
   function makeTextures() {
-    TEX.walls = []; for (var i = 0; i < 7; i++) TEX.walls.push(tex(graffiti('wall', 1024, 512)));
+    TEX.walls = []; for (var i = 0; i < 10; i++) TEX.walls.push(tex(graffiti('wall', 1536, 512)));
+    TEX.logoWall = tex(graffiti('logo', 1536, 512));
+    TEX.logoBricks = [0, 1].map(function () { var c = graffiti('brick', 1536, 512); poster(c.getContext('2d'), rand(600, 940), 240, 700); return tex(c); });
     TEX.pillars = []; for (var j = 0; j < 4; j++) TEX.pillars.push(tex(graffiti('pillar', 512, 768)));
     TEX.ceiling = tex(graffiti('ceiling', 1024, 1024));
     TEX.banks = []; for (var b = 0; b < 3; b++) TEX.banks.push(tex(graffiti('bank', 512, 512)));
-    TEX.bricks = []; for (var k = 0; k < 4; k++) TEX.bricks.push(tex(graffiti('brick', 1024, 512)));
+    TEX.bricks = []; for (var k = 0; k < 4; k++) TEX.bricks.push(tex(graffiti('brick', 1536, 512)));
     TEX.brickPlain = tex((function () { var c = newCanvas(512, 512); brickBase(c.getContext('2d'), 512, 512); return c; })());
     // floor: big square paving slabs, skid marks, chalk and paint
     TEX.floor = tex((function () {
@@ -1052,8 +1055,8 @@ window.RubenLB = (function () {
       for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) { g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0' : '255,255,255') + ',' + rand(0.02, 0.07) + ')'; g.fillRect(x * 256, y * 256, 256, 256); }
       g.strokeStyle = 'rgba(25,25,25,0.75)'; g.lineWidth = 4; for (var l = 0; l <= 4; l++) { g.beginPath(); g.moveTo(l * 256, 0); g.lineTo(l * 256, 1024); g.stroke(); g.beginPath(); g.moveTo(0, l * 256); g.lineTo(1024, l * 256); g.stroke(); }
       for (var s = 0; s < 22; s++) { g.strokeStyle = 'rgba(10,10,10,' + rand(0.15, 0.35) + ')'; g.lineWidth = rand(3, 8); g.beginPath(); var sx = rand(0, 1024), sy = rand(0, 1024); g.moveTo(sx, sy); g.quadraticCurveTo(sx + rand(-120, 120), sy + rand(-120, 120), sx + rand(-200, 200), sy + rand(-200, 200)); g.stroke(); }
-      for (var ch = 0; ch < 6; ch++) { g.strokeStyle = pick(['rgba(255,140,200,0.6)', 'rgba(120,255,140,0.55)', 'rgba(255,255,255,0.5)']); g.lineWidth = 3; g.beginPath(); var cx = rand(50, 970), cy = rand(50, 970); g.arc(cx, cy, rand(15, 40), 0, Math.PI * 2); g.stroke(); }
-      for (var p = 0; p < 8; p++) { g.fillStyle = pick(['rgba(82,245,2,0.35)', 'rgba(47,140,255,0.3)', 'rgba(255,47,109,0.3)']); g.beginPath(); g.ellipse(rand(0, 1024), rand(0, 1024), rand(20, 70), rand(8, 30), rand(0, 3), 0, Math.PI * 2); g.fill(); }
+      for (var ch = 0; ch < 2; ch++) { g.strokeStyle = pick(['rgba(255,140,200,0.6)', 'rgba(120,255,140,0.55)', 'rgba(255,255,255,0.5)']); g.lineWidth = 3; g.beginPath(); var cx = rand(50, 970), cy = rand(50, 970); g.arc(cx, cy, rand(15, 40), 0, Math.PI * 2); g.stroke(); }
+      for (var p = 0; p < 3; p++) { g.fillStyle = pick(['rgba(82,245,2,0.16)', 'rgba(47,140,255,0.15)', 'rgba(255,47,109,0.14)', 'rgba(255,255,255,0.12)']); g.beginPath(); g.ellipse(rand(0, 1024), rand(0, 1024), rand(20, 70), rand(8, 30), rand(0, 3), 0, Math.PI * 2); g.fill(); }
       return c;
     })(), 1, 1);
     TEX.concrete = tex((function () { var c = newCanvas(512, 512); concrete(c.getContext('2d'), 512, 512, '#9a9893', 30, 36); return c; })());
@@ -1116,70 +1119,92 @@ window.RubenLB = (function () {
   var LOGO_URI = 'data:image/png;base64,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';
 
   // =====================================================================
-  // The map. Undercroft A (the original skate space), B (the extension), C (a Leake Street-style brick tunnel)
-  // and D (a small Bermondsey-style side arch). The Thames is to the north (-z) behind the railings.
+  // The map: a big loop around the Southbank Centre block.
+  //   North: the undercroft (covered, the river behind the railings), East: a Leake Street-style brick tunnel,
+  //   South: an open courtyard with plane trees under the railway arches, West: the newer covered extension.
+  // x runs along the river (east +), z runs away from it (the Thames is at -z).
   // =====================================================================
-  var CEIL = 3.7, CEIL_B = 4.5;      // the original undercroft is low; the newer part is a little taller
-  var FEAT = [], RAILS = [], WALLS = [], CIRCLES = [], CEILS = [], ZONES = [];
+  var CEIL = 3.7, CEIL_B = 4.5;
+  var OUT = { x0: -70, x1: 88, z0: -14, z1: 80 }, BLOCK = { x0: -40, x1: 72, z0: 10, z1: 50 };
+  var FEAT = [], RAILS = [], WALLS = [], CIRCLES = [], CEILS = [], ZONES = [], TREES = [];
   function box(x0, x1, z0, z1, h, look) { FEAT.push({ t: 'box', x0: x0, x1: x1, z0: z0, z1: z1, h: h, look: look || 'bench' }); }
   function wedge(x0, x1, z0, z1, axis, h0, h1, look) { FEAT.push({ t: 'wedge', x0: x0, x1: x1, z0: z0, z1: z1, axis: axis, h0: h0, h1: h1, look: look || 'bank' }); }
   function stairs(x0, x1, z0, z1, axis, n, h) { FEAT.push({ t: 'stairs', x0: x0, x1: x1, z0: z0, z1: z1, axis: axis, n: n, h: h }); }
   function qp(x0, x1, z0, z1, axis, R, h) { var f = { t: 'qp', x0: x0, x1: x1, z0: z0, z1: z1, axis: axis, R: R, h: h }; f.sMax = Math.sqrt(R * R - (R - h) * (R - h)); FEAT.push(f); }
   function rail(ax, az, ay, bx, bz, by, kind) { RAILS.push({ ax: ax, az: az, ay: ay, bx: bx, bz: bz, by: by, kind: kind || 'rail' }); }
-  function wall(x1, z1, x2, z2, look) { WALLS.push({ x1: x1, z1: z1, x2: x2, z2: z2, look: look || 'graffiti' }); }
+  function ledge(x0, x1, z0, z1, h, look) {           // a block with grindable steel edges along its long sides
+    box(x0, x1, z0, z1, h, look);
+    if (x1 - x0 >= z1 - z0) { rail(x0, z0 + 0.02, h, x1, z0 + 0.02, h, 'ledge'); rail(x0, z1 - 0.02, h, x1, z1 - 0.02, h, 'ledge'); }
+    else { rail(x0 + 0.02, z0, h, x0 + 0.02, z1, h, 'ledge'); rail(x1 - 0.02, z0, h, x1 - 0.02, z1, h, 'ledge'); }
+  }
+  function wall(x1, z1, x2, z2, look, hgt) { WALLS.push({ x1: x1, z1: z1, x2: x2, z2: z2, look: look || 'graffiti', h: hgt }); }
   function pillar(x, z) { CIRCLES.push({ x: x, z: z, r: 0.5, pillar: true }); }
+  function tree(x, z) { TREES.push({ x: x, z: z }); CIRCLES.push({ x: x, z: z, r: 1.25, planter: true }); }
 
-  // ---- Undercroft A: the original space ----
-  CEILS.push({ x0: -42, x1: 4, z0: -9, z1: 9, y: CEIL });
-  ZONES.push({ x0: -42, x1: 4, z0: -9, z1: 9 });
-  box(-42, -39.5, -9, 9, 1.25, 'platform');                // the raised ledge along the west wall
-  rail(-39.55, -8.5, 1.25, -39.55, 4.3, 1.25, 'ledge');     // ...its lip is grindable
-  wedge(-39.5, -33, -8, 4.2, '-x', 0, 1.25, 'bank');       // the famous big bank up to it
-  stairs(-39.5, -35.5, 4.8, 8.6, '-x', 4, 1.25);            // four steps beside the bank
-  rail(-39.5, 6.7, 1.25 + 0.5, -35.5, 6.7, 0.5, 'rail');    // handrail down the steps
-  box(-27, -24, -1.65, -1.1, 0.45); rail(-27, -1.375, 0.45, -24, -1.375, 0.45, 'ledge');
-  box(-24, -21, 5.6, 6.1, 0.45); rail(-24, 5.85, 0.45, -21, 5.85, 0.45, 'ledge');
-  box(-17.5, -17, 4.6, 8, 0.45); rail(-17.25, 4.6, 0.45, -17.25, 8, 0.45, 'ledge');
-  box(-11.5, -8.5, 0.3, 0.9, 0.5, 'hazard'); rail(-11.5, 0.6, 0.5, -8.5, 0.6, 0.5, 'ledge');
-  wedge(-31.2, -30, -2.6, -1.4, '-x', 0, 0.42, 'kicker');    // little wooden kickers
-  wedge(-6.2, -5, -1.4, -0.2, '+x', 0, 0.42, 'kicker');
-  box(-2, 4, 5, 9, 0.9, 'platform');                        // upper level in the corner...
-  stairs(-2, 4, 2, 5, '+z', 3, 0.9);                         // ...three steps down...
-  rail(1, 5, 0.9 + 0.45, 1, 2, 0.45, 'rail');                // ...with a handrail
-  rail(-2.05, 5.2, 0.9, -2.05, 8.8, 0.9, 'ledge');           // and a grindable edge
-  [-36, -28, -20, -12, -4].forEach(function (x) { pillar(x, -5); pillar(x, 3); });
-  wall(-42, 9, 4, 9); wall(-42, -11, -42, 9); wall(4, 9, 4, 12);
+  // ---- covered areas and the open courtyard ----
+  CEILS.push({ x0: -70, x1: 10, z0: -12, z1: 10, y: CEIL });
+  CEILS.push({ x0: 10, x1: 88, z0: -12, z1: 10, y: CEIL_B });
+  CEILS.push({ x0: -70, x1: -40, z0: 10, z1: 50, y: CEIL_B });
+  CEILS.push({ x0: 72, x1: 88, z0: 10, z1: 50, y: 11, vault: 'z', c: 80, r: 8, base: 3 });
+  ZONES.push({ x0: -70, x1: 88, z0: -14, z1: 10 }, { x0: -70, x1: -40, z0: 10, z1: 50 }, { x0: 72, x1: 88, z0: 10, z1: 50 }, { x0: -70, x1: 88, z0: 50, z1: 80 });
 
-  // ---- Undercroft B: the extended space ----
-  CEILS.push({ x0: 4, x1: 30, z0: -9, z1: 12, y: CEIL_B });
-  ZONES.push({ x0: 4, x1: 30, z0: -9, z1: 12 });
-  wedge(6, 26, 9.4, 12, '+z', 0, 1.1, 'bank');               // long wall bank
-  qp(27, 30, -9, -3.4, '+x', 2.2, 1.2);                      // concrete quarter pipe
-  box(10, 13, -1.5, -1, 0.45); rail(10, -1.25, 0.45, 13, -1.25, 0.45, 'ledge');
-  box(19, 19.5, -7.5, -4.5, 0.45); rail(19.25, -7.5, 0.45, 19.25, -4.5, 0.45, 'ledge');
-  rail(12, 5.5, 0.4, 18, 5.5, 0.4, 'flat');                  // flat bar
-  box(21, 24, 1, 3, 0.28, 'pad'); rail(21, 1.02, 0.28, 24, 1.02, 0.28, 'ledge');
-  [9, 17, 25].forEach(function (x) { pillar(x, -4.5); pillar(x, 4); });
-  wall(4, 12, 30, 12); wall(30, 12, 30, 7); wall(30, -3, 30, -11);
-  wall(-42, -11, 30, -11, 'fence');                          // the railing along the river walk
+  // ---- boundaries ----
+  wall(-70, -14, 88, -14, 'fence');                                   // railings along the river walk
+  wall(-70, -14, -70, 80); wall(88, -14, 88, 10);                      // outer walls
+  wall(88, 10, 88, 50, 'brick'); wall(88, 50, 88, 80, 'brick'); wall(-70, 80, 88, 80, 'brick', 3.2);
+  wall(-40, 10, 72, 10); wall(-40, 10, -40, 50); wall(72, 10, 72, 50, 'brick'); wall(-40, 50, 72, 50, 'graffiti', 4.2);   // the central block
 
-  // ---- C: brick railway-arch tunnel ----
-  CEILS.push({ x0: 30, x1: 84, z0: -3, z1: 7, y: 6.5, vault: 'x', c: 2, r: 5, base: 2 });
-  ZONES.push({ x0: 30, x1: 84, z0: -3, z1: 7 });
-  qp(80.5, 84, -3, 7, '+x', 2.6, 1.8);                       // big quarter pipe at the end
-  wedge(40, 70, -3, -1.2, '-z', 0, 1.3, 'bank');             // bank along the wall
-  box(46, 50, 3.5, 4.0, 0.45); rail(46, 3.75, 0.45, 50, 3.75, 0.45, 'ledge');
-  box(64, 67, 4, 4.5, 0.5, 'hazard'); rail(64, 4.25, 0.5, 67, 4.25, 0.5, 'ledge');
-  wedge(52, 53.2, 1.5, 2.7, '+x', 0, 0.42, 'kicker');
-  wall(30, -3, 84, -3, 'brick'); wall(30, 7, 54, 7, 'brick'); wall(62, 7, 84, 7, 'brick'); wall(84, -3, 84, 7, 'brick');
+  // ---- NORTH: the undercroft ----
+  box(-70, -66, -12, 4, 1.25, 'platform');                            // the raised ledge along the west end...
+  rail(-66.05, -11.5, 1.25, -66.05, 3.7, 1.25, 'ledge');
+  wedge(-66, -58, -11, 1, '-x', 0, 1.25, 'bank');                     // ...and the big bank up to it
+  stairs(-70, -66, 4, 8.4, '-z', 4, 1.25);                            // four steps down off its south end
+  rail(-68, 4, 1.75, -68, 8.4, 0.5, 'rail');
+  ledge(-48, -44, -1.3, -0.7, 0.45);
+  wedge(-34.6, -33.4, -8.6, -7.4, '+x', 0, 0.42, 'kicker');
+  ledge(-24, -20, -0.3, 0.3, 0.5, 'hazard');
+  rail(-14, 7, 0.4, -6, 7, 0.4, 'flat');
+  box(0, 10, 7, 10, 0.9, 'platform');                                 // an upper level against the wall...
+  stairs(0, 10, 4.6, 7, '+z', 3, 0.9);                                // ...three steps up to it...
+  rail(5, 7, 1.35, 5, 4.6, 0.45, 'rail');                             // ...a handrail down the middle
+  rail(-0.05, 7.2, 0.9, -0.05, 9.8, 0.9, 'ledge'); rail(10.05, 7.2, 0.9, 10.05, 9.8, 0.9, 'ledge');
+  wedge(14, 15.2, -1.6, -0.4, '+x', 0, 0.42, 'kicker');
+  ledge(22, 26, -1.3, -0.7, 0.45);
+  qp(30, 42, 7.6, 10, '+z', 2.2, 1.2);
+  ledge(48, 54, -2, 1, 0.28, 'pad');
+  ledge(60, 64, -9.3, -8.7, 0.45);
+  qp(84.4, 88, -12, -1, '+x', 2.4, 1.3);
+  [-52, -40, -28, -16, -4, 8, 20, 32, 44, 56, 68, 80].forEach(function (x) { pillar(x, -5); if (x !== 8) pillar(x, 4); });
 
-  // ---- D: a little side arch with ledges and a bank, ending at a railing ----
-  CEILS.push({ x0: 54, x1: 62, z0: 7, z1: 18, y: 5.5, vault: 'z', c: 58, r: 4, base: 2 });
-  ZONES.push({ x0: 54, x1: 62, z0: 7, z1: 18 });
-  box(55, 58, 12, 12.5, 0.45); rail(55, 12.25, 0.45, 58, 12.25, 0.45, 'ledge');
-  box(59.5, 60, 9.5, 14.5, 0.45); rail(59.75, 9.5, 0.45, 59.75, 14.5, 0.45, 'ledge');
-  qp(54, 62, 15.4, 18, '+z', 2.2, 1.2);
-  wall(54, 7, 54, 18, 'brick'); wall(62, 7, 62, 18, 'brick'); wall(54, 18, 62, 18, 'fence');
+  // ---- EAST: the graffiti tunnel ----
+  wedge(85.6, 88, 14, 46, '+x', 0, 1.3, 'bank');
+  ledge(75, 75.5, 16, 24, 0.45);
+  wedge(79.4, 80.6, 30, 31.2, '+z', 0, 0.42, 'kicker');
+  rail(77, 38, 0.4, 77, 46, 0.4, 'flat');
+
+  // ---- SOUTH: the courtyard under the railway arches ----
+  qp(84.4, 88, 56, 76, '+x', 2.6, 1.8);
+  wedge(26, 30, 60, 68, '+x', 0, 0.6, 'bank'); box(30, 38, 60, 68, 0.6, 'funbox'); wedge(38, 42, 60, 68, '-x', 0, 0.6, 'bank');   // funbox
+  rail(30, 60.03, 0.6, 38, 60.03, 0.6, 'ledge'); rail(30, 67.97, 0.6, 38, 67.97, 0.6, 'ledge');
+  wedge(16, 22, 56, 62, '-x', 0, 1.0, 'bank'); box(8, 16, 56, 62, 1.0, 'platform'); stairs(4, 8, 56, 62, '+x', 4, 1.0);    // up and over a stair set
+  rail(8, 59, 1.5, 4, 59, 0.5, 'rail');
+  rail(8.05, 56.2, 1.0, 8.05, 58.2, 1.0, 'ledge'); rail(8.05, 59.8, 1.0, 8.05, 61.8, 1.0, 'ledge');
+  ledge(-16, -4, 64, 64.6, 0.5);                                      // a long hubba ledge
+  wedge(-27.2, -26, 60, 61.2, '-x', 0, 0.42, 'kicker');
+  rail(-50, 66, 0.4, -42, 66, 0.4, 'flat');
+  qp(-70, -66.6, 56, 76, '-x', 2.4, 1.4);
+  [72, 56, 40, 24, 8, -8, -24, -40, -56].forEach(function (x) { tree(x, 75.5); });
+  [62, -30].forEach(function (x) { tree(x, 55); });
+
+  // ---- WEST: the extension ----
+  wedge(-70, -67.6, 14, 46, '-x', 0, 1.2, 'bank');
+  ledge(-54, -53.5, 16, 24, 0.45);
+  ledge(-50, -46, 33, 33.6, 0.5, 'hazard');
+  rail(-58, 44, 0.4, -58, 38, 0.4, 'flat');
+  [18, 30, 42].forEach(function (z) { pillar(-62, z); pillar(-48, z); });
+
+  // where the Ruben Games paste-ups go (only a handful in the whole map)
+  var LOGO_SPOTS = [{ x: -28, z: 10 }, { x: 88, z: 26 }, { x: 20, z: 80 }, { x: -70, z: 30 }];
 
   function featHeight(f, x, z) {
     if (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1) return -1;
@@ -1204,7 +1229,8 @@ window.RubenLB = (function () {
   }
   function vaultY(c, x, z) { var o = c.vault === 'x' ? z - c.c : x - c.c; return c.base + Math.sqrt(Math.max(0, c.r * c.r - o * o)); }
   function covered(x, z) { for (var i = 0; i < CEILS.length; i++) { var c = CEILS[i]; if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return c; } return null; }
-  function inside(x, z) { for (var i = 0; i < ZONES.length; i++) { var c = ZONES[i]; if (x > c.x0 - 0.01 && x < c.x1 + 0.01 && z > c.z0 - 2.1 && z < c.z1 + 0.01) return true; } return false; }
+  function inside(x, z) { for (var i = 0; i < ZONES.length; i++) { var c = ZONES[i]; if (x >= c.x0 - 0.01 && x <= c.x1 + 0.01 && z >= c.z0 - 0.01 && z <= c.z1 + 0.01) return true; } return false; }
+  var START = { x: -40, z: -1.5, yaw: -Math.PI / 2 };
 
   // =====================================================================
   // Building it in 3D
@@ -1262,79 +1288,92 @@ window.RubenLB = (function () {
   function meshOf(geo, mat, cast, recv) { var m = new THREE.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = recv !== false; world.add(m); return m; }
   function planeUV(geo, sx, sy) { var uv = geo.attributes.uv; for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy); return geo; }
 
+  var _matCache = {};
+  function texMat(t, color) { var k = t.uuid + (color || ''); return _matCache[k] || (_matCache[k] = stdMat(t, color)); }
+
   function buildWorld() {
-    // ---- floors ----
-    var floorMat = stdMat(TEX.floor, 0xb9b6b0);
-    [[-42, 30, -11, 12], [30, 84, -3, 7], [54, 62, 7, 18]].forEach(function (r) {
-      var g = planeUV(new THREE.PlaneGeometry(r[1] - r[0], r[3] - r[2]), (r[1] - r[0]) / 4.8, (r[3] - r[2]) / 4.8);
-      var m = meshOf(g, floorMat, false, true); m.rotation.x = -Math.PI / 2; m.position.set((r[0] + r[1]) / 2, 0, (r[2] + r[3]) / 2);
+    // ---- floors: worn paving slabs under cover, lighter paving in the courtyard, tarmac in the tunnel ----
+    var floorMat = stdMat(TEX.floor, 0xb9b6b0), courtMat = stdMat(TEX.paving, 0xcfcac0), tunMat = stdMat(TEX.floor, 0x8f8a84);
+    [[-70, 88, -14, 10, floorMat, 4.8], [-70, -40, 10, 50, floorMat, 4.8], [72, 88, 10, 50, tunMat, 4.8], [-70, 88, 50, 80, courtMat, 4]].forEach(function (r) {
+      var w = r[1] - r[0], d = r[3] - r[2];
+      var g = planeUV(new THREE.PlaneGeometry(w, d), w / r[5], d / r[5]);
+      var m = meshOf(g, r[4], false, true); m.rotation.x = -Math.PI / 2; m.position.set((r[0] + r[1]) / 2, 0, (r[2] + r[3]) / 2);
     });
     var pave = stdMat(TEX.paving, 0xd8d3c8);
-    var pg = planeUV(new THREE.PlaneGeometry(260, 16), 260 / 4, 4); var pm = meshOf(pg, pave); pm.rotation.x = -Math.PI / 2; pm.position.set(10, -0.005, -19);
-    // ---- the low concrete ceiling, its light panels and the brutalist building on top ----
-    var ceilMat = stdMat(TEX.ceiling, 0x9a9893);
-    [[-42, 4, -9, 9, CEIL], [4, 30, -9, 12, CEIL_B]].forEach(function (r) {
-      var CY = r[4];
-      var w = r[1] - r[0], d = r[3] - r[2];
-      var g = planeUV(new THREE.PlaneGeometry(w, d), w / 8, d / 8), m = meshOf(g, ceilMat, true, true);
-      m.rotation.x = Math.PI / 2; m.position.set((r[0] + r[1]) / 2, CY, (r[2] + r[3]) / 2);
-      var slab = meshOf(new THREE.BoxGeometry(w, 0.9, d), stdMat(TEX.concrete, 0xa8a59e), true, false); slab.position.set((r[0] + r[1]) / 2, CY + 0.46, (r[2] + r[3]) / 2);
-      for (var x = r[0] + 4; x < r[1] - 1; x += 8) for (var z = r[2] + 2; z < r[3] - 1; z += 5.5) {
-        var lp = meshOf(new THREE.BoxGeometry(1.3, 0.05, 0.4), new THREE.MeshBasicMaterial({ color: 0xfff8e2 }), false, false); lp.position.set(x, CY - 0.03, z);
+    var pg = planeUV(new THREE.PlaneGeometry(400, 18), 100, 4.5); var pm = meshOf(pg, pave); pm.rotation.x = -Math.PI / 2; pm.position.set(10, -0.005, -23);
+    // ---- the low concrete ceilings and their light panels ----
+    var ceilMat = stdMat(TEX.ceiling, 0x9a9893), lightMat = new THREE.MeshBasicMaterial({ color: 0xfff8e2 }), slabMat = stdMat(TEX.concrete, 0xa8a59e);
+    CEILS.forEach(function (c) {
+      if (c.vault) return;
+      var w = c.x1 - c.x0, d = c.z1 - c.z0;
+      var m = meshOf(planeUV(new THREE.PlaneGeometry(w, d), w / 9, d / 9), ceilMat, true, true);
+      m.rotation.x = Math.PI / 2; m.position.set((c.x0 + c.x1) / 2, c.y, (c.z0 + c.z1) / 2);
+      for (var x = c.x0 + 6; x < c.x1 - 2; x += 12) for (var z = c.z0 + 3; z < c.z1 - 2; z += 6.5) {
+        var lp = meshOf(new THREE.BoxGeometry(1.4, 0.05, 0.4), lightMat, false, false); lp.position.set(x, c.y - 0.03, z);
       }
     });
-    var qeh = stdMat(TEX.concrete, 0xb4b0a6);
-    [[-44, 4, CEIL, 15, -9.5, 14], [4, 32, CEIL_B, 15, -9.5, 14], [-30, 0, 15, 22, -5, 12], [8, 30, 15, 19, -6, 14]].forEach(function (b) {
-      var m = meshOf(planeUV(new THREE.BoxGeometry(b[1] - b[0], b[3] - b[2], b[5] - b[4]), 6, 2), qeh, true, true);
+    // ---- the brutalist concrete above: the undercroft roof, the central block and the extension ----
+    var qeh = stdMat(TEX.concrete, 0xb4b0a6), win = stdMat(TEX.windows, 0xd0cbc0);
+    [[-71, 10, CEIL, 14, -12.6, 10], [10, 89, CEIL_B, 14, -12.6, 10], [-71, -40, CEIL_B, 13, 10, 50]].forEach(function (b) {
+      var m = meshOf(planeUV(new THREE.BoxGeometry(b[1] - b[0], b[3] - b[2], b[5] - b[4]), (b[1] - b[0]) / 12, 2), qeh, true, true);
       m.position.set((b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2);
     });
-    var signC = newCanvas(1024, 160), sg = signC.getContext('2d');
-    sg.fillStyle = '#1b1d21'; sg.fillRect(0, 0, 1024, 160);
-    sg.font = '400 92px ' + FONT_BLOCK; sg.textAlign = 'center'; sg.textBaseline = 'middle';
-    sg.fillStyle = '#ffffff'; sg.fillText('RUBEN', 330, 84); sg.fillStyle = '#52f502'; sg.fillText('GAMES', 700, 84);
-    var sign = meshOf(new THREE.PlaneGeometry(22, 3.4), new THREE.MeshBasicMaterial({ map: tex(signC) }), false, false);
-    sign.position.set(-14, 9.5, -9.56); sign.rotation.y = Math.PI;
-    [[-43, 4, CEIL], [4, 31, CEIL_B]].forEach(function (fz) {
+    var blk = meshOf(planeUV(new THREE.BoxGeometry(BLOCK.x1 - BLOCK.x0 - 0.4, 16, BLOCK.z1 - BLOCK.z0 - 0.4), 10, 3), [qeh, qeh, qeh, qeh, win, win], true, true);
+    blk.position.set((BLOCK.x0 + BLOCK.x1) / 2, 8, (BLOCK.z0 + BLOCK.z1) / 2);
+    [[-71, 10, CEIL], [10, 89, CEIL_B]].forEach(function (fz) {
       var fascia = meshOf(planeUV(new THREE.BoxGeometry(fz[1] - fz[0], 1.4, 0.5), (fz[1] - fz[0]) / 5, 1), stdMat(TEX.concrete, 0x9b978f), true, false);
-      fascia.position.set((fz[0] + fz[1]) / 2, fz[2] + 0.5, -9.2);
+      fascia.position.set((fz[0] + fz[1]) / 2, fz[2] + 0.5, -12.4);
     });
-    // ---- pillars: octagonal columns with flared mushroom tops, covered in tags ----
+    // a Ruben Games billboard on the central block, looking down over the courtyard
+    if (logoImg) {
+      var bc = newCanvas(1024, 400), bg = bc.getContext('2d');
+      bg.fillStyle = '#16181c'; bg.fillRect(0, 0, 1024, 400);
+      var lh = 860 * logoImg.naturalHeight / logoImg.naturalWidth; bg.drawImage(logoImg, 82, 200 - lh / 2, 860, lh);
+      var bb = meshOf(new THREE.PlaneGeometry(13, 5.1), new THREE.MeshBasicMaterial({ map: tex(bc) }), false, false);
+      bb.position.set(14, 8.5, BLOCK.z1 + 0.12);
+      var frame = meshOf(new THREE.BoxGeometry(13.6, 5.7, 0.2), stdMat(null, 0x2a2c30), true, false); frame.position.set(14, 8.5, BLOCK.z1 - 0.06);
+    }
+    // ---- pillars: octagonal columns with flared mushroom tops, smothered in tags ----
     CIRCLES.forEach(function (c, i) {
       if (!c.pillar) return;
       var mat = stdMat(TEX.pillars[i % TEX.pillars.length], 0xe0ddd6, { transparent: true, opacity: 1 });
-      var g = new THREE.Group();
-      var ch = covered(c.x, c.z).y - 0.95;
+      var g = new THREE.Group(), ch = covered(c.x, c.z).y - 0.95;
       var col = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(0.45, 0.45, ch, 8), 1, ch / 2.75), mat); col.position.y = ch / 2; col.castShadow = true; col.receiveShadow = true; g.add(col);
       var cap = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(1.55, 0.45, 0.95, 8, 1, true), 2, 0.35), mat); cap.position.y = ch + 0.475; cap.castShadow = true; g.add(cap);
       g.position.set(c.x, 0, c.z); world.add(g);
       pillarMeshes.push({ c: c, g: g, mat: mat });
     });
-    // ---- walls ----
-    var wi = 0;
+    // ---- walls: 12 m panels, each with its own graffiti; a few carry the Ruben Games paste-up ----
+    var wi = 0, bi = 0, lb = 0, edgeMat = stdMat(TEX.concrete, 0x8f8c86);
     WALLS.forEach(function (w) {
       var dx = w.x2 - w.x1, dz = w.z2 - w.z1, len = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
       if (w.look === 'fence') { buildFence(w, len, ang); return; }
-      var brick = w.look === 'brick', hgt = brick ? 2.0 : (Math.min(w.x1, w.x2) >= 4 ? CEIL_B : CEIL) + 0.2;
-      for (var s = 0; s < len - 0.01; s += 8) {
-        var l = Math.min(8, len - s), cx = w.x1 + Math.cos(ang) * (s + l / 2), cz = w.z1 + Math.sin(ang) * (s + l / 2);
-        var t = brick ? TEX.bricks[wi % TEX.bricks.length] : TEX.walls[wi % TEX.walls.length]; wi++;
-        var m = meshOf(new THREE.BoxGeometry(l, hgt, 0.35), [stdMat(TEX.concrete, 0x8f8c86), stdMat(TEX.concrete, 0x8f8c86), stdMat(TEX.concrete), stdMat(TEX.concrete), stdMat(t), stdMat(t)], true, true);
+      var brick = w.look === 'brick';
+      var n = Math.max(1, Math.round(len / 12)), seg = len / n;
+      for (var k = 0; k < n; k++) {
+        var cx = w.x1 + Math.cos(ang) * (k + 0.5) * seg, cz = w.z1 + Math.sin(ang) * (k + 0.5) * seg;
+        var cov = covered(cx + Math.sin(ang) * 0.6, cz - Math.cos(ang) * 0.6) || covered(cx - Math.sin(ang) * 0.6, cz + Math.cos(ang) * 0.6);
+        var hgt = w.h || (cov && !cov.vault ? cov.y + 0.2 : brick ? 3.2 : 4.2);
+        var logo = LOGO_SPOTS.some(function (p) { return Math.abs(p.x - cx) < seg / 2 + 0.1 && Math.abs(p.z - cz) < seg / 2 + 0.1; });
+        var t = logo ? (brick ? TEX.logoBricks[lb++ % 2] : TEX.logoWall) : brick ? TEX.bricks[bi++ % TEX.bricks.length] : TEX.walls[wi++ % TEX.walls.length];
+        var face = texMat(t);
+        var m = meshOf(new THREE.BoxGeometry(seg, hgt, 0.35), [edgeMat, edgeMat, edgeMat, edgeMat, face, face], true, true);
         m.position.set(cx, hgt / 2, cz); m.rotation.y = -ang;
       }
     });
-    buildVaults();
-    // ---- skate features ----
+    buildTunnel();
+    buildArches();
     FEAT.forEach(function (f) { buildFeature(f); });
     RAILS.forEach(function (r) { if (r.kind === 'rail' || r.kind === 'flat') buildRail(r); });
     buildOutside();
     buildCrowd();
   }
   function texFor(look) {
-    if (look === 'hazard') return stdMat(TEX.hazard);
-    if (look === 'kicker') return stdMat(TEX.wood);
-    if (look === 'platform') return stdMat(pick(TEX.walls));
-    if (look === 'pad') return stdMat(TEX.concrete, 0xb0aca4);
-    return stdMat(pick(TEX.banks));
+    if (look === 'hazard') return texMat(TEX.hazard);
+    if (look === 'kicker') return texMat(TEX.wood);
+    if (look === 'platform' || look === 'funbox') return texMat(TEX.banks[(Math.random() * TEX.banks.length) | 0], 0xe8e4dc);
+    if (look === 'pad') return texMat(TEX.concrete, 0xb0aca4);
+    return texMat(TEX.banks[(Math.random() * TEX.banks.length) | 0]);
   }
   function buildFeature(f) {
     var w = f.x1 - f.x0, d = f.z1 - f.z0, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2;
@@ -1418,58 +1457,103 @@ window.RubenLB = (function () {
       var top = meshOf(new THREE.BoxGeometry(len, 0.05, 0.06), metal, false, false); top.position.set((w.x1 + w.x2) / 2, y, (w.z1 + w.z2) / 2); top.rotation.y = -ang;
     });
   }
-  function buildVaults() {
-    var tube = new THREE.MeshBasicMaterial({ color: 0xfffbea });
-    // C: a brick barrel vault along x
-    var vC = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(5, 5, 54, 28, 1, true, Math.PI / 2, Math.PI), 6, 2), stdMat(TEX.brickPlain, 0xb8ab98, { side: THREE.BackSide }));
-    vC.rotation.z = Math.PI / 2; vC.position.set(57, 2.0, 2); vC.receiveShadow = true; world.add(vC);
-    var endWall = meshOf(new THREE.CircleGeometry(5, 24, 0, Math.PI), stdMat(TEX.brickPlain, 0xb8ab98, { side: THREE.DoubleSide }), false, true);
-    endWall.position.set(84, 2.0, 2); endWall.rotation.y = -Math.PI / 2;
-    for (var x = 33; x < 83; x += 4.5) [-1, 1].forEach(function (s) { var l = meshOf(new THREE.BoxGeometry(2.2, 0.08, 0.1), tube, false, false); l.position.set(x, 4.6, 2 + s * 2.6); });
-    // a frame of brick around the tunnel mouth
-    var mouth = meshOf(new THREE.BoxGeometry(0.6, 9, 14), stdMat(TEX.brickPlain, 0xb0a28e), true, false); mouth.position.set(30, CEIL_B + 4.5, 2);
-    var vi = meshOf(new THREE.BoxGeometry(56, 6, 14), stdMat(TEX.brickPlain, 0xa89a86), true, false); vi.position.set(57, 10, 2);       // viaduct above
-    // D: a smaller vault along z
-    var vD = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(4, 4, 11, 24, 1, true, Math.PI / 2, Math.PI), 4, 2), stdMat(TEX.brickPlain, 0xb8ab98, { side: THREE.BackSide }));
-    vD.rotation.z = Math.PI / 2; vD.rotation.y = Math.PI / 2; vD.position.set(58, 2.0, 12.5); world.add(vD);
-    for (var z = 9; z < 18; z += 3.5) { var l2 = meshOf(new THREE.BoxGeometry(0.1, 0.08, 1.8), tube, false, false); l2.position.set(58 - 2.2, 4.4, z); var l3 = l2.clone(); l3.position.x = 58 + 2.2; world.add(l3); }
-    // terraced houses seen through the railing at the end of D
-    for (var hx = 48; hx < 70; hx += 5.5) { var hm = meshOf(new THREE.BoxGeometry(5.3, 9, 6), stdMat(TEX.brickPlain, 0xc2895e), false, false); hm.position.set(hx, 4.5, 27); }
+  function archFace(w, hTop, spring, r, depth, mat) {        // a wall face with an arched opening cut out of it
+    var sh = new THREE.Shape();
+    sh.moveTo(-w / 2, hTop); sh.lineTo(w / 2, hTop); sh.lineTo(w / 2, 0); sh.lineTo(r, 0); sh.lineTo(r, spring);
+    sh.absarc(0, spring, r, 0, Math.PI, false); sh.lineTo(-r, 0); sh.lineTo(-w / 2, 0); sh.lineTo(-w / 2, hTop);
+    var g = new THREE.ExtrudeGeometry(sh, { depth: depth, bevelEnabled: false, curveSegments: 24 });
+    var uv = g.attributes.uv; for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4);
+    return new THREE.Mesh(g, mat);
   }
-  // ---- outside: the river walk, plane trees, lamps, the Thames and the far bank ----
+  function buildTunnel() {
+    var c = CEILS.filter(function (q) { return q.vault; })[0];
+    var len = 40, brickM = stdMat(TEX.brickPlain, 0xb8ab98, { side: THREE.BackSide });
+    var v = new THREE.Mesh(planeUV(new THREE.CylinderGeometry(c.r, c.r, len, 36, 1, true, Math.PI / 2, Math.PI), 8, 6), brickM);
+    v.rotation.x = Math.PI / 2; v.position.set(c.c, c.base, 30); v.receiveShadow = true; world.add(v);
+    var tube = new THREE.MeshBasicMaterial({ color: 0xfffbea });
+    for (var z = 13; z < 49; z += 5) [-4.5, 4.5].forEach(function (o) { var l = meshOf(new THREE.BoxGeometry(0.1, 0.08, 2.4), tube, false, false); l.position.set(c.c + o, vaultY(c, c.c + o, z) - 0.12, z); });
+    var portalM = stdMat(TEX.brickPlain, 0xb0a28e);
+    [10, 50].forEach(function (pz) {
+      var f = archFace(16.4, 15, c.base, c.r, 0.6, portalM); f.position.set(c.c, 0, pz - 0.3); world.add(f); f.castShadow = true;
+    });
+    var via = meshOf(new THREE.BoxGeometry(16.4, 3, 40), portalM, true, false); via.position.set(c.c, 13.5, 30);
+  }
+  function buildArches() {                                    // the railway viaduct along the south side: big brick arches
+    var brick = stdMat(TEX.brickPlain, 0xa8735a), dark = new THREE.MeshLambertMaterial({ color: 0x1d1a18 });
+    var via = meshOf(planeUV(new THREE.BoxGeometry(180, 11, 10), 30, 2), brick, true, true); via.position.set(9, 5.5, 85.6);
+    for (var x = -64; x < 86; x += 13) {
+      var sh = new THREE.Shape(); sh.moveTo(-3.4, 0); sh.lineTo(3.4, 0); sh.lineTo(3.4, 4.4); sh.absarc(0, 4.4, 3.4, 0, Math.PI, false); sh.lineTo(-3.4, 0);
+      var a = meshOf(new THREE.ShapeGeometry(sh, 16), dark, false, false); a.position.set(x, 0, 80.55); a.rotation.y = Math.PI;
+      var rim = meshOf(new THREE.TorusGeometry(3.6, 0.22, 6, 20, Math.PI), brick, false, false); rim.position.set(x, 4.4, 80.5);
+    }
+    // a train line on top with a parapet
+    var par = meshOf(new THREE.BoxGeometry(180, 1, 0.4), stdMat(TEX.concrete, 0x8d8a84), true, false); par.position.set(9, 11.5, 80.9);
+    // and the city beyond the outer walls
+    var cityM = stdMat(TEX.windows, 0xd2cabc);
+    [[-95, -71, -12, 82, 18], [89, 112, -12, 30, 22], [89, 112, 30, 82, 14], [-60, 80, 91, 120, 26]].forEach(function (b) {
+      var m = meshOf(planeUV(new THREE.BoxGeometry(b[1] - b[0], b[4], b[3] - b[2]), 3, b[4] / 12), cityM, false, false);
+      m.position.set((b[0] + b[1]) / 2, b[4] / 2, (b[2] + b[3]) / 2);
+    });
+  }
+  function buildFence(w, len, ang) {
+    var metal = new THREE.MeshPhongMaterial({ color: 0x3b4046, shininess: 40 }), n = Math.ceil(len / 0.16);
+    var bars = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1.05, 6), metal, n), m4 = new THREE.Matrix4();
+    for (var i = 0; i < n; i++) { var t = i / n * len; m4.makeTranslation(w.x1 + Math.cos(ang) * t, 0.55, w.z1 + Math.sin(ang) * t); bars.setMatrixAt(i, m4); }
+    world.add(bars);
+    [1.08, 0.12].forEach(function (y) {
+      var top = meshOf(new THREE.BoxGeometry(len, 0.05, 0.06), metal, false, false); top.position.set((w.x1 + w.x2) / 2, y, (w.z1 + w.z2) / 2); top.rotation.y = -ang;
+    });
+  }
+  function buildRail(r) {
+    var steel = new THREE.MeshPhongMaterial({ color: 0xaab0b7, shininess: 100, specular: 0x666666 });
+    var dx = r.bx - r.ax, dy = r.by - r.ay, dz = r.bz - r.az, len = Math.hypot(dx, dy, dz);
+    var bar = meshOf(new THREE.CylinderGeometry(0.03, 0.03, len, 10), steel, true, false);
+    bar.position.set((r.ax + r.bx) / 2, (r.ay + r.by) / 2, (r.az + r.bz) / 2);
+    bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+    [0.08, 0.92].forEach(function (t) {
+      var x = r.ax + dx * t, z = r.az + dz * t, top = r.ay + dy * t, base = H(x, z);
+      var post = meshOf(new THREE.CylinderGeometry(0.025, 0.025, top - base, 8), steel, true, false); post.position.set(x, (top + base) / 2, z);
+    });
+  }
   function buildOutside() {
     var barkMat = stdMat(TEX.bark), leafMat = new THREE.MeshLambertMaterial({ map: TEX.leaf, color: 0x6f9a3c });
     var crownGeo = (function () {
       var gs = [], i; for (i = 0; i < 9; i++) { var s = new THREE.SphereGeometry(rand(1.4, 2.2), 12, 9); s.translate(rand(-1.8, 1.8), rand(0, 2.4), rand(-1.8, 1.8)); gs.push(s); }
       return mergeSimple(gs);
     })();
-    for (var x = -70; x < 96; x += rand(8, 10)) {
-      var tz = -19 + rand(-0.4, 0.4), th = rand(5.5, 7);
-      var trunk = meshOf(planeUV(new THREE.CylinderGeometry(0.22, 0.32, th, 10), 1, 2), barkMat, true, false); trunk.position.set(x, th / 2, tz);
-      var cr = meshOf(crownGeo, leafMat, true, false); cr.position.set(x, th + 1.2, tz); cr.rotation.y = rand(0, 6); cr.scale.setScalar(rand(0.9, 1.15));
+    function plane(x, z, sc) {
+      var th = rand(5.5, 7) * sc;
+      var trunk = meshOf(planeUV(new THREE.CylinderGeometry(0.22, 0.32, th, 10), 1, 2), barkMat, true, false); trunk.position.set(x, th / 2, z);
+      var cr = meshOf(crownGeo, leafMat, true, false); cr.position.set(x, th + 1.2, z); cr.rotation.y = rand(0, 6); cr.scale.setScalar(rand(0.9, 1.15) * sc);
     }
-    var lampMat = new THREE.MeshPhongMaterial({ color: 0x1d2024, shininess: 40 });
-    for (var lx = -60; lx < 90; lx += 14) {
-      var post = meshOf(new THREE.CylinderGeometry(0.06, 0.09, 4, 8), lampMat, true, false); post.position.set(lx, 2, -15.5);
-      var head = meshOf(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0xfff1c6 }), false, false); head.position.set(lx, 4.1, -15.5);
+    for (var x = -100; x < 120; x += rand(8, 10)) plane(x, -21 + rand(-0.4, 0.4), 1);
+    // courtyard plane trees in round concrete planters
+    var planterM = stdMat(TEX.concrete, 0xa9a59c), soil = new THREE.MeshLambertMaterial({ color: 0x4a3b2c });
+    TREES.forEach(function (t) {
+      var p = meshOf(new THREE.CylinderGeometry(1.2, 1.25, 0.55, 20), planterM, true, true); p.position.set(t.x, 0.275, t.z);
+      var s2 = meshOf(new THREE.CircleGeometry(1.05, 18), soil, false, true); s2.rotation.x = -Math.PI / 2; s2.position.set(t.x, 0.56, t.z);
+      plane(t.x, t.z, 1.1);
+    });
+    var lampMat = new THREE.MeshPhongMaterial({ color: 0x1d2024, shininess: 40 }), glow = new THREE.MeshBasicMaterial({ color: 0xfff1c6 });
+    for (var lx = -90; lx < 110; lx += 14) {
+      var post = meshOf(new THREE.CylinderGeometry(0.06, 0.09, 4, 8), lampMat, true, false); post.position.set(lx, 2, -17);
+      var head = meshOf(new THREE.SphereGeometry(0.22, 12, 8), glow, false, false); head.position.set(lx, 4.1, -17);
     }
-    // river wall and the Thames
-    var rw = meshOf(new THREE.BoxGeometry(260, 1.0, 0.6), stdMat(TEX.concrete, 0xb8b2a6), true, true); rw.position.set(10, 0.5, -26.5);
+    var rw = meshOf(new THREE.BoxGeometry(400, 1.0, 0.6), stdMat(TEX.concrete, 0xb8b2a6), true, true); rw.position.set(10, 0.5, -31);
     waterTex = TEX.water;
     var river = meshOf(new THREE.PlaneGeometry(1400, 300), new THREE.MeshPhongMaterial({ color: 0x8a907c, map: TEX.water, shininess: 60, specular: 0x666666 }), false, true);
-    river.rotation.x = -Math.PI / 2; river.position.set(10, -1.2, -177);
-    // the far bank: office blocks, a dome and an observation wheel
+    river.rotation.x = -Math.PI / 2; river.position.set(10, -1.2, -182);
     for (var bx = -420; bx < 420; bx += rand(18, 34)) {
       var bh = rand(14, 48), b = meshOf(planeUV(new THREE.BoxGeometry(rand(14, 28), bh, 16), 1, bh / 20), stdMat(TEX.windows, 0xd7d2c6), false, false);
       b.position.set(bx, bh / 2 - 1, -340 + rand(-10, 10));
     }
     var dome = meshOf(new THREE.SphereGeometry(22, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), stdMat(null, 0xc3c7c8), false, false); dome.position.set(140, 40, -360);
     var wheelMat = new THREE.MeshLambertMaterial({ color: 0xe8ecef });
-    var wheel = new THREE.Group(); wheel.position.set(-210, 66, -70); wheel.rotation.y = 0.4; world.add(wheel);
+    var wheel = new THREE.Group(); wheel.position.set(-230, 66, -80); wheel.rotation.y = 0.4; world.add(wheel);
     wheel.add(new THREE.Mesh(new THREE.TorusGeometry(62, 1.0, 8, 64), wheelMat));
     for (var sp = 0; sp < 16; sp++) { var sk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 124, 4), wheelMat); sk.rotation.z = sp / 16 * Math.PI; wheel.add(sk); }
     for (var cp = 0; cp < 32; cp++) { var a = cp / 32 * Math.PI * 2, pod = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 6), new THREE.MeshLambertMaterial({ color: 0xcfe2ee })); pod.position.set(Math.cos(a) * 63, Math.sin(a) * 63, 0); pod.scale.set(1.3, 0.8, 1); wheel.add(pod); }
-    var leg1 = meshOf(new THREE.CylinderGeometry(1, 1.5, 80, 8), wheelMat, false, false); leg1.position.set(-205, 30, -62); leg1.rotation.z = 0.25;
+    var leg1 = meshOf(new THREE.CylinderGeometry(1, 1.5, 80, 8), wheelMat, false, false); leg1.position.set(-225, 30, -72); leg1.rotation.z = 0.25;
   }
   function mergeSimple(gs) {                                    // merge plain geometries (position, normal, uv)
     var pos = [], nor = [], uv = [], idx = [], base = 0;
@@ -1501,11 +1585,15 @@ window.RubenLB = (function () {
   }
   function buildCrowd() {
     var spots = [];
-    for (var x = -40; x < 29; x += rand(1.0, 2.2)) { if (Math.random() < 0.2) continue; spots.push({ x: x, z: -11.55 - rand(0, 0.25), face: 0 }); if (Math.random() < 0.45) spots.push({ x: x + rand(-0.4, 0.4), z: -12.4 - rand(0, 0.6), face: 0 }); }
-    for (var w = 0; w < 14; w++) spots.push({ x: rand(-60, 80), z: rand(-17, -23), face: rand(0, 6.28), walker: true });
-    [[-41.2, -6], [-41.2, -3.5], [-40.6, 7.8], [-15, 8.3], [-14.2, 8.4], [12, 11.2], [27.4, 10.5], [33, 6.3], [70, 6.4], [57, 17.2]].forEach(function (p) {
-      spots.push({ x: p[0], z: p[1], face: 0, inside: true }); CIRCLES.push({ x: p[0], z: p[1], r: 0.35 });
-    });
+    function standIn(x, z) { spots.push({ x: x, z: z, face: 0, inside: true }); CIRCLES.push({ x: x, z: z, r: 0.35 }); }
+    for (var x = -68; x < 86; x += rand(0.9, 2.0)) { if (Math.random() < 0.25) continue; spots.push({ x: x, z: -14.55 - rand(0, 0.25), face: 0 }); if (Math.random() < 0.4) spots.push({ x: x + rand(-0.4, 0.4), z: -15.4 - rand(0, 0.6), face: 0 }); }
+    for (var w = 0; w < 18; w++) spots.push({ x: rand(-80, 100), z: rand(-18, -27), face: rand(0, 6.28), walker: true });
+    for (var cx = -64; cx < 82; cx += rand(1.6, 3.2)) {           // people hanging out along the arches
+      if (TREES.some(function (t) { return Math.abs(t.x - cx) < 1.9; }) || cx > 83 || cx < -65) continue;
+      standIn(cx, 78.6 + rand(0, 0.8));
+    }
+    [-34, -20, -2, 22, 48, 66].forEach(function (x) { standIn(x + rand(-1, 1), 50.8); });
+    [[-30, 9.3], [-18, 9.3], [20, 9.3], [52, 9.3], [62, 9.2], [73, 28], [73, 40], [-41, 20], [-41, 36], [-69, 48.6], [-52, -13.3], [-12, -13.3], [40, -13.3]].forEach(function (p) { standIn(p[0], p[1]); });
     var looks = [[0x2b5fae, 0x2a2a30], [0xd8432c, 0x3a3f4a], [0xf0f0ec, 0x4a5a73], [0x2f6b3a, 0xc9b48a], [0x333333, 0x333333], [0xe9b23a, 0x2c3e5c], [0x8b5fc7, 0x1f1f24]];
     var skins = [0xf1c7a1, 0xc68d5f, 0x8d5a3a, 0xe2b48c], hairs = [0x2a1d14, 0x5a3a22, 0xd8b56a, 0x111111];
     crowdIM = looks.map(function (lk, i) {
@@ -1521,29 +1609,35 @@ window.RubenLB = (function () {
   var _cm = new THREE.Matrix4(), _cq = new THREE.Quaternion(), _cp = new THREE.Vector3(), _cs = new THREE.Vector3(1, 1, 1), _ce = new THREE.Euler();
   function updateCrowd(t, excite, focus) {
     for (var i = 0; i < crowd.length; i++) {
-      var s = crowd[i], hop = s.walker ? 0 : Math.max(0, Math.sin(t * (3 + excite * 5) + s.ph)) * (0.03 + excite * 0.3);
+      var s = crowd[i], near = focus ? clamp(1 - Math.hypot(focus.x - s.x, focus.z - s.z) / 35, 0, 1) : 0;
+      var hop = s.walker ? 0 : Math.max(0, Math.sin(t * (3 + excite * near * 5) + s.ph)) * (0.03 + excite * near * 0.3);
       var face = s.face;
-      if (!s.walker && focus) face = Math.atan2(focus.x - s.x, focus.z - s.z);
-      if (s.walker) { s.x += Math.sin(s.face) * 0.012; s.z += Math.cos(s.face) * 0.012; if (s.z > -15.5 || s.z < -24 || Math.abs(s.x) > 90) s.face += Math.PI; }
+      if (!s.walker && focus && near > 0) face = Math.atan2(focus.x - s.x, focus.z - s.z);
+      if (s.walker) { s.x += Math.sin(s.face) * 0.012; s.z += Math.cos(s.face) * 0.012; if (s.z > -17.5 || s.z < -28 || s.x < -90 || s.x > 110) s.face += Math.PI; }
       _cp.set(s.x, s.y + hop, s.z); _ce.set(0, face, 0); _cq.setFromEuler(_ce); _cm.compose(_cp, _cq, _cs); s.im.setMatrixAt(s.idx, _cm);
     }
     crowdIM.forEach(function (im) { im.instanceMatrix.needsUpdate = true; });
   }
-  // ---- the skater: a jointed rider so the knees can bend and a hand can grab the board ----
-  var playerObj, rig = {}, shadow;
+
+  // =====================================================================
+  // The skater: a thin kid in a green tee, blue jeans and a black bucket hat. Legs are solved with two-bone IK
+  // so the feet stay planted on the board (or the ground when pushing) while the body moves.
+  // =====================================================================
+  var playerObj, rig = {}, shadow, BOARD_S = 1.3;
+  var DECK_TOP = 0.016, FOOT_H = 0.118;            // board-local deck height; ankle height above the sole
   function mat(c, shiny) { return shiny ? new THREE.MeshPhongMaterial({ color: c, shininess: shiny, specular: 0x333333 }) : new THREE.MeshLambertMaterial({ color: c }); }
   function seg(len, r0, r1, m) {          // a rounded limb that hangs down from its pivot
     var grp = new THREE.Group();
-    var g = new THREE.CylinderGeometry(r0, r1, len, 14, 3); g.translate(0, -len / 2, 0);
+    var g = new THREE.CylinderGeometry(r0, r1, len, 12, 2); g.translate(0, -len / 2, 0);
     grp.add(new THREE.Mesh(g, m));
-    var j = new THREE.Mesh(new THREE.SphereGeometry(r0 * 1.02, 14, 10), m); grp.add(j);      // a round joint at the top
+    var j = new THREE.Mesh(new THREE.SphereGeometry(r0 * 1.02, 12, 8), m); grp.add(j);
     return grp;
   }
-  // ---- the skateboard: popsicle deck with kicktails, grip tape on top, Ruben Games graphic underneath ----
+  // ---- the skateboard: popsicle deck with kicktails, grip tape on top, a green/white/black graphic underneath ----
   function deckGeometry() {
     var Lh = 0.405, W = 0.105, sh = new THREE.Shape(), pts = [], i;
-    for (i = 0; i <= 12; i++) { var a = Math.PI + i / 12 * Math.PI; pts.push([W * Math.cos(a), -Lh + W + W * Math.sin(a)]); }   // rounded tail
-    for (i = 0; i <= 12; i++) { var b = i / 12 * Math.PI; pts.push([W * Math.cos(b), Lh - W + W * Math.sin(b)]); }              // rounded nose
+    for (i = 0; i <= 12; i++) { var a = Math.PI + i / 12 * Math.PI; pts.push([W * Math.cos(a), -Lh + W + W * Math.sin(a)]); }
+    for (i = 0; i <= 12; i++) { var b = i / 12 * Math.PI; pts.push([W * Math.cos(b), Lh - W + W * Math.sin(b)]); }
     sh.moveTo(pts[0][0], pts[0][1]); for (i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
     var g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 3, steps: 1 });
     g.rotateX(Math.PI / 2);
@@ -1551,20 +1645,19 @@ window.RubenLB = (function () {
     var p = g.attributes.position, col = [];
     for (i = 0; i < p.count; i++) {
       var x = p.getX(i), y = p.getY(i), z = p.getZ(i), over = Math.max(0, Math.abs(z) - 0.27);
-      p.setY(i, y + 0.012 + over * over * 4.2 + x * x * 0.9);          // kicktails and a little concave
+      p.setY(i, y + 0.012 + over * over * 4.2 + x * x * 0.9);
       var top = y > -0.006, c;
-      if (top) { var n = (Math.sin(x * 900) * Math.sin(z * 700) + 1) * 0.04; c = [0.1 + n, 0.1 + n, 0.11 + n]; }   // grip tape
-      else { var band = Math.floor((z + 0.5) * 8) % 3; c = band === 0 ? [0.32, 0.96, 0.01] : band === 1 ? [1, 1, 1] : [0.08, 0.08, 0.08]; }   // green/white/black graphic
+      if (top) { var n = (Math.sin(x * 900) * Math.sin(z * 700) + 1) * 0.04; c = [0.1 + n, 0.1 + n, 0.11 + n]; }
+      else { var band = Math.floor((z + 0.5) * 8) % 3; c = band === 0 ? [0.32, 0.96, 0.01] : band === 1 ? [1, 1, 1] : [0.08, 0.08, 0.08]; }
       col.push(c[0], c[1], c[2]);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
     return g;
   }
-  function buildBoard(M) {
-    var bg = new THREE.Group();                         // pivots about the middle of the deck so it can flip
-    var deck = new THREE.Mesh(deckGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 20, specular: 0x222222 }));
-    deck.position.y = 0; bg.add(deck);
+  function buildBoard() {
+    var bg = new THREE.Group();
+    bg.add(new THREE.Mesh(deckGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 20, specular: 0x222222 })));
     var metal = new THREE.MeshPhongMaterial({ color: 0xb8bcc2, shininess: 90, specular: 0x888888 }), urethane = new THREE.MeshPhongMaterial({ color: 0xf2ead2, shininess: 30 });
     [-0.24, 0.24].forEach(function (z) {
       var base = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.07), metal); base.position.set(0, -0.012, z); bg.add(base);
@@ -1573,160 +1666,181 @@ window.RubenLB = (function () {
         var w = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.034, 14), urethane); w.rotation.z = Math.PI / 2; w.position.set(x, -0.047, z); bg.add(w);
       });
     });
-    bg.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    bg.scale.setScalar(BOARD_S);
     return bg;
   }
+  var BOARD_Y = 0.074 * BOARD_S;                    // board origin above the ground when its wheels are down
+  var BOARD_HALF = 0.405 * BOARD_S;
+
   function buildPlayer() {
     playerObj = new THREE.Group(); world.add(playerObj);
-    var tilt = new THREE.Group(); playerObj.add(tilt);           // leans with the carve
-    var LEG = 0.46, UA = 0.34, FA = 0.33;
-    var M = { jacket: mat(0x8f979f, 6), jacket2: mat(0x6f777f, 6), pants: mat(0xc9b48a, 4), skin: mat(0xe2b48c),
-              dark: mat(0xe9e6df, 10), helmet: mat(0x222b3a, 60), white: mat(0x2f6b3a, 10), glove: mat(0x41454d, 10),
-              lens: new THREE.MeshPhongMaterial({ color: 0xffa21a, emissive: 0x6a2e00, specular: 0xffffff, shininess: 140 }) };
-    // the board points down the hill (−z); the rider stands across it, chest facing +x
-    var board = buildBoard(M); board.position.y = 0.085; tilt.add(board);
-    var body = new THREE.Group(); tilt.add(body);
+    var tilt = new THREE.Group(); playerObj.add(tilt);
+    var LEG = 0.44, UA = 0.29, FA = 0.27;
+    var M = { shirt: mat(0x3d9e43, 4), shirt2: mat(0x2f8236, 4), jeans: mat(0x3b5f96, 6), jeans2: mat(0x2c4a77, 6), skin: mat(0xe0b08a),
+              shoe: mat(0x26282d, 10), sole: mat(0xeeeee8, 4), hat: mat(0x18181a, 6), hair: mat(0x3a2618, 8), white: mat(0xf4f4f0, 4) };
+    var board = buildBoard(); board.position.y = BOARD_Y; tilt.add(board);
+    // legs: thigh -> knee -> shin -> boot (ankle). Index 0 = front (left) leg, 1 = back (right) leg
     var legs = [];
-    [-0.27, 0.27].forEach(function (z) {
-      var hip = new THREE.Group(); hip.position.set(0, 1, z * 0.68); body.add(hip);
-      var thigh = seg(LEG, 0.125, 0.105, M.pants); hip.add(thigh);
+    for (var li = 0; li < 2; li++) {
+      var thigh = seg(LEG, 0.075, 0.062, M.jeans); tilt.add(thigh);
       var knee = new THREE.Group(); knee.position.y = -LEG; thigh.add(knee);
-      var shin = seg(LEG, 0.108, 0.1, M.pants); knee.add(shin);
-      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.08, 14), M.pants); cuff.position.y = -LEG + 0.12; shin.add(cuff);
-      // boot: a rounded shell with a toe
+      var shin = seg(LEG, 0.062, 0.055, M.jeans); knee.add(shin);
+      var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.07, 0.06, 12), M.jeans2); hem.position.y = -LEG + 0.05; shin.add(hem);
       var boot = new THREE.Group(); boot.position.y = -LEG; shin.add(boot);
-      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.16, 14), M.glove); shaft.position.y = 0.02; boot.add(shaft);
-      var foot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), M.glove); foot.scale.set(0.16, 0.075, 0.095); foot.position.set(0.05, -0.06, 0); boot.add(foot);
-      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.15), M.dark); sole.position.set(0.04, -0.105, 0); boot.add(sole);
-      legs.push({ hip: hip, thigh: thigh, knee: knee, shin: shin, boot: boot, z: z });
-    });
-    var torso = new THREE.Group(); body.add(torso);
-    // jacket: a lathe-turned, slightly puffy shape (wider across the shoulders than front to back)
-    var prof = [[0.01, -0.1], [0.2, -0.08], [0.245, 0.0], [0.27, 0.12], [0.285, 0.3], [0.285, 0.46], [0.265, 0.56], [0.2, 0.64], [0.11, 0.69], [0.07, 0.72]]
-      .map(function (q) { return new THREE.Vector2(q[0], q[1]); });
-    var jg = new THREE.LatheGeometry(prof, 22); jg.scale(0.78, 1, 1);
-    var chest = new THREE.Mesh(jg, M.jacket); torso.add(chest);
-    var hem = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.03, 8, 22), M.jacket2); hem.rotation.x = Math.PI / 2; hem.scale.set(0.8, 1, 1); hem.position.y = -0.03; torso.add(hem);
-    var stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.288, 0.288, 0.07, 22, 1, true), M.white); stripe.scale.set(0.78, 1, 1); stripe.position.y = 0.38; torso.add(stripe);
-    var pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), M.pants); pelvis.scale.set(0.19, 0.13, 0.26); pelvis.position.y = -0.06; torso.add(pelvis);
-    var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.12, 16), M.jacket2); collar.position.y = 0.73; torso.add(collar);
-    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.1, 12), M.skin); neck.position.y = 0.8; torso.add(neck);
-    var headG = new THREE.Group(); headG.position.y = 0.95; torso.add(headG);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), M.skin); head.scale.set(1, 1.1, 0.95); headG.add(head);
-    // a slouchy knit beanie with a fold-up cuff and a pom-pom
-    var knit = mat(0x2f6b3a, 4), knit2 = mat(0x24532d, 4), hairM = mat(0x5a3a22, 12);
-    var beanie = new THREE.Mesh(new THREE.SphereGeometry(0.163, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), knit);
-    beanie.scale.set(1.02, 1.3, 1.02); beanie.position.set(-0.012, 0.02, 0); headG.add(beanie);
-    var cuffB = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.172, 0.075, 26, 1, true), knit2); cuffB.material.side = THREE.DoubleSide;
-    cuffB.position.set(-0.012, 0.035, 0); headG.add(cuffB);
-    for (var rb = 0; rb < 18; rb++) {           // ribbing on the cuff
-      var ang = rb / 18 * Math.PI * 2, rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.072, 0.02), knit2);
-      rib.position.set(-0.012 + Math.cos(ang) * 0.172, 0.035, Math.sin(ang) * 0.172); rib.rotation.y = -ang; headG.add(rib);
+      var upper = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.shoe); upper.scale.set(0.15, 0.058, 0.062); upper.position.set(0.045, -0.07, 0); boot.add(upper);
+      var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.07, 12), M.shoe); collar.position.y = -0.035; boot.add(collar);
+      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.024, 0.105), M.sole); sole.position.set(0.04, -0.106, 0); boot.add(sole);
+      var lace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.008, 0.03), M.white); lace.position.set(0.07, -0.03, 0); lace.rotation.z = -0.35; boot.add(lace);
+      legs.push({ thigh: thigh, knee: knee, shin: shin, boot: boot });
     }
-    var pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), mat(0xf3ede2, 2)); pom.position.set(-0.03, 0.235, 0); headG.add(pom);
-    // long, flowing brown hair spilling out from under the beanie
-    var hairBack = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), hairM); hairBack.scale.set(0.12, 0.13, 0.16); hairBack.position.set(-0.07, -0.04, 0); headG.add(hairBack);
-    var strands = [];
-    for (var hs = 0; hs < 24; hs++) {
-      var th0 = Math.PI * (0.55 + 0.9 * (hs % 12) / 11) + rand(-0.08, 0.08);          // from one ear round the back to the other
-      var root = new THREE.Group(); root.position.set(Math.cos(th0) * 0.15 - 0.012, (hs >= 12 ? 0.03 : 0) + rand(-0.02, 0.02), Math.sin(th0) * 0.15); headG.add(root);
-      var parent = root, segs = [], n = 4, len = rand(0.085, 0.115) * (hs >= 12 ? 0.85 : 1), r = rand(0.03, 0.04);
-      for (var sg = 0; sg < n; sg++) {
-        var piece = seg(len, r * (1 - sg / n * 0.7), r * (1 - (sg + 1) / n * 0.7), hairM); parent.add(piece);
-        var joint = new THREE.Group(); joint.position.y = -len; piece.add(joint); segs.push(piece); parent = joint;
-      }
-      strands.push({ root: root, segs: segs, out: new THREE.Vector3(Math.cos(th0), 0, Math.sin(th0)), ph: Math.random() * 6.28 });
-    }
-    [-1, 1].forEach(function (s2) { var eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), mat(0x1a140e)); eye.position.set(0.135, -0.02, s2 * 0.05); headG.add(eye); });
-    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M.skin); nose.position.set(0.15, -0.09, 0); headG.add(nose);
-    var mouth = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.012, 0.05), mat(0x9a5a4a)); mouth.position.set(0.142, -0.13, 0); headG.add(mouth);
+    // torso: a thin chest in a loose green tee
+    var torso = new THREE.Group(); tilt.add(torso); torso.rotation.order = 'YZX';
+    var prof = [[0.01, -0.06], [0.16, -0.05], [0.19, 0.02], [0.2, 0.14], [0.205, 0.3], [0.21, 0.42], [0.2, 0.5], [0.15, 0.57], [0.08, 0.61], [0.05, 0.63]]
+      .map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+    var chest = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), M.shirt); chest.scale.set(0.62, 1, 0.95); torso.add(chest);
+    var hem2 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 6, 20), M.shirt2); hem2.rotation.x = Math.PI / 2; hem2.scale.set(0.64, 0.97, 1); hem2.position.y = -0.04; torso.add(hem2);
+    var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.08, 16), M.jeans2); belt.scale.set(0.75, 1, 1); belt.position.y = -0.09; torso.add(belt);
+    var pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.jeans); pelvis.scale.set(0.12, 0.1, 0.17); pelvis.position.y = -0.1; torso.add(pelvis);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 10), M.skin); neck.position.y = 0.67; torso.add(neck);
+    var headG = new THREE.Group(); headG.position.y = 0.8; torso.add(headG);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
+    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.122, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), M.hair); hair.position.set(-0.012, 0.0, 0); hair.rotation.z = 0.25; headG.add(hair);
+    // black bucket hat: crown plus a sloping brim
+    var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.128, 0.1, 18), M.hat); crown.position.y = 0.085; headG.add(crown);
+    var top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.hat); top.scale.y = 0.3; top.position.y = 0.134; headG.add(top);
+    var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.2, 0.04, 22, 1, true), M.hat); brim.material.side = THREE.DoubleSide; brim.position.y = 0.025; headG.add(brim);
+    [-1, 1].forEach(function (s2) { var eye = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), mat(0x1a140e)); eye.position.set(0.102, 0.0, s2 * 0.04); headG.add(eye); });
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), M.skin); nose.position.set(0.115, -0.04, 0); headG.add(nose);
+    var ear = [-1, 1].map(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -0.01, s3 * 0.108); headG.add(e); return e; });
     var arms = [];
     [-1, 1].forEach(function (s) {
-      var sh = new THREE.Group(); sh.position.set(-0.01, 0.57, s * 0.2); torso.add(sh);
-      var upper = seg(UA, 0.085, 0.074, M.jacket); sh.add(upper);
+      var sh = new THREE.Group(); sh.position.set(-0.01, 0.53, s * 0.17); torso.add(sh);
+      var upper = seg(UA, 0.055, 0.046, M.shirt); sh.add(upper);
+      var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.13, 12), M.shirt); sleeve.position.y = -0.08; upper.add(sleeve);
+      var elbowSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, UA - 0.14, 10), M.skin); elbowSkin.position.y = -0.14 - (UA - 0.14) / 2; upper.add(elbowSkin);
       var elbow = new THREE.Group(); elbow.position.y = -UA; upper.add(elbow);
-      var fore = seg(FA, 0.06, 0.05, M.skin); elbow.add(fore);
-      var cuffA = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.092, 0.07, 12), M.jacket2); cuffA.position.y = -UA * 0.55; upper.add(cuffA);   // short tee sleeve
-      // a mitten with a thumb
-      var hand = new THREE.Group(); hand.position.y = -FA - 0.06; fore.add(hand);
-      var mitt = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.skin); mitt.scale.set(0.06, 0.085, 0.05); hand.add(mitt);
-      var thumb = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), M.skin); thumb.scale.set(0.025, 0.045, 0.025); thumb.position.set(0.045, 0.02, 0); thumb.rotation.z = -0.5; hand.add(thumb);
-      arms.push({ sh: sh, elbow: elbow, s: s });
+      var fore = seg(FA, 0.043, 0.035, M.skin); elbow.add(fore);
+      var hand = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), M.skin); hand.scale.set(0.035, 0.06, 0.03); hand.position.y = -FA - 0.04; fore.add(hand);
+      arms.push({ sh: sh, upper: upper, elbow: elbow, s: s });
     });
-    rig = { board: board, tilt: tilt, body: body, legs: legs, torso: torso, head: headG, arms: arms, strands: strands, LEG: LEG, UA: UA, FA: FA + 0.06 };
-    poseRider(0.35, 0, 0, 0);
-    // a soft round shadow on the snow (helps judge height in the air)
-    shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x1d3550, transparent: true, opacity: 0.3, depthWrite: false }));
+    rig = { board: board, tilt: tilt, legs: legs, torso: torso, head: headG, arms: arms, LEG: LEG, UA: UA, FA: FA + 0.04 };
+    playerObj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.3, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2; world.add(shadow);
-  }
-  var _hq = new THREE.Quaternion(), _wind = new THREE.Vector3(), _hd = new THREE.Vector3();
-  function blowHair(vx, vy, vz) {          // world velocity of the rider: hair streams the other way and flutters
-    rig.head.getWorldQuaternion(_hq); _hq.invert ? _hq.invert() : _hq.inverse();
-    _wind.set(-vx, -vy, -vz).applyQuaternion(_hq);
-    var sp = _wind.length(), k = Math.min(1.6, sp / 12);
-    if (sp > 0.01) _wind.multiplyScalar(1 / sp);
-    rig.strands.forEach(function (st, i) {
-      _hd.set(0, -1, 0).addScaledVector(st.out, 0.35).addScaledVector(_wind, k * 1.6);
-      _hd.y -= 0.15; _hd.normalize();
-      st.root.quaternion.setFromUnitVectors(DOWN, _hd);
-      for (var j = 0; j < st.segs.length; j++) {
-        var f = Math.sin(now * (9 + k * 6) + st.ph + j * 1.3) * (0.08 + 0.2 * k) * (j + 1) / st.segs.length;
-        st.segs[j].rotation.set(f, 0, f * 0.7);
-      }
-    });
-  }
-  // crouch 0 = standing tall, 1 = knees deeply bent (more = tucked up in the air); flail = arms windmilling;
-  // lean = upper body lean; grab 0..1 = one hand reaching down to hold the board's edge
-  var _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
-  function poseRider(crouch, flail, lean, grab, hand) {
-    grab = grab || 0;
-    crouch = crouch + 0.45 * grab;                       // pull the knees up toward the chest to meet the hand
-    var a = 0.14 + 0.82 * crouch;                       // thigh angle from vertical
-    var LEG = rig.LEG, ankleY = 0.225;
-    var hipY = ankleY + 2 * LEG * Math.cos(a), hipX = 0.05 * Math.min(crouch, 1);   // hips stay over the bindings
-    rig.legs.forEach(function (l) {
-      l.hip.position.y = hipY; l.hip.position.x = hipX;
-      l.thigh.rotation.z = a;                            // knees push toward the toes (+x)
-      l.knee.rotation.z = -2 * a;
-      l.boot.rotation.z = a;                             // the boot stays flat on the board
-    });
-    var th = -0.08 - Math.min(crouch, 1) * 0.3 + lean - 0.45 * grab;
-    rig.torso.position.set(hipX - 0.02 - 0.06 * grab, hipY, 0);
-    rig.torso.rotation.z = th;
-    rig.head.rotation.z = -th * 0.7;                     // keep looking ahead
-    rig.arms.forEach(function (ar, i) {
-      var wave = flail ? Math.sin(now * 9 + i * 2) * 0.5 * flail : 0;
-      var grabbing = grab > 0 && ar.s === hand;
-      if (grab > 0 && !grabbing) {                       // the free arm goes up and out for balance
-        ar.sh.rotation.set(-ar.s * (0.95 + 0.85 * grab + wave), 0, 0.3 - 0.7 * grab);
-        ar.elbow.rotation.set(0, 0, 0.35 - 0.2 * grab);
-      } else {
-        // arms held out from the body for balance, a little forward, elbows softly bent
-        ar.sh.rotation.set(-ar.s * (0.85 + 0.15 * Math.min(crouch, 1) + wave), 0, 0.3 + crouch * 0.25);
-        ar.elbow.rotation.set(0, 0, 0.45 + crouch * 0.2);
-      }
-      if (!grabbing) return;
-      // two-bone reach: from the shoulder down to the toe edge of the board between the feet
-      var tx = 0.16, ty = 0.06, tz = ar.s * 0.06;                     // target in the rider's (tilt) frame
-      var px = tx - rig.torso.position.x, py = ty - rig.torso.position.y, c = Math.cos(th), sn = Math.sin(th);
-      var T = _v1.set(px * c + py * sn, -px * sn + py * c, tz);         // into the torso's frame
-      var S = ar.sh.position, d = _v2.copy(T).sub(S), D = Math.min(d.length(), rig.UA + rig.FA - 0.01);
-      var dir = d.normalize();
-      var pole = _v3.set(-0.2, 0.1, ar.s).addScaledVector(dir, -(-0.2 * dir.x + 0.1 * dir.y + ar.s * dir.z)).normalize();   // the elbow points out
-      var ca = clamp((rig.UA * rig.UA + D * D - rig.FA * rig.FA) / (2 * rig.UA * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
-      var up = new THREE.Vector3().copy(dir).multiplyScalar(ca).addScaledVector(pole, sa).normalize();   // upper-arm direction
-      var foreDir = new THREE.Vector3().copy(dir).multiplyScalar(D).addScaledVector(up, -rig.UA).normalize();
-      _q0.copy(ar.sh.quaternion);
-      _q1.setFromUnitVectors(DOWN, up);
-      ar.sh.quaternion.copy(_q0).slerp(_q1, grab);
-      var inv = ar.sh.quaternion.clone().invert ? ar.sh.quaternion.clone().invert() : ar.sh.quaternion.clone().inverse();
-      var localFore = foreDir.clone().applyQuaternion(inv);
-      _q0.copy(ar.elbow.quaternion);
-      _q1.setFromUnitVectors(DOWN, localFore);
-      ar.elbow.quaternion.copy(_q0).slerp(_q1, grab);
-    });
+    posePlayer(defaultPose());
   }
 
+  // ---- maths helpers for the pose ----
+  var DOWN = new THREE.Vector3(0, -1, 0), YAX = new THREE.Vector3(0, 1, 0);
+  var _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+  var _v0 = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
+  function qInv(q) { return q.invert ? q.invert() : q.inverse(); }
+  // two-bone IK in one frame: root at S, reach for T, bend toward the pole. Sets the root's and middle joint's rotations
+  // and returns the lower segment's orientation (in the same frame) in outQ.
+  function ik2(rootG, midG, S, T, L1, L2, pole, outQ) {
+    var d = _v0.copy(T).sub(S), D = d.length();
+    D = clamp(D, 0.05, L1 + L2 - 0.002);
+    var dir = d.normalize();
+    var p = _v1.copy(pole).addScaledVector(dir, -pole.dot(dir));
+    if (p.lengthSq() < 1e-6) p.set(1, 0, 0); p.normalize();
+    var ca = clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    var u = _v2.copy(dir).multiplyScalar(ca).addScaledVector(p, sa).normalize();
+    var kneeX = S.x + u.x * L1, kneeY = S.y + u.y * L1, kneeZ = S.z + u.z * L1;
+    var w = _v3.set(S.x + dir.x * D - kneeX, S.y + dir.y * D - kneeY, S.z + dir.z * D - kneeZ).normalize();
+    rootG.position.copy(S);
+    _q0.setFromUnitVectors(DOWN, u); rootG.quaternion.copy(_q0);
+    outQ.setFromUnitVectors(DOWN, w);
+    midG.quaternion.copy(qInv(_q1.copy(_q0))).multiply(outQ);
+    return outQ;
+  }
+  function defaultPose() {
+    return { stance: 0, push: 0, pushPh: 0, crouch: 0.3, lean: 0, side: 0, tuck: 0, armsUp: 0, swing: 0, grab: 0,
+      board: { y: 0, pitch: 0, roll: 0, tailPivot: false, lift: 0 }, feetLift: [0, 0], frontSlide: 0, flick: 0, spread: 0, onBoard: [1, 1] };
+  }
+  // the foot spots on the deck (board-local, before scaling)
+  var FRONT_RIDE = new THREE.Vector3(0.0, 0, -0.19), BACK_RIDE = new THREE.Vector3(0.0, 0, 0.33), FRONT_PUSH = new THREE.Vector3(0.0, 0, -0.17);
+  var _ft = [new THREE.Vector3(), new THREE.Vector3()], _fq = [new THREE.Quaternion(), new THREE.Quaternion()], _lowQ = new THREE.Quaternion(), _hip = new THREE.Vector3(), _pole = new THREE.Vector3();
+  var _m4 = new THREE.Matrix4(), _e = new THREE.Euler();
+  function posePlayer(o) {
+    var LEG = rig.LEG, b = rig.board, s = o.stance;      // s: 0 = sideways riding stance, 1 = facing forward to push
+    // ---- the board: pitched about its tail for the snap of an ollie, rolled about its length for flips ----
+    var pitch = o.board.pitch, ty = BOARD_Y + o.board.y + o.board.lift;
+    if (o.board.tailPivot) b.position.set(0, ty + BOARD_HALF * 0.82 * Math.sin(pitch), BOARD_HALF * 0.82 * (1 - Math.cos(pitch)));
+    else b.position.set(0, ty, 0);
+    b.rotation.set(pitch, 0, o.board.roll, 'XZY');
+    b.updateMatrix();
+    _qb.setFromEuler(b.rotation);
+    // ---- where each foot goes ----
+    var bodyYaw = s * Math.PI / 2;
+    var lift0 = o.feetLift[0], lift1 = o.feetLift[1];
+    // front foot: on the front bolts, toes across the board when riding, pointing ahead when pushing
+    var fz = lerp(FRONT_RIDE.z, FRONT_PUSH.z, s) - o.frontSlide - o.spread * 0.06;
+    _ft[0].set(o.flick * 0.12, DECK_TOP + (FOOT_H + lift0) / BOARD_S, fz).applyMatrix4(b.matrix);
+    var fyaw0 = lerp(0.3, Math.PI / 2 - 0.15, s);
+    _fq[0].copy(_qb).multiply(_q2.setFromAxisAngle(YAX, fyaw0));
+    // back foot: on the tail when riding, sweeping along the ground beside the board when pushing
+    _ft[1].set(0, DECK_TOP + (FOOT_H + lift1) / BOARD_S, BACK_RIDE.z + o.spread * 0.07).applyMatrix4(b.matrix);
+    _fq[1].copy(_qb).multiply(_q2.setFromAxisAngle(YAX, -0.12));
+    var contact = 0;
+    if (o.push > 0) {
+      var ph = o.pushPh % 1, gx, gy, gz, gyaw;
+      if (ph < 0.5) { var u = smooth(ph / 0.5); gz = lerp(-0.22, 0.72, u); gy = FOOT_H; gx = 0.3; contact = Math.sin(Math.PI * ph / 0.5); }
+      else { var r = (ph - 0.5) / 0.5, e = smooth(r); gz = lerp(0.72, -0.22, e); gy = FOOT_H + 0.2 * Math.sin(Math.PI * r) + 0.04 * Math.sin(Math.PI * r * 2); gx = 0.3 + 0.07 * Math.sin(Math.PI * r); }
+      gyaw = Math.PI / 2 + 0.1;
+      _v4.set(gx, gy, gz);
+      // blend from the tail spot to the pushing foot as the skater turns to face forward
+      var k = o.push;
+      _ft[1].lerp(_v4, k);
+      _fq[1].slerp(_q2.setFromAxisAngle(YAX, gyaw), k);
+    }
+    // ---- hips and torso ----
+    var mid = _v4.copy(_ft[0]).add(_ft[1]).multiplyScalar(0.5);
+    var reach = 2 * LEG * (0.97 - 0.3 * o.crouch - 0.38 * o.tuck);
+    var hx = lerp(mid.x - 0.02, _ft[0].x + 0.07, s), hz = lerp(mid.z, _ft[0].z + 0.1, s);
+    var footY = s > 0.5 ? _ft[0].y : Math.min(_ft[0].y, _ft[1].y) * 0.5 + Math.max(_ft[0].y, _ft[1].y) * 0.5;
+    var hy = footY + reach - contact * 0.13 * o.push;
+    _hip.set(hx, hy, hz);
+    var torso = rig.torso, lean = 0.1 + 0.28 * o.crouch + o.lean + s * 0.12 + 0.1 * contact * o.push + 0.25 * o.tuck;
+    torso.position.copy(_hip);
+    torso.rotation.set(o.side, bodyYaw, -lean);
+    rig.head.rotation.set(0, (Math.PI / 2 - bodyYaw) * 0.85, lean * 0.8);
+    // ---- legs (two-bone IK) ----
+    var cY = Math.cos(bodyYaw), sY = Math.sin(bodyYaw);
+    for (var i = 0; i < 2; i++) {
+      var side = i === 0 ? -1 : 1;                       // front leg's hip toward the nose side of the body
+      var hipOff = 0.095;
+      var S = new THREE.Vector3(_hip.x + side * hipOff * sY, _hip.y - 0.08, _hip.z + side * hipOff * cY);
+      // knees point the way the body faces, a little outward
+      _pole.set(cY, 0.05, -sY).addScaledVector(_v0.set(sY, 0, cY), side * 0.35);
+      var L = rig.legs[i];
+      ik2(L.thigh, L.knee, S, _ft[i], LEG, LEG, _pole, _lowQ);
+      L.boot.quaternion.copy(qInv(_q1.copy(_lowQ))).multiply(_fq[i]);
+    }
+    // ---- arms ----
+    rig.arms.forEach(function (ar, ai) {
+      var out = 0.42 + 0.7 * o.armsUp + 0.15 * o.crouch, fwd = 0.25 + 0.2 * o.crouch;
+      var sw = o.swing * Math.sin(o.pushPh * Math.PI * 2 + (ai ? Math.PI : 0));
+      ar.sh.rotation.set(-ar.s * out, 0, fwd + sw);
+      ar.elbow.rotation.set(0, 0, 0.35 + 0.25 * o.crouch + 0.2 * o.armsUp);
+    });
+    if (o.grab > 0) grabArm(o.grab);
+  }
+  // one hand reaches down to the toe-side edge of the board
+  function grabArm(k) {
+    var ar = rig.arms[1];
+    playerObj.updateMatrixWorld(true);
+    var T = rig.board.localToWorld(_v0.set(0.11, 0.0, 0.02));
+    rig.torso.worldToLocal(T);
+    var S = ar.sh.position.clone();
+    var target = S.clone().lerp(T, k);
+    var pole = new THREE.Vector3(-0.3, 0.2, ar.s);
+    var q = new THREE.Quaternion();
+    // ik2 places the root; the shoulder group stays put, so solve on the upper-arm segment within it
+    var saveP = ar.sh.position.clone();
+    ik2(ar.sh, ar.elbow, S, target, rig.UA, rig.FA, pole, q);
+    ar.sh.position.copy(saveP);
+  }
+  function blowHair() {}
 
   // =====================================================================
   // Game state
@@ -1738,17 +1852,19 @@ window.RubenLB = (function () {
   var state = 'loading', now = 0, endT = 0, P = null, score = 0, timeLeft = TIME_LIMIT, buzzT = 0, stats = null;
   var keys = { left: false, right: false, up: false, down: false };
   var overlay = $('overlay'), btn = $('btn'), msg = $('msg');
-  var COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
+  var AIR_SLOW = 0.85, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
   var TAU = Math.PI * 2;
   function dirOf(yaw) { return { x: -Math.sin(yaw), z: -Math.cos(yaw) }; }
 
   function newPlayer() {
-    var p = { x: -16, z: -1, y: 0, yaw: -Math.PI / 2, sw: false, boardYaw: -Math.PI / 2, v: 0, vx: 0, vz: 0, vy: 0,
-      air: false, airT: 0, grind: null, crashed: false, crashT: 0, pushPh: 0, pushing: false, braking: false, pitch: 0, lean: 0, ollied: false };
+    var p = { x: START.x, z: START.z, y: 0, yaw: START.yaw, sw: false, boardYaw: START.yaw, v: 0, vx: 0, vz: 0, vy: 0,
+      air: false, airT: 0, grind: null, crashed: false, crashT: 0, pushPh: 0, pushing: false, braking: false, pitch: 0, lean: 0, ollied: false,
+      windup: 0, sinceLand: 9, landT: 9, stanceS: 0, flipEndT: 9 };
     resetTricks(p);
     return p;
   }
   function resetTricks(p) {
+    p.flipQueued = 0;
     p.spinTot = 0; p.flip = 0; p.flipMore = false; p.roll = 0; p.rollTarget = 0; p.rollDir = 0; p.rollN = 0; p.grabT = 0;
     p.ollied = false; p.takeoffY = p.y; p.maxY = p.y; p.fromGrind = false;
   }
@@ -1821,7 +1937,7 @@ window.RubenLB = (function () {
       if (cd < CR) {
         cx /= cd || 1; cz /= cd || 1;
         var vn2 = -(vx * cx + vz * cz); if (vn2 > into) into = vn2;
-        nx = c.x + cx * CR; nz = c.z + cz * CR; hitN.x = cx; hitN.z = cz; hitWhat = c.pillar ? 'a pillar' : 'a spectator';
+        nx = c.x + cx * CR; nz = c.z + cz * CR; hitN.x = cx; hitN.z = cz; hitWhat = c.pillar ? 'a pillar' : c.planter ? 'a tree planter' : 'a spectator';
       }
     }
     for (i = 0; i < RAILS.length; i++) {
@@ -1869,6 +1985,7 @@ window.RubenLB = (function () {
       if (P.crashed || (!P.air && !P.grind) || buzzT > 4) { if (!P.crashed) bankCombo(); endGame(); return; }
     }
     if (P.crashed) { updateCrash(h); return; }
+    if (P.air) h *= AIR_SLOW;                                  // a touch of slow motion while airborne, so tricks read
     if (P.grind) updateGrind(h); else if (P.air) updateAir(h); else updateGround(h);
     if (!P.air && !P.grind && !P.crashed && combo.n) { combo.t += h; if (combo.t > COMBO_WINDOW) bankCombo(); }
   }
@@ -1882,10 +1999,17 @@ window.RubenLB = (function () {
     P.v -= G * 0.75 * sn * h;                                  // gravity on banks and transitions (you pump a little)
     P.v -= (0.25 + 0.006 * P.v * P.v) * h;                      // rolling resistance and air
     if (P.v > L.vMax) P.v -= (P.v - L.vMax) * 0.5 * h;         // you can't hold a speed you didn't push for
-    P.pushing = false; P.braking = false;
-    if (keys.down && !keys.up) { P.v = Math.max(0, P.v - 7 * h); P.braking = true; }        // drag a foot
-    else if (state === 'playing' && Math.abs(s) < 0.15 && P.v < L.vMax - 0.05) {
-      P.v = Math.min(L.vMax, P.v + L.acc * h * (P.v < 2 ? 1.3 : 1)); P.pushing = true;
+    P.braking = false; P.sinceLand += h;
+    // pushing: a few strong pushes up to top speed, then cruise sideways until you've slowed a bit
+    if (!P.pushing && P.v < L.vMax - 1.2 && P.sinceLand > 0.45 && P.windup <= 0) P.pushing = true;
+    if (P.pushing && (P.v >= L.vMax - 0.02 || P.windup > 0)) P.pushing = false;
+    if (keys.down && !keys.up) { P.v = Math.max(0, P.v - 7 * h); P.braking = true; P.pushing = false; }        // drag a foot
+    else if ((state === 'playing') && P.pushing && Math.abs(s) < 0.15) {
+      P.v = Math.min(L.vMax, P.v + L.acc * h * (P.v < 2 ? 1.3 : 1));
+    }
+    if (P.windup > 0) {                                        // crouching for the ollie: pop when the knees are loaded
+      P.windup -= h;
+      if (P.windup <= 0) { doPop(); return; }
     }
     if (P.v < 0) {                                              // stalled on a bank: roll back down fakie
       P.v = -P.v; P.yaw = wrapAngle(P.yaw + Math.PI); P.sw = !P.sw; d = dirOf(P.yaw); s = -s; cs = 1 / Math.sqrt(1 + s * s);
@@ -1919,6 +2043,7 @@ window.RubenLB = (function () {
     }
     var moved = Math.hypot(P.x - ox, P.z - oz), nh = H(P.x, P.z), expected = P.y + s * moved;
     if (nh < expected - 0.045 && moved > 0) {                   // the ground fell away: off a lip or a ledge
+      if (P.windup > 0) { doPop(); return; }
       launch(s, d);
       return;
     }
@@ -1959,14 +2084,22 @@ window.RubenLB = (function () {
     resetTricks(P); P.qp = true;
     sfxCoping();
   }
+  var WINDUP = 0.1;
   function ollie() {
     if (!P || P.crashed || (state !== 'playing' && state !== 'buzzer')) return;
     if (P.grind) { leaveGrind(true); return; }
-    if (P.air) return;
+    if (P.air) { if (P.airT < 0.08 && !P.ollied) { P.vy = capVy(Math.max(P.vy, 0) + OLLIE_V, P.y, P.x, P.z); P.ollied = true; sfxPop(); } return; }
+    if (P.windup > 0) return;
+    P.windup = WINDUP; P.pushing = false;
+  }
+  function doPop() {                                         // the tail snaps down and the board springs up
+    P.windup = 0;
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
     launch(s, d);
     P.vy = capVy(P.vy + OLLIE_V, P.y, P.x, P.z);
     P.ollied = true;
+    // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
+    if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     sfxPop();
   }
 
@@ -1995,7 +2128,8 @@ window.RubenLB = (function () {
     var up = keys.up, lt = keys.left, rt = keys.right, dn = keys.down;
     // ↑ + ← kickflip, ↑ + → heelflip: the board rolls under your feet; keep holding for a double, triple…
     var want = up && lt !== rt ? (lt ? -1 : 1) : 0;
-    if (!P.rollDir && want) { P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); }
+    if (P.flipQueued && P.airT > 0.07) { if (!P.rollDir) { P.rollDir = P.flipQueued; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); } P.flipQueued = 0; }
+    if (!P.rollDir && want && !P.flipQueued && (P.airT > 0.07 || !P.ollied)) { P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); }
     if (P.rollDir) {
       if (P.roll < P.rollTarget) {
         P.roll = Math.min(P.rollTarget, P.roll + KICK_RATE * h);
@@ -2003,7 +2137,7 @@ window.RubenLB = (function () {
       } else if (want === P.rollDir) { P.rollTarget += TAU; sfxFlick(); }
     }
     // ← → on their own: spin the whole body and board
-    if (!up && lt !== rt) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
+    if (!up && lt !== rt && !P.flipQueued) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
     // ↓ backflip: once started it comes round to the top on its own
     if (dn || P.flipMore) {
       var before = P.flip; P.flip += FLIP_RATE * h;
@@ -2045,7 +2179,7 @@ window.RubenLB = (function () {
     if (P.grabT > 0.3) { pts += 60 + Math.round(P.grabT * 60); kinds++; name.push('Indy Grab'); }
     if (kinds === 0 && P.ollied) { pts += PTS.ollie; name.push(halves ? '' : 'Ollie'); }
     if (kinds >= 2) pts *= 1.5;
-    if (P.airT > 0.9 && pts > 0) pts += PTS.air + PTS.airPerHalfM * Math.floor(Math.max(0, height) / 0.5);
+    if (P.airT > 1.2 && pts > 0) pts += PTS.air + PTS.airPerHalfM * Math.floor(Math.max(0, height) / 0.5);
     if (pts > 0) {
       var nm = name.join(' ').replace(/\s+/g, ' ').trim();
       if (halves && kinds === 1) nm += wasQp ? ' Air' : P.ollied ? ' Ollie' : '';
@@ -2056,6 +2190,7 @@ window.RubenLB = (function () {
     if (drop > 0.8) addTrick(drop > 1.1 ? 'Big Drop Gap' : 'Gap', PTS.gap + Math.round((drop - 0.8) * 120), 'small');
   }
   function settle(travel, sw, hs) {
+    P.landT = 0; P.sinceLand = 0; P.lastImpact = Math.abs(P.vy);
     P.yaw = travel; P.sw = sw; P.boardYaw = P.yaw + (sw ? Math.PI : 0);
     var d = dirOf(P.yaw), s = groundSlope(P.x, P.z, d.x, d.z);
     P.v = clamp((hs + P.vy * s) / Math.sqrt(1 + s * s), 0, L.vMax * 1.45);
@@ -2342,6 +2477,11 @@ window.RubenLB = (function () {
   // =====================================================================
   // Drawing the skater, the camera, the HUD
   // =====================================================================
+  var POSE = defaultPose();
+  function resetPose(o) {
+    o.board.y = 0; o.board.pitch = 0; o.board.roll = 0; o.board.tailPivot = false; o.board.lift = 0;
+    o.feetLift[0] = 0; o.feetLift[1] = 0; o.frontSlide = 0; o.flick = 0; o.spread = 0; o.tuck = 0; o.armsUp = 0; o.grab = 0; o.lean = 0; o.side = 0; o.swing = 0; o.push = 0; o.stance = 0;
+  }
   var excite = 0, camYaw = -Math.PI / 2, camSnap = true, camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   function placePlayer(dt) {
     if (!P) return;
@@ -2352,56 +2492,69 @@ window.RubenLB = (function () {
     if (P.qp && P.air) targetPitch = P.vy > 0 ? 1.0 : 0;
     P.pitch += (targetPitch - P.pitch) * Math.min(1, dt * (P.air ? 5 : 18));
     e.x = P.pitch; e.z = 0;
-    var tilt = rig.tilt, b = rig.board;
+    var tilt = rig.tilt, b = rig.board, o = POSE;
     var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     var leanT = !P.air && !P.grind && !P.crashed ? (P.sw ? 1 : -1) * turn * 0.16 * clamp(P.v / 6, 0, 1) : 0;
     P.lean += (leanT - P.lean) * Math.min(1, dt * 8);
-    var crouch = 0.3, flail = 0, lean = 0, grab = 0;
-    b.position.set(0, 0.085, 0); b.rotation.set(0, 0, 0); rig.body.position.set(0, 0, 0); rig.body.rotation.set(0, 0, 0);
+    P.landT += dt;
+    resetPose(o);
     tilt.position.set(0, 0, 0); tilt.rotation.set(0, 0, P.lean);
+    // turn to face forward to push, back to sideways to ride and to ollie
+    var wantPush = !P.air && !P.grind && !P.crashed && P.pushing && P.windup <= 0 ? 1 : 0;
+    P.stanceS += (wantPush - P.stanceS) * Math.min(1, dt * (wantPush ? 3.2 : (P.windup > 0 ? 14 : 5)));
+    o.stance = smooth(P.stanceS); o.push = smooth(clamp(P.stanceS * 1.4 - 0.4, 0, 1));
+    if (o.push > 0.02) P.pushPh += dt / 1.3;                  // a long, smooth sweep of the right foot
+    else P.pushPh = 0;
+    o.pushPh = P.pushPh; o.swing = 0.25 * o.push;
+    var absorb = P.landT < 0.4 ? (1 - smooth(P.landT / 0.4)) * clamp(0.35 + (P.lastImpact || 0) * 0.08, 0, 0.8) : 0;
     if (P.crashed) {
       var ct = P.crashT, T = CRASH_TIME[level], fall = ct < T - 0.55 ? smooth(ct / 0.3) : 1 - smooth((ct - (T - 0.55)) / 0.5);
+      o.crouch = 0.5 + 0.3 * fall; o.armsUp = 0.8 * fall;
+      posePlayer(o);
       tilt.rotation.z = P.crashSide * 1.45 * fall;
-      tilt.position.set(-P.crashSide * 0.25 * fall, 0, 0);
-      b.position.set(0.35 * fall * P.crashSide, 0.085 + 0.05 * fall, 0.2 * fall); b.rotation.set(0, 0.6 * fall, Math.PI * smooth(ct / 0.35) * (ct < T - 0.55 ? 1 : 1 - fall));
-      crouch = 0.6 * fall + 0.3; flail = fall * 0.8;
+      tilt.position.set(-P.crashSide * 0.3 * fall, 0, 0);
+      b.position.x += 0.45 * fall * P.crashSide; b.position.z += 0.3 * fall;
+      b.rotation.set(0, 0.7 * fall, Math.PI * smooth(ct / 0.35) * (ct < T - 0.55 ? 1 : 1 - fall));
     } else if (P.air) {
-      var f = P.flip;                                             // backflip about the hips
-      tilt.rotation.z = f; tilt.position.set(0.85 * Math.sin(f), 0.85 - 0.85 * Math.cos(f), 0);
-      crouch = 0.55 + (P.rollDir && P.roll < P.rollTarget ? 0.35 : 0) + (P.flipMore ? 0.3 : 0);
-      if (P.rollDir) {                                            // the board rolls under the feet and lifts toward them
-        var r = P.roll, inFlip = P.roll < P.rollTarget;
-        b.rotation.z = P.rollDir * r;
-        b.position.y = 0.085 + (inFlip ? 0.22 : 0.0);
-        rig.body.position.y = inFlip ? 0.18 : 0;
+      var t = P.airT, gh = H(P.x, P.z), above = P.y - gh;
+      var coming = P.vy < 0 ? clamp((above - 0.05) / 0.65, 0, 1) : 1;      // legs reach down to meet the ground
+      if (P.ollied) {
+        // 1 snap: the tail cracks down, the nose rises · 2 the front foot drags up toward the nose · 3 knees tuck, board levels
+        o.board.tailPivot = true;
+        o.board.pitch = 0.5 * smooth(t / 0.05) * (1 - smooth((t - 0.05) / 0.2));
+        o.frontSlide = 0.16 * smooth(t / 0.14) * (1 - smooth((t - 0.22) / 0.2));
+        o.feetLift[0] = 0.05 * Math.sin(Math.PI * clamp(t / 0.3, 0, 1));
+        o.crouch = 0.8 * (1 - smooth(t / 0.07));
+        o.tuck = smooth((t - 0.05) / 0.2) * coming;
+        o.armsUp = 0.85 * smooth(t / 0.15);
+      } else {
+        o.crouch = 0.35; o.tuck = 0.45 * coming; o.armsUp = 0.6;
       }
-      if (P.grabT > 0 && keys.up && !P.rollDir) { grab = Math.min(1, P.grabT * 5); }
-      flail = P.airT > 0.2 && !grab ? 0.15 : 0;
+      if (P.rollDir) {
+        // the front foot flicks off the board, both feet lift clear while it spins, then stomp back down on it
+        var flipping = P.roll < P.rollTarget - 0.01;
+        if (flipping) P.flipEndT = 0; else P.flipEndT += dt;
+        var clear = flipping ? smooth(Math.min(1, (P.roll + 0.6) / 1.4)) : 1 - smooth(P.flipEndT / 0.12);
+        o.feetLift[0] = Math.max(o.feetLift[0], 0.26 * clear); o.feetLift[1] = 0.2 * clear;
+        o.spread = clear; o.flick = P.rollDir * clear * (P.rollN === 0 ? 1 : 0.4);
+        o.board.roll = P.rollDir * P.roll;
+        o.board.lift = 0.1 * clear;
+        o.tuck = Math.max(o.tuck, 0.6 * clear);
+      }
+      if (P.grabT > 0 && keys.up && !P.rollDir) { o.grab = Math.min(1, P.grabT * 5); o.tuck = Math.max(o.tuck, 0.7); }
+      posePlayer(o);
+      var f = P.flip;                                             // backflip about the hips
+      if (f) { tilt.rotation.z = f; tilt.position.set(0.9 * Math.sin(f), 0.9 - 0.9 * Math.cos(f), 0); }
     } else if (P.grind) {
-      crouch = 0.45; lean = 0.05;
-      if (P.grind.kind === 'board') b.position.y = 0.04;
+      o.crouch = 0.5; o.armsUp = 0.55;
+      o.board.y = (P.grind.kind === 'board' ? 0.006 : 0.042) * BOARD_S - BOARD_Y;
+      posePlayer(o);
     } else {
-      crouch = P.braking ? 0.55 : 0.28 + 0.12 * clamp(P.v / 8, 0, 1);
+      o.crouch = (P.braking ? 0.5 : 0.22 + 0.12 * clamp(P.v / 8, 0, 1)) + absorb;
+      if (P.windup > 0) o.crouch = Math.max(o.crouch, 0.85 * smooth(1 - P.windup / WINDUP));
+      o.armsUp = 0.1 + 0.25 * (1 - o.stance);
+      posePlayer(o);
     }
-    poseRider(crouch, flail, lean, grab, 1);
-    // pushing: the back foot sweeps down to the ground and back
-    if (!P.air && !P.grind && !P.crashed && (P.pushing || P.pushPh % 1 > 0.02)) {
-      P.pushPh += dt * 1.6;
-      if (!P.pushing && P.pushPh % 1 > 0.98) P.pushPh = Math.ceil(P.pushPh);
-      var ph = P.pushPh % 1, sw = Math.sin(ph * Math.PI);
-      var back = rig.legs[P.sw ? 0 : 1], front = rig.legs[P.sw ? 1 : 0];
-      back.hip.position.x += 0.12 * sw;
-      back.thigh.rotation.z = 0.15 - 0.55 * sw * Math.cos(ph * Math.PI * 0.9 - 0.2);
-      back.knee.rotation.z = -0.3 * (1 - sw);
-      back.boot.rotation.z = 0.15;
-      front.thigh.rotation.z += 0.25 * sw; front.knee.rotation.z -= 0.5 * sw;
-      rig.torso.rotation.z -= 0.15 * sw;
-      // the pushing foot reaches the floor: drop that hip so the sole meets the concrete
-      back.hip.position.y -= 0.16 * sw;
-    } else if (!P.pushing) P.pushPh = 0;
-    var hv = P.air ? { x: P.vx, z: P.vz } : dirOf(P.yaw);
-    var sp = P.air ? 1 : P.v;
-    blowHair(hv.x * sp, P.air ? P.vy : 0, hv.z * sp);
     // soft shadow on the ground beneath
     var gh = H(P.x, P.z), ht = P.y - gh;
     shadow.position.set(P.x, gh + 0.012, P.z); shadow.scale.setScalar(clamp(0.45 - ht * 0.06, 0.25, 0.45));
@@ -2413,9 +2566,9 @@ window.RubenLB = (function () {
     var tx, ty, tz, want;
     if (state === 'menu' || state === 'loading' || !P) {
       var a = now * 0.08;
-      camera.position.set(-16 + Math.sin(a) * 9, 2.1 + Math.sin(now * 0.3) * 0.25, 0.5 + Math.cos(a) * 5.5);
-      camera.lookAt(-18, 1.0, 0);
-      fadePillars(-16, 0);
+      camera.position.set(START.x + 3 + Math.sin(a) * 7, 2.0 + Math.sin(now * 0.3) * 0.2, START.z + 0.5 + Math.cos(a) * 4.5);
+      camera.lookAt(START.x - 1, 0.9, START.z);
+      fadePillars(START.x, START.z);
       return;
     }
     // follow the way you're travelling, not the way the board is spinning
@@ -2508,7 +2661,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · in the air ▲+◀ kickflip, ▲+▶ heelflip, ▼ backflip' : '← → steer · Space ollie · in the air: ↑+← kickflip, ↑+→ heelflip, ↓ backflip, ← → spin', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · hold ▲+◀ or ▲+▶ as you pop to kickflip or heelflip · ▼ backflip' : '← → steer · Space ollie · Space with ↑+← kickflip, ↑+→ heelflip · ↓ backflip, ← → spin in the air', 6);
   }
   function endGame() {
     if (state === 'done') return;
@@ -2618,8 +2771,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">◀</span> <span class="keys">▶</span> to steer · <span class="keys">OLLIE</span> to pop &nbsp;·&nbsp; in the air: ' +
-      '<span class="keys">▲</span>+<span class="keys">◀</span> kickflip, <span class="keys">▲</span>+<span class="keys">▶</span> heelflip (hold for doubles), <span class="keys">▼</span> backflip, <span class="keys">◀</span> <span class="keys">▶</span> spin';
+    $('howto').innerHTML = 'Hold <span class="keys">◀</span> <span class="keys">▶</span> to steer · <span class="keys">OLLIE</span> to pop &nbsp;·&nbsp; hold <span class="keys">▲</span>+<span class="keys">◀</span> (kickflip) or <span class="keys">▲</span>+<span class="keys">▶</span> (heelflip) as you pop, keep holding for doubles &nbsp;·&nbsp; in the air <span class="keys">▼</span> backflip, <span class="keys">◀</span> <span class="keys">▶</span> spin';
   }
 
   function resize() {
@@ -2662,7 +2814,7 @@ window.RubenLB = (function () {
       playerObj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
       buildParticles();
       P = null;
-      playerObj.position.set(-17.5, 0, 0.4); playerObj.rotation.set(0, -0.9, 0);
+      playerObj.position.set(START.x - 1, 0, START.z); playerObj.rotation.set(0, -0.9, 0);
       state = 'menu';
       btn.textContent = 'Start'; btn.disabled = false;
     } catch (e) {
