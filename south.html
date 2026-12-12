@@ -68,6 +68,8 @@
   button:disabled { opacity: .6; cursor: wait; }
   #home { margin-top: 22px; color: #b9bcc4; font-size: 18px; text-decoration: none; }
   #home:hover { color: #52f502; }
+  #keycheck { margin: -8px 0 12px; font-size: 13px; color: #9aa0a8; min-height: 1.2em; }
+  body.touch #keycheck { display: none; }
   #build { margin-top: 10px; font-size: 12px; color: #7d818a; }
   #moves { border-collapse: collapse; margin: -4px auto 16px; font-size: clamp(13px, 1.8vw, 16px); background: rgba(255,255,255,0.06); border-radius: 12px; }
   #moves td { padding: 5px 10px; text-align: left; white-space: nowrap; }
@@ -885,10 +887,11 @@ window.RubenLB = (function () {
     <span class="gold"><b>combo</b></span> multiplies them.</p>
   <table id="moves">
     <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
-    <tr><td><b>3. Kickflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">←</span></td><td><b>4. Heelflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">→</span></td></tr>
-    <tr><td><b>5. Left shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">←</span></td><td><b>6. Right shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">→</span></td></tr>
-    <tr><td><b>7. Backflip</b></td><td><span class="keys">↓</span> in the air (big air only)</td><td></td><td></td></tr>
+    <tr><td><b>3. Indy grab</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span></td><td><b>4. Kickflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">←</span></td></tr>
+    <tr><td><b>5. Heelflip</b></td><td><span class="keys">Space</span> + <span class="keys">↑</span> + <span class="keys">→</span></td><td><b>6. Left shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">←</span></td></tr>
+    <tr><td><b>7. Right shove-it</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> + <span class="keys">→</span></td><td><b>8. Backflip</b></td><td><span class="keys">Space</span> + <span class="keys">↓</span> (big air only)</td></tr>
   </table>
+  <div id="keycheck">Key check: hold a key combo here to see what your keyboard sends</div>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
@@ -897,7 +900,7 @@ window.RubenLB = (function () {
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
-  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r10</div>
+  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r11</div>
 </div>
 
 <script>
@@ -1220,6 +1223,15 @@ window.RubenLB = (function () {
   function stairs(x0, x1, z0, z1, axis, n, h) { FEAT.push({ t: 'stairs', x0: x0, x1: x1, z0: z0, z1: z1, axis: axis, n: n, h: h }); }
   function qp(x0, x1, z0, z1, axis, R, h) { var f = { t: 'qp', x0: x0, x1: x1, z0: z0, z1: z1, axis: axis, R: R, h: h }; f.sMax = Math.sqrt(R * R - (R - h) * (R - h)); FEAT.push(f); }
   function rail(ax, az, ay, bx, bz, by, kind) { RAILS.push({ ax: ax, az: az, ay: ay, bx: bx, bz: bz, by: by, kind: kind || 'rail' }); }
+  // a small kicker you can hit from either side: up one wedge and off the peak, or the other way round
+  function kicker(x0, x1, z0, z1, axis) {
+    var lx = x1 - x0, lz = z1 - z0;
+    wedge(x0, x1, z0, z1, axis, 0, 0.42, 'kicker');
+    if (axis === '+x') wedge(x1, x1 + lx, z0, z1, '-x', 0, 0.42, 'kicker');
+    else if (axis === '-x') wedge(x0 - lx, x0, z0, z1, '+x', 0, 0.42, 'kicker');
+    else if (axis === '+z') wedge(x0, x1, z1, z1 + lz, '-z', 0, 0.42, 'kicker');
+    else wedge(x0, x1, z0 - lz, z0, '+z', 0, 0.42, 'kicker');
+  }
   function ledge(x0, x1, z0, z1, h, look) {           // a block with grindable steel edges along its long sides
     box(x0, x1, z0, z1, h, look);
     if (x1 - x0 >= z1 - z0) { rail(x0, z0 + 0.02, h, x1, z0 + 0.02, h, 'ledge'); rail(x0, z1 - 0.02, h, x1, z1 - 0.02, h, 'ledge'); }
@@ -1249,14 +1261,14 @@ window.RubenLB = (function () {
   stairs(-70, -66, 4, 8.4, '-z', 4, 1.25);                            // four steps down off its south end
   rail(-68, 4, 1.75, -68, 8.4, 0.5, 'rail');
   ledge(-48, -44, -1.3, -0.7, 0.45);
-  wedge(-34.6, -33.4, -8.6, -7.4, '+x', 0, 0.42, 'kicker');
+  kicker(-34.6, -33.4, -8.6, -7.4, '+x');
   ledge(-24, -20, -0.3, 0.3, 0.5, 'hazard');
   rail(-14, 7, 0.4, -6, 7, 0.4, 'flat');
   box(0, 10, 7, 10, 0.9, 'platform');                                 // an upper level against the wall...
   stairs(0, 10, 4.6, 7, '+z', 3, 0.9);                                // ...three steps up to it...
   rail(5, 7, 1.35, 5, 4.6, 0.45, 'rail');                             // ...a handrail down the middle
   rail(-0.05, 7.2, 0.9, -0.05, 9.8, 0.9, 'ledge'); rail(10.05, 7.2, 0.9, 10.05, 9.8, 0.9, 'ledge');
-  wedge(14, 15.2, -1.6, -0.4, '+x', 0, 0.42, 'kicker');
+  kicker(14, 15.2, -1.6, -0.4, '+x');
   ledge(22, 26, -1.3, -0.7, 0.45);
   qp(30, 42, 7, 10, '+z', 2.2, 1.2);
   ledge(48, 54, -2, 1, 0.28, 'pad');
@@ -1265,9 +1277,9 @@ window.RubenLB = (function () {
   [-52, -40, -28, -16, -4, 8, 20, 32, 44, 56, 68, 80].forEach(function (x) { pillar(x, -5); if (x !== 8) pillar(x, 4); });
 
   // ---- EAST: the graffiti tunnel ----
-  wedge(85.6, 88, 14, 46, '+x', 0, 1.3, 'bank');
+  wedge(85.6, 88, 14, 46, '+x', 0, 1.3, 'bank'); FEAT[FEAT.length - 1].wallTop = true;
   ledge(75, 75.5, 16, 24, 0.45);
-  wedge(79.4, 80.6, 30, 31.2, '+z', 0, 0.42, 'kicker');
+  kicker(79.4, 80.6, 30, 31.2, '+z');
   rail(82.5, 38, 0.4, 82.5, 46, 0.4, 'flat');
   wedge(72.2, 78, 29, 34, '+z', 0, 0.75, 'bank'); box(72.2, 78, 34, 37, 0.75, 'platform'); stairs(72.2, 78, 37, 43, '-z', 4, 0.75);   // up and down a little stair set
   rail(75, 37, 1.25, 75, 43, 0.5, 'rail'); rail(78.02, 34.2, 0.75, 78.02, 36.8, 0.75, 'ledge');
@@ -1281,7 +1293,7 @@ window.RubenLB = (function () {
   rail(8.05, 56.2, 1.0, 8.05, 58.2, 1.0, 'ledge'); rail(8.05, 59.8, 1.0, 8.05, 61.8, 1.0, 'ledge');
   rail(8, 56.02, 1.0, 16, 56.02, 1.0, 'ledge'); rail(8, 61.98, 1.0, 16, 61.98, 1.0, 'ledge');           // the platform's worn side edges
   ledge(-16, -4, 64, 64.6, 0.5);                                      // a long hubba ledge
-  wedge(-27.2, -26, 66, 67.2, '-x', 0, 0.42, 'kicker');
+  kicker(-27.2, -26, 66, 67.2, '-x');
   wedge(-34, -28, 56, 62, '-x', 0, 1.0, 'bank'); box(-40, -34, 56, 62, 1.0, 'platform'); stairs(-47, -40, 56, 62, '+x', 5, 1.0);   // a second stair set
   rail(-40, 59, 1.5, -47, 59, 0.5, 'rail');
   rail(-40, 56.02, 1.0, -34, 56.02, 1.0, 'ledge'); rail(-40, 61.98, 1.0, -34, 61.98, 1.0, 'ledge');
@@ -1291,7 +1303,7 @@ window.RubenLB = (function () {
   [62, -12].forEach(function (x) { tree(x, 55); });
 
   // ---- WEST: the extension ----
-  wedge(-70, -67.6, 14, 46, '-x', 0, 1.2, 'bank');
+  wedge(-70, -67.6, 14, 46, '-x', 0, 1.2, 'bank'); FEAT[FEAT.length - 1].wallTop = true;
   ledge(-54, -53.5, 16, 24, 0.45);
   ledge(-50, -46, 33, 33.6, 0.5, 'hazard');
   rail(-45, 16, 0.4, -45, 22, 0.4, 'flat');
@@ -1310,6 +1322,13 @@ window.RubenLB = (function () {
     else r = { ax: f.x0 + 0.3, az: f.z1 - f.sMax, bx: f.x1 - 0.3, bz: f.z1 - f.sMax };
     r.ay = r.by = f.h; r.kind = 'coping';
     r.n = f.axis === '+x' ? { x: 1, z: 0 } : f.axis === '-x' ? { x: -1, z: 0 } : f.axis === '+z' ? { x: 0, z: 1 } : { x: 0, z: -1 };
+    RAILS.push(r); f.coping = r;
+  });
+  // ...and the top edge of the banks that run up the walls
+  FEAT.forEach(function (f) {
+    if (!f.wallTop) return;
+    var x = f.axis === '+x' ? f.x1 - 0.55 : f.x0 + 0.55, y = featHeight(f, x, (f.z0 + f.z1) / 2);
+    var r = { ax: x, az: f.z0 + 0.3, bx: x, bz: f.z1 - 0.3, ay: y, by: y, kind: 'coping', n: { x: f.axis === '+x' ? 1 : -1, z: 0 } };
     RAILS.push(r); f.coping = r;
   });
   // where the Ruben Games paste-ups go (only a handful in the whole map)
@@ -2163,13 +2182,21 @@ window.RubenLB = (function () {
     var dist = P.v * cs * h, ox = P.x, oz = P.z;
     // quarter pipes send you straight up when you reach the coping
     var f = featAt(P.x, P.z);
+    // kickers (two-sided now): reaching the peak on the way up throws you into the air
+    if (f && f.t === 'wedge' && f.look === 'kicker') {
+      var kn = rampDir(f), ku = d.x * kn.x + d.z * kn.z, klen = (f.axis === '+x' || f.axis === '-x') ? f.x1 - f.x0 : f.z1 - f.z0, kt = qpAlong(f, P.x, P.z);
+      if (ku > 0.3 && kt + dist * ku >= klen - 0.02) {
+        var kadv = Math.max(0, (klen - 0.02 - kt) / ku); P.x += d.x * kadv; P.z += d.z * kadv; P.y = f.h1;
+        launch((f.h1 - f.h0) / klen * ku, d); return;
+      }
+    }
     if (f && f.t === 'qp') {
       var n = qpNormal(f), up = d.x * n.x + d.z * n.z, t0 = qpAlong(f, P.x, P.z);
       if (up > 0.2 && t0 < f.sMax && t0 + dist * up >= f.sMax - 0.03) {
         var adv = (f.sMax - 0.03 - t0) / up; P.x += d.x * adv; P.z += d.z * adv; P.y = H(P.x, P.z);
         var tl = f.sMax - 0.03, sl = tl / Math.sqrt(f.R * f.R - tl * tl) * up;
         var vNorm = P.v * up, vAlong = P.v * Math.sqrt(Math.max(0, 1 - up * up));
-        if (f.coping && up < 0.8 && vAlong > 1.2) { copingGrind(f, d); return; }      // came up at an angle: slide the coping
+        if (f.coping && up < 0.93 && vAlong > 0.9) { copingGrind(f, d); return; }      // came up at an angle: slide the coping
         if (f.coping && vNorm < 3.5) { rockToFakie(f); return; }                     // not much speed: rock on the lip and back in
         qpLaunch(f, d, sl); return;
       }
@@ -2177,9 +2204,11 @@ window.RubenLB = (function () {
     var into = moveTo(P.x + d.x * dist, P.z + d.z * dist, P.y + Math.max(0, s) * dist * 1.3, d.x * P.v, d.z * P.v);
     if (into > 0.01) {
       var under = featAt(P.x, P.z);
-      if (under && under.t === 'wedge' && under.look === 'bank' && s > 0.25 && (hitN.x * d.x + hitN.z * d.z) < -0.5) {
-        // rode a wall bank right up to the wall: pop off the top and come back down
-        bankPop(d, s); return;
+      var perp = -(hitN.x * d.x + hitN.z * d.z);
+      if (under && under.t === 'wedge' && under.look === 'bank' && s > 0.2 && perp > 0.1) {
+        // rode a wall bank up to the wall: at an angle you grind its top edge, straight on you pop off and come back down
+        if (under.coping && perp < 0.93 && P.v * Math.sqrt(1 - perp * perp) > 0.9) { copingGrind(under, d); return; }
+        if (perp > 0.5) { bankPop(d, s); return; }
       }
       if (into > L.crashV && !hitSoft) { crash('Slammed into ' + whatIsAt(), true); return; }
       // bounce off: keep the speed along the wall, and a little of the rest comes back at you
@@ -2307,6 +2336,7 @@ window.RubenLB = (function () {
     else if (keys.shoveL || keys.shoveR) startShove(keys.shoveL ? 1 : -1);
     else if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     else if (keys.down && keys.left !== keys.right) startShove(keys.left ? 1 : -1);
+    else if (keys.down) { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; }       // Space + ↓: backflip (needs big air!)
     P.popLock = P.popLock || keys.left || keys.right || keys.down;   // the arrows used for the pop don't also spin you or start a backflip
     sfxPop();
   }
@@ -2957,7 +2987,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑+←/→ to flip, ↓+←/→ to shove-it · ↓ in big air to backflip · Enter pauses · Esc quits', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : '← → steer · Space ollie · add ↑ to grab, ↑+←/→ to flip, ↓+←/→ to shove-it, ↓ to backflip · Enter pauses · Esc quits', 5);
   }
   var menuMsg = null;
   function quitGame() {
@@ -3065,6 +3095,16 @@ window.RubenLB = (function () {
     }
   });
   window.addEventListener('keyup', function (e) { var k = keyOf(e); if (k) keys[k] = false; });
+  // key check (start screen): lists the keys the keyboard is reporting right now, so you can spot a keyboard that
+  // can't send three keys at once (common with some arrow-key + Space combinations)
+  var held = {}, KEYNAME = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' };
+  function showHeld() {
+    var el = $('keycheck'); if (!el) return;
+    var names = Object.keys(held).map(function (k) { return KEYNAME[k] || k.toUpperCase(); });
+    el.textContent = names.length ? 'Key check: ' + names.join(' + ') : 'Key check: hold a key combo here to see what your keyboard sends';
+  }
+  window.addEventListener('keydown', function (e) { if (overlay.hidden) return; if (KEYNAME[e.key] || /^[a-z]$/i.test(e.key)) { held[e.key.length === 1 && e.key !== ' ' ? e.key.toLowerCase() : e.key] = 1; showHeld(); } });
+  window.addEventListener('keyup', function (e) { delete held[e.key.length === 1 && e.key !== ' ' ? e.key.toLowerCase() : e.key]; showHeld(); });
   window.addEventListener('blur', function () { for (var k in keys) keys[k] = false; setHeld(); });
 
   var BTN = { leftBtn: 'left', rightBtn: 'right', upBtn: 'up', downBtn: 'down' }, touches = {};
@@ -3093,10 +3133,10 @@ window.RubenLB = (function () {
   if (isTouch) {
     document.body.classList.add('touch');
     var TK = function (t) { return '<span class="keys">' + t + '</span>'; };
-    var tm = [['Ollie', TK('OLLIE')], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Kickflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('◀')],
-      ['Heelflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('▶')], ['Backflip', TK('▼') + ' in the air (big air only)']];
+    var tm = [['Ollie', TK('OLLIE')], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Indy grab', TK('OLLIE') + ' + ' + TK('▲')], ['Kickflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('◀')],
+      ['Heelflip', TK('OLLIE') + ' + ' + TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('OLLIE') + ' + ' + TK('▼') + ' + ' + TK('▶')], ['Backflip', TK('OLLIE') + ' + ' + TK('▼') + ' (big air only)']];
     var tds = document.querySelectorAll('#moves td');
-    for (var ti = 0; ti < 7; ti++) { tds[ti * 2].innerHTML = '<b>' + (ti + 1) + '. ' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
+    for (var ti = 0; ti < 8; ti++) { tds[ti * 2].innerHTML = '<b>' + (ti + 1) + '. ' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
   }
 
   function resize() {
