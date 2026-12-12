@@ -61,9 +61,19 @@ const GAMES = [
     "title": "Jurassic Paint",
     "emoji": "🦖",
     "color": "#4d8a22"
+  },
+  {
+    "id": "south",
+    "title": "Southbank",
+    "emoji": "🛹",
+    "color": "#3a8f1c"
   }
 ];
 const LB_GAMES = {
+  "south": {
+    "maxPerSecond": 500,
+    "maxScore": 60000
+  },
   "dino": {
     "maxPerSecond": 150,
     "maxScore": 40000
