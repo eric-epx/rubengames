@@ -123,6 +123,8 @@ const TZ = 'America/Denver';
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/live') return liveConnect(request, env, url);
+    if (url.pathname.startsWith('/live-server/')) return new Response('Not found', { status: 404 });   // the room server's source, not a page
     if (url.pathname === '/api' || url.pathname === '/api/') {
       if (request.method !== 'POST') return json({ ok: false, error: 'Use POST.' }, 405);
       let body;
@@ -158,6 +160,42 @@ export default {
   }
 };
 
+// ---------------------------------------------------------------- live play (Southbank)
+// A signed-in player's game opens a WebSocket here. We check who they are, then pass the connection to the
+// game's room (a Durable Object in the separate "rubengames-live" worker, bound to this site as LIVE)
+// with their player name and avatar attached, so nobody can pretend to be someone else.
+const LIVE_ROOMS = ['south'];
+async function liveConnect(request, env, url) {
+  if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
+  if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
+  if (!env.DB) return new Response('No database.', { status: 503 });
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== url.host) return new Response('Wrong site.', { status: 403 });
+  const room = url.searchParams.get('room') || '';
+  if (!LIVE_ROOMS.includes(room)) return new Response('Unknown room.', { status: 404 });
+  let key, name, av;
+  try {
+    const c = new Ctx(env, request);
+    await c.schema();
+    const s = await c.session(url.searchParams.get('t'));
+    name = await c.playerName(s.id);
+    av = await c.avatar(s.id);
+    key = await c.playerKey(s.id);
+  } catch (e) {
+    return new Response('Please sign in again.', { status: 401 });
+  }
+  const headers = new Headers();
+  headers.set('Upgrade', 'websocket');
+  for (const h of ['Sec-WebSocket-Key', 'Sec-WebSocket-Version', 'Sec-WebSocket-Extensions']) {
+    const v = request.headers.get(h); if (v) headers.set(h, v);
+  }
+  headers.set('X-RG-Key', key);
+  headers.set('X-RG-Name', encodeURIComponent(name));
+  headers.set('X-RG-Avatar', JSON.stringify(av || null));
+  const stub = env.LIVE.get(env.LIVE.idFromName(room));
+  return stub.fetch(new Request('https://live.internal/' + room, { headers }));
+}
+
 function json(obj, status) {
   return new Response(JSON.stringify(obj), {
     status: status || 200,
@@ -190,7 +228,7 @@ const API = {
     } catch (e) {
       throw oops('There\'s already a player called "' + u + '". Pick them from the list.');
     }
-    return { token: await c.makeToken(id, u), name: u, user: u };
+    return { token: await c.makeToken(id, u), name: u, user: u, avatar: null };
   },
 
   /** Sign in by picking your name. */
@@ -200,7 +238,7 @@ const API = {
     let p = await c.first('SELECT id, username, display_name FROM players WHERE lower(username) = lower(?) LIMIT 1', u);
     if (!p) p = await c.first('SELECT id, username, display_name FROM players WHERE lower(display_name) = lower(?) AND username IS NOT NULL LIMIT 1', u);
     if (!p) throw oops('There\'s no player called "' + u + '" yet. Tap "New player" to join.');
-    return { token: await c.makeToken(p.id, p.username), name: p.display_name, user: p.username };
+    return { token: await c.makeToken(p.id, p.username), name: p.display_name, user: p.username, avatar: await c.avatar(p.id) };
   },
 
   /** No passwords any more; kept so an old page can't break anything. */
@@ -208,7 +246,17 @@ const API = {
 
   async authMe(c, token) {
     const s = await c.session(token);
-    return { name: await c.playerName(s.id), user: s.user };
+    return { name: await c.playerName(s.id), user: s.user, avatar: await c.avatar(s.id) };
+  },
+
+  /** Save the player's avatar (the look of their skater / snowboarder in Southbank and Chimney). */
+  async avSet(c, token, avatar) {
+    const s = await c.session(token);
+    await c.playerName(s.id);
+    const av = cleanAvatar(avatar);
+    await c.run('INSERT INTO avatars (player_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
+                s.id, JSON.stringify(av), Date.now());
+    return { avatar: av };
   },
 
   // ---------------------------------------------------------------- leaderboards
@@ -353,6 +401,7 @@ const API = {
       st.push(c.stmt('DELETE FROM plays WHERE player_id = ?', p.id));
       st.push(c.stmt('DELETE FROM bests WHERE player_id = ?', p.id));
     }
+    st.push(c.stmt('DELETE FROM avatars WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM players WHERE id = ?', p.id));
     await c.db.batch(st);
     return { ok: true };
@@ -363,7 +412,7 @@ const API = {
     await c.adminCheck(token);
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
-      c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'),
+      c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -498,6 +547,12 @@ class Ctx {
     if (!r) throw authErr('That player no longer exists. Please sign in again.');
     return r.display_name;
   }
+  /** The player's saved avatar, or null if they haven't made one yet. */
+  async avatar(id) {
+    const r = await this.first('SELECT data FROM avatars WHERE player_id = ?', id);
+    if (!r) return null;
+    try { return cleanAvatar(JSON.parse(r.data)); } catch (e) { return null; }
+  }
   async nameTaken(name, id) {
     const r = await this.first('SELECT COUNT(*) AS n FROM players WHERE id != ? AND (lower(display_name) = lower(?) OR lower(COALESCE(username, \'\')) = lower(?))', id, name, name);
     return r && r.n > 0;
@@ -573,8 +628,29 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS plays (play_id TEXT PRIMARY KEY, player_id TEXT NOT NULL, game TEXT NOT NULL, difficulty TEXT, played_at INTEGER NOT NULL, day TEXT NOT NULL, done INTEGER DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS plays_player ON plays (player_id)',
   'CREATE INDEX IF NOT EXISTS plays_day ON plays (day)',
-  'CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)'
+  'CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)',
+  'CREATE TABLE IF NOT EXISTS avatars (player_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER)'
 ];
+
+// ============================================================================ avatars
+// Every choice must be one of these (anything else falls back to the first option).
+const AVATAR_OPTIONS = {
+  hairColor: ['brunette', 'blonde', 'black', 'red'],
+  hairLength: ['medium', 'buzzed', 'long', 'xlong'],
+  hairStyle: ['straight', 'wavy', 'curly'],
+  hat: ['none', 'capF', 'capB', 'beanie', 'cowboy', 'helmet'],
+  skin: ['light', 'dark', 'medium', 'white'],
+  shirt: ['green', 'red', 'blue', 'black', 'orange'],
+  pants: ['blue', 'black', 'tan']
+};
+function cleanAvatar(a) {
+  const out = {};
+  for (const k of Object.keys(AVATAR_OPTIONS)) {
+    const v = a && typeof a === 'object' ? a[k] : null;
+    out[k] = AVATAR_OPTIONS[k].includes(v) ? v : AVATAR_OPTIONS[k][0];
+  }
+  return out;
+}
 
 // ============================================================================ small helpers
 

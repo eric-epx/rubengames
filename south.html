@@ -27,6 +27,8 @@
   .pill { background: rgba(255,255,255,0.92); color: #17191d; padding: 6px 16px; border-radius: 999px; box-shadow: 0 2px 8px rgba(23,50,79,0.22); }
   #score.pop { animation: pop .35s ease; }
   #clock { min-width: 4.6em; text-align: center; }
+  #riders { background: rgba(15,18,24,0.8); color: #52f502; }
+  #online { margin: -4px 0 12px; font-size: 15px; font-weight: 600; color: #52f502; }
   #clock.low { background: #ff3b3b; color: #fff; animation: pop .5s ease infinite alternate; }
   @keyframes pop { 50% { transform: scale(1.22); color: #c98a00; } }
   #sndHud { position: fixed; top: 10px; right: 14px; z-index: 3; font: inherit; font-size: 20px; padding: 6px 14px; border: 0; cursor: pointer;
@@ -70,8 +72,6 @@
   #home:hover { color: #52f502; }
   #tip { margin: -8px 0 6px; font-size: 13px; color: #c9ccd2; }
   body.touch #tip { display: none; }
-  #keycheck { margin: -8px 0 12px; font-size: 13px; color: #9aa0a8; min-height: 1.2em; }
-  body.touch #keycheck { display: none; }
   #build { margin-top: 10px; font-size: 12px; color: #7d818a; }
   #moves { border-collapse: collapse; margin: -4px auto 16px; font-size: clamp(13px, 1.8vw, 16px); background: rgba(255,255,255,0.06); border-radius: 12px; }
   #moves td { padding: 5px 10px; text-align: left; white-space: nowrap; }
@@ -412,7 +412,8 @@ window.RubenAuth = (function () {
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>',
     swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/></svg>',
-    out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg>'
+    out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg>',
+    shirt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3"/><path d="M8 3a4 4 0 0 0 8 0"/></svg>'
   };
 
   // ---------------------------------------------------------------- head button + menu
@@ -424,13 +425,14 @@ window.RubenAuth = (function () {
     label.appendChild(el('small', '', 'Playing as'));
     var nm = el('b'); label.appendChild(nm);
     var face = el('span', 'rga-head'); face.innerHTML = ICON.head;
+    var faceCv = document.createElement('canvas'); faceCv.width = 68; faceCv.height = 68; avCss();
     btn.appendChild(label); btn.appendChild(face);
     btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
     var menu = el('div', 'rga-menu'); menu.hidden = true; menu.setAttribute('role', 'menu');
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut]].forEach(function (it) {
+    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       b.addEventListener('click', function () { close(); it[2](); });
@@ -449,7 +451,7 @@ window.RubenAuth = (function () {
     });
     wrap.appendChild(btn); wrap.appendChild(menu);
     parent.appendChild(wrap);
-    var h = { wrap: wrap, btn: btn, menu: menu, nm: nm, un: un, who: who, close: close };
+    var h = { wrap: wrap, btn: btn, menu: menu, nm: nm, un: un, who: who, close: close, face: face, faceCv: faceCv, faceKey: '' };
     heads.push(h);
     renderHeads();
     return wrap;
@@ -463,6 +465,14 @@ window.RubenAuth = (function () {
       h.un.textContent = session.user && session.user !== session.name ? 'Signs in as "' + session.user + '"' : '';
       h.who.hidden = !h.un.textContent;
       h.btn.title = session.name ? 'Playing as ' + session.name : 'Player menu';
+      // the round face shows your avatar
+      var key = JSON.stringify(myAvatar());
+      if (h.faceKey !== key) {
+        h.faceKey = key;
+        var g = h.faceCv.getContext('2d'); g.setTransform(68 / 60, 0, 0, 68 / 60, 0, 0); g.clearRect(0, 0, 60, 60);
+        g.fillStyle = '#2b3442'; g.fillRect(0, 0, 60, 60);
+        try { drawAvatar(g, myAvatar(), true); h.face.innerHTML = ''; h.face.appendChild(h.faceCv); } catch (e) { h.face.innerHTML = ICON.head; }
+      }
       h.btn.setAttribute('aria-label', h.btn.title);
     });
   }
@@ -575,7 +585,7 @@ window.RubenAuth = (function () {
   function paintHi() { rows.forEach(function (r, i) { r.el.classList.toggle('hi', i === hi); }); }
   function setBusy(text) { M.list.innerHTML = ''; rows = []; M.list.appendChild(el('div', 'rga-note', text)); M.user.disabled = true; }
   function done(r) {
-    session = { token: r.token, name: r.name, user: r.user };
+    session = { token: r.token, name: r.name, user: r.user, avatar: r.avatar || null };
     save(); addRecent(r.user); M.user.value = ''; M.user.disabled = false; closeModal(); emit('signin');
   }
   function oops(e) { M.user.disabled = false; renderList(); M.err.textContent = errText(e); }
@@ -623,11 +633,277 @@ window.RubenAuth = (function () {
     });
   }
 
+  // ---------------------------------------------------------------- avatars
+  // The look of your skater (Southbank) and snowboarder (Chimney). Saved with your player on the server.
+  var AV_OPTS = [
+    ['hairColor', 'Hair color', [['blonde', 'Blonde'], ['brunette', 'Brunette'], ['black', 'Black'], ['red', 'Red']]],
+    ['hairLength', 'Hair length', [['buzzed', 'Buzzed'], ['medium', 'Medium'], ['long', 'Long'], ['xlong', 'Extra long']]],
+    ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly']]],
+    ['hat', 'Hat', [['none', 'None'], ['capF', 'Ball cap (forward)'], ['capB', 'Ball cap (backward)'], ['beanie', 'Beanie'], ['cowboy', 'Cowboy hat'], ['helmet', 'Helmet']]],
+    ['skin', 'Skin', [['dark', 'Dark brown'], ['medium', 'Medium brown'], ['light', 'Light brown'], ['white', 'White']]],
+    ['shirt', 'Shirt', [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue'], ['black', 'Black'], ['orange', 'Orange']]],
+    ['pants', 'Pants', [['blue', 'Blue'], ['black', 'Black'], ['tan', 'Tan']]]
+  ];
+  // the same defaults as the server: what you look like before you've picked anything
+  var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  var AV_COLORS = {
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a' },
+    skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
+    shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
+    pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+  };
+  function cleanAv(a) {
+    var out = {};
+    AV_OPTS.forEach(function (o) {
+      var v = a && a[o[0]], ok = o[2].some(function (c) { return c[0] === v; });
+      out[o[0]] = ok ? v : AV_DEFAULT[o[0]];
+    });
+    return out;
+  }
+  function myAvatar() { return cleanAv(session && session.avatar); }
+  function shade(hex, k) {             // k < 0 darker, k > 0 lighter
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    function f(c) { return Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k); }
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }
+
+  // A friendly front-view drawing of an avatar. The full figure fits a 160 x 240 box; headOnly fits a 60 x 60 box.
+  function drawAvatar(g, av, headOnly) {
+    av = cleanAv(av);
+    var C = AV_COLORS, hair = C.hair[av.hairColor], skin = C.skin[av.skin], shirt = C.shirt[av.shirt], pants = C.pants[av.pants];
+    var cx = 80, cy = 54, r = 27;
+    g.save();
+    if (headOnly) { g.translate(30, 33); g.scale(0.92, 0.92); g.translate(-cx, -cy); }
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    var len = av.hairLength, style = av.hairStyle, hatOn = av.hat !== 'none';
+    var drop = { buzzed: 0, medium: 6, long: 44, xlong: 92 }[len];          // how far the hair falls below the eyes
+    function wavyPath(x0, y0, x1, y1, amp, n) {       // a wavy line from (x0,y0) to (x1,y1)
+      var steps = 18;
+      for (var i = 1; i <= steps; i++) {
+        var t = i / steps, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+        g.lineTo(x + Math.sin(t * Math.PI * n) * amp, y);
+      }
+    }
+    function hairMass(back) {                          // the outline of the hair; back = the part behind the body
+      var w = r + 5, bottom = cy + drop;
+      g.beginPath();
+      g.moveTo(cx - w, cy - 2);
+      g.arc(cx, cy - 2, w, Math.PI, 0);
+      if (style === 'wavy') wavyPath(cx + w, cy - 2, cx + w + 4, bottom, 3.5, len === 'xlong' ? 6 : 4);
+      else g.lineTo(cx + w + (len === 'medium' ? 0 : 4), bottom);
+      g.quadraticCurveTo(cx, bottom + (back ? 10 : 6), cx - w - (len === 'medium' ? 0 : 4), bottom);
+      if (style === 'wavy') wavyPath(cx - w - 4, bottom, cx - w, cy - 2, 3.5, len === 'xlong' ? 6 : 4);
+      g.closePath();
+    }
+    function curls(back) {                              // bumpy curls along the edge of the hair
+      var w = r + 5, bottom = cy + drop, pts = [];
+      for (var a = Math.PI; a <= Math.PI * 2 + 0.01; a += 0.32) pts.push([cx + Math.cos(a) * w, cy - 2 + Math.sin(a) * w]);
+      for (var y = cy; y <= bottom; y += 9) { pts.push([cx - w - 2, y]); pts.push([cx + w + 2, y]); }
+      g.fillStyle = hair;
+      pts.forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 7.5, 0, Math.PI * 2); g.fill(); });
+      g.fillStyle = shade(hair, 0.18);
+      pts.forEach(function (p, i) { if (i % 2) return; g.beginPath(); g.arc(p[0] - 2, p[1] - 2, 2.6, 0, Math.PI * 2); g.fill(); });
+    }
+    // ---- hair that falls behind the shoulders ----
+    if (len === 'long' || len === 'xlong') {
+      if (style === 'curly') curls(true);
+      g.fillStyle = shade(hair, -0.12); hairMass(true); g.fill();
+    }
+    if (!headOnly) {
+      // ---- legs and shoes ----
+      g.fillStyle = pants;
+      g.beginPath(); g.roundRect ? g.roundRect(55, 148, 23, 70, 6) : g.rect(55, 148, 23, 70); g.fill();
+      g.beginPath(); g.roundRect ? g.roundRect(82, 148, 23, 70, 6) : g.rect(82, 148, 23, 70); g.fill();
+      g.fillStyle = shade(pants, -0.2); g.fillRect(78, 150, 4, 30);
+      g.fillStyle = '#25272c';
+      g.beginPath(); g.ellipse(64, 222, 15, 7, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(96, 222, 15, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#eeeee8'; g.fillRect(49, 224, 30, 3); g.fillRect(81, 224, 30, 3);
+      // ---- long-sleeved shirt ----
+      g.fillStyle = shirt;
+      g.beginPath(); g.moveTo(52, 92); g.quadraticCurveTo(80, 80, 108, 92); g.lineTo(110, 154); g.quadraticCurveTo(80, 160, 50, 154); g.closePath(); g.fill();
+      g.strokeStyle = shirt; g.lineWidth = 15;
+      g.beginPath(); g.moveTo(54, 96); g.quadraticCurveTo(40, 122, 41, 148); g.stroke();
+      g.beginPath(); g.moveTo(106, 96); g.quadraticCurveTo(120, 122, 119, 148); g.stroke();
+      g.strokeStyle = shade(shirt, -0.22); g.lineWidth = 15;
+      g.beginPath(); g.moveTo(41, 143); g.lineTo(41, 149); g.stroke();
+      g.beginPath(); g.moveTo(119, 143); g.lineTo(119, 149); g.stroke();
+      g.fillStyle = skin;
+      g.beginPath(); g.arc(41, 157, 7, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(119, 157, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = shade(shirt, -0.18); g.beginPath(); g.ellipse(80, 88, 13, 5, 0, 0, Math.PI * 2); g.fill();
+    }
+    // ---- neck and head ----
+    g.fillStyle = shade(skin, -0.1); g.fillRect(cx - 8, cy + 18, 16, 16);
+    g.fillStyle = skin;
+    g.beginPath(); g.ellipse(cx - r + 1, cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx + r - 1, cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(cx, cy, r - 2, r, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1a140e';
+    g.beginPath(); g.arc(cx - 9, cy + 3, 3, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + 9, cy + 3, 3, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(skin, -0.45); g.lineWidth = 2.2;
+    g.beginPath(); g.arc(cx, cy + 10, 8, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
+    g.fillStyle = shade(skin, 0.25); g.globalAlpha = 0.35;
+    g.beginPath(); g.arc(cx - 15, cy + 11, 4, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(cx + 15, cy + 11, 4, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+    // ---- hair on top and at the sides ----
+    if (len === 'buzzed') {
+      g.save(); g.beginPath(); g.ellipse(cx, cy, r - 1, r + 1, 0, 0, Math.PI * 2); g.clip();
+      g.fillStyle = hair; g.globalAlpha = 0.85;
+      g.beginPath(); g.ellipse(cx, cy - r * 0.55, r + 2, r * 0.62, 0, Math.PI, Math.PI * 2); g.fill();
+      g.fillRect(cx - r - 2, cy - r * 0.6, r * 2 + 4, r * 0.32);
+      g.restore();
+    } else {
+      g.save();
+      // the face shows through: hair only around the outside, with a fringe across the forehead
+      g.beginPath(); g.rect(0, 0, 200, 300);
+      g.moveTo(cx - r + 6, cy - 8); g.quadraticCurveTo(cx, cy - (style === 'curly' ? 18 : 13), cx + r - 6, cy - 8);
+      g.lineTo(cx + r - 4, cy + drop + 30); g.lineTo(cx - r + 4, cy + drop + 30); g.closePath();
+      g.clip('evenodd');
+      if (style === 'curly') curls(false);
+      g.fillStyle = hair; hairMass(false); g.fill();
+      g.strokeStyle = shade(hair, 0.22); g.lineWidth = 1.6; g.globalAlpha = 0.7;
+      for (var k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(cx + k * 8, cy - r - 2); g.quadraticCurveTo(cx + k * 11, cy - r * 0.5, cx + k * 13, cy - 8); g.stroke(); }
+      g.restore();
+    }
+    // ---- hats ----
+    var hc = C.hat[av.hat];
+    if (av.hat === 'capF' || av.hat === 'capB') {
+      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 9, r + 3, r * 0.95, 0, Math.PI, Math.PI * 2); g.fill();
+      g.fillRect(cx - r - 3, cy - 12, (r + 3) * 2, 5);
+      g.fillStyle = shade(hc, 0.25); g.beginPath(); g.arc(cx, cy - r - 4, 3, 0, Math.PI * 2); g.fill();
+      if (av.hat === 'capF') {          // the brim sticks out toward you
+        g.fillStyle = shade(hc, -0.25); g.beginPath(); g.ellipse(cx, cy - 7, r + 6, 8, 0, 0, Math.PI); g.fill();
+        g.fillStyle = '#ffffff'; g.globalAlpha = 0.9; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('R', cx, cy - 17); g.globalAlpha = 1;
+      } else {                           // backward: the strap and the back of the brim peek out on top
+        g.fillStyle = shade(hc, -0.3); g.beginPath(); g.ellipse(cx, cy - r - 2, r * 0.75, 6, 0, Math.PI, Math.PI * 2); g.fill();
+        g.fillStyle = shade(hc, 0.3); g.fillRect(cx - 9, cy - 14, 18, 3);
+      }
+    } else if (av.hat === 'beanie') {
+      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 6, r + 3, r * 1.12, 0, Math.PI, Math.PI * 2); g.fill();
+      g.fillStyle = shade(hc, 0.15); g.beginPath(); g.roundRect ? g.roundRect(cx - r - 4, cy - 14, (r + 4) * 2, 11, 5) : g.rect(cx - r - 4, cy - 14, (r + 4) * 2, 11); g.fill();
+      g.strokeStyle = shade(hc, -0.25); g.lineWidth = 1.5;
+      for (var q = -3; q <= 3; q++) { g.beginPath(); g.moveTo(cx + q * 7, cy - 13); g.lineTo(cx + q * 7, cy - 4); g.stroke(); }
+      g.fillStyle = shade(hc, 0.2); g.beginPath(); g.arc(cx, cy - r * 1.15 - 6, 6, 0, Math.PI * 2); g.fill();
+    } else if (av.hat === 'cowboy') {
+      g.fillStyle = shade(hc, -0.15); g.beginPath(); g.ellipse(cx, cy - 12, r * 2.05, 9, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = hc; g.beginPath();
+      g.moveTo(cx - r + 2, cy - 12); g.quadraticCurveTo(cx - r, cy - r - 22, cx - 8, cy - r - 18); g.quadraticCurveTo(cx, cy - r - 12, cx + 8, cy - r - 18);
+      g.quadraticCurveTo(cx + r, cy - r - 22, cx + r - 2, cy - 12); g.closePath(); g.fill();
+      g.fillStyle = '#3a2412'; g.fillRect(cx - r + 1, cy - 20, (r - 1) * 2, 5);
+      g.strokeStyle = shade(hc, 0.2); g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy - 12, r * 2.05, 9, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+    } else if (av.hat === 'helmet') {
+      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 4, r + 6, r * 1.12, 0, Math.PI, Math.PI * 2); g.fill();
+      g.fillRect(cx - r - 6, cy - 5, 9, 14); g.fillRect(cx + r - 3, cy - 5, 9, 14);
+      g.strokeStyle = shade(hc, -0.35); g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(cx, cy - 4, r + 6, r * 1.12, 0, Math.PI, Math.PI * 2); g.stroke();
+      g.fillStyle = shade(hc, -0.4);
+      for (var vv = -1; vv <= 1; vv++) { g.beginPath(); g.ellipse(cx + vv * 11, cy - r - 2, 3, 7, vv * 0.3, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(cx - 12, cy - r + 2, 7, 4, -0.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#30343b'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - r - 2, cy + 8); g.quadraticCurveTo(cx, cy + r + 8, cx + r + 2, cy + 8); g.stroke();
+    }
+    g.restore();
+  }
+
+  var AV = null;
+  var AV_CSS = '.rga-avcard{width:min(560px,100%)}' +
+    '.rga-avbody{display:flex;gap:18px;align-items:flex-start}' +
+    '.rga-avprev{flex:none;width:160px;height:240px;border-radius:16px;background:radial-gradient(circle at 50% 35%,#2b3442,#151a22 70%);border:1px solid var(--a-border)}' +
+    '.rga-avopts{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;max-height:min(62vh,460px);overflow-y:auto;padding-right:4px}' +
+    '.rga-avrow>span{display:block;font-size:13px;font-weight:600;color:#c5cdd8;margin-bottom:5px}' +
+    '.rga-avrow .rga-chips button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:13.5px;line-height:1.1}' +
+    '.rga-avrow .rga-chips button.on{border-color:#52f502;background:#24301f;box-shadow:0 0 0 2px rgba(82,245,2,0.25)}' +
+    '.rga-avrow .rga-chips i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,0.35)}' +
+    '.rga-avbtns{display:flex;gap:10px;margin-top:16px}.rga-avbtns .rga-go,.rga-avbtns .rga-cancel{margin:0;flex:1}' +
+    '.rga-head canvas{width:34px;height:34px;border-radius:50%;display:block}' +
+    '@media (max-width:520px){.rga-avbody{flex-direction:column;align-items:center}.rga-avopts{max-height:none;width:100%}}';
+  var avCssDone = false;
+  function avCss() { if (avCssDone) return; avCssDone = true; var st = document.createElement('style'); st.textContent = AV_CSS; document.head.appendChild(st); }
+  function swatch(key, v) {
+    var C = AV_COLORS;
+    if (key === 'hairColor') return C.hair[v];
+    if (key === 'skin') return C.skin[v];
+    if (key === 'shirt') return C.shirt[v];
+    if (key === 'pants') return C.pants[v];
+    return null;
+  }
+  function buildAvatarModal() {
+    if (AV) return AV;
+    avCss();
+    var modal = el('div', 'rga rga-modal'); modal.hidden = true;
+    modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
+    var card = el('div', 'rga-card rga-avcard');
+    var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank and Chimney')); card.appendChild(brand);
+    var body = el('div', 'rga-avbody'); card.appendChild(body);
+    var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
+    var opts = el('div', 'rga-avopts'); body.appendChild(opts);
+    var btns = {};
+    AV_OPTS.forEach(function (o) {
+      var row = el('div', 'rga-avrow'); row.appendChild(el('span', '', o[1]));
+      var chips = el('div', 'rga-chips'); row.appendChild(chips);
+      btns[o[0]] = o[2].map(function (c) {
+        var b = el('button'); b.type = 'button';
+        var sw = swatch(o[0], c[0]); if (sw) { var i = el('i'); i.style.background = sw; b.appendChild(i); }
+        b.appendChild(document.createTextNode(c[1]));
+        b.addEventListener('click', function () { AV.cur[o[0]] = c[0]; renderAvatarModal(); });
+        chips.appendChild(b); return { b: b, v: c[0] };
+      });
+      opts.appendChild(row);
+    });
+    var err = el('div', 'rga-err'); err.setAttribute('role', 'alert'); card.appendChild(err);
+    var row2 = el('div', 'rga-avbtns');
+    var cancel = el('button', 'rga-cancel', 'Cancel'); cancel.type = 'button';
+    var go = el('button', 'rga-go', 'Save'); go.type = 'button';
+    row2.appendChild(cancel); row2.appendChild(go); card.appendChild(row2);
+    modal.appendChild(card);
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup', 'keypress'].forEach(function (t) {
+      modal.addEventListener(t, function (e) { e.stopPropagation(); });
+    });
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeAvatar(); });
+    cancel.addEventListener('click', closeAvatar);
+    go.addEventListener('click', saveAvatar);
+    document.body.appendChild(modal);
+    AV = { modal: modal, cv: cv, btns: btns, err: err, go: go, cur: null };
+    return AV;
+  }
+  function renderAvatarModal() {
+    var g = AV.cv.getContext('2d');
+    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 160, 240);
+    drawAvatar(g, AV.cur, false);
+    Object.keys(AV.btns).forEach(function (k) {
+      AV.btns[k].forEach(function (x) { x.b.className = x.v === AV.cur[k] ? 'on' : ''; x.b.setAttribute('aria-pressed', x.v === AV.cur[k]); });
+    });
+  }
+  function editAvatar() {
+    if (!session) return;
+    buildAvatarModal();
+    AV.cur = myAvatar(); AV.err.textContent = ''; AV.go.disabled = false; AV.go.textContent = 'Save';
+    renderAvatarModal();
+    AV.modal.hidden = false; closeAllMenus();
+    setTimeout(function () { try { AV.go.focus(); } catch (e) {} }, 30);
+  }
+  function closeAvatar() { if (AV) AV.modal.hidden = true; }
+  function avatarOpen() { return !!(AV && !AV.modal.hidden); }
+  function saveAvatar() {
+    var av = cleanAv(AV.cur);
+    AV.go.disabled = true; AV.go.textContent = 'Saving…'; AV.err.textContent = '';
+    server('avSet', [session && session.token, av], function (r) {
+      session.avatar = cleanAv(r && r.avatar || av); save(); closeAvatar(); emit('avatar');
+    }, function (e) {
+      if (isAuthErr(e)) { closeAvatar(); expired(); return; }
+      AV.go.disabled = false; AV.go.textContent = 'Save'; AV.err.textContent = errText(e);
+    });
+  }
+
   // ---------------------------------------------------------------- menu actions
   function editName() { if (session) show('rename'); }
   function changePassword() {}
   function switchPlayer() { show('signin', { switching: true }); }
   function signOut() {
+    closeAvatar();
     session = null; save(); emit('signout');
     show('signin', { switching: false });
   }
@@ -641,7 +917,12 @@ window.RubenAuth = (function () {
   // While the sign-in screen is up, keys aimed at the page underneath (e.g. Space = Start) are swallowed.
   ['keydown', 'keyup', 'keypress'].forEach(function (t) {
     window.addEventListener(t, function (e) {
-      if (modalOpen() && !M.modal.contains(e.target)) {
+      if (avatarOpen() && !AV.modal.contains(e.target)) {
+        e.stopImmediatePropagation(); e.preventDefault();
+        if (t === 'keydown' && e.key === 'Escape') closeAvatar();
+      } else if (avatarOpen() && t === 'keydown' && e.key === 'Escape') {
+        e.stopImmediatePropagation(); closeAvatar();
+      } else if (modalOpen() && !M.modal.contains(e.target)) {
         e.stopImmediatePropagation(); e.preventDefault();
         if (t === 'keydown') {
           var first = [M.user, M.name].filter(function (i) { return i.offsetParent !== null; })[0];
@@ -671,8 +952,10 @@ window.RubenAuth = (function () {
     server('authMe', [session.token], function (r) {
       if (!session) return;
       var changed = r.name !== session.name || r.user !== session.user;
-      session.name = r.name; session.user = r.user; save();
+      var avChanged = JSON.stringify(cleanAv(r.avatar)) !== JSON.stringify(myAvatar());
+      session.name = r.name; session.user = r.user; session.avatar = r.avatar || null; save();
       if (changed) emit('rename');
+      if (avChanged) emit('avatar');
     }, function (e) { if (isAuthErr(e)) expired(); });
   });
 
@@ -684,7 +967,10 @@ window.RubenAuth = (function () {
     mountHead: mountHead,
     expired: expired,
     isAuthError: isAuthErr,
-    signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword
+    signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword,
+    // avatars (Southbank, Chimney): avatar() is always a full set of choices (the defaults until the player picks)
+    avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
+    signedIn: function () { return !!session; }
   };
 })();
 </script>
@@ -871,6 +1157,7 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="score">⭐ 0</span>
   <span class="pill" id="clock">⏱ 2:00</span>
+  <span class="pill" id="riders" hidden>🛹 0</span>
 </div>
 <div id="combo"></div>
 <div id="comboTrack"><i id="comboBar"></i></div>
@@ -893,9 +1180,9 @@ window.RubenLB = (function () {
     <tr><td><b>5. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td><td><b>6. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td></tr>
     <tr><td><b>7. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td><td><b>8. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td></tr>
   </table>
-  <div id="keycheck">Key check: hold a key combo here to see what your keyboard sends</div>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div id="me"></div>
+  <div id="online" hidden></div>
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
@@ -1763,9 +2050,120 @@ window.RubenLB = (function () {
     }
     crowdIM.forEach(function (im) { im.instanceMatrix.needsUpdate = true; });
   }
+  // =====================================================================
+  // Avatars: the player's chosen look (hair, hat, skin, shirt, pants), saved with their Ruben Games profile.
+  // Shared by Southbank and Chimney (the same code is copied into both games when they're built).
+  // =====================================================================
+  var AV_FALLBACK = {
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a' },
+    skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
+    shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
+    pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+  };
+  var AV_DEF = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  function myAvatar() {
+    try { if (window.RubenAuth && RubenAuth.avatar) return RubenAuth.avatar(); } catch (e) {}
+    return AV_DEF;
+  }
+  function avColors(av) {
+    av = av || AV_DEF;
+    var C = (window.RubenAuth && RubenAuth.avatarColors) || AV_FALLBACK;
+    function hx(s, d) { return parseInt(String(s || d).slice(1), 16); }
+    function dim(n, k) { var r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k); }
+    var o = {
+      hair: hx(C.hair[av.hairColor], '#5a3a22'), skin: hx(C.skin[av.skin], '#c8906a'),
+      shirt: hx(C.shirt[av.shirt], '#3d9e43'), pants: hx(C.pants[av.pants], '#3b5f96'), hat: hx(C.hat[av.hat], '#333333')
+    };
+    o.shirt2 = dim(o.shirt, 0.8); o.pants2 = dim(o.pants, 0.78); o.hat2 = dim(o.hat, 0.72); o.hairHi = dim(o.hair, 1.15);
+    return o;
+  }
+  // Puts hair and a hat on a head group. The head faces +x with +y up and is a sphere of radius R (roughly).
+  // Returns the hair material so a game can add its own moving strands.
+  function dressHead(headG, av, R, mkMat, opts) {
+    av = av || AV_DEF; opts = opts || {};
+    var col = avColors(av), hairM = mkMat(col.hair, 10), len = av.hairLength, style = av.hairStyle, hat = av.hat;
+    var parts = new THREE.Group(); headG.add(parts);
+    function add(m) { parts.add(m); return m; }
+    // ---- hair: a cap over the top, sides and back down past the ears, and (long) a curtain down the back ----
+    if (style === 'curly' && len !== 'buzzed') {
+      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.04, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM)).rotation.z = 0.32;
+      var bumps = new THREE.SphereGeometry(R * 0.24, 8, 6), n = 0;
+      for (var th = 0.15; th < 1.0; th += 0.2) {                        // curls over the top and round the back
+        for (var ph = 0; ph < Math.PI * 2; ph += 0.55 / Math.max(0.35, Math.sin(th * Math.PI * 0.6))) {
+          var x = Math.cos(ph) * Math.sin(th * 1.6), y = Math.cos(th * 1.6), z = Math.sin(ph) * Math.sin(th * 1.6);
+          if (x > 0.35 && y < 0.55) continue;                           // keep the face clear
+          if (hat !== 'none' && y > 0.2) continue;                       // under a hat only the curls below it show
+          var b = add(new THREE.Mesh(bumps, hairM)); b.position.set(x * R * 1.08 - R * 0.05, y * R * 1.08 + R * 0.05, z * R * 1.08); n++;
+        }
+      }
+      var drop = len === 'medium' ? 0.55 : len === 'long' ? 2.0 : 3.4;   // ringlets hanging down the back
+      for (var yy = -0.1; yy > -drop; yy -= 0.32) {
+        for (var a2 = Math.PI * 0.55; a2 <= Math.PI * 1.45; a2 += 0.3) {
+          var w = 1.05 - Math.min(0.25, -yy * 0.05);
+          var c = add(new THREE.Mesh(bumps, hairM)); c.position.set(Math.cos(a2) * R * w, yy * R, Math.sin(a2) * R * w);
+        }
+      }
+    } else if (len === 'buzzed') {
+      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
+    } else {
+      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
+      // the back and sides, down to the nape (phi = 0 is the back of the head)
+      var back = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, 0, Math.PI * 0.8), hairM));
+      back.material.side = THREE.DoubleSide;
+      if ((len === 'long' || len === 'xlong') && !opts.noCurtain) {
+        var L = R * (len === 'long' ? 2.3 : 4.0);
+        var g = new THREE.CylinderGeometry(R * 1.02, R * 1.16, L, 18, 10, true, Math.PI * 0.62, Math.PI * 1.76);
+        g.translate(0, -L / 2, 0);
+        if (style === 'wavy') {                                          // ripple the curtain
+          var p = g.attributes.position;
+          for (var i = 0; i < p.count; i++) {
+            var vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i), k = 1 + 0.09 * Math.sin(vy / R * 4.2) * Math.min(1, -vy / R);
+            p.setXYZ(i, vx * k, vy, vz * k);
+          }
+          g.computeVertexNormals();
+        }
+        var curtain = add(new THREE.Mesh(g, hairM)); curtain.material.side = THREE.DoubleSide; curtain.scale.set(0.86, 1, 1); curtain.position.x = -R * 0.08;
+      } else if (style === 'wavy') {                                       // a wavy fringe of locks round the back
+        var lock = new THREE.SphereGeometry(R * 0.2, 8, 6);
+        for (var a3 = Math.PI * 0.6; a3 <= Math.PI * 1.4; a3 += 0.22) { var l = add(new THREE.Mesh(lock, hairM)); l.scale.set(1, 1.5, 1); l.position.set(Math.cos(a3) * R * 1.02, -R * 0.25, Math.sin(a3) * R * 1.02); }
+      }
+    }
+    // ---- hats ----
+    var hm = mkMat(col.hat, hat === 'helmet' ? 80 : 8), hm2 = mkMat(col.hat2, 8);
+    if (hat === 'capF' || hat === 'capB') {
+      var crown = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.13, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm));
+      crown.scale.set(1, 0.82, 1); crown.position.y = R * 0.12;
+      var band = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.13, R * 1.13, R * 0.14, 20, 1, true), hm)); band.position.y = R * 0.07; band.material.side = THREE.DoubleSide;
+      var btn = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.11, 8, 6), hm2)); btn.position.y = R * 1.06;
+      var dir = hat === 'capF' ? 1 : -1;
+      var brim = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.85, R * 0.85, R * 0.07, 18, 1, false, 0, Math.PI), hm2));
+      brim.scale.set(1.0, 1, 1.15); brim.position.set(dir * R * 0.86, R * 0.12, 0); brim.rotation.set(0, dir > 0 ? 0 : Math.PI, dir * -0.12);
+    } else if (hat === 'beanie') {
+      var bn = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hm)); bn.scale.set(1.0, 1.28, 1.0); bn.position.y = R * 0.08;
+      var cuff = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.15, R * 1.17, R * 0.42, 24, 1, true), hm2)); cuff.position.y = R * 0.18; cuff.material.side = THREE.DoubleSide;
+      var pom = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.32, 10, 8), mkMat(0xf3ede2, 2))); pom.position.set(-R * 0.1, R * 1.55, 0);
+    } else if (hat === 'cowboy') {
+      var cb = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 1.02, R * 0.85, 20), hm)); cb.position.y = R * 0.72; cb.scale.set(1.12, 1, 0.92);
+      var dent = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hm)); dent.scale.set(1.12, 0.3, 0.92); dent.position.y = R * 1.14;
+      var cbBand = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.03, R * 1.03, R * 0.16, 20, 1, true), mkMat(0x3a2412, 4))); cbBand.position.y = R * 0.42; cbBand.scale.set(1.12, 1, 0.92);
+      var wide = new THREE.CylinderGeometry(R * 2.1, R * 2.1, R * 0.06, 28);
+      var p2 = wide.attributes.position;                                   // the brim curls up at the sides
+      for (var j = 0; j < p2.count; j++) { var zz = p2.getZ(j), rr = Math.abs(zz) / (R * 2.1); p2.setY(j, p2.getY(j) + rr * rr * R * 0.55); }
+      wide.computeVertexNormals();
+      var wb = add(new THREE.Mesh(wide, hm2)); wb.position.y = R * 0.32;
+    } else if (hat === 'helmet') {
+      var shell = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.2, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hm)); shell.scale.set(1.05, 1.0, 1.0); shell.position.y = R * 0.02;
+      var rim = add(new THREE.Mesh(new THREE.TorusGeometry(R * 1.2, R * 0.06, 6, 28), hm2)); rim.rotation.x = Math.PI / 2; rim.position.y = R * 0.02 - Math.cos(Math.PI * 0.56) * R * 0.02; rim.scale.set(1.05, 1, 1);
+      for (var v = -1; v <= 1; v++) { var vent = add(new THREE.Mesh(new THREE.BoxGeometry(R * 0.55, R * 0.06, R * 0.16), hm2)); vent.position.set(-R * 0.05, R * 1.2, v * R * 0.42); }
+      [-1, 1].forEach(function (s) { var st = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.1, 6), mkMat(0x2a2d33, 4))); st.position.set(R * 0.15, -R * 0.45, s * R * 0.92); st.rotation.x = s * 0.15; });
+    }
+    parts.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    return hairM;
+  }
 
   // =====================================================================
-  // The skater: a thin kid in a green tee, blue jeans and a black bucket hat. Legs are solved with two-bone IK
+  // The skater: a thin kid dressed in the player's avatar (long-sleeved shirt, pants, hair, hat). Legs are solved with two-bone IK
   // so the feet stay planted on the board (or the ground when pushing) while the body moves.
   // =====================================================================
   var playerObj, rig = {}, shadow, BOARD_S = 1.3;
@@ -1817,12 +2215,13 @@ window.RubenLB = (function () {
   var BOARD_Y = 0.074 * BOARD_S;                    // board origin above the ground when its wheels are down
   var BOARD_HALF = 0.405 * BOARD_S;
 
-  function buildPlayer() {
-    playerObj = new THREE.Group(); world.add(playerObj);
-    var tilt = new THREE.Group(); playerObj.add(tilt);
-    var LEG = 0.44, UA = 0.29, FA = 0.27;
-    var M = { shirt: mat(0x3d9e43, 4), shirt2: mat(0x2f8236, 4), jeans: mat(0x3b5f96, 6), jeans2: mat(0x2c4a77, 6), skin: mat(0xe0b08a),
-              shoe: mat(0x26282d, 10), sole: mat(0xeeeee8, 4), hat: mat(0x18181a, 6), hair: mat(0x3a2618, 8), white: mat(0xf4f4f0, 4) };
+  // Builds one skater (the player, or another player seen online) in the given avatar.
+  function makeRider(av) {
+    var obj = new THREE.Group();
+    var tilt = new THREE.Group(); obj.add(tilt);
+    var LEG = 0.44, UA = 0.29, FA = 0.27, col = avColors(av);
+    var M = { shirt: mat(col.shirt, 4), shirt2: mat(col.shirt2, 4), jeans: mat(col.pants, 6), jeans2: mat(col.pants2, 6), skin: mat(col.skin),
+              shoe: mat(0x26282d, 10), sole: mat(0xeeeee8, 4), white: mat(0xf4f4f0, 4) };
     var board = buildBoard(); board.position.y = BOARD_Y; tilt.add(board);
     // legs: thigh -> knee -> shin -> boot (ankle). Index 0 = front (left) leg, 1 = back (right) leg
     var legs = [];
@@ -1838,7 +2237,7 @@ window.RubenLB = (function () {
       var lace = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.008, 0.03), M.white); lace.position.set(0.07, -0.03, 0); lace.rotation.z = -0.35; boot.add(lace);
       legs.push({ thigh: thigh, knee: knee, shin: shin, boot: boot });
     }
-    // torso: a thin chest in a loose green tee
+    // torso: a thin chest in a loose long-sleeved shirt
     var torso = new THREE.Group(); tilt.add(torso); torso.rotation.order = 'YZX';
     var prof = [[0.01, -0.06], [0.16, -0.05], [0.19, 0.02], [0.2, 0.14], [0.205, 0.3], [0.21, 0.42], [0.2, 0.5], [0.15, 0.57], [0.08, 0.61], [0.05, 0.63]]
       .map(function (p) { return new THREE.Vector2(p[0], p[1]); });
@@ -1849,30 +2248,53 @@ window.RubenLB = (function () {
     var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 10), M.skin); neck.position.y = 0.67; torso.add(neck);
     var headG = new THREE.Group(); headG.position.y = 0.8; torso.add(headG);
     var head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
-    var hair = new THREE.Mesh(new THREE.SphereGeometry(0.122, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), M.hair); hair.position.set(-0.012, 0.0, 0); hair.rotation.z = 0.25; headG.add(hair);
-    // black bucket hat: crown plus a sloping brim
-    var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.128, 0.1, 18), M.hat); crown.position.y = 0.085; headG.add(crown);
-    var top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.hat); top.scale.y = 0.3; top.position.y = 0.134; headG.add(top);
-    var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.2, 0.04, 22, 1, true), M.hat); brim.material.side = THREE.DoubleSide; brim.position.y = 0.025; headG.add(brim);
+    dressHead(headG, av, 0.115, mat);
     [-1, 1].forEach(function (s2) { var eye = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), mat(0x1a140e)); eye.position.set(0.102, 0.0, s2 * 0.04); headG.add(eye); });
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), M.skin); nose.position.set(0.115, -0.04, 0); headG.add(nose);
     var ear = [-1, 1].map(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -0.01, s3 * 0.108); headG.add(e); return e; });
     var arms = [];
     [-1, 1].forEach(function (s) {
       var sh = new THREE.Group(); sh.position.set(-0.01, 0.53, s * 0.17); torso.add(sh);
-      var upper = seg(UA, 0.055, 0.046, M.shirt); sh.add(upper);
-      var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.13, 12), M.shirt); sleeve.position.y = -0.08; upper.add(sleeve);
-      var elbowSkin = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, UA - 0.14, 10), M.skin); elbowSkin.position.y = -0.14 - (UA - 0.14) / 2; upper.add(elbowSkin);
+      var upper = seg(UA, 0.058, 0.05, M.shirt); sh.add(upper);                   // long sleeves all the way to the wrist
+      var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.12, 12), M.shirt); sleeve.position.y = -0.07; upper.add(sleeve);
       var elbow = new THREE.Group(); elbow.position.y = -UA; upper.add(elbow);
-      var fore = seg(FA, 0.043, 0.035, M.skin); elbow.add(fore);
+      var fore = seg(FA, 0.05, 0.043, M.shirt); elbow.add(fore);
+      var cuffS = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.035, 10), M.shirt2); cuffS.position.y = -FA + 0.02; fore.add(cuffS);
+      var wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.03, 8), M.skin); wrist.position.y = -FA - 0.005; fore.add(wrist);
       var hand = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), M.skin); hand.scale.set(0.035, 0.06, 0.03); hand.position.y = -FA - 0.04; fore.add(hand);
       arms.push({ sh: sh, upper: upper, elbow: elbow, s: s });
     });
-    rig = { board: board, tilt: tilt, legs: legs, torso: torso, head: headG, arms: arms, LEG: LEG, UA: UA, FA: FA + 0.04 };
-    playerObj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-    shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.3, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; world.add(shadow);
+    var R = { obj: obj, rig: { board: board, tilt: tilt, legs: legs, torso: torso, head: headG, arms: arms, LEG: LEG, UA: UA, FA: FA + 0.04 } };
+    obj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    R.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 20), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.3, depthWrite: false }));
+    R.shadow.rotation.x = -Math.PI / 2;
+    return R;
+  }
+  var playerAvKey = '';
+  function buildPlayer() {
+    var av = myAvatar(), R = makeRider(av);
+    playerAvKey = JSON.stringify(av);
+    playerObj = R.obj; rig = R.rig; shadow = R.shadow;
+    world.add(playerObj); world.add(shadow);
     posePlayer(defaultPose());
+  }
+  // the player picked a new look: swap in a freshly dressed skater where the old one was
+  function refreshPlayerAvatar() {
+    if (!playerObj) return;
+    var av = myAvatar(), key = JSON.stringify(av);
+    if (key === playerAvKey) return;
+    var oldObj = playerObj, oldShadow = shadow;
+    buildPlayer();
+    playerObj.position.copy(oldObj.position); playerObj.rotation.copy(oldObj.rotation);
+    shadow.position.copy(oldShadow.position); shadow.scale.copy(oldShadow.scale);
+    world.remove(oldObj); world.remove(oldShadow);
+    oldObj.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+  }
+  // pose another skater (one seen online) with the same pose code as the player's
+  function poseOther(R, o) {
+    var keepObj = playerObj, keepRig = rig;
+    playerObj = R.obj; rig = R.rig;
+    try { posePlayer(o); } finally { playerObj = keepObj; rig = keepRig; }
   }
 
   // ---- maths helpers for the pose ----
@@ -1989,6 +2411,185 @@ window.RubenLB = (function () {
     ar.sh.position.copy(saveP);
   }
   function blowHair() {}
+  // =====================================================================
+  // Live play: other signed-in players skating Southbank right now show up in the park, each in their own
+  // avatar with their name above their head. They're ghosts: you can't bump into each other.
+  // The arcade server checks who you are; a "room" passes everyone's positions round ten times a second.
+  // If live play isn't set up (or the connection drops) the game simply carries on solo.
+  // =====================================================================
+  var NET = { ws: null, open: false, retry: 0, retryT: 0, sendT: 0, sentHide: true, others: {}, count: 0, tokenUsed: '', avKey: '', full: false, off: false };
+  var NET_SEND = 0.1, NET_DELAY = 0.13, NET_STALE = 1.2;     // seconds: send rate, how far behind others are drawn, when they vanish
+  var NET_N = 39;                                             // numbers in one update (see netPack)
+
+  function netUrl(tok) {
+    var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    return proto + location.host + '/api/live?room=south&t=' + encodeURIComponent(tok);
+  }
+  function netConnect() {
+    if (NET.ws || NET.off || !window.WebSocket || !/^https?:$/.test(location.protocol)) return;
+    var tok = window.RubenAuth && RubenAuth.token && RubenAuth.token();
+    if (!tok) return;
+    var ws;
+    try { ws = new WebSocket(netUrl(tok)); } catch (e) { netRetryLater(); return; }
+    NET.ws = ws; NET.open = false; NET.tokenUsed = tok; NET.avKey = JSON.stringify(myAvatar()); NET.full = false;
+    ws.onopen = function () { NET.open = true; NET.retry = 0; NET.sentHide = true; };
+    ws.onmessage = function (e) { netOnMessage(String(e.data)); };
+    ws.onclose = function (e) {
+      if (NET.ws !== ws) return;
+      NET.ws = null; NET.open = false; netClearOthers();
+      if (e && e.code === 4000) { NET.off = true; return; }       // playing in another window: this one goes solo
+      netRetryLater();
+    };
+    ws.onerror = function () {};
+  }
+  function netRetryLater() {
+    NET.retry = Math.min(NET.retry + 1, 8);
+    NET.retryT = now + Math.min(60, [2, 3, 5, 10, 20, 30, 45, 60][NET.retry - 1] || 60) * (0.8 + Math.random() * 0.4);
+  }
+  function netClose() { var ws = NET.ws; NET.ws = null; NET.open = false; if (ws) { try { ws.close(1000, 'bye'); } catch (e) {} } netClearOthers(); }
+  // signed in as someone else, renamed, or a new avatar: reconnect so the others see the change
+  function netUserChanged() {
+    var tok = window.RubenAuth && RubenAuth.token && RubenAuth.token();
+    if (!tok) { netClose(); return; }
+    if (NET.ws && (tok !== NET.tokenUsed || JSON.stringify(myAvatar()) !== NET.avKey)) { netClose(); NET.retry = 0; NET.retryT = 0; }
+    NET.off = false;
+  }
+  function netSend(s) { if (NET.open && NET.ws) { try { NET.ws.send(s); } catch (e) {} } }
+
+  // ---- what we send: where the skater is and exactly how they're posed ----
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+  function netPack() {
+    var o = POSE, b = rig.board, t = rig.tilt, e = playerObj.rotation, a = [];
+    a.push(playerObj.position.x, playerObj.position.y, playerObj.position.z, e.x, e.y, e.z);
+    a.push(o.stance, o.push, o.pushPh, o.crouch, o.lean, o.side, o.tuck, o.armsUp, o.swing, o.grab,
+           o.board.y, o.board.pitch, o.board.roll, o.board.yaw || 0, o.board.tailPivot ? 1 : 0, o.board.lift,
+           o.feetLift[0], o.feetLift[1], o.frontSlide, o.flick, o.spread);
+    a.push(t.position.x, t.position.y, t.position.z, t.rotation.x, t.rotation.y, t.rotation.z);
+    a.push(b.position.x, b.position.y, b.position.z, b.rotation.x, b.rotation.y, b.rotation.z);
+    return 's' + a.map(r3).join(',');
+  }
+  // which of the numbers are angles (blended the short way round)
+  var NET_ANG = {}; [3, 4, 5, 30, 31, 32, 36, 37, 38].forEach(function (i) { NET_ANG[i] = true; });
+
+  function netOnMessage(m) {
+    var c = m.charAt(0);
+    if (c === 's') {
+      var bar = m.indexOf('|'); if (bar < 2) return;
+      var id = m.slice(1, bar), o = NET.others[id]; if (!o) return;
+      var nums = m.slice(bar + 1).split(','), d = new Array(NET_N);
+      if (nums.length !== NET_N) return;
+      for (var i = 0; i < NET_N; i++) { var v = +nums[i]; if (!isFinite(v)) return; d[i] = v; }
+      o.snaps.push({ t: now, d: d });
+      if (o.snaps.length > 30) o.snaps.shift();
+      o.lastT = now;
+      return;
+    }
+    if (c === 'h') { var h = NET.others[m.slice(1)]; if (h) { h.snaps.length = 0; h.lastT = -9; } return; }
+    var j; try { j = JSON.parse(m); } catch (e) { return; }
+    if (!j || !j.t) return;
+    if (j.t === 'hello') { netClearOthers(); (j.players || []).forEach(netAdd); }
+    else if (j.t === 'join') netAdd(j);
+    else if (j.t === 'leave') netRemove(j.id);
+    else if (j.t === 'full') { NET.full = true; }
+    netCountChanged();
+  }
+  function netAdd(p) {
+    if (!p || !p.id || NET.others[p.id]) return;
+    NET.others[p.id] = { id: p.id, name: String(p.n || 'Skater').slice(0, 24), av: p.av, R: null, tag: null, snaps: [], lastT: -9, pose: defaultPose() };
+  }
+  function netRemove(id) {
+    var o = NET.others[id]; if (!o) return;
+    netHideRider(o, true);
+    delete NET.others[id];
+  }
+  function netClearOthers() { Object.keys(NET.others).forEach(netRemove); netCountChanged(); }
+  function netCountChanged() {
+    NET.count = Object.keys(NET.others).length;
+    var el = $('online');
+    if (el) {
+      el.hidden = NET.count === 0;
+      el.textContent = NET.count === 1 ? '1 other player is online' : NET.count + ' other players are online';
+    }
+  }
+
+  // ---- drawing the others ----
+  function netNameTag(name) {
+    var cv = document.createElement('canvas'), g = cv.getContext('2d'), fs = 44;
+    g.font = '700 ' + fs + 'px Fredoka, sans-serif';
+    var w = Math.ceil(g.measureText(name).width) + 40, h = fs + 24;
+    cv.width = w; cv.height = h;
+    g.font = '700 ' + fs + 'px Fredoka, sans-serif';
+    g.fillStyle = 'rgba(15,18,24,0.78)';
+    var r = h / 2; g.beginPath(); g.moveTo(r, 0); g.lineTo(w - r, 0); g.arc(w - r, r, r, -Math.PI / 2, Math.PI / 2); g.lineTo(r, h); g.arc(r, r, r, Math.PI / 2, Math.PI * 1.5); g.fill();
+    g.fillStyle = '#52f502'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, h / 2 + 2);
+    var tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+    sp.userData.aspect = w / h; sp.renderOrder = 5;
+    return sp;
+  }
+  function netShowRider(o) {
+    if (o.R) return;
+    o.R = makeRider(o.av || null);
+    world.add(o.R.obj); world.add(o.R.shadow);
+    o.tag = netNameTag(o.name); world.add(o.tag);
+  }
+  function netHideRider(o, dispose) {
+    if (!o.R) return;
+    world.remove(o.R.obj); world.remove(o.R.shadow); world.remove(o.tag);
+    if (dispose) {
+      o.R.obj.traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
+      if (o.tag.material.map) o.tag.material.map.dispose(); o.tag.material.dispose();
+      o.R = null; o.tag = null;
+    } else { o.R.obj.visible = false; }
+  }
+  function lerpAng(a, b, k) { var d = b - a; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; return a + d * k; }
+  var _netD = new Array(NET_N), _hv = new THREE.Vector3();
+  var ridersShown = -1;
+  function netDrawOthers() {
+    var tDraw = now - NET_DELAY, visible = 0;
+    for (var id in NET.others) {
+      var o = NET.others[id], S = o.snaps;
+      if (!S.length || now - o.lastT > NET_STALE) { if (o.R && o.R.obj.visible) { o.R.obj.visible = false; o.R.shadow.visible = false; o.tag.visible = false; } continue; }
+      // the two updates either side of the moment we draw
+      while (S.length > 2 && S[1].t <= tDraw) S.shift();
+      var a = S[0], b = S[1] || S[0], k = b.t > a.t ? clamp((tDraw - a.t) / (b.t - a.t), 0, 1) : 1;
+      for (var i = 0; i < NET_N; i++) _netD[i] = NET_ANG[i] ? lerpAng(a.d[i], b.d[i], k) : a.d[i] + (b.d[i] - a.d[i]) * k;
+      _netD[20] = k < 0.5 ? a.d[20] : b.d[20];                  // tail pivot is on or off
+      netShowRider(o);
+      var R = o.R, d = _netD, p = o.pose;
+      R.obj.visible = true; R.shadow.visible = true; o.tag.visible = true; visible++;
+      R.obj.position.set(d[0], d[1], d[2]); R.obj.rotation.set(d[3], d[4], d[5], 'YXZ');
+      p.stance = d[6]; p.push = d[7]; p.pushPh = d[8]; p.crouch = d[9]; p.lean = d[10]; p.side = d[11]; p.tuck = d[12]; p.armsUp = d[13]; p.swing = d[14]; p.grab = d[15];
+      p.board.y = d[16]; p.board.pitch = d[17]; p.board.roll = d[18]; p.board.yaw = d[19]; p.board.tailPivot = d[20] > 0.5; p.board.lift = d[21];
+      p.feetLift[0] = d[22]; p.feetLift[1] = d[23]; p.frontSlide = d[24]; p.flick = d[25]; p.spread = d[26];
+      R.rig.tilt.position.set(0, 0, 0); R.rig.tilt.rotation.set(0, 0, 0);
+      poseOther(R, p);
+      R.rig.tilt.position.set(d[27], d[28], d[29]); R.rig.tilt.rotation.set(d[30], d[31], d[32]);
+      R.rig.board.position.set(d[33], d[34], d[35]); R.rig.board.rotation.set(d[36], d[37], d[38], 'YXZ');
+      // shadow on the ground, name above the head (kept a readable size at any distance)
+      var gh = H(d[0], d[2]), ht = d[1] - gh;
+      R.shadow.position.set(d[0], gh + 0.011, d[2]); R.shadow.scale.setScalar(clamp(0.45 - ht * 0.06, 0.25, 0.45));
+      R.shadow.material.opacity = clamp(0.35 - ht * 0.06, 0.12, 0.35);
+      R.rig.head.getWorldPosition(_hv);
+      var dist = camera ? camera.position.distanceTo(_hv) : 10, sh = clamp(dist * 0.042, 0.12, 2.2);
+      o.tag.position.set(_hv.x, _hv.y + 0.32 + sh * 0.5, _hv.z);
+      o.tag.scale.set(sh * o.tag.userData.aspect, sh, 1);
+    }
+    if (visible !== ridersShown) {                       // the HUD shows how many others are skating with you
+      ridersShown = visible;
+      var el = $('riders'); if (el) { el.hidden = visible === 0; el.textContent = '🛹 ' + visible + (visible === 1 ? ' other skater' : ' other skaters'); }
+    }
+  }
+  // called every frame
+  function netTick() {
+    if (!NET.ws && !NET.off && now >= NET.retryT) netConnect();
+    var riding = (state === 'playing' || state === 'buzzer') && P && playerObj;
+    if (NET.open) {
+      if (riding) { if (now - NET.sendT >= NET_SEND) { NET.sendT = now; netSend(netPack()); NET.sentHide = false; } }
+      else if (!NET.sentHide) { netSend('h'); NET.sentHide = true; }
+    }
+    if (renderer) netDrawOthers();
+  }
 
   // =====================================================================
   // Game state
@@ -3142,6 +3743,7 @@ window.RubenLB = (function () {
         updateCrowd(now, excite, P ? { x: P.x, z: P.z } : { x: -16, z: 0 });
         if (waterTex) waterTex.offset.x = (now * 0.01) % 1;
         updateParticles(dt);
+        netTick();
         renderer.render(scene, camera);
       }
       if (state === 'playing' || state === 'buzzer') updateHud();
@@ -3214,16 +3816,6 @@ window.RubenLB = (function () {
     }
   });
   window.addEventListener('keyup', function (e) { var k = keyOf(e); if (k) keys[k] = false; });
-  // key check (start screen): lists the keys the keyboard is reporting right now, so you can spot a keyboard that
-  // can't send three keys at once (common with some arrow-key + Space combinations)
-  var held = {}, KEYNAME = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space' };
-  function showHeld() {
-    var el = $('keycheck'); if (!el) return;
-    var names = Object.keys(held).map(function (k) { return KEYNAME[k] || k.toUpperCase(); });
-    el.textContent = names.length ? 'Key check: ' + names.join(' + ') : 'Key check: hold a key combo here to see what your keyboard sends';
-  }
-  window.addEventListener('keydown', function (e) { if (overlay.hidden) return; if (KEYNAME[e.key] || /^[a-z]$/i.test(e.key)) { held[e.key.length === 1 && e.key !== ' ' ? e.key.toLowerCase() : e.key] = 1; showHeld(); } });
-  window.addEventListener('keyup', function (e) { delete held[e.key.length === 1 && e.key !== ' ' ? e.key.toLowerCase() : e.key]; showHeld(); });
   window.addEventListener('blur', function () { for (var k in keys) keys[k] = false; setHeld(); });
 
   var BTN = { leftBtn: 'left', rightBtn: 'right', upBtn: 'up', downBtn: 'down' }, touches = {};
@@ -3280,6 +3872,8 @@ window.RubenLB = (function () {
   // ---- leaderboard (shared panel): one mode only, kept on the 'medium' board so existing scores carry over ----
   var lb = RubenLB.create({ game: 'south', column: 'Points', level: level, oneMode: true, corner: true, meEl: $('me'), boardEl: $('lb') });
   lb.setLevel(level);
+  // a new avatar (or a different player signing in) re-dresses the skater
+  if (window.RubenAuth && RubenAuth.onUser) RubenAuth.onUser(function () { try { refreshPlayerAvatar(); netUserChanged(); } catch (e) {} });
 
   // ---- start up: the logo and the graffiti fonts first, then the 3D world ----
   btn.textContent = 'Loading…'; btn.disabled = true;

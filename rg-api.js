@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var API_URL = '/api';
-  var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword',
+  var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun',
                'apStatus', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport'];
   function call(fn, args, ok, fail) {
