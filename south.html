@@ -900,7 +900,7 @@ window.RubenLB = (function () {
   <button id="btn">Start</button>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
-  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r11</div>
+  <div id="build">Enter pauses · Esc quits · build 2026-12-12 r12</div>
 </div>
 
 <script>
@@ -1995,7 +1995,7 @@ window.RubenLB = (function () {
     return p;
   }
   function resetTricks(p) {
-    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0;
+    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0; p.upSeen = false; p.downSeen = false; p.rollCatch = 0; p.shoveCatch = 0;
     p.spinTot = 0; p.flip = 0; p.flipMore = false; p.roll = 0; p.rollTarget = 0; p.rollDir = 0; p.rollN = 0; p.grabT = 0;
     p.ollied = false; p.takeoffY = p.y; p.maxY = p.y; p.fromGrind = false;
   }
@@ -2337,6 +2337,7 @@ window.RubenLB = (function () {
     else if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     else if (keys.down && keys.left !== keys.right) startShove(keys.left ? 1 : -1);
     else if (keys.down) { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; }       // Space + ↓: backflip (needs big air!)
+    P.upSeen = keys.up; P.downSeen = keys.down;
     P.popLock = P.popLock || keys.left || keys.right || keys.down;   // the arrows used for the pop don't also spin you or start a backflip
     sfxPop();
   }
@@ -2365,16 +2366,29 @@ window.RubenLB = (function () {
   function airTricks(h) {
     var up = keys.up, lt = keys.left, rt = keys.right, dn = keys.down;
     // ↑ + ← kickflip, ↑ + → heelflip: the board rolls under your feet; keep holding for a double, triple…
-    var want = keys.kick ? -1 : keys.heel ? 1 : up && lt !== rt ? (lt ? -1 : 1) : 0;
+    // Many keyboards drop one key of a three-key combo, or deliver it late. So right after the pop, an ↑ or ↓ that
+    // was down at any moment still counts together with a ← or → that arrives up to ~0.45 s later.
+    var early = P.airT < 0.45;
+    if (early && up) P.upSeen = true;
+    if (early && dn) P.downSeen = true;
+    var upish = up || (early && P.upSeen), downish = dn || (early && P.downSeen);
+    var want = keys.kick ? -1 : keys.heel ? 1 : upish && lt !== rt ? (lt ? -1 : 1) : 0;
     if (P.popLock && !lt && !rt && !dn && !keys.shoveL && !keys.shoveR) P.popLock = false;
-    // ↓ with ← or → pressed just after the pop (keyboards that miss three keys at once): still a shove-it
-    if (!P.shoveDir && !P.rollDir && !P.flipQueued && !P.flip && P.airT < 0.45 && ((dn && lt !== rt) || keys.shoveL || keys.shoveR) && (P.bfStarted = false, true))
-      startShove(keys.shoveL || (dn && lt) ? 1 : -1);
+    // ↓ with ← or → just after the pop: a shove-it (even if a backflip had just begun from the ↓)
+    if (!P.shoveDir && !P.rollDir && !P.flipQueued && early && P.flip < 0.9 && ((downish && !upish && lt !== rt) || keys.shoveL || keys.shoveR)) {
+      P.bfStarted = false; P.flip = 0; P.flipMore = false;
+      startShove(keys.shoveL || lt ? 1 : -1);
+      P.shoveCatch = Math.min(P.airT, 0.35) * SHOVE_RATE;      // started late: spin a little faster to catch up
+    }
     if (P.flipQueued) { if (!P.rollDir) { P.rollDir = P.flipQueued; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); } P.flipQueued = 0; }
-    if (!P.rollDir && want && !P.flipQueued && !P.shoveDir) { P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); }
+    if (!P.rollDir && want && !P.flipQueued && !P.shoveDir) {
+      P.rollDir = want; P.roll = 0; P.rollTarget = TAU; P.rollN = 0; sfxFlick(); P.popLock = true;   // the arrow doesn't also spin you
+      if (P.ollied) P.rollCatch = Math.min(P.airT, 0.35) * KICK_RATE;   // the keys arrived late: flick harder to catch up
+    }
     if (P.rollDir) {
       if (P.roll < P.rollTarget) {
-        P.roll = Math.min(P.rollTarget, P.roll + KICK_RATE * h);
+        var kr = KICK_RATE * h, extra = Math.min(P.rollCatch || 0, kr * 1.2); P.rollCatch = (P.rollCatch || 0) - extra;
+        P.roll = Math.min(P.rollTarget, P.roll + kr + extra);
         if (P.roll >= P.rollTarget) { P.rollN++; if (want === P.rollDir) { P.rollTarget += TAU; sfxFlick(); } }
       } else if (want === P.rollDir) { P.rollTarget += TAU; sfxFlick(); }
     }
@@ -2382,7 +2396,7 @@ window.RubenLB = (function () {
     // shove-it: the board spins flat under you, half a turn (hold for a 360)
     if (P.shoveDir) {
       var swant = (dn && (P.shoveDir > 0 ? (lt && !rt) : (rt && !lt))) || (P.shoveDir > 0 ? keys.shoveL : keys.shoveR);
-      if (P.shove < P.shoveTarget) { P.shove = Math.min(P.shoveTarget, P.shove + SHOVE_RATE * h); if (P.shove >= P.shoveTarget) { P.shoveN++; if (swant && P.shoveN < 2) P.shoveTarget += Math.PI; } }
+      if (P.shove < P.shoveTarget) { var sr = SHOVE_RATE * h, sx = Math.min(P.shoveCatch || 0, sr); P.shoveCatch = (P.shoveCatch || 0) - sx; P.shove = Math.min(P.shoveTarget, P.shove + sr + sx); if (P.shove >= P.shoveTarget) { P.shoveN++; if (swant && P.shoveN < 2) P.shoveTarget += Math.PI; } }
     }
     if (!up && lt !== rt && !P.flipQueued && !P.popLock) { var sp = (lt ? 1 : -1) * SPIN_RATE * h; P.boardYaw += sp; P.spinTot += sp; }
     // off a quarter pipe or bank with no spin pressed: the skater lines the board up to come straight back down it
