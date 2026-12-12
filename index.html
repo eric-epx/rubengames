@@ -535,7 +535,7 @@ window.RubenAuth = (function () {
     var C = AV_COLORS, hair = C.hair[av.hairColor], skin = C.skin[av.skin], shirt = C.shirt[av.shirt], pants = C.pants[av.pants];
     var cx = 80, cy = 54, r = 27;
     g.save();
-    if (headOnly) { g.translate(30, 33); g.scale(0.92, 0.92); g.translate(-cx, -cy); }
+    if (headOnly) { var hs = av.hat === 'cowboy' ? 0.5 : av.hat === 'none' && (av.hairLength === 'long' || av.hairLength === 'xlong') ? 0.6 : 0.62; g.translate(30, av.hat === 'none' ? 32 : 34); g.scale(hs, hs); g.translate(-cx, -cy); }
     g.lineJoin = 'round'; g.lineCap = 'round';
     var len = av.hairLength, style = av.hairStyle, hatOn = av.hat !== 'none';
     var drop = { buzzed: 0, medium: 6, long: 44, xlong: 92 }[len];          // how far the hair falls below the eyes

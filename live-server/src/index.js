@@ -38,9 +38,9 @@ export class Room extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     const id = crypto.randomUUID().replace(/-/g, '').slice(0, 10);
-    server.serializeAttachment({ id, key, n: name, av });
-    server.send(JSON.stringify({ t: 'hello', you: id, players: others.map(p => ({ id: p.id, n: p.n, av: p.av })) }));
-    this.send(JSON.stringify({ t: 'join', id, n: name, av }), id);
+    server.serializeAttachment({ id, key, n: name, av, m: 'x' });
+    server.send(JSON.stringify({ t: 'hello', you: id, players: others.map(p => ({ id: p.id, n: p.n, av: p.av, m: p.m || 'x' })) }));
+    this.send(JSON.stringify({ t: 'join', id, n: name, av, m: 'x' }), id);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -78,6 +78,11 @@ export class Room extends DurableObject {
       this.send('s' + a.id + '|' + body, a.id);
     } else if (kind === 'h') {                // I've stopped riding (back at the menu)
       this.send('h' + a.id, a.id);
+    } else if (kind === 'm') {                // which session I'm in: c = compete, f = fun, x = at the menu
+      const m = msg.charAt(1);
+      if (!'cfx'.includes(m) || msg.length !== 2) return;
+      a.m = m; ws.serializeAttachment(a);
+      this.send(JSON.stringify({ t: 'mode', id: a.id, m }), a.id);
     }
   }
   async webSocketClose(ws, code) { this.gone(ws); try { ws.close(code === 1005 ? 1000 : code, 'Bye'); } catch (e) {} }

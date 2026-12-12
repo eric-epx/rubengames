@@ -29,6 +29,17 @@
   #clock { min-width: 4.6em; text-align: center; }
   #riders { background: rgba(15,18,24,0.8); color: #52f502; }
   #online { margin: -4px 0 12px; font-size: 15px; font-weight: 600; color: #52f502; }
+  .sessions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 2px 0 4px; }
+  .sess { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 24px; min-width: 250px; line-height: 1.15; }
+  .sess b { font-size: 22px; font-weight: 700; }
+  .sess small { font-size: 13.5px; font-weight: 500; opacity: 0.92; }
+  .sess .cnt { font-style: normal; font-size: 13px; font-weight: 700; margin-top: 3px; padding: 2px 10px; border-radius: 999px; background: rgba(0,0,0,0.22); }
+  .sess.fun { background: #2b7de9; box-shadow: 0 4px 0 #1a4f99, 0 8px 20px rgba(43,125,233,0.3); }
+  .sess.fun:active { box-shadow: 0 1px 0 #1a4f99; }
+  #leaveBtn { position: fixed; right: 14px; top: 62px; z-index: 6; font-size: 16px; padding: 7px 18px; background: rgba(15,18,24,0.8);
+    color: #fff; box-shadow: none; border: 2px solid #5a5e66; }
+  #clock.fun { background: #2b7de9; color: #fff; }
+  .pill[hidden], #leaveBtn[hidden], #online[hidden] { display: none; }
   #clock.low { background: #ff3b3b; color: #fff; animation: pop .5s ease infinite alternate; }
   @keyframes pop { 50% { transform: scale(1.22); color: #c98a00; } }
   #sndHud { position: fixed; top: 10px; right: 14px; z-index: 3; font: inherit; font-size: 20px; padding: 6px 14px; border: 0; cursor: pointer;
@@ -689,7 +700,7 @@ window.RubenAuth = (function () {
     var C = AV_COLORS, hair = C.hair[av.hairColor], skin = C.skin[av.skin], shirt = C.shirt[av.shirt], pants = C.pants[av.pants];
     var cx = 80, cy = 54, r = 27;
     g.save();
-    if (headOnly) { g.translate(30, 33); g.scale(0.92, 0.92); g.translate(-cx, -cy); }
+    if (headOnly) { var hs = av.hat === 'cowboy' ? 0.5 : av.hat === 'none' && (av.hairLength === 'long' || av.hairLength === 'xlong') ? 0.6 : 0.62; g.translate(30, av.hat === 'none' ? 32 : 34); g.scale(hs, hs); g.translate(-cx, -cy); }
     g.lineJoin = 'round'; g.lineCap = 'round';
     var len = av.hairLength, style = av.hairStyle, hatOn = av.hat !== 'none';
     var drop = { buzzed: 0, medium: 6, long: 44, xlong: 92 }[len];          // how far the hair falls below the eyes
@@ -1174,6 +1185,7 @@ window.RubenLB = (function () {
   <span class="pill" id="clock">⏱ 2:00</span>
   <span class="pill" id="riders" hidden>🛹 0</span>
 </div>
+<button id="leaveBtn" type="button" hidden>✕ Leave</button>
 <div id="combo"></div>
 <div id="comboTrack"><i id="comboBar"></i></div>
 <button id="sndHud" type="button" title="Sound on/off (M)" hidden>🔊</button>
@@ -1187,8 +1199,8 @@ window.RubenLB = (function () {
 <div id="overlay">
   <h1>Southbank</h1>
   <p id="msg">Skate the famous concrete undercroft in Southbank, London.<br>
-    You have <b>2 minutes</b> to score as many points as you can. Harder tricks score more, and chaining tricks into a
-    <span class="gold"><b>combo</b></span> multiplies them.</p>
+    Harder tricks score more, and chaining tricks into a <span class="gold"><b>combo</b></span> multiplies them. Race the clock in a
+    <b>Compete Session</b>, or skate with friends and practice tricks in a <b>Fun Session</b>.</p>
   <table id="moves">
     <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Indy grab</b></td><td><span class="keys">↑</span></td></tr>
     <tr><td><b>3. Backflip</b></td><td><span class="keys">↓</span> (big air only)</td><td><b>4. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
@@ -1198,7 +1210,10 @@ window.RubenLB = (function () {
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div id="me"></div>
   <div id="online" hidden></div>
-  <button id="btn">Start</button>
+  <div class="sessions">
+    <button id="btn" class="sess" type="button"><b>🏆 Compete Session</b><small>2 minutes · scores go on the leaderboard</small><i class="cnt" id="cntC">Loading…</i></button>
+    <button id="btnFun" class="sess fun" type="button"><b>🛹 Fun Session</b><small>No timer · skate with friends, practice tricks</small><i class="cnt" id="cntF">Loading…</i></button>
+  </div>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
   <div id="build">Enter pauses · Esc quits · build 2026-12-12 r16</div>
@@ -1715,7 +1730,7 @@ window.RubenLB = (function () {
     scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0xc8cdd2, 70, 330);
     scene.background = new THREE.Color(0xc8d3dc);
-    camera = new THREE.PerspectiveCamera(66, 1, 0.15, 900);
+    camera = new THREE.PerspectiveCamera(66, 1, 0.22, 900);       // a nearer near-plane costs depth precision (flicker far away)
     hemi = new THREE.HemisphereLight(0xe6eef5, 0x6e6a62, 0.95); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff2dc, 0.85);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -1747,9 +1762,9 @@ window.RubenLB = (function () {
       if (c.vault) return;
       var w = c.x1 - c.x0, d = c.z1 - c.z0;
       var m = meshOf(planeUV(new THREE.PlaneGeometry(w, d), w / 9, d / 9), ceilMat, true, true);
-      m.rotation.x = Math.PI / 2; m.position.set((c.x0 + c.x1) / 2, c.y - 0.02, (c.z0 + c.z1) / 2);
+      m.rotation.x = Math.PI / 2; m.position.set((c.x0 + c.x1) / 2, c.y - 0.07, (c.z0 + c.z1) / 2);   // well clear of the slab above, so the two never flicker
       for (var x = c.x0 + 6; x < c.x1 - 2; x += 12) for (var z = c.z0 + 3; z < c.z1 - 2; z += 6.5) {
-        var lp = meshOf(new THREE.BoxGeometry(1.4, 0.05, 0.4), lightMat, false, false); lp.position.set(x, c.y - 0.03, z);
+        var lp = meshOf(new THREE.BoxGeometry(1.4, 0.05, 0.4), lightMat, false, false); lp.position.set(x, c.y - 0.09, z);
       }
     });
     // ---- the brutalist concrete above: the undercroft roof, the central block and the extension ----
@@ -2447,7 +2462,7 @@ window.RubenLB = (function () {
     var ws;
     try { ws = new WebSocket(netUrl(tok)); } catch (e) { netRetryLater(); return; }
     NET.ws = ws; NET.open = false; NET.tokenUsed = tok; NET.avKey = JSON.stringify(myAvatar()); NET.full = false;
-    ws.onopen = function () { NET.open = true; NET.retry = 0; NET.sentHide = true; };
+    ws.onopen = function () { NET.open = true; NET.retry = 0; NET.sentHide = true; if (sessionMode !== 'x') netSend('m' + sessionMode); };
     ws.onmessage = function (e) { netOnMessage(String(e.data)); };
     ws.onclose = function (e) {
       if (NET.ws !== ws) return;
@@ -2506,11 +2521,12 @@ window.RubenLB = (function () {
     else if (j.t === 'join') netAdd(j);
     else if (j.t === 'leave') netRemove(j.id);
     else if (j.t === 'full') { NET.full = true; }
+    else if (j.t === 'mode') { var mo = NET.others[j.id]; if (mo) { mo.mode = j.m; mo.snaps.length = 0; mo.lastT = -9; } }
     netCountChanged();
   }
   function netAdd(p) {
     if (!p || !p.id || NET.others[p.id]) return;
-    NET.others[p.id] = { id: p.id, name: String(p.n || 'Skater').slice(0, 24), av: p.av, R: null, tag: null, snaps: [], lastT: -9, pose: defaultPose() };
+    NET.others[p.id] = { id: p.id, name: String(p.n || 'Skater').slice(0, 24), av: p.av, mode: p.m || 'x', R: null, tag: null, snaps: [], lastT: -9, pose: defaultPose() };
   }
   function netRemove(id) {
     var o = NET.others[id]; if (!o) return;
@@ -2518,13 +2534,18 @@ window.RubenLB = (function () {
     delete NET.others[id];
   }
   function netClearOthers() { Object.keys(NET.others).forEach(netRemove); netCountChanged(); }
+  // the session buttons on the start screen say how many others are skating in each
+  function netSetMode(m) { netSend('m' + m); netCountChanged(); }
   function netCountChanged() {
+    var c = 0, f = 0;
+    for (var id in NET.others) { var m = NET.others[id].mode; if (m === 'c') c++; else if (m === 'f') f++; }
     NET.count = Object.keys(NET.others).length;
+    function say(n) { return n === 0 ? 'Nobody skating yet' : n === 1 ? '1 other skater' : n + ' other skaters'; }
+    var ec = $('cntC'), ef = $('cntF');
+    if (ec) ec.textContent = NET.open ? say(c) : 'Just you';
+    if (ef) ef.textContent = NET.open ? say(f) : 'Just you';
     var el = $('online');
-    if (el) {
-      el.hidden = NET.count === 0;
-      el.textContent = NET.count === 1 ? '1 other player is online' : NET.count + ' other players are online';
-    }
+    if (el) { var idle = NET.count - c - f; el.hidden = !NET.open || idle <= 0; el.textContent = idle === 1 ? '1 other player is at the menu' : idle + ' other players are at the menu'; }
   }
 
   // ---- drawing the others ----
@@ -2545,6 +2566,7 @@ window.RubenLB = (function () {
   function netShowRider(o) {
     if (o.R) return;
     o.R = makeRider(o.av || null);
+    o.R.obj.traverse(function (m) { if (m.isMesh) m.castShadow = false; });   // the blob shadow is enough: keeps the shadow pass cheap
     world.add(o.R.obj); world.add(o.R.shadow);
     o.tag = netNameTag(o.name); world.add(o.tag);
   }
@@ -2564,7 +2586,7 @@ window.RubenLB = (function () {
     var tDraw = now - NET_DELAY, visible = 0;
     for (var id in NET.others) {
       var o = NET.others[id], S = o.snaps;
-      if (!S.length || now - o.lastT > NET_STALE) { if (o.R && o.R.obj.visible) { o.R.obj.visible = false; o.R.shadow.visible = false; o.tag.visible = false; } continue; }
+      if (!S.length || now - o.lastT > NET_STALE || o.mode !== sessionMode) { if (o.R && o.R.obj.visible) { o.R.obj.visible = false; o.R.shadow.visible = false; o.tag.visible = false; } continue; }
       // the two updates either side of the moment we draw
       while (S.length > 2 && S[1].t <= tDraw) S.shift();
       var a = S[0], b = S[1] || S[0], k = b.t > a.t ? clamp((tDraw - a.t) / (b.t - a.t), 0, 1) : 1;
@@ -2614,7 +2636,8 @@ window.RubenLB = (function () {
   var L = LEVELS[level];
   var state = 'loading', now = 0, endT = 0, P = null, score = 0, timeLeft = TIME_LIMIT, buzzT = 0, stats = null;
   var keys = { left: false, right: false, up: false, down: false, kick: false, heel: false, shoveL: false, shoveR: false };
-  var overlay = $('overlay'), btn = $('btn'), msg = $('msg');
+  var overlay = $('overlay'), btn = $('btn'), btnFun = $('btnFun'), msg = $('msg');
+  var sessionMode = 'x', lastMode = 'c';          // c = Compete Session (2 minutes, leaderboard), f = Fun Session (no timer, no totals)
   var PTS_SCALE = 0.1, AIR_SLOW = 0.72, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
   var TAU = Math.PI * 2;
   function dirOf(yaw) { return { x: -Math.sin(yaw), z: -Math.cos(yaw) }; }
@@ -2752,7 +2775,7 @@ window.RubenLB = (function () {
   // =====================================================================
   function update(h) {
     if (!P) return;
-    if (state === 'playing') {
+    if (state === 'playing' && sessionMode === 'c') {
       timeLeft -= h;
       if (timeLeft <= 0) { timeLeft = 0; state = 'buzzer'; buzzT = 0; }
     } else if (state === 'buzzer') {
@@ -3651,13 +3674,15 @@ window.RubenLB = (function () {
   var hintTimer = 0;
   function hint(text, secs) { var h = $('hint'); h.textContent = text; h.classList.add('on'); hintTimer = secs || 2.5; }
   function addScore(n) {
+    if (sessionMode === 'f') return;                       // fun session: each trick shows its points, nothing is tallied
     score += n; $('score').textContent = '⭐ ' + score;
     var s = $('score'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
   }
   var lastClock = '';
   function updateHud() {
     if (!P) return;
-    var t = Math.ceil(timeLeft), txt = '⏱ ' + Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+    var t = Math.ceil(timeLeft), txt = sessionMode === 'f' ? '🛹 Fun Session' : '⏱ ' + Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+    if (sessionMode === 'f') t = 99;
     if (txt !== lastClock) { lastClock = txt; var c = $('clock'); c.textContent = txt; c.classList.toggle('low', t <= 10); }
     if (P.grind) {                            // show the slide as it happens
       var g = P.grind, gn = g.r.kind === 'coping' ? (g.stall ? 'Rock to Fakie' : g.kind === 'board' ? 'Lipslide' : 'Coping Grind') : (g.kind === 'board' ? (g.sub === 'nose' ? 'Noseslide' : g.sub === 'tail' ? 'Tailslide' : 'Boardslide') : 'Truck Slide'), gp = Math.round(((g.kind === 'board' ? PTS.boardslide : PTS.fiftyfifty) + PTS.grindSec * g.time) * PTS_SCALE * (g.r.kind === 'rail' ? 2 : 1));
@@ -3674,8 +3699,11 @@ window.RubenLB = (function () {
   // =====================================================================
   // Starting and ending
   // =====================================================================
-  function startGame() {
+  function startGame(mode) {
     if (state === 'loading') return;
+    sessionMode = mode === 'f' ? 'f' : 'c'; lastMode = sessionMode;
+    $('score').hidden = sessionMode === 'f'; $('clock').classList.toggle('fun', sessionMode === 'f'); $('leaveBtn').hidden = sessionMode !== 'f';
+    netSetMode(sessionMode);
     if (menuMsg === null) menuMsg = msg.innerHTML;
     audio();
     P = newPlayer();
@@ -3688,7 +3716,7 @@ window.RubenLB = (function () {
     document.body.classList.add('playing');
     overlay.hidden = true; $('hud').hidden = false; $('sndHud').hidden = false;
     $('pops').innerHTML = '';
-    lb.beginRun();
+    if (sessionMode === 'c') lb.beginRun();
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
@@ -3705,9 +3733,9 @@ window.RubenLB = (function () {
     $('hud').hidden = true; $('sndHud').hidden = true; $('combo').classList.remove('on');
     hintTimer = 0; $('hint').classList.remove('on');
     if (menuMsg !== null) msg.innerHTML = menuMsg;
-    btn.textContent = 'Start';
-    overlay.hidden = false;
-    lb.cancelRun();
+    overlay.hidden = false; $('leaveBtn').hidden = true;
+    if (sessionMode === 'c') lb.cancelRun();
+    sessionMode = 'x'; netSetMode('x');
     return true;
   }
   window.addEventListener('keydown', function (e) {
@@ -3731,17 +3759,35 @@ window.RubenLB = (function () {
       (stats.backflips ? ' &nbsp;·&nbsp; Backflips: ' + stats.backflips : '') + ' &nbsp;·&nbsp; Bails: ' + stats.bails +
       (stats.best ? '<br>Best trick: ' + stats.best + ' (' + stats.bestPts + ')' : '') + (stats.bestCombo ? ' &nbsp;·&nbsp; Best combo: ' + stats.bestCombo : '') + '</span>');
     msg.innerHTML = lines.join('<br>');
-    btn.textContent = 'Skate again';
-    overlay.hidden = false;
+    overlay.hidden = false; $('leaveBtn').hidden = true;
     lb.finishRun(score, 'time_up');
+    sessionMode = 'x'; netSetMode('x');
   }
 
   // =====================================================================
   // Main loop
   // =====================================================================
   var last = 0, testHold = false;
+  // Smoothness first: if this computer can't keep up, draw fewer pixels (and then softer shadows) rather than stutter.
+  var perf = { t: 0, n: 0, slow: 0, ratio: 0, shadowsCut: false };
+  function watchFrameRate(rawDt) {
+    if (!renderer || (state !== 'playing' && state !== 'buzzer') || rawDt <= 0 || rawDt > 0.25) return;
+    perf.t += rawDt; perf.n++;
+    if (perf.t < 2) return;
+    var fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+    perf.slow = fps < 45 ? perf.slow + 1 : 0;
+    if (perf.slow < 2) return;                       // slow for 4 seconds in a row
+    perf.slow = 0;
+    if (!perf.ratio) perf.ratio = renderer.getPixelRatio();
+    if (perf.ratio > 0.8) { perf.ratio = Math.max(0.75, perf.ratio - 0.25); renderer.setPixelRatio(perf.ratio); resize(); }
+    else if (!perf.shadowsCut) {
+      perf.shadowsCut = true; sun.shadow.mapSize.set(1024, 1024);
+      if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    }
+  }
   function frame(ts) {
     requestAnimationFrame(frame);
+    watchFrameRate((ts - last) / 1000);
     var dt = Math.min(0.05, Math.max(0, (ts - last) / 1000 || 0.016)); last = ts;
     now += dt;
     try {
@@ -3820,13 +3866,13 @@ window.RubenLB = (function () {
     if ((e.key === 'm' || e.key === 'M') && playing()) { setSound(!soundOn); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       if (document.activeElement && /INPUT|TEXTAREA|BUTTON/.test(document.activeElement.tagName) && !playing()) {
-        if (document.activeElement !== btn) return;
+        if (document.activeElement !== btn && document.activeElement !== btnFun) return;
       }
       if (playing()) { e.preventDefault(); if (e.key === ' ' && !e.repeat) ollie(); return; }
       if (!overlay.hidden && btn.style.display !== 'none' && state !== 'loading') {
         if (document.querySelector('.rga-modal:not([hidden])')) return;
         if (state === 'done' && now - endT < 0.8) return;
-        e.preventDefault(); startGame();
+        e.preventDefault(); startGame(document.activeElement === btnFun ? 'f' : document.activeElement === btn ? 'c' : lastMode);
       }
     }
   });
@@ -3879,7 +3925,9 @@ window.RubenLB = (function () {
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); glLost = true; });
   canvas.addEventListener('webglcontextrestored', function () { glLost = false; });
 
-  btn.addEventListener('click', function () { if (state === 'done' && now - endT < 0.5) return; startGame(); });
+  btn.addEventListener('click', function () { if (state === 'done' && now - endT < 0.5) return; startGame('c'); });
+  btnFun.addEventListener('click', function () { if (state === 'done' && now - endT < 0.5) return; startGame('f'); });
+  $('leaveBtn').addEventListener('click', function () { quitGame(); });
   $('sndBtn').addEventListener('click', function () { setSound(!soundOn); if (soundOn) { audio(); sfxPop(); } });
   $('sndHud').addEventListener('click', function (e) { setSound(!soundOn); e.currentTarget.blur(); });
   setSound(soundOn);
@@ -3891,7 +3939,7 @@ window.RubenLB = (function () {
   if (window.RubenAuth && RubenAuth.onUser) RubenAuth.onUser(function () { try { refreshPlayerAvatar(); netUserChanged(); } catch (e) {} });
 
   // ---- start up: the logo and the graffiti fonts first, then the 3D world ----
-  btn.textContent = 'Loading…'; btn.disabled = true;
+  btn.disabled = true; btnFun.disabled = true;
   function boot() {
     try {
       init3D();
@@ -3900,12 +3948,14 @@ window.RubenLB = (function () {
       playerObj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
       buildParticles();
       P = null;
+      try { renderer.compile(scene, camera); } catch (e) {}      // build every shader now, not mid-trick
       playerObj.position.set(START.x - 1, 0, START.z); playerObj.rotation.set(0, -0.9, 0);
       state = 'menu';
-      btn.textContent = 'Start'; btn.disabled = false;
+      btn.disabled = false; btnFun.disabled = false; netCountChanged();
     } catch (e) {
       if (window.console) console.error('Southbank 3D:', e);
       renderer = null; state = 'menu'; btn.disabled = false;
+      btnFun.style.display = 'none';
       glFailed(e, 'Southbank', btn, msg);
     }
     resize();
