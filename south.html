@@ -2496,6 +2496,7 @@ window.RubenLB = (function () {
            o.feetLift[0], o.feetLift[1], o.frontSlide, o.flick, o.spread);
     a.push(t.position.x, t.position.y, t.position.z, t.rotation.x, t.rotation.y, t.rotation.z);
     a.push(b.position.x, b.position.y, b.position.z, b.rotation.x, b.rotation.y, b.rotation.z);
+    a.push(sessionMode === 'f' ? 2 : 1);                   // which session this update is from (so it never depends on the room server's notes)
     return 's' + a.map(r3).join(',');
   }
   // which of the numbers are angles (blended the short way round)
@@ -2507,14 +2508,16 @@ window.RubenLB = (function () {
       var bar = m.indexOf('|'); if (bar < 2) return;
       var id = m.slice(1, bar), o = NET.others[id]; if (!o) return;
       var nums = m.slice(bar + 1).split(','), d = new Array(NET_N);
-      if (nums.length !== NET_N) return;
+      if (nums.length !== NET_N && nums.length !== NET_N + 1) return;
       for (var i = 0; i < NET_N; i++) { var v = +nums[i]; if (!isFinite(v)) return; d[i] = v; }
+      var sm = nums.length > NET_N && +nums[NET_N] === 2 ? 'f' : 'c';     // older pages only ever compete
+      if (o.mode !== sm) { o.mode = sm; o.snaps.length = 0; netCountChanged(); }
       o.snaps.push({ t: now, d: d });
       if (o.snaps.length > 30) o.snaps.shift();
       o.lastT = now;
       return;
     }
-    if (c === 'h') { var h = NET.others[m.slice(1)]; if (h) { h.snaps.length = 0; h.lastT = -9; } return; }
+    if (c === 'h') { var h = NET.others[m.slice(1)]; if (h) { h.snaps.length = 0; h.lastT = -9; h.mode = 'x'; netCountChanged(); } return; }
     var j; try { j = JSON.parse(m); } catch (e) { return; }
     if (!j || !j.t) return;
     if (j.t === 'hello') { netClearOthers(); (j.players || []).forEach(netAdd); }
@@ -2638,7 +2641,9 @@ window.RubenLB = (function () {
   var keys = { left: false, right: false, up: false, down: false, kick: false, heel: false, shoveL: false, shoveR: false };
   var overlay = $('overlay'), btn = $('btn'), btnFun = $('btnFun'), msg = $('msg');
   var sessionMode = 'x', lastMode = 'c';          // c = Compete Session (2 minutes, leaderboard), f = Fun Session (no timer, no totals)
-  var PTS_SCALE = 0.1, AIR_SLOW = 0.72, COMBO_WINDOW = 1.6, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
+  // GAME_SPEED runs the whole park a touch faster than real time (same paths, same landings, quicker reflexes);
+  // AIR_SLOW is the slow motion in the air (1 = none)
+  var GAME_SPEED = 1.12, PTS_SCALE = 0.1, AIR_SLOW = 0.82, COMBO_WINDOW = 1.6 * 1.12, CRASH_TIME = { easy: 1.5, medium: 1.7, hard: 1.9 };
   var TAU = Math.PI * 2;
   function dirOf(yaw) { return { x: -Math.sin(yaw), z: -Math.cos(yaw) }; }
 
@@ -2776,7 +2781,7 @@ window.RubenLB = (function () {
   function update(h) {
     if (!P) return;
     if (state === 'playing' && sessionMode === 'c') {
-      timeLeft -= h;
+      timeLeft -= h / GAME_SPEED;                             // the clock still counts real seconds
       if (timeLeft <= 0) { timeLeft = 0; state = 'buzzer'; buzzT = 0; }
     } else if (state === 'buzzer') {
       buzzT += h;
@@ -3792,7 +3797,7 @@ window.RubenLB = (function () {
     now += dt;
     try {
       if ((state === 'playing' || state === 'buzzer') && !testHold) {
-        var steps = Math.ceil(dt / 0.01), h = dt / steps;
+        var steps = Math.ceil(dt * GAME_SPEED / 0.01), h = dt * GAME_SPEED / steps;
         for (var i = 0; i < steps && (state === 'playing' || state === 'buzzer'); i++) update(h);
         if (P) rollSet(clamp(P.v / 9, 0, 1), !P.air && !P.grind && !P.crashed, !!covered(P.x, P.z));
       }
