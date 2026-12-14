@@ -635,7 +635,7 @@ const SCHEMA = [
 // ============================================================================ avatars
 // Every choice must be one of these (anything else falls back to the first option).
 const AVATAR_OPTIONS = {
-  hairColor: ['brunette', 'blonde', 'black', 'red'],
+  hairColor: ['brunette', 'blonde', 'black', 'red', 'pink', 'purple'],
   hairLength: ['medium', 'buzzed', 'long', 'xlong'],
   hairStyle: ['straight', 'wavy', 'curly'],
   hat: ['none', 'capF', 'capB', 'beanie', 'cowboy', 'helmet'],

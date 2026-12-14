@@ -662,7 +662,7 @@ window.RubenAuth = (function () {
   // ---------------------------------------------------------------- avatars
   // The look of your skater (Southbank) and snowboarder (Chimney). Saved with your player on the server.
   var AV_OPTS = [
-    ['hairColor', 'Hair color', [['blonde', 'Blonde'], ['brunette', 'Brunette'], ['black', 'Black'], ['red', 'Red']]],
+    ['hairColor', 'Hair color', [['blonde', 'Blonde'], ['brunette', 'Brunette'], ['black', 'Black'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']]],
     ['hairLength', 'Hair length', [['buzzed', 'Buzzed'], ['medium', 'Medium'], ['long', 'Long'], ['xlong', 'Extra long']]],
     ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly']]],
     ['hat', 'Hat', [['none', 'None'], ['capF', 'Ball cap (forward)'], ['capB', 'Ball cap (backward)'], ['beanie', 'Beanie'], ['cowboy', 'Cowboy hat'], ['helmet', 'Helmet']]],
@@ -673,7 +673,7 @@ window.RubenAuth = (function () {
   // the same defaults as the server: what you look like before you've picked anything
   var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
   var AV_COLORS = {
-    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a' },
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
     skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
     shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
     pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
@@ -694,141 +694,219 @@ window.RubenAuth = (function () {
     return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
   }
 
-  // A friendly front-view drawing of an avatar. The full figure fits a 160 x 240 box; headOnly fits a 60 x 60 box.
+  // A friendly front-view portrait of an avatar, in the style of a 3D cartoon character sheet:
+  // big head, soft shading, real-looking hair, long-sleeved shirt, cargo pants and skate shoes.
+  // The full figure fits a 160 x 240 box; headOnly fits a 60 x 60 box.
   function drawAvatar(g, av, headOnly) {
     av = cleanAv(av);
     var C = AV_COLORS, hair = C.hair[av.hairColor], skin = C.skin[av.skin], shirt = C.shirt[av.shirt], pants = C.pants[av.pants];
-    var cx = 80, cy = 54, r = 27;
+    var cx = 80, cy = 50, r = 25;                       // head centre and radius
+    var len = av.hairLength, style = av.hairStyle, hat = av.hat;
     g.save();
-    if (headOnly) { var hs = av.hat === 'cowboy' ? 0.5 : av.hat === 'none' && (av.hairLength === 'long' || av.hairLength === 'xlong') ? 0.6 : 0.62; g.translate(30, av.hat === 'none' ? 32 : 34); g.scale(hs, hs); g.translate(-cx, -cy); }
+    if (headOnly) {
+      var hs = hat === 'cowboy' ? 0.5 : hat === 'none' && (len === 'long' || len === 'xlong') ? 0.6 : 0.64;
+      g.translate(30, hat === 'none' ? 31 : 33); g.scale(hs, hs); g.translate(-cx, -cy);
+    }
     g.lineJoin = 'round'; g.lineCap = 'round';
-    var len = av.hairLength, style = av.hairStyle, hatOn = av.hat !== 'none';
-    var drop = { buzzed: 0, medium: 6, long: 44, xlong: 92 }[len];          // how far the hair falls below the eyes
-    function wavyPath(x0, y0, x1, y1, amp, n) {       // a wavy line from (x0,y0) to (x1,y1)
-      var steps = 18;
-      for (var i = 1; i <= steps; i++) {
-        var t = i / steps, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-        g.lineTo(x + Math.sin(t * Math.PI * n) * amp, y);
-      }
-    }
-    function hairMass(back) {                          // the outline of the hair; back = the part behind the body
-      var w = r + 5, bottom = cy + drop;
+    function lin(x0, y0, x1, y1, stops) { var gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(function (s) { gr.addColorStop(s[0], s[1]); }); return gr; }
+    function rad(x, y, r0, r1, stops) { var gr = g.createRadialGradient(x, y, r0, x, y, r1); stops.forEach(function (s) { gr.addColorStop(s[0], s[1]); }); return gr; }
+    function rr(x, y, w, h, q) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, q); else g.rect(x, y, w, h); }
+    var hairDark = shade(hair, -0.35), hairLight = shade(hair, 0.28);
+    var drop = { buzzed: 0, medium: 10, long: 52, xlong: 104 }[len];     // how far the hair falls below the eyes
+
+    // ---------- hair that hangs behind the shoulders ----------
+    function backHair() {
+      if (len !== 'long' && len !== 'xlong') return;
+      var top = cy - 4, bot = cy + drop, w = r + 9;
+      g.fillStyle = lin(0, top, 0, bot, [[0, hairDark], [0.5, hair], [1, shade(hair, -0.15)]]);
       g.beginPath();
-      g.moveTo(cx - w, cy - 2);
-      g.arc(cx, cy - 2, w, Math.PI, 0);
-      if (style === 'wavy') wavyPath(cx + w, cy - 2, cx + w + 4, bottom, 3.5, len === 'xlong' ? 6 : 4);
-      else g.lineTo(cx + w + (len === 'medium' ? 0 : 4), bottom);
-      g.quadraticCurveTo(cx, bottom + (back ? 10 : 6), cx - w - (len === 'medium' ? 0 : 4), bottom);
-      if (style === 'wavy') wavyPath(cx - w - 4, bottom, cx - w, cy - 2, 3.5, len === 'xlong' ? 6 : 4);
-      g.closePath();
-    }
-    function curls(back) {                              // bumpy curls along the edge of the hair
-      var w = r + 5, bottom = cy + drop, pts = [];
-      for (var a = Math.PI; a <= Math.PI * 2 + 0.01; a += 0.32) pts.push([cx + Math.cos(a) * w, cy - 2 + Math.sin(a) * w]);
-      for (var y = cy; y <= bottom; y += 9) { pts.push([cx - w - 2, y]); pts.push([cx + w + 2, y]); }
-      g.fillStyle = hair;
-      pts.forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 7.5, 0, Math.PI * 2); g.fill(); });
-      g.fillStyle = shade(hair, 0.18);
-      pts.forEach(function (p, i) { if (i % 2) return; g.beginPath(); g.arc(p[0] - 2, p[1] - 2, 2.6, 0, Math.PI * 2); g.fill(); });
-    }
-    // ---- hair that falls behind the shoulders ----
-    if (len === 'long' || len === 'xlong') {
-      if (style === 'curly') curls(true);
-      g.fillStyle = shade(hair, -0.12); hairMass(true); g.fill();
-    }
-    if (!headOnly) {
-      // ---- legs and shoes ----
-      g.fillStyle = pants;
-      g.beginPath(); g.roundRect ? g.roundRect(55, 148, 23, 70, 6) : g.rect(55, 148, 23, 70); g.fill();
-      g.beginPath(); g.roundRect ? g.roundRect(82, 148, 23, 70, 6) : g.rect(82, 148, 23, 70); g.fill();
-      g.fillStyle = shade(pants, -0.2); g.fillRect(78, 150, 4, 30);
-      g.fillStyle = '#25272c';
-      g.beginPath(); g.ellipse(64, 222, 15, 7, 0, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.ellipse(96, 222, 15, 7, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#eeeee8'; g.fillRect(49, 224, 30, 3); g.fillRect(81, 224, 30, 3);
-      // ---- long-sleeved shirt ----
-      g.fillStyle = shirt;
-      g.beginPath(); g.moveTo(52, 92); g.quadraticCurveTo(80, 80, 108, 92); g.lineTo(110, 154); g.quadraticCurveTo(80, 160, 50, 154); g.closePath(); g.fill();
-      g.strokeStyle = shirt; g.lineWidth = 15;
-      g.beginPath(); g.moveTo(54, 96); g.quadraticCurveTo(40, 122, 41, 148); g.stroke();
-      g.beginPath(); g.moveTo(106, 96); g.quadraticCurveTo(120, 122, 119, 148); g.stroke();
-      g.strokeStyle = shade(shirt, -0.22); g.lineWidth = 15;
-      g.beginPath(); g.moveTo(41, 143); g.lineTo(41, 149); g.stroke();
-      g.beginPath(); g.moveTo(119, 143); g.lineTo(119, 149); g.stroke();
-      g.fillStyle = skin;
-      g.beginPath(); g.arc(41, 157, 7, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(119, 157, 7, 0, Math.PI * 2); g.fill();
-      g.fillStyle = shade(shirt, -0.18); g.beginPath(); g.ellipse(80, 88, 13, 5, 0, 0, Math.PI * 2); g.fill();
-    }
-    // ---- neck and head ----
-    g.fillStyle = shade(skin, -0.1); g.fillRect(cx - 8, cy + 18, 16, 16);
-    g.fillStyle = skin;
-    g.beginPath(); g.ellipse(cx - r + 1, cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(cx + r - 1, cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(cx, cy, r - 2, r, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1a140e';
-    g.beginPath(); g.arc(cx - 9, cy + 3, 3, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(cx + 9, cy + 3, 3, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = shade(skin, -0.45); g.lineWidth = 2.2;
-    g.beginPath(); g.arc(cx, cy + 10, 8, 0.2 * Math.PI, 0.8 * Math.PI); g.stroke();
-    g.fillStyle = shade(skin, 0.25); g.globalAlpha = 0.35;
-    g.beginPath(); g.arc(cx - 15, cy + 11, 4, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(cx + 15, cy + 11, 4, 0, Math.PI * 2); g.fill();
-    g.globalAlpha = 1;
-    // ---- hair on top and at the sides ----
-    if (len === 'buzzed') {
-      g.save(); g.beginPath(); g.ellipse(cx, cy, r - 1, r + 1, 0, 0, Math.PI * 2); g.clip();
-      g.fillStyle = hair; g.globalAlpha = 0.85;
-      g.beginPath(); g.ellipse(cx, cy - r * 0.55, r + 2, r * 0.62, 0, Math.PI, Math.PI * 2); g.fill();
-      g.fillRect(cx - r - 2, cy - r * 0.6, r * 2 + 4, r * 0.32);
-      g.restore();
-    } else {
-      g.save();
-      // the face shows through: hair only around the outside, with a fringe across the forehead
-      g.beginPath(); g.rect(0, 0, 200, 300);
-      g.moveTo(cx - r + 6, cy - 8); g.quadraticCurveTo(cx, cy - (style === 'curly' ? 18 : 13), cx + r - 6, cy - 8);
-      g.lineTo(cx + r - 4, cy + drop + 30); g.lineTo(cx - r + 4, cy + drop + 30); g.closePath();
-      g.clip('evenodd');
-      if (style === 'curly') curls(false);
-      g.fillStyle = hair; hairMass(false); g.fill();
-      g.strokeStyle = shade(hair, 0.22); g.lineWidth = 1.6; g.globalAlpha = 0.7;
-      for (var k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(cx + k * 8, cy - r - 2); g.quadraticCurveTo(cx + k * 11, cy - r * 0.5, cx + k * 13, cy - 8); g.stroke(); }
-      g.restore();
-    }
-    // ---- hats ----
-    var hc = C.hat[av.hat];
-    if (av.hat === 'capF' || av.hat === 'capB') {
-      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 9, r + 3, r * 0.95, 0, Math.PI, Math.PI * 2); g.fill();
-      g.fillRect(cx - r - 3, cy - 12, (r + 3) * 2, 5);
-      g.fillStyle = shade(hc, 0.25); g.beginPath(); g.arc(cx, cy - r - 4, 3, 0, Math.PI * 2); g.fill();
-      if (av.hat === 'capF') {          // the brim sticks out toward you
-        g.fillStyle = shade(hc, -0.25); g.beginPath(); g.ellipse(cx, cy - 7, r + 6, 8, 0, 0, Math.PI); g.fill();
-        g.fillStyle = '#ffffff'; g.globalAlpha = 0.9; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.fillText('R', cx, cy - 17); g.globalAlpha = 1;
-      } else {                           // backward: the strap and the back of the brim peek out on top
-        g.fillStyle = shade(hc, -0.3); g.beginPath(); g.ellipse(cx, cy - r - 2, r * 0.75, 6, 0, Math.PI, Math.PI * 2); g.fill();
-        g.fillStyle = shade(hc, 0.3); g.fillRect(cx - 9, cy - 14, 18, 3);
+      g.moveTo(cx - w, top);
+      if (style === 'curly') {
+        for (var y = top; y < bot; y += 10) g.arc(cx - w - 2, y + 5, 7, -Math.PI / 2, Math.PI / 2, true);
+        for (var x = cx - w; x < cx + w; x += 11) g.arc(x + 5.5, bot, 7, Math.PI, 0, true);
+        for (y = bot; y > top; y -= 10) g.arc(cx + w + 2, y - 5, 7, Math.PI / 2, -Math.PI / 2, true);
+      } else if (style === 'wavy') {
+        for (var t = 0; t <= 1.001; t += 0.05) g.lineTo(cx - w - 3 + Math.sin(t * Math.PI * 4) * 4, top + (bot - top) * t);
+        g.quadraticCurveTo(cx, bot + 12, cx + w + 3, bot);
+        for (t = 1; t >= -0.001; t -= 0.05) g.lineTo(cx + w + 3 + Math.sin(t * Math.PI * 4 + 1) * 4, top + (bot - top) * t);
+      } else {
+        g.lineTo(cx - w - 2, bot - 6); g.quadraticCurveTo(cx, bot + 8, cx + w + 2, bot - 6); g.lineTo(cx + w, top);
       }
-    } else if (av.hat === 'beanie') {
-      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 6, r + 3, r * 1.12, 0, Math.PI, Math.PI * 2); g.fill();
-      g.fillStyle = shade(hc, 0.15); g.beginPath(); g.roundRect ? g.roundRect(cx - r - 4, cy - 14, (r + 4) * 2, 11, 5) : g.rect(cx - r - 4, cy - 14, (r + 4) * 2, 11); g.fill();
-      g.strokeStyle = shade(hc, -0.25); g.lineWidth = 1.5;
-      for (var q = -3; q <= 3; q++) { g.beginPath(); g.moveTo(cx + q * 7, cy - 13); g.lineTo(cx + q * 7, cy - 4); g.stroke(); }
-      g.fillStyle = shade(hc, 0.2); g.beginPath(); g.arc(cx, cy - r * 1.15 - 6, 6, 0, Math.PI * 2); g.fill();
-    } else if (av.hat === 'cowboy') {
-      g.fillStyle = shade(hc, -0.15); g.beginPath(); g.ellipse(cx, cy - 12, r * 2.05, 9, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = hc; g.beginPath();
-      g.moveTo(cx - r + 2, cy - 12); g.quadraticCurveTo(cx - r, cy - r - 22, cx - 8, cy - r - 18); g.quadraticCurveTo(cx, cy - r - 12, cx + 8, cy - r - 18);
-      g.quadraticCurveTo(cx + r, cy - r - 22, cx + r - 2, cy - 12); g.closePath(); g.fill();
-      g.fillStyle = '#3a2412'; g.fillRect(cx - r + 1, cy - 20, (r - 1) * 2, 5);
-      g.strokeStyle = shade(hc, 0.2); g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy - 12, r * 2.05, 9, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
-    } else if (av.hat === 'helmet') {
-      g.fillStyle = hc; g.beginPath(); g.ellipse(cx, cy - 4, r + 6, r * 1.12, 0, Math.PI, Math.PI * 2); g.fill();
-      g.fillRect(cx - r - 6, cy - 5, 9, 14); g.fillRect(cx + r - 3, cy - 5, 9, 14);
-      g.strokeStyle = shade(hc, -0.35); g.lineWidth = 2.5;
-      g.beginPath(); g.ellipse(cx, cy - 4, r + 6, r * 1.12, 0, Math.PI, Math.PI * 2); g.stroke();
-      g.fillStyle = shade(hc, -0.4);
-      for (var vv = -1; vv <= 1; vv++) { g.beginPath(); g.ellipse(cx + vv * 11, cy - r - 2, 3, 7, vv * 0.3, 0, Math.PI * 2); g.fill(); }
-      g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(cx - 12, cy - r + 2, 7, 4, -0.5, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#30343b'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - r - 2, cy + 8); g.quadraticCurveTo(cx, cy + r + 8, cx + r + 2, cy + 8); g.stroke();
+      g.closePath(); g.fill();
+    }
+    backHair();
+
+    if (!headOnly) {
+      // ---------- cargo pants ----------
+      var pg = lin(52, 0, 108, 0, [[0, shade(pants, 0.12)], [0.5, pants], [1, shade(pants, -0.22)]]);
+      g.fillStyle = pg;
+      g.beginPath(); g.moveTo(54, 138); g.lineTo(106, 138); g.lineTo(108, 212); g.lineTo(83.5, 212); g.lineTo(81, 158); g.lineTo(79, 158); g.lineTo(76.5, 212); g.lineTo(52, 212); g.closePath(); g.fill();
+      g.strokeStyle = shade(pants, -0.32); g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(80, 140); g.lineTo(80, 157); g.stroke();                                  // fly
+      rr(51.5, 168, 10, 15, 2); g.stroke(); rr(98.5, 168, 10, 15, 2); g.stroke();                      // side pockets
+      g.beginPath(); g.moveTo(52, 172); g.lineTo(61.5, 172); g.moveTo(98.5, 172); g.lineTo(108, 172); g.stroke();
+      g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.5;
+      g.beginPath(); g.moveTo(66, 190); g.quadraticCurveTo(64, 200, 67, 210); g.moveTo(94, 190); g.quadraticCurveTo(96, 200, 93, 210); g.stroke();   // creases
+      g.globalAlpha = 1;
+      g.fillStyle = shade(pants, -0.3); g.fillRect(53, 138, 54, 5);                                     // waistband
+      // ---------- skate shoes: black uppers, white soles and a side stripe ----------
+      [[64, 1], [96, -1]].forEach(function (f) {
+        var x = f[0];
+        g.fillStyle = '#1f2125'; g.beginPath(); g.ellipse(x, 218, 15, 8, 0, Math.PI, Math.PI * 2); g.fill();
+        g.fillRect(x - 15, 217, 30, 4);
+        g.fillStyle = '#f4f3ee'; rr(x - 16, 220.5, 32, 6, 3); g.fill();
+        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 9 * f[1], 216); g.quadraticCurveTo(x, 212, x + 8 * f[1], 217); g.stroke();
+        g.strokeStyle = '#9aa0a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 4, 211); g.lineTo(x + 4, 211); g.moveTo(x - 4, 214); g.lineTo(x + 4, 214); g.stroke();
+      });
+      // ---------- long-sleeved shirt ----------
+      var sg = lin(48, 0, 112, 0, [[0, shade(shirt, 0.15)], [0.55, shirt], [1, shade(shirt, -0.25)]]);
+      g.fillStyle = sg;
+      g.beginPath(); g.moveTo(56, 78); g.quadraticCurveTo(80, 72, 104, 78); g.quadraticCurveTo(112, 80, 113, 92);
+      g.lineTo(108, 142); g.quadraticCurveTo(80, 147, 52, 142); g.lineTo(47, 92); g.quadraticCurveTo(48, 80, 56, 78); g.closePath(); g.fill();
+      // sleeves, slightly away from the body, with cuffs
+      g.lineWidth = 15;
+      [[-1, 46, 116], [1, 114, 116]].forEach(function (a) {
+        var s = a[0], x = a[1];
+        g.strokeStyle = s < 0 ? shade(shirt, 0.08) : shade(shirt, -0.2);
+        g.beginPath(); g.moveTo(80 + s * 26, 86); g.quadraticCurveTo(80 + s * 36, 110, 80 + s * 37, 146); g.stroke();
+        g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 15;
+        g.beginPath(); g.moveTo(80 + s * 37, 143); g.lineTo(80 + s * 37, 149); g.stroke();
+        g.lineWidth = 15;
+        g.fillStyle = rad(80 + s * 37, 156, 1, 8, [[0, shade(skin, 0.12)], [1, shade(skin, -0.12)]]);
+        g.beginPath(); g.ellipse(80 + s * 37, 156, 6.5, 7.5, 0, 0, Math.PI * 2); g.fill();
+      });
+      // a skate graphic on the chest
+      g.strokeStyle = shade(shirt, shirt === C.shirt.black ? 0.75 : 0.6); g.lineWidth = 2.6;
+      g.beginPath(); g.moveTo(68, 108); g.lineTo(92, 100); g.stroke();
+      g.fillStyle = g.strokeStyle; [[70, 112], [76, 110], [86, 106.5], [92, 104.5]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 1.9, 0, Math.PI * 2); g.fill(); });
+      // collar
+      g.fillStyle = shade(shirt, -0.3); g.beginPath(); g.ellipse(80, 77, 12, 4.5, 0, 0, Math.PI * 2); g.fill();
+    }
+    // ---------- neck, ears, face ----------
+    g.fillStyle = shade(skin, -0.18); rr(cx - 7.5, cy + 16, 15, 14, 5); g.fill();
+    [-1, 1].forEach(function (s) {
+      g.fillStyle = shade(skin, -0.05); g.beginPath(); g.ellipse(cx + s * (r - 1), cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = shade(skin, -0.22); g.beginPath(); g.ellipse(cx + s * (r - 0.5), cy + 4, 2.2, 3.6, 0, 0, Math.PI * 2); g.fill();
+    });
+    g.fillStyle = rad(cx - 6, cy - 6, 4, r * 1.3, [[0, shade(skin, 0.14)], [0.7, skin], [1, shade(skin, -0.16)]]);
+    g.beginPath(); g.moveTo(cx - r + 1, cy - 4); g.bezierCurveTo(cx - r + 1, cy - r - 4, cx + r - 1, cy - r - 4, cx + r - 1, cy - 4);
+    g.bezierCurveTo(cx + r - 1, cy + 14, cx + 10, cy + r + 1, cx, cy + r + 1); g.bezierCurveTo(cx - 10, cy + r + 1, cx - r + 1, cy + 14, cx - r + 1, cy - 4); g.fill();
+    // eyes: whites, coloured iris, pupil and a sparkle
+    [-1, 1].forEach(function (s) {
+      var ex = cx + s * 9, ey = cy + 2;
+      g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(ex, ey, 5.2, 4.4, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#5a3a22'; g.beginPath(); g.arc(ex + s * 0.3, ey + 0.4, 3.1, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#16100c'; g.beginPath(); g.arc(ex + s * 0.3, ey + 0.4, 1.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex + s * 0.3 + 1.1, ey - 0.9, 0.9, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = shade(skin, -0.5); g.lineWidth = 1.2; g.beginPath(); g.ellipse(ex, ey, 5.2, 4.4, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+      g.strokeStyle = shade(hair, -0.1); g.lineWidth = 2.2;                                                 // eyebrows
+      g.beginPath(); g.moveTo(ex - s * 5, ey - 6.5); g.quadraticCurveTo(ex, ey - 9, ex + s * 5, ey - 7.5); g.stroke();
+    });
+    g.strokeStyle = shade(skin, -0.28); g.lineWidth = 1.5;                                                  // nose
+    g.beginPath(); g.moveTo(cx - 1, cy + 6); g.quadraticCurveTo(cx + 2.5, cy + 10, cx - 1.5, cy + 11); g.stroke();
+    g.strokeStyle = shade(skin, -0.45); g.lineWidth = 1.8;                                                  // smile
+    g.beginPath(); g.moveTo(cx - 6.5, cy + 15); g.quadraticCurveTo(cx, cy + 19.5, cx + 6.5, cy + 15); g.stroke();
+    g.fillStyle = 'rgba(230,110,110,0.22)';
+    g.beginPath(); g.ellipse(cx - 14, cy + 11, 4.5, 3, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(cx + 14, cy + 11, 4.5, 3, 0, 0, Math.PI * 2); g.fill();
+
+    // ---------- hair on top and framing the face ----------
+    var hairTop = lin(0, cy - r - 8, 0, cy + 6, [[0, hairLight], [0.45, hair], [1, hairDark]]);
+    if (len === 'buzzed') {
+      g.save(); g.beginPath(); g.ellipse(cx, cy - 3, r, r + 2, 0, 0, Math.PI * 2); g.clip();
+      g.fillStyle = hairTop; g.globalAlpha = 0.92;
+      g.beginPath(); g.moveTo(cx - r - 2, cy - 2); g.quadraticCurveTo(cx - r + 2, cy - 12, cx - 12, cy - 13); g.quadraticCurveTo(cx, cy - 15, cx + 12, cy - 13);
+      g.quadraticCurveTo(cx + r - 2, cy - 12, cx + r + 2, cy - 2); g.lineTo(cx + r + 2, cy - r - 10); g.lineTo(cx - r - 2, cy - r - 10); g.closePath(); g.fill();
+      g.globalAlpha = 0.35; g.fillStyle = hairDark;
+      for (var i = 0; i < 70; i++) { var a = Math.random() * Math.PI, d = Math.random() * r; g.fillRect(cx + Math.cos(a) * d - 0.5, cy - 13 - Math.sin(a) * d * 0.55, 1, 1); }
+      g.restore();
+    } else if (style === 'curly') {
+      var pts = [];
+      for (var k = 0; k <= 12; k++) { var an = Math.PI + k / 12 * Math.PI; pts.push([cx + Math.cos(an) * (r + 4), cy - 4 + Math.sin(an) * (r + 5)]); }
+      for (var yy = cy - 2; yy <= cy + Math.min(drop, 14); yy += 7) { pts.push([cx - r - 4, yy]); pts.push([cx + r + 4, yy]); }
+      [[-12, -16], [-4, -18], [5, -17], [13, -15]].forEach(function (p) { pts.push([cx + p[0], cy + p[1]]); });   // curls over the forehead
+      pts.forEach(function (p) {
+        g.fillStyle = rad(p[0] - 2, p[1] - 2, 1, 8.5, [[0, hairLight], [0.6, hair], [1, hairDark]]);
+        g.beginPath(); g.arc(p[0], p[1], 7.8, 0, Math.PI * 2); g.fill();
+      });
+    } else {
+      g.fillStyle = hairTop;
+      g.beginPath();
+      var sideY = cy + Math.min(drop, 16);
+      g.moveTo(cx - r - 4, sideY);
+      g.bezierCurveTo(cx - r - 6, cy - r - 2, cx - 6, cy - r - 12, cx + 4, cy - r - 9);
+      g.bezierCurveTo(cx + r + 4, cy - r - 6, cx + r + 7, cy - 8, cx + r + 4, sideY);
+      g.lineTo(cx + r - 2, sideY); g.lineTo(cx + r - 3, cy - 6);
+      // a swept fringe across the forehead
+      if (style === 'wavy') { g.bezierCurveTo(cx + 10, cy - 18, cx + 4, cy - 8, cx - 4, cy - 14); g.bezierCurveTo(cx - 10, cy - 18, cx - 16, cy - 8, cx - r + 3, cy - 6); }
+      else { g.bezierCurveTo(cx + 12, cy - 16, cx - 2, cy - 15, cx - 8, cy - 11); g.quadraticCurveTo(cx - 16, cy - 9, cx - r + 3, cy - 4); }
+      g.lineTo(cx - r + 2, sideY); g.closePath(); g.fill();
+      // strands and a shine
+      g.strokeStyle = hairLight; g.lineWidth = 1.3; g.globalAlpha = 0.65;
+      for (var sI = -2; sI <= 2; sI++) {
+        g.beginPath(); g.moveTo(cx + sI * 7 + 4, cy - r - 7);
+        if (style === 'wavy') g.bezierCurveTo(cx + sI * 9 - 3, cy - r + 2, cx + sI * 9 + 5, cy - r + 8, cx + sI * 10, cy - 12);
+        else g.quadraticCurveTo(cx + sI * 10 - 2, cy - r + 2, cx + sI * 11 - 4, cy - 12);
+        g.stroke();
+      }
+      g.globalAlpha = 0.5; g.strokeStyle = '#ffffff'; g.lineWidth = 2.2;
+      g.beginPath(); g.arc(cx - 2, cy - 6, r - 2, Math.PI * 1.22, Math.PI * 1.45); g.stroke();
+      g.globalAlpha = 1;
+      // long hair falling in front of the shoulders
+      if (len === 'long' || len === 'xlong') {
+        [-1, 1].forEach(function (s) {
+          var x0 = cx + s * (r + 1), bot = cy + drop - 4;
+          g.fillStyle = lin(0, cy, 0, bot, [[0, hair], [1, hairDark]]);
+          g.beginPath(); g.moveTo(x0 - s * 4, cy - 4);
+          if (style === 'wavy') { for (var t2 = 0; t2 <= 1.001; t2 += 0.1) g.lineTo(x0 + s * (3 + Math.sin(t2 * Math.PI * 3.5) * 4), cy + (bot - cy) * t2); }
+          else g.lineTo(x0 + s * 6, bot);
+          g.quadraticCurveTo(x0 + s * 1, bot + 6, x0 - s * 6, bot - 4);
+          g.lineTo(x0 - s * 6, cy + 10); g.closePath(); g.fill();
+        });
+      }
+    }
+
+    // ---------- hats ----------
+    var hc = C.hat[hat];
+    if (hat === 'capF' || hat === 'capB') {
+      // a full crown that covers the whole top of the head, six panels and a button
+      g.fillStyle = lin(0, cy - r - 10, 0, cy - 6, [[0, shade(hc, 0.25)], [1, shade(hc, -0.15)]]);
+      g.beginPath(); g.moveTo(cx - r - 4, cy - 6); g.bezierCurveTo(cx - r - 4, cy - r - 14, cx + r + 4, cy - r - 14, cx + r + 4, cy - 6); g.closePath(); g.fill();
+      g.strokeStyle = shade(hc, -0.35); g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(cx, cy - r - 8); g.lineTo(cx, cy - 7); g.moveTo(cx, cy - r - 8); g.quadraticCurveTo(cx - 16, cy - r, cx - r + 2, cy - 7); g.moveTo(cx, cy - r - 8); g.quadraticCurveTo(cx + 16, cy - r, cx + r - 2, cy - 7); g.stroke();
+      g.fillStyle = shade(hc, 0.3); g.beginPath(); g.arc(cx, cy - r - 8, 2.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = shade(hc, -0.25); rr(cx - r - 4, cy - 9, (r + 4) * 2, 4, 2); g.fill();                  // sweatband edge
+      if (hat === 'capF') {
+        g.fillStyle = lin(0, cy - 9, 0, cy + 1, [[0, shade(hc, -0.05)], [1, shade(hc, -0.4)]]);
+        g.beginPath(); g.moveTo(cx - r - 6, cy - 7); g.quadraticCurveTo(cx, cy + 8, cx + r + 6, cy - 7); g.quadraticCurveTo(cx, cy - 1, cx - r - 6, cy - 7); g.fill();
+        g.fillStyle = '#ffffff'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('RG', cx, cy - 15);
+      } else {
+        // worn backwards: the snapback opening shows over the forehead, with a little hair through it
+        g.fillStyle = hair; g.beginPath(); g.ellipse(cx, cy - 13, 8, 5, 0, Math.PI, Math.PI * 2); g.fill();
+        g.strokeStyle = shade(hc, -0.4); g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy - 13, 8, 5, 0, Math.PI, Math.PI * 2); g.stroke();
+        g.fillStyle = shade(hc, 0.35); rr(cx - 6, cy - 10, 12, 3, 1.5); g.fill();
+      }
+    } else if (hat === 'beanie') {
+      g.fillStyle = lin(0, cy - r - 14, 0, cy - 6, [[0, shade(hc, 0.22)], [1, shade(hc, -0.12)]]);
+      g.beginPath(); g.moveTo(cx - r - 4, cy - 6); g.bezierCurveTo(cx - r - 5, cy - r - 22, cx + r + 5, cy - r - 22, cx + r + 4, cy - 6); g.closePath(); g.fill();
+      g.fillStyle = shade(hc, 0.12); rr(cx - r - 5, cy - 15, (r + 5) * 2, 11, 5); g.fill();
+      g.strokeStyle = shade(hc, -0.3); g.lineWidth = 1.3;
+      for (var q = -4; q <= 4; q++) { g.beginPath(); g.moveTo(cx + q * 6, cy - 14); g.lineTo(cx + q * 6, cy - 5); g.stroke(); }
+      g.fillStyle = rad(cx - 2, cy - r - 19, 1, 8, [[0, '#ffffff'], [1, '#d9d2c4']]); g.beginPath(); g.arc(cx, cy - r - 17, 7, 0, Math.PI * 2); g.fill();
+    } else if (hat === 'cowboy') {
+      g.fillStyle = shade(hc, -0.18); g.beginPath(); g.ellipse(cx, cy - 11, r * 2.05, 8.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = lin(0, cy - r - 22, 0, cy - 10, [[0, shade(hc, 0.25)], [1, hc]]);
+      g.beginPath(); g.moveTo(cx - r + 1, cy - 11); g.quadraticCurveTo(cx - r - 1, cy - r - 22, cx - 8, cy - r - 18); g.quadraticCurveTo(cx, cy - r - 12, cx + 8, cy - r - 18);
+      g.quadraticCurveTo(cx + r + 1, cy - r - 22, cx + r - 1, cy - 11); g.closePath(); g.fill();
+      g.fillStyle = '#3a2412'; g.fillRect(cx - r + 1, cy - 19, (r - 1) * 2, 5);
+      g.strokeStyle = shade(hc, 0.25); g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy - 11, r * 2.05, 8.5, 0, Math.PI * 0.05, Math.PI * 0.95); g.stroke();
+    } else if (hat === 'helmet') {
+      g.fillStyle = lin(0, cy - r - 12, 0, cy, [[0, '#ffffff'], [1, shade(hc, -0.15)]]);
+      g.beginPath(); g.moveTo(cx - r - 6, cy + 2); g.bezierCurveTo(cx - r - 7, cy - r - 18, cx + r + 7, cy - r - 18, cx + r + 6, cy + 2); g.lineTo(cx + r + 1, cy + 2); g.lineTo(cx + r, cy - 6); g.lineTo(cx - r, cy - 6); g.lineTo(cx - r - 1, cy + 2); g.closePath(); g.fill();
+      g.strokeStyle = shade(hc, -0.4); g.lineWidth = 2; g.stroke();
+      g.fillStyle = shade(hc, -0.45);
+      for (var v = -1; v <= 1; v++) { g.beginPath(); g.ellipse(cx + v * 11, cy - r - 3, 3, 7, v * 0.3, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.ellipse(cx - 12, cy - r + 1, 7, 3.5, -0.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#30343b'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - r, cy + 2); g.quadraticCurveTo(cx, cy + r + 9, cx + r, cy + 2); g.stroke();
     }
     g.restore();
   }
@@ -1256,7 +1334,10 @@ window.RubenLB = (function () {
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
-  function wrapAngle(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  function wrapAngle(a) {                  // into -π..π in one step (a loop here could run for ages on a huge or endless angle)
+    if (!isFinite(a)) return 0;
+    return a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+  }
   function $(id) { return document.getElementById(id); }
   function hash2(x, y) { var h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
   function vnoise(x, y) {
@@ -1451,7 +1532,7 @@ window.RubenLB = (function () {
   }
   var TEX = {}, muralImgs = {};
   function tex(canvas, rx, ry) {
-    var t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 8; return t;
+    var t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4; return t;
   }
   function makeTextures() {
     TEX.walls = []; for (var i = 0; i < 10; i++) TEX.walls.push(tex(graffiti('wall', 1536, 512)));
@@ -2048,7 +2129,7 @@ window.RubenLB = (function () {
     out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     out.setIndex(idx); return out;
   }
-  // ---- spectators: along the railing on the river walk, and a few hanging out inside ----
+  // ---- spectators: along the railing on the river walk (behind the fence, never in the skaters' way) ----
   function personGeo(shirt, pants, skin, hair) {
     var parts = [], add = function (g, col, x, y, z, sx, sy, sz) { g.scale(sx || 1, sy || 1, sz || 1); g.translate(x, y, z); var c = new THREE.Color(col), cols = []; for (var i = 0; i < g.attributes.position.count; i++) cols.push(c.r, c.g, c.b); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); parts.push(g); };
     add(new THREE.CylinderGeometry(0.075, 0.07, 0.85, 8), pants, -0.1, 0.43, 0); add(new THREE.CylinderGeometry(0.075, 0.07, 0.85, 8), pants, 0.1, 0.43, 0);
@@ -2066,15 +2147,9 @@ window.RubenLB = (function () {
   }
   function buildCrowd() {
     var spots = [];
-    function standIn(x, z) { spots.push({ x: x, z: z, face: 0, inside: true }); CIRCLES.push({ x: x, z: z, r: 0.35 }); }
     for (var x = -68; x < 86; x += rand(0.9, 2.0)) { if (Math.random() < 0.25) continue; spots.push({ x: x, z: -14.55 - rand(0, 0.25), face: 0 }); if (Math.random() < 0.4) spots.push({ x: x + rand(-0.4, 0.4), z: -15.4 - rand(0, 0.6), face: 0 }); }
     for (var w = 0; w < 18; w++) spots.push({ x: rand(-80, 100), z: rand(-18, -27), face: rand(0, 6.28), walker: true });
-    for (var cx = -64; cx < 82; cx += rand(1.6, 3.2)) {           // people hanging out along the arches
-      if (TREES.some(function (t) { return Math.abs(t.x - cx) < 1.9; }) || cx > 83 || cx < -65) continue;
-      standIn(cx, 78.6 + rand(0, 0.8));
-    }
-    [-34, -20, -2, 22, 48, 66].forEach(function (x) { standIn(x + rand(-1, 1), 50.8); });
-    [[-30, 9.3], [-18, 9.3], [20, 9.3], [52, 9.3], [62, 9.2], [73, 28], [73, 40], [-41, 20], [-41, 36], [-69, 48.6], [-52, -13.3], [-12, -13.3], [40, -13.3]].forEach(function (p) { standIn(p[0], p[1]); });
+    // (nobody stands inside the park any more: everyone watches from behind the river railings, out of the skaters' way)
     var looks = [[0x2b5fae, 0x2a2a30], [0xd8432c, 0x3a3f4a], [0xf0f0ec, 0x4a5a73], [0x2f6b3a, 0xc9b48a], [0x333333, 0x333333], [0xe9b23a, 0x2c3e5c], [0x8b5fc7, 0x1f1f24]];
     var skins = [0xf1c7a1, 0xc68d5f, 0x8d5a3a, 0xe2b48c], hairs = [0x2a1d14, 0x5a3a22, 0xd8b56a, 0x111111];
     crowdIM = looks.map(function (lk, i) {
@@ -2104,7 +2179,7 @@ window.RubenLB = (function () {
   // Shared by Southbank and Chimney (the same code is copied into both games when they're built).
   // =====================================================================
   var AV_FALLBACK = {
-    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a' },
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
     skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
     shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
     pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
@@ -2132,7 +2207,9 @@ window.RubenLB = (function () {
   function dressHead(headG, av, R, mkMat, opts) {
     av = av || AV_DEF; opts = opts || {};
     var col = avColors(av), hairM = mkMat(col.hair, 10), len = av.hairLength, style = av.hairStyle, hat = av.hat;
+    // the hair and hat follow the head's own egg shape, so nothing pokes through (no bald spot under a cap)
     var parts = new THREE.Group(); headG.add(parts);
+    if (opts.scale) parts.scale.set(opts.scale[0] * 1.01, opts.scale[1] * 1.01, opts.scale[2] * 1.01);
     function add(m) { parts.add(m); return m; }
     // ---- hair: a cap over the top, sides and back down past the ears, and (long) a curtain down the back ----
     if (style === 'curly' && len !== 'buzzed') {
@@ -2295,12 +2372,24 @@ window.RubenLB = (function () {
     var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.08, 16), M.jeans2); belt.scale.set(0.75, 1, 1); belt.position.y = -0.09; torso.add(belt);
     var pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.jeans); pelvis.scale.set(0.12, 0.1, 0.17); pelvis.position.y = -0.1; torso.add(pelvis);
     var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 10), M.skin); neck.position.y = 0.67; torso.add(neck);
-    var headG = new THREE.Group(); headG.position.y = 0.8; torso.add(headG);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
-    dressHead(headG, av, 0.115, mat);
-    [-1, 1].forEach(function (s2) { var eye = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), mat(0x1a140e)); eye.position.set(0.102, 0.0, s2 * 0.04); headG.add(eye); });
-    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), M.skin); nose.position.set(0.115, -0.04, 0); headG.add(nose);
-    var ear = [-1, 1].map(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -0.01, s3 * 0.108); headG.add(e); return e; });
+    // a slightly bigger, friendlier cartoon head: eyes with whites and irises, brows, a nose and a smile
+    var HR = 0.126;
+    var headG = new THREE.Group(); headG.position.y = 0.815; torso.add(headG);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(HR, 22, 16), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
+    var jaw = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.72, 16, 10), M.skin); jaw.scale.set(1, 0.8, 1.05); jaw.position.set(HR * 0.12, -HR * 0.45, 0); headG.add(jaw);
+    dressHead(headG, av, HR, mat, { scale: [1, 1.12, 0.94] });
+    var white = mat(0xffffff, 30), iris = mat(0x5a3a22, 40), pupil = mat(0x120c08, 60), browM = mat(avColors(av).hair, 6);
+    [-1, 1].forEach(function (s2) {
+      var ew = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.2, 12, 8), white); ew.scale.set(0.45, 1, 1.05); ew.position.set(HR * 0.86, HR * 0.02, s2 * HR * 0.38); headG.add(ew);
+      var ir = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.12, 10, 8), iris); ir.scale.set(0.4, 1, 1); ir.position.set(HR * 0.93, HR * 0.01, s2 * HR * 0.37); headG.add(ir);
+      var pu = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.065, 8, 6), pupil); pu.scale.set(0.4, 1, 1); pu.position.set(HR * 0.965, HR * 0.01, s2 * HR * 0.37); headG.add(pu);
+      var gl = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.028, 6, 4), white); gl.position.set(HR * 0.985, HR * 0.06, s2 * HR * 0.35 + HR * 0.04); headG.add(gl);
+      var brow = new THREE.Mesh(new THREE.BoxGeometry(HR * 0.08, HR * 0.07, HR * 0.34), browM); brow.position.set(HR * 0.9, HR * 0.27, s2 * HR * 0.38); brow.rotation.x = s2 * 0.12; headG.add(brow);
+    });
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.15, 10, 8), M.skin); nose.scale.set(0.9, 1.1, 0.9); nose.position.set(HR * 1.0, -HR * 0.2, 0); headG.add(nose);
+    var mouth = new THREE.Mesh(new THREE.TorusGeometry(HR * 0.2, HR * 0.035, 6, 14, Math.PI), mat(0x7a2e2e, 10));
+    mouth.rotation.set(0, Math.PI / 2, Math.PI); mouth.position.set(HR * 0.92, -HR * 0.4, 0); headG.add(mouth);
+    var ear = [-1, 1].map(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.22, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -HR * 0.08, s3 * HR * 0.94); headG.add(e); return e; });
     var arms = [];
     [-1, 1].forEach(function (s) {
       var sh = new THREE.Group(); sh.position.set(-0.01, 0.53, s * 0.17); torso.add(sh);
@@ -2674,7 +2763,7 @@ window.RubenLB = (function () {
     return p;
   }
   function resetTricks(p) {
-    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0; p.upSeen = false; p.downSeen = false; p.rollCatch = 0; p.shoveCatch = 0; p.airPop = false;
+    p.flipQueued = 0; p.grabbing = false; p.launchV = 0; p.dropping = false; p.shoveDir = 0; p.shove = 0; p.shoveN = 0; p.popLock = false; p.flipping = false; p.bfStarted = false; p.bfWind = 0; p.upSeen = false; p.downSeen = false; p.rollCatch = 0; p.shoveCatch = 0; p.airPop = false; p.downMark = typeof downPresses === 'number' ? downPresses : 0;
     p.spinTot = 0; p.flip = 0; p.flipMore = false; p.roll = 0; p.rollTarget = 0; p.rollDir = 0; p.rollN = 0; p.grabT = 0;
     p.ollied = false; p.takeoffY = p.y; p.maxY = p.y; p.fromGrind = false; p.unslide = undefined;
   }
@@ -3022,7 +3111,7 @@ window.RubenLB = (function () {
   }
   function chordTrick(ch) {
     if (ch === 'grab') return;                                   // holding ↑ in the air is the grab
-    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; P.downSeen = true; return; }
+    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.03; P.bfT = 0; P.bfSign = P.sw ? -1 : 1; P.downSeen = true; return; }
     if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
     else startShove(ch === 'shoveL' ? 1 : -1);
     P.upSeen = ch === 'kick' || ch === 'heel'; P.downSeen = !P.upSeen; P.popLock = true;
@@ -3036,7 +3125,7 @@ window.RubenLB = (function () {
     P.ollied = true; P.airPop = true;
     // space with ↑+← or ↑+→ held: the front foot flicks the board into a kickflip or heelflip
     var ch = P.chord; P.chord = null;
-    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; }
+    if (ch === 'back') { P.bfStarted = true; P.bfWind = 0.03; P.bfT = 0; P.bfSign = P.sw ? -1 : 1; }
     else if (ch === 'grab') { }
     else if (ch === 'kick' || ch === 'heel') P.flipQueued = ch === 'kick' ? -1 : 1;
     else if (ch === 'shoveL' || ch === 'shoveR') startShove(ch === 'shoveL' ? 1 : -1);
@@ -3044,7 +3133,7 @@ window.RubenLB = (function () {
     else if (keys.shoveL || keys.shoveR) startShove(keys.shoveL ? 1 : -1);
     else if (keys.up && keys.left !== keys.right) P.flipQueued = keys.left ? -1 : 1;
     else if (keys.down && keys.left !== keys.right) startShove(keys.left ? 1 : -1);
-    else if (keys.down) { P.bfStarted = true; P.bfWind = 0.15; P.bfSign = P.sw ? -1 : 1; }       // Space + ↓: backflip (needs big air!)
+    else if (keys.down) { P.bfStarted = true; P.bfWind = 0.03; P.bfT = 0; P.bfSign = P.sw ? -1 : 1; }       // Space + ↓: backflip (needs big air!)
     P.upSeen = keys.up; P.downSeen = keys.down;
     P.popLock = P.popLock || keys.left || keys.right || keys.down;   // the arrows used for the pop don't also spin you or start a backflip
     sfxPop();
@@ -3132,8 +3221,9 @@ window.RubenLB = (function () {
     }
     // ↓ backflip: once started it comes round to the top on its own
     // ↓ in the air: backflip. First a moment to crouch and grab the board, then roll back end over end
-    if (!P.bfStarted && dn && !lt && !rt && !P.popLock && !P.shoveDir && !P.rollDir && P.airT > 0.05) {
-      P.bfStarted = true; P.bfWind = 0.15;
+    // a fresh press of ↓ in the air starts one (just holding ↓ while rolling off an edge doesn't)
+    if (!P.bfStarted && dn && downPresses > (P.downMark || 0) && !lt && !rt && !P.popLock && !P.shoveDir && !P.rollDir && P.airT > 0.05) {
+      P.bfStarted = true; P.bfWind = 0.03; P.bfT = 0;
       var bd = dirOf(P.boardYaw);
       P.bfSign = bd.x * P.vx + bd.z * P.vz < -0.2 ? -1 : 1;   // rolling tail first? then "backwards" is the other way
     }
@@ -3141,7 +3231,9 @@ window.RubenLB = (function () {
     // one full turn per press of ↓: holding it doesn't start a second turn; tapping ↓ again during the turn does (a double)
     else if (P.bfStarted && (P.flipMore || P.flip === 0 || downPresses > (P.bfPress || 0))) {
       if (!P.flipMore) P.bfPress = downPresses;
-      var before = P.flip; P.flip += FLIP_RATE * h;
+      // the roll eases in from the take-off (a smooth lean back into the flip), then turns at full speed
+      P.bfT = (P.bfT || 0) + h;
+      var before = P.flip; P.flip += FLIP_RATE * h * (P.flip < TAU ? 0.5 + 0.5 * smooth(Math.min(1, P.bfT / 0.45)) : 1);   // same total time as before: still impossible from a flat-ground ollie
       if (Math.floor(P.flip / TAU) > Math.floor(before / TAU)) {
         if (downPresses > P.bfPress) { P.bfPress = downPresses; P.flipMore = true; }
         else { P.flip = Math.floor(P.flip / TAU) * TAU; P.flipMore = false; }
@@ -3521,6 +3613,18 @@ window.RubenLB = (function () {
     o.board.y = 0; o.board.pitch = 0; o.board.roll = 0; o.board.yaw = 0; o.board.tailPivot = false; o.board.lift = 0;
     o.feetLift[0] = 0; o.feetLift[1] = 0; o.frontSlide = 0; o.flick = 0; o.spread = 0; o.tuck = 0; o.armsUp = 0; o.grab = 0; o.lean = 0; o.side = 0; o.swing = 0; o.push = 0; o.stance = 0;
   }
+  // Concrete isn't snow: after a fall no part of the skater may sink into the ground. Lift the body by however far
+  // its lowest point (head, hands, elbows, knees, feet, hips) has gone under.
+  var _kv = new THREE.Vector3();
+  function keepAboveGround(tilt) {
+    playerObj.updateWorldMatrix(true, true);
+    var ground = H(P.x, P.z), need = 0;
+    function chk(o, r) { if (!o) return; o.getWorldPosition(_kv); need = Math.max(need, ground + r - _kv.y); }
+    chk(rig.head, 0.17); chk(rig.torso, 0.14);
+    rig.arms.forEach(function (a) { chk(a.sh, 0.08); chk(a.elbow, 0.06); if (a.elbow.children[0]) { var f = a.elbow.children[0]; f.updateWorldMatrix(true, false); _kv.set(0, -rig.FA, 0).applyMatrix4(f.matrixWorld); need = Math.max(need, ground + 0.05 - _kv.y); } });
+    rig.legs.forEach(function (l) { chk(l.knee, 0.08); chk(l.boot, 0.06); chk(l.thigh, 0.09); });
+    if (need > 0) { tilt.position.y += need; playerObj.updateWorldMatrix(true, true); }
+  }
   var excite = 0, camYaw = -Math.PI / 2, camSnap = true, camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
   function placePlayer(dt) {
     if (!P) return;
@@ -3530,6 +3634,11 @@ window.RubenLB = (function () {
     var targetPitch = Math.atan(sb);
     if (P.qp && P.air) targetPitch = P.vy > 0 ? 1.0 : 0;
     P.pitch += (targetPitch - P.pitch) * Math.min(1, dt * (P.air ? 5 : 18));
+    // backflip off a ramp: the lean the ramp gave you flows straight into the roll (it hands over as the flip turns)
+    if (P.air && P.bfStarted) {
+      if (P.bfPitch0 === undefined) P.bfPitch0 = P.pitch * (P.bfSign || 1) > 0 ? P.pitch : 0;
+      P.pitch = P.bfPitch0 * (1 - clamp(P.flip / TAU, 0, 1));
+    } else P.bfPitch0 = undefined;
     e.x = P.pitch;
     var rollT = 0;
     if (!P.air && !P.grind) { var bx = Math.cos(P.boardYaw), bz = -Math.sin(P.boardYaw); rollT = Math.atan(clamp(bx * slopeX(P.x, P.z) + bz * slopeZ(P.x, P.z), -2.5, 2.5)); }
@@ -3553,16 +3662,18 @@ window.RubenLB = (function () {
     var absorb = P.landT < 0.4 ? (1 - smooth(P.landT / 0.4)) * clamp(0.35 + (P.lastImpact || 0) * 0.08, 0, 0.8) : 0;
     if (P.crashed) {
       var ct = P.crashT, T = CRASH_TIME[level], fall = ct < T - 0.55 ? smooth(ct / 0.3) : 1 - smooth((ct - (T - 0.55)) / 0.5);
-      o.crouch = 0.5 + 0.3 * fall; o.armsUp = 0.8 * fall;
+      o.crouch = 0.5 + 0.1 * fall; o.armsUp = 0.8 * fall;
       posePlayer(o);
-      tilt.rotation.z = P.crashSide * 1.45 * fall;
+      // tip over onto the concrete: rolled onto a hip and shoulder, lifted by the body's own thickness so nothing sinks into the ground
+      tilt.rotation.z = P.crashSide * 1.38 * fall;
       tilt.position.set(-P.crashSide * 0.3 * fall, 0, 0);
       b.position.x += 0.45 * fall * P.crashSide; b.position.z += 0.3 * fall;
       b.rotation.set(0, 0.7 * fall, Math.PI * smooth(ct / 0.35) * (ct < T - 0.55 ? 1 : 1 - fall));
+      keepAboveGround(tilt);
     } else if (P.air) {
       var t = P.airT, gh = H(P.x, P.z), above = P.y - gh;
       var coming = P.vy < 0 ? clamp((above - 0.05) / 0.65, 0, 1) : 1;      // legs reach down to meet the ground
-      if (P.ollied) {
+      if (P.ollied && !P.bfStarted) {
         // 1 snap: the tail cracks down, the nose rises · 2 the front foot drags up toward the nose · 3 knees tuck, board levels
         o.board.tailPivot = true;
         o.board.pitch = 0.5 * smooth(t / 0.05) * (1 - smooth((t - 0.05) / 0.2));
@@ -3599,7 +3710,7 @@ window.RubenLB = (function () {
         o.flick = -P.shoveDir * clr; o.board.yaw = P.shoveDir * P.shove; o.board.lift = Math.max(o.board.lift, 0.06 * clr);
       }
       if (P.bfStarted) {                                   // crouch right down and hold the board against the feet
-        P.bfK = Math.min(1, (P.bfK || 0) + dt * 9); var bk = smooth(P.bfK);
+        P.bfK = Math.min(1, (P.bfK || 0) + dt * 7); var bk = smooth(P.bfK);
         o.grab = Math.max(o.grab, bk); o.tuck = Math.max(o.tuck, bk); o.crouch = Math.max(o.crouch, 1.35 * bk);
         o.spread = 0; o.feetLift[0] = 0; o.feetLift[1] = 0; o.armsUp = 0.3;
       }
@@ -3753,6 +3864,7 @@ window.RubenLB = (function () {
   var menuMsg = null;
   function quitGame() {
     if (state !== 'playing' && state !== 'buzzer') return false;
+    try { if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur(); } catch (e) {}
     state = 'done'; endT = now;
     document.body.classList.remove('playing');
     rollSet(0, false, false); rollStop();
@@ -3818,27 +3930,42 @@ window.RubenLB = (function () {
     watchFrameRate((ts - last) / 1000);
     var dt = Math.min(0.05, Math.max(0, (ts - last) / 1000 || 0.016)); last = ts;
     now += dt;
-    try {
-      if ((state === 'playing' || state === 'buzzer') && !testHold) {
-        var steps = Math.ceil(dt * GAME_SPEED / 0.01), h = dt * GAME_SPEED / steps;
-        for (var i = 0; i < steps && (state === 'playing' || state === 'buzzer'); i++) update(h);
-        if (P) rollSet(clamp(P.v / 9, 0, 1), !P.air && !P.grind && !P.crashed, !!covered(P.x, P.z));
-      }
+    // each part runs on its own, so a problem in one (say, another player's update) can never freeze the rest
+    if ((state === 'playing' || state === 'buzzer') && !testHold && !glLost) safe(function () {
+      var steps = Math.ceil(dt * GAME_SPEED / 0.01), h = dt * GAME_SPEED / steps;
+      for (var i = 0; i < steps && (state === 'playing' || state === 'buzzer'); i++) update(h);
+      rescueIfLost();
+      if (P) rollSet(clamp(P.v / 9, 0, 1), !P.air && !P.grind && !P.crashed, !!covered(P.x, P.z));
+    });
+    safe(function () {
       if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) $('hint').classList.remove('on'); }
       excite = Math.max(0, excite - dt * 0.4);
-      if (renderer && !glLost && !testHold) {
-        placePlayer(dt);
-        placeCamera(dt);
-        updateCrowd(now, excite, P ? { x: P.x, z: P.z } : { x: -16, z: 0 });
-        if (waterTex) waterTex.offset.x = (now * 0.01) % 1;
-        updateParticles(dt);
-        netTick();
-        renderer.render(scene, camera);
-      }
-      if (state === 'playing' || state === 'buzzer') updateHud();
-    } catch (e) {
-      if (window.console) console.error('Southbank:', e);
+    });
+    if (renderer && !glLost && !testHold) {
+      safe(function () { placePlayer(dt); });
+      safe(function () { placeCamera(dt); });
+      safe(function () { updateCrowd(now, excite, P ? { x: P.x, z: P.z } : { x: -16, z: 0 }); if (waterTex) waterTex.offset.x = (now * 0.01) % 1; });
+      safe(function () { updateParticles(dt); });
+      safe(netTick);
+      safe(function () { renderer.render(scene, camera); });
     }
+    if (state === 'playing' || state === 'buzzer') safe(updateHud);
+  }
+  var errCount = 0;
+  function safe(fn) {
+    try { fn(); } catch (e) { if (errCount++ < 8 && window.console) console.error('Southbank:', e); }
+  }
+  // if the skater's numbers ever go bad, put them back where they last were fine rather than lose the run
+  var lastGood = null;
+  function rescueIfLost() {
+    if (!P) return;
+    var ok = isFinite(P.x) && isFinite(P.y) && isFinite(P.z) && isFinite(P.v) && isFinite(P.vx) && isFinite(P.vy) && isFinite(P.vz) && isFinite(P.boardYaw) && isFinite(P.yaw);
+    if (ok) { if (!lastGood || now - lastGood.t > 1) lastGood = { t: now, x: P.x, z: P.z, yaw: P.yaw }; return; }
+    var g = lastGood || { x: START.x, z: START.z, yaw: -Math.PI / 2 };
+    var keepStats = P;
+    P = newPlayer(); P.x = g.x; P.z = g.z; P.y = H(g.x, g.z); P.yaw = P.boardYaw = g.yaw;
+    P.ollied = false; resetTricks(P);
+    if (window.console) console.warn('Southbank: skater reset after a glitch', keepStats);
   }
 
   // =====================================================================
@@ -3906,7 +4033,10 @@ window.RubenLB = (function () {
       }
     }
   });
-  window.addEventListener('keyup', function (e) { var k = keyOf(e); if (k) keys[k] = false; });
+  window.addEventListener('keyup', function (e) {
+    var k = keyOf(e); if (k) keys[k] = false;
+    if (playing() && (e.key === ' ' || e.key === 'Enter')) e.preventDefault();      // never 'press' a focused on-screen button mid-run
+  });
   window.addEventListener('blur', function () { for (var k in keys) keys[k] = false; setHeld(); });
 
   var BTN = { leftBtn: 'left', rightBtn: 'right', upBtn: 'up', downBtn: 'down' }, touches = {};
@@ -3952,8 +4082,27 @@ window.RubenLB = (function () {
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
-  canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); glLost = true; });
-  canvas.addEventListener('webglcontextrestored', function () { glLost = false; });
+  // The graphics card can drop the 3D picture (low memory, too many tabs). The game holds still while it's gone;
+  // if it doesn't come back by itself in a few seconds, a tap reloads the page.
+  var lostTimer = 0, lostNote = null;
+  function lostMsg(text, reload) {
+    if (!lostNote) {
+      lostNote = document.createElement('div');
+      lostNote.style.cssText = 'position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9998;background:rgba(15,17,20,0.9);color:#fff;' +
+        'font:600 22px/1.35 Fredoka,system-ui,sans-serif;padding:18px 30px;border-radius:16px;text-align:center;max-width:90vw';
+      document.body.appendChild(lostNote);
+    }
+    lostNote.innerHTML = text; lostNote.hidden = !text;
+    lostNote.style.cursor = reload ? 'pointer' : 'default';
+    lostNote.onclick = reload ? function () { location.reload(); } : null;
+  }
+  canvas.addEventListener('webglcontextlost', function (e) {
+    e.preventDefault(); glLost = true;
+    lostMsg('Graphics hiccup… one moment');
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(function () { if (glLost) lostMsg('The 3D graphics stopped.<br><u>Tap here to reload</u> and keep skating', true); }, 4000);
+  });
+  canvas.addEventListener('webglcontextrestored', function () { glLost = false; clearTimeout(lostTimer); lostMsg(''); });
 
   btn.addEventListener('click', function () { if (state === 'done' && now - endT < 0.5) return; startGame('c'); });
   btnFun.addEventListener('click', function () { if (state === 'done' && now - endT < 0.5) return; startGame('f'); });
