@@ -2891,6 +2891,12 @@ window.RubenLB = (function () {
     if (Math.abs((a - c) - (c - b)) > 0.06) return 0;
     return clamp((a - b) / 0.4, -3, 3);
   }
+  // gradient that also works on the steep curve of a quarter pipe (only real block edges, a sudden step, count as flat)
+  function rampGrad(x, z, ux, uz) {
+    var a = H(x + ux * 0.05, z + uz * 0.05), b = H(x - ux * 0.05, z - uz * 0.05), g = (a - b) / 0.1;
+    var f = featAt(x, z), ramp = f && (f.t === 'qp' || f.t === 'wedge');
+    return Math.abs(g) > 6 && !ramp ? 0 : clamp(g, -6, 6);
+  }
   function ceilAt(x, z) { var c = covered(x, z); return !c ? 99 : c.vault ? vaultY(c, x, z) : c.y; }
   function capVy(vy, y, x, z) {            // never pop your head into the ceiling
     var room = ceilAt(x, z) - 1.95 - y;
@@ -2964,7 +2970,6 @@ window.RubenLB = (function () {
     }
     if (P.v < 0) {                                              // stalled on a bank: roll back down fakie
       var sf = featAt(P.x, P.z);                                // ...unless you just made it to the lip: rock on the coping first
-      if (sf && sf.t === 'qp' && sf.coping && qpAlong(sf, P.x, P.z) > sf.sMax - 0.45) { P.v = 0; rockToFakie(sf); return; }
       P.v = -P.v; P.yaw = wrapAngle(P.yaw + Math.PI); P.sw = !P.sw; d = dirOf(P.yaw); s = -s; cs = 1 / Math.sqrt(1 + s * s);
     }
     P.boardYaw = P.yaw + (P.sw ? Math.PI : 0) + (P.pivot ? (smooth(P.pivot) * Math.PI) * (P.pivotDir || 1) : 0);
@@ -2985,8 +2990,9 @@ window.RubenLB = (function () {
         var adv = (f.sMax - 0.03 - t0) / up; P.x += d.x * adv; P.z += d.z * adv; P.y = H(P.x, P.z);
         var tl = f.sMax - 0.03, sl = tl / Math.sqrt(f.R * f.R - tl * tl) * up;
         var vNorm = P.v * up, vAlong = P.v * Math.sqrt(Math.max(0, 1 - up * up));
-        if (f.coping && up < 0.93 && vAlong > 0.9) { copingGrind(f, d); return; }      // came up at an angle: slide the coping
-        if (f.coping && vNorm < 3.5) { rockToFakie(f); return; }                     // not much speed: rock on the lip and back in
+        // slide the coping only when you come up well from the side (50°+ off straight) with little speed left at the lip;
+        // straight on, or with plenty of speed, you get air (or just roll back in) instead
+        if (f.coping && up < 0.64 && P.v < 5.0 && vAlong > 0.6) { copingGrind(f, d); return; }
         qpLaunch(f, d, sl); return;
       }
     }
@@ -2996,7 +3002,7 @@ window.RubenLB = (function () {
       var perp = -(hitN.x * d.x + hitN.z * d.z);
       if (under && under.t === 'wedge' && under.look === 'bank' && s > 0.2 && perp > 0.1) {
         // rode a wall bank up to the wall: at an angle you grind its top edge, straight on you pop off and come back down
-        if (under.coping && perp < 0.93 && P.v * Math.sqrt(1 - perp * perp) > 0.9) { copingGrind(under, d); return; }
+        if (under.coping && perp < 0.64 && P.v < 5.0 && P.v * Math.sqrt(1 - perp * perp) > 0.6) { copingGrind(under, d); return; }
         if (perp > 0.5) { bankPop(d, s); return; }
       }
       if (into > L.crashV && !hitSoft) { crash('Slammed into ' + whatIsAt(), true); return; }
@@ -3047,7 +3053,7 @@ window.RubenLB = (function () {
   function copingGrind(f, d) {
     var r = f.coping, rl = Math.hypot(r.bx - r.ax, r.bz - r.az), rx = (r.bx - r.ax) / rl, rz = (r.bz - r.az) / rl;
     var p = railPoint(r, P.x, P.z), along = (d.x * rx + d.z * rz) * P.v;
-    if (p.t <= 0.02 || p.t >= 0.98 || Math.abs(along) < 1) { rockToFakie(f); return; }
+    if (p.t <= 0.02 || p.t >= 0.98 || Math.abs(along) < 0.6) { var tl2 = f.sMax - 0.03; qpLaunch(f, d, tl2 / Math.sqrt(f.R * f.R - tl2 * tl2)); return; }
     // the board settles along the coping (coping grind) or across it (lipslide), whichever it's nearer
     var ry = Math.atan2(-rx, -rz), da = wrapAngle(P.boardYaw - ry), a = Math.min(Math.abs(da), Math.PI - Math.abs(da));
     if (a < Math.PI / 4) P.boardYaw = Math.abs(da) < Math.PI / 2 ? ry : ry + Math.PI;
@@ -3267,7 +3273,13 @@ window.RubenLB = (function () {
     var flipOff = Math.abs(wrapAngle(P.flip)), rollLeft = P.rollDir ? P.rollTarget - P.roll : 0;
     P.air = false; var wasQp0 = P.qp; P.qp = false;
     if (P.airT < 0.12 && !P.rollDir && !P.spinTot && !P.flip) { settle(travel, a1 < a0, hs); return; }   // tiny bump, nothing to judge
-    var flipTol = Math.min(tol, 30 * Math.PI / 180);           // a backflip has to come all the way round
+    var flipTol = Math.min(tol, 32 * Math.PI / 180);           // a backflip has to come all the way round...
+    // ...but landing on a downhill (coming back into a quarter pipe or bank) you'd naturally finish a little short,
+    // pitched down to match the slope: that much under-rotation is fine
+    var tdx = hs > 0.05 ? P.vx / hs : dirOf(P.yaw).x, tdz = hs > 0.05 ? P.vz / hs : dirOf(P.yaw).z;
+    var downhill = Math.min(0.8, Math.max(0, Math.atan(-groundSlope(P.x, P.z, tdx, tdz))));
+    var fErr = wrapAngle(P.flip);
+    flipOff = fErr < 0 ? Math.max(0, -fErr - downhill) : fErr;
     if (flipOff > flipTol) { crash(wrapAngle(P.flip) < 0 ? 'Under-rotated the backflip' : 'Over-rotated the backflip'); return; }
     if (rollLeft > L.kickTol) { crash('The board was still flipping'); return; }
     var shoveLeft = P.shoveDir ? P.shoveTarget - P.shove : 0;
@@ -3454,7 +3466,10 @@ window.RubenLB = (function () {
     if (P.grind) { var g = P.grind; hv = { x: g.rx * g.dir * g.v, z: g.rz * g.dir * g.v }; }
     if (wall) { hv.x *= -0.15; hv.z *= -0.15; }
     P.grind = null; P.air = false; P.crashed = true; P.crashT = 0; P.what = what; P.pivot = 0; P.chord = null; P.windup = 0;
-    P.cvx = hv.x * 0.6; P.cvz = hv.z * 0.6; P.crashSide = Math.random() < 0.5 ? -1 : 1;
+    P.cvx = hv.x * 0.6; P.cvz = hv.z * 0.6; P.crashSide = Math.random() < 0.5 ? -1 : 1; P.slideHold = 0;
+    // falling on a ramp you don't keep sliding up it: only the across-and-down part of your speed carries on
+    var cgx = rampGrad(P.x, P.z, 1, 0), cgz = rampGrad(P.x, P.z, 0, 1), cgl = Math.hypot(cgx, cgz);
+    if (cgl > 0.15) { var upv = (P.cvx * cgx + P.cvz * cgz) / cgl; if (upv > 0) { P.cvx -= upv * cgx / cgl; P.cvz -= upv * cgz / cgl; } }
     P.y = H(P.x, P.z); P.v = 0; P.vy = 0;
     loseCombo(); P.boost = 0; P.straightT = 0;
     stats.bails++;
@@ -3465,11 +3480,23 @@ window.RubenLB = (function () {
   }
   function updateCrash(h) {
     P.crashT += h;
-    var k = Math.exp(-3.2 * h); P.cvx *= k; P.cvz *= k;
+    var k = Math.exp(-(rampGrad(P.x, P.z, 1, 0) || rampGrad(P.x, P.z, 0, 1) ? 1.1 : 3.2) * h); P.cvx *= k; P.cvz *= k;   // concrete ramps are slick
+    // on a ramp, gravity slides you down it (body lined up with the slope, whichever way you were facing)
+    var sgx = rampGrad(P.x, P.z, 1, 0), sgz = rampGrad(P.x, P.z, 0, 1), sg2 = sgx * sgx + sgz * sgz;
+    if (sg2 > 0.02) {
+      var acc = G * 0.85 / Math.sqrt(1 + sg2);
+      P.cvx -= sgx / Math.sqrt(sg2) * acc * Math.min(1, Math.sqrt(sg2)) * h; P.cvz -= sgz / Math.sqrt(sg2) * acc * Math.min(1, Math.sqrt(sg2)) * h;
+      var down = Math.atan2(sgx, sgz), e0 = wrapAngle(down - P.boardYaw), e1 = wrapAngle(down + Math.PI - P.boardYaw), ee = Math.abs(e0) < Math.abs(e1) ? e0 : e1;
+      P.boardYaw += clamp(ee, -3 * h, 3 * h); P.yaw = P.boardYaw - (P.sw ? Math.PI : 0);
+      P.crashSlid = true;
+    }
     moveTo(P.x + P.cvx * h, P.z + P.cvz * h, P.y + STEP * 0.5, 0, 0);
     var gh = H(P.x, P.z); P.y += (gh - P.y) * Math.min(1, h * 12);
+    // still sliding: stay down (the get-up waits until you've come to a stop, at most a few extra seconds)
+    var sliding = Math.hypot(P.cvx, P.cvz) > 0.8 || sg2 > 0.08;
+    if (sliding && P.crashT > CRASH_TIME[level] - 0.6 && (P.slideHold = (P.slideHold || 0) + h) < 3) P.crashT = CRASH_TIME[level] - 0.6;
     if (P.crashT > CRASH_TIME[level]) {
-      P.crashed = false; P.v = 0; P.vy = 0; P.y = gh;
+      P.crashed = false; P.crashSlid = false; P.slideHold = 0; P.v = 0; P.vy = 0; P.y = gh;
       resetTricks(P); P.flip = 0; P.spinTot = 0;
       P.boardYaw = P.yaw + (P.sw ? Math.PI : 0);
       if (state === 'buzzer') endGame();
@@ -3631,9 +3658,9 @@ window.RubenLB = (function () {
   function keepAboveGround(tilt) {
     playerObj.updateWorldMatrix(true, true);
     var ground = H(P.x, P.z), need = 0;
-    function chk(o, r) { if (!o) return; o.getWorldPosition(_kv); need = Math.max(need, ground + r - _kv.y); }
+    function chk(o, r) { if (!o) return; o.getWorldPosition(_kv); need = Math.max(need, H(_kv.x, _kv.z) + r - _kv.y); }
     chk(rig.head, 0.17); chk(rig.torso, 0.14);
-    rig.arms.forEach(function (a) { chk(a.sh, 0.08); chk(a.elbow, 0.06); if (a.elbow.children[0]) { var f = a.elbow.children[0]; f.updateWorldMatrix(true, false); _kv.set(0, -rig.FA, 0).applyMatrix4(f.matrixWorld); need = Math.max(need, ground + 0.05 - _kv.y); } });
+    rig.arms.forEach(function (a) { chk(a.sh, 0.08); chk(a.elbow, 0.06); if (a.elbow.children[0]) { var f = a.elbow.children[0]; f.updateWorldMatrix(true, false); _kv.set(0, -rig.FA, 0).applyMatrix4(f.matrixWorld); need = Math.max(need, H(_kv.x, _kv.z) + 0.05 - _kv.y); } });
     rig.legs.forEach(function (l) { chk(l.knee, 0.08); chk(l.boot, 0.06); chk(l.thigh, 0.09); });
     if (need > 0) { tilt.position.y += need; playerObj.updateWorldMatrix(true, true); }
   }
