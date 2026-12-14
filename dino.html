@@ -714,53 +714,64 @@ window.RubenAuth = (function () {
     backHair();
 
     if (!headOnly) {
+      // one continuous figure: the shirt (body and both sleeves) is a single shape, the pants another,
+      // each with a soft outline, so it reads as one body rather than a stack of parts
+      var line = function (c) { g.strokeStyle = shade(c, -0.5); g.lineWidth = 1.6; g.stroke(); };
       // ---------- cargo pants ----------
-      var pg = lin(52, 0, 108, 0, [[0, shade(pants, 0.12)], [0.5, pants], [1, shade(pants, -0.22)]]);
-      g.fillStyle = pg;
-      g.beginPath(); g.moveTo(54, 138); g.lineTo(106, 138); g.lineTo(108, 212); g.lineTo(83.5, 212); g.lineTo(81, 158); g.lineTo(79, 158); g.lineTo(76.5, 212); g.lineTo(52, 212); g.closePath(); g.fill();
-      g.strokeStyle = shade(pants, -0.32); g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(80, 140); g.lineTo(80, 157); g.stroke();                                  // fly
-      rr(51.5, 168, 10, 15, 2); g.stroke(); rr(98.5, 168, 10, 15, 2); g.stroke();                      // side pockets
-      g.beginPath(); g.moveTo(52, 172); g.lineTo(61.5, 172); g.moveTo(98.5, 172); g.lineTo(108, 172); g.stroke();
-      g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.5;
-      g.beginPath(); g.moveTo(66, 190); g.quadraticCurveTo(64, 200, 67, 210); g.moveTo(94, 190); g.quadraticCurveTo(96, 200, 93, 210); g.stroke();   // creases
+      g.beginPath(); g.moveTo(55, 136); g.lineTo(105, 136); g.quadraticCurveTo(108, 170, 109, 212); g.lineTo(84, 212);
+      g.quadraticCurveTo(82.5, 180, 80, 158); g.quadraticCurveTo(77.5, 180, 76, 212); g.lineTo(51, 212); g.quadraticCurveTo(52, 170, 55, 136); g.closePath();
+      g.fillStyle = lin(50, 0, 110, 0, [[0, shade(pants, 0.14)], [0.45, pants], [1, shade(pants, -0.24)]]); g.fill(); line(pants);
+      g.strokeStyle = shade(pants, -0.32); g.lineWidth = 1.1;
+      rr(52, 166, 10, 15, 2); g.stroke(); rr(98, 166, 10, 15, 2); g.stroke();                           // cargo pockets
+      g.beginPath(); g.moveTo(52.5, 170); g.lineTo(62, 170); g.moveTo(98, 170); g.lineTo(107.5, 170); g.stroke();
+      g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.45;
+      g.beginPath(); g.moveTo(66, 188); g.quadraticCurveTo(63.5, 199, 66.5, 209); g.moveTo(94, 188); g.quadraticCurveTo(96.5, 199, 93.5, 209); g.stroke();
       g.globalAlpha = 1;
-      g.fillStyle = shade(pants, -0.3); g.fillRect(53, 138, 54, 5);                                     // waistband
       // ---------- skate shoes: black uppers, white soles and a side stripe ----------
-      [[64, 1], [96, -1]].forEach(function (f) {
+      [[63.5, 1], [96.5, -1]].forEach(function (f) {
         var x = f[0];
-        g.fillStyle = '#1f2125'; g.beginPath(); g.ellipse(x, 218, 15, 8, 0, Math.PI, Math.PI * 2); g.fill();
-        g.fillRect(x - 15, 217, 30, 4);
-        g.fillStyle = '#f4f3ee'; rr(x - 16, 220.5, 32, 6, 3); g.fill();
-        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 9 * f[1], 216); g.quadraticCurveTo(x, 212, x + 8 * f[1], 217); g.stroke();
-        g.strokeStyle = '#9aa0a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 4, 211); g.lineTo(x + 4, 211); g.moveTo(x - 4, 214); g.lineTo(x + 4, 214); g.stroke();
+        g.fillStyle = '#1f2125'; g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
+        g.fillStyle = '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
+        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * f[1], 216); g.quadraticCurveTo(x, 212.5, x + 8 * f[1], 217); g.stroke();
       });
-      // ---------- long-sleeved shirt ----------
-      var sg = lin(48, 0, 112, 0, [[0, shade(shirt, 0.15)], [0.55, shirt], [1, shade(shirt, -0.25)]]);
-      g.fillStyle = sg;
-      g.beginPath(); g.moveTo(56, 78); g.quadraticCurveTo(80, 72, 104, 78); g.quadraticCurveTo(112, 80, 113, 92);
-      g.lineTo(108, 142); g.quadraticCurveTo(80, 147, 52, 142); g.lineTo(47, 92); g.quadraticCurveTo(48, 80, 56, 78); g.closePath(); g.fill();
-      // sleeves, slightly away from the body, with cuffs
-      g.lineWidth = 15;
-      [[-1, 46, 116], [1, 114, 116]].forEach(function (a) {
-        var s = a[0], x = a[1];
-        g.strokeStyle = s < 0 ? shade(shirt, 0.08) : shade(shirt, -0.2);
-        g.beginPath(); g.moveTo(80 + s * 26, 86); g.quadraticCurveTo(80 + s * 36, 110, 80 + s * 37, 146); g.stroke();
-        g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 15;
-        g.beginPath(); g.moveTo(80 + s * 37, 143); g.lineTo(80 + s * 37, 149); g.stroke();
-        g.lineWidth = 15;
-        g.fillStyle = rad(80 + s * 37, 156, 1, 8, [[0, shade(skin, 0.12)], [1, shade(skin, -0.12)]]);
-        g.beginPath(); g.ellipse(80 + s * 37, 156, 6.5, 7.5, 0, 0, Math.PI * 2); g.fill();
+      // ---------- the long-sleeved shirt: body and sleeves in one ----------
+      g.beginPath();
+      g.moveTo(71, 75); g.quadraticCurveTo(57, 77, 51, 84);                       // left shoulder
+      g.quadraticCurveTo(39, 104, 35, 141);                                       // outside of the left sleeve
+      g.lineTo(35.5, 148); g.lineTo(48.5, 148);                                   // cuff
+      g.quadraticCurveTo(51, 120, 58, 103);                                       // inside of the sleeve, up to the armpit
+      g.quadraticCurveTo(56, 125, 55, 143);                                       // side of the body
+      g.quadraticCurveTo(80, 147, 105, 143);                                      // hem
+      g.quadraticCurveTo(104, 125, 102, 103);
+      g.quadraticCurveTo(109, 120, 111.5, 148); g.lineTo(124.5, 148); g.lineTo(125, 141);
+      g.quadraticCurveTo(121, 104, 109, 84); g.quadraticCurveTo(103, 77, 89, 75);
+      g.quadraticCurveTo(80, 81, 71, 75); g.closePath();
+      g.fillStyle = lin(34, 0, 126, 0, [[0, shade(shirt, 0.16)], [0.5, shirt], [1, shade(shirt, -0.28)]]); g.fill(); line(shirt);
+      // folds and shading: under the arms, down the sleeves, cuffs and collar
+      g.save(); g.clip();
+      g.fillStyle = shade(shirt, -0.3); g.globalAlpha = 0.35;
+      g.beginPath(); g.ellipse(58, 120, 4, 22, 0.05, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(102, 120, 4, 22, -0.05, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1; g.fillStyle = shade(shirt, -0.28); g.fillRect(30, 143, 22, 6); g.fillRect(108, 143, 22, 6);
+      g.restore();
+      g.strokeStyle = shade(shirt, -0.38); g.lineWidth = 1; g.globalAlpha = 0.6;
+      g.beginPath(); g.moveTo(43, 110); g.quadraticCurveTo(46, 112, 49, 111); g.moveTo(117, 110); g.quadraticCurveTo(114, 112, 111, 111); g.stroke();
+      g.globalAlpha = 1;
+      // hands coming out of the cuffs
+      [42, 118].forEach(function (x) {
+        g.fillStyle = rad(x - 1, 153, 1, 8, [[0, shade(skin, 0.12)], [1, shade(skin, -0.14)]]);
+        g.beginPath(); g.ellipse(x, 154.5, 6.2, 7.4, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = shade(skin, -0.45); g.lineWidth = 1.1; g.stroke();
       });
       // a skate graphic on the chest
       g.strokeStyle = shade(shirt, shirt === C.shirt.black ? 0.75 : 0.6); g.lineWidth = 2.6;
       g.beginPath(); g.moveTo(68, 108); g.lineTo(92, 100); g.stroke();
       g.fillStyle = g.strokeStyle; [[70, 112], [76, 110], [86, 106.5], [92, 104.5]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 1.9, 0, Math.PI * 2); g.fill(); });
-      // collar
-      g.fillStyle = shade(shirt, -0.3); g.beginPath(); g.ellipse(80, 77, 12, 4.5, 0, 0, Math.PI * 2); g.fill();
+      // ribbed collar
+      g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 3; g.beginPath(); g.moveTo(71, 75.5); g.quadraticCurveTo(80, 82, 89, 75.5); g.stroke();
     }
     // ---------- neck, ears, face ----------
-    g.fillStyle = shade(skin, -0.18); rr(cx - 7.5, cy + 16, 15, 14, 5); g.fill();
+    g.fillStyle = shade(skin, -0.08); g.beginPath(); g.moveTo(cx - 8, cy + 14); g.lineTo(cx - 9, cy + 27); g.quadraticCurveTo(cx, cy + 31, cx + 9, cy + 27); g.lineTo(cx + 8, cy + 14); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(cx, cy + 20, 8, 4, 0, 0, Math.PI * 2); g.fill();
     [-1, 1].forEach(function (s) {
       g.fillStyle = shade(skin, -0.05); g.beginPath(); g.ellipse(cx + s * (r - 1), cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
       g.fillStyle = shade(skin, -0.22); g.beginPath(); g.ellipse(cx + s * (r - 0.5), cy + 4, 2.2, 3.6, 0, 0, Math.PI * 2); g.fill();
@@ -768,6 +779,7 @@ window.RubenAuth = (function () {
     g.fillStyle = rad(cx - 6, cy - 6, 4, r * 1.3, [[0, shade(skin, 0.14)], [0.7, skin], [1, shade(skin, -0.16)]]);
     g.beginPath(); g.moveTo(cx - r + 1, cy - 4); g.bezierCurveTo(cx - r + 1, cy - r - 4, cx + r - 1, cy - r - 4, cx + r - 1, cy - 4);
     g.bezierCurveTo(cx + r - 1, cy + 14, cx + 10, cy + r + 1, cx, cy + r + 1); g.bezierCurveTo(cx - 10, cy + r + 1, cx - r + 1, cy + 14, cx - r + 1, cy - 4); g.fill();
+    g.strokeStyle = shade(skin, -0.42); g.lineWidth = 1.3; g.stroke();
     // eyes: whites, coloured iris, pupil and a sparkle
     [-1, 1].forEach(function (s) {
       var ex = cx + s * 9, ey = cy + 2;

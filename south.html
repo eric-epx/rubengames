@@ -737,53 +737,64 @@ window.RubenAuth = (function () {
     backHair();
 
     if (!headOnly) {
+      // one continuous figure: the shirt (body and both sleeves) is a single shape, the pants another,
+      // each with a soft outline, so it reads as one body rather than a stack of parts
+      var line = function (c) { g.strokeStyle = shade(c, -0.5); g.lineWidth = 1.6; g.stroke(); };
       // ---------- cargo pants ----------
-      var pg = lin(52, 0, 108, 0, [[0, shade(pants, 0.12)], [0.5, pants], [1, shade(pants, -0.22)]]);
-      g.fillStyle = pg;
-      g.beginPath(); g.moveTo(54, 138); g.lineTo(106, 138); g.lineTo(108, 212); g.lineTo(83.5, 212); g.lineTo(81, 158); g.lineTo(79, 158); g.lineTo(76.5, 212); g.lineTo(52, 212); g.closePath(); g.fill();
-      g.strokeStyle = shade(pants, -0.32); g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(80, 140); g.lineTo(80, 157); g.stroke();                                  // fly
-      rr(51.5, 168, 10, 15, 2); g.stroke(); rr(98.5, 168, 10, 15, 2); g.stroke();                      // side pockets
-      g.beginPath(); g.moveTo(52, 172); g.lineTo(61.5, 172); g.moveTo(98.5, 172); g.lineTo(108, 172); g.stroke();
-      g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.5;
-      g.beginPath(); g.moveTo(66, 190); g.quadraticCurveTo(64, 200, 67, 210); g.moveTo(94, 190); g.quadraticCurveTo(96, 200, 93, 210); g.stroke();   // creases
+      g.beginPath(); g.moveTo(55, 136); g.lineTo(105, 136); g.quadraticCurveTo(108, 170, 109, 212); g.lineTo(84, 212);
+      g.quadraticCurveTo(82.5, 180, 80, 158); g.quadraticCurveTo(77.5, 180, 76, 212); g.lineTo(51, 212); g.quadraticCurveTo(52, 170, 55, 136); g.closePath();
+      g.fillStyle = lin(50, 0, 110, 0, [[0, shade(pants, 0.14)], [0.45, pants], [1, shade(pants, -0.24)]]); g.fill(); line(pants);
+      g.strokeStyle = shade(pants, -0.32); g.lineWidth = 1.1;
+      rr(52, 166, 10, 15, 2); g.stroke(); rr(98, 166, 10, 15, 2); g.stroke();                           // cargo pockets
+      g.beginPath(); g.moveTo(52.5, 170); g.lineTo(62, 170); g.moveTo(98, 170); g.lineTo(107.5, 170); g.stroke();
+      g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.45;
+      g.beginPath(); g.moveTo(66, 188); g.quadraticCurveTo(63.5, 199, 66.5, 209); g.moveTo(94, 188); g.quadraticCurveTo(96.5, 199, 93.5, 209); g.stroke();
       g.globalAlpha = 1;
-      g.fillStyle = shade(pants, -0.3); g.fillRect(53, 138, 54, 5);                                     // waistband
       // ---------- skate shoes: black uppers, white soles and a side stripe ----------
-      [[64, 1], [96, -1]].forEach(function (f) {
+      [[63.5, 1], [96.5, -1]].forEach(function (f) {
         var x = f[0];
-        g.fillStyle = '#1f2125'; g.beginPath(); g.ellipse(x, 218, 15, 8, 0, Math.PI, Math.PI * 2); g.fill();
-        g.fillRect(x - 15, 217, 30, 4);
-        g.fillStyle = '#f4f3ee'; rr(x - 16, 220.5, 32, 6, 3); g.fill();
-        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 9 * f[1], 216); g.quadraticCurveTo(x, 212, x + 8 * f[1], 217); g.stroke();
-        g.strokeStyle = '#9aa0a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 4, 211); g.lineTo(x + 4, 211); g.moveTo(x - 4, 214); g.lineTo(x + 4, 214); g.stroke();
+        g.fillStyle = '#1f2125'; g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
+        g.fillStyle = '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
+        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * f[1], 216); g.quadraticCurveTo(x, 212.5, x + 8 * f[1], 217); g.stroke();
       });
-      // ---------- long-sleeved shirt ----------
-      var sg = lin(48, 0, 112, 0, [[0, shade(shirt, 0.15)], [0.55, shirt], [1, shade(shirt, -0.25)]]);
-      g.fillStyle = sg;
-      g.beginPath(); g.moveTo(56, 78); g.quadraticCurveTo(80, 72, 104, 78); g.quadraticCurveTo(112, 80, 113, 92);
-      g.lineTo(108, 142); g.quadraticCurveTo(80, 147, 52, 142); g.lineTo(47, 92); g.quadraticCurveTo(48, 80, 56, 78); g.closePath(); g.fill();
-      // sleeves, slightly away from the body, with cuffs
-      g.lineWidth = 15;
-      [[-1, 46, 116], [1, 114, 116]].forEach(function (a) {
-        var s = a[0], x = a[1];
-        g.strokeStyle = s < 0 ? shade(shirt, 0.08) : shade(shirt, -0.2);
-        g.beginPath(); g.moveTo(80 + s * 26, 86); g.quadraticCurveTo(80 + s * 36, 110, 80 + s * 37, 146); g.stroke();
-        g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 15;
-        g.beginPath(); g.moveTo(80 + s * 37, 143); g.lineTo(80 + s * 37, 149); g.stroke();
-        g.lineWidth = 15;
-        g.fillStyle = rad(80 + s * 37, 156, 1, 8, [[0, shade(skin, 0.12)], [1, shade(skin, -0.12)]]);
-        g.beginPath(); g.ellipse(80 + s * 37, 156, 6.5, 7.5, 0, 0, Math.PI * 2); g.fill();
+      // ---------- the long-sleeved shirt: body and sleeves in one ----------
+      g.beginPath();
+      g.moveTo(71, 75); g.quadraticCurveTo(57, 77, 51, 84);                       // left shoulder
+      g.quadraticCurveTo(39, 104, 35, 141);                                       // outside of the left sleeve
+      g.lineTo(35.5, 148); g.lineTo(48.5, 148);                                   // cuff
+      g.quadraticCurveTo(51, 120, 58, 103);                                       // inside of the sleeve, up to the armpit
+      g.quadraticCurveTo(56, 125, 55, 143);                                       // side of the body
+      g.quadraticCurveTo(80, 147, 105, 143);                                      // hem
+      g.quadraticCurveTo(104, 125, 102, 103);
+      g.quadraticCurveTo(109, 120, 111.5, 148); g.lineTo(124.5, 148); g.lineTo(125, 141);
+      g.quadraticCurveTo(121, 104, 109, 84); g.quadraticCurveTo(103, 77, 89, 75);
+      g.quadraticCurveTo(80, 81, 71, 75); g.closePath();
+      g.fillStyle = lin(34, 0, 126, 0, [[0, shade(shirt, 0.16)], [0.5, shirt], [1, shade(shirt, -0.28)]]); g.fill(); line(shirt);
+      // folds and shading: under the arms, down the sleeves, cuffs and collar
+      g.save(); g.clip();
+      g.fillStyle = shade(shirt, -0.3); g.globalAlpha = 0.35;
+      g.beginPath(); g.ellipse(58, 120, 4, 22, 0.05, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(102, 120, 4, 22, -0.05, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 1; g.fillStyle = shade(shirt, -0.28); g.fillRect(30, 143, 22, 6); g.fillRect(108, 143, 22, 6);
+      g.restore();
+      g.strokeStyle = shade(shirt, -0.38); g.lineWidth = 1; g.globalAlpha = 0.6;
+      g.beginPath(); g.moveTo(43, 110); g.quadraticCurveTo(46, 112, 49, 111); g.moveTo(117, 110); g.quadraticCurveTo(114, 112, 111, 111); g.stroke();
+      g.globalAlpha = 1;
+      // hands coming out of the cuffs
+      [42, 118].forEach(function (x) {
+        g.fillStyle = rad(x - 1, 153, 1, 8, [[0, shade(skin, 0.12)], [1, shade(skin, -0.14)]]);
+        g.beginPath(); g.ellipse(x, 154.5, 6.2, 7.4, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = shade(skin, -0.45); g.lineWidth = 1.1; g.stroke();
       });
       // a skate graphic on the chest
       g.strokeStyle = shade(shirt, shirt === C.shirt.black ? 0.75 : 0.6); g.lineWidth = 2.6;
       g.beginPath(); g.moveTo(68, 108); g.lineTo(92, 100); g.stroke();
       g.fillStyle = g.strokeStyle; [[70, 112], [76, 110], [86, 106.5], [92, 104.5]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 1.9, 0, Math.PI * 2); g.fill(); });
-      // collar
-      g.fillStyle = shade(shirt, -0.3); g.beginPath(); g.ellipse(80, 77, 12, 4.5, 0, 0, Math.PI * 2); g.fill();
+      // ribbed collar
+      g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 3; g.beginPath(); g.moveTo(71, 75.5); g.quadraticCurveTo(80, 82, 89, 75.5); g.stroke();
     }
     // ---------- neck, ears, face ----------
-    g.fillStyle = shade(skin, -0.18); rr(cx - 7.5, cy + 16, 15, 14, 5); g.fill();
+    g.fillStyle = shade(skin, -0.08); g.beginPath(); g.moveTo(cx - 8, cy + 14); g.lineTo(cx - 9, cy + 27); g.quadraticCurveTo(cx, cy + 31, cx + 9, cy + 27); g.lineTo(cx + 8, cy + 14); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(cx, cy + 20, 8, 4, 0, 0, Math.PI * 2); g.fill();
     [-1, 1].forEach(function (s) {
       g.fillStyle = shade(skin, -0.05); g.beginPath(); g.ellipse(cx + s * (r - 1), cy + 4, 5, 7, 0, 0, Math.PI * 2); g.fill();
       g.fillStyle = shade(skin, -0.22); g.beginPath(); g.ellipse(cx + s * (r - 0.5), cy + 4, 2.2, 3.6, 0, 0, Math.PI * 2); g.fill();
@@ -791,6 +802,7 @@ window.RubenAuth = (function () {
     g.fillStyle = rad(cx - 6, cy - 6, 4, r * 1.3, [[0, shade(skin, 0.14)], [0.7, skin], [1, shade(skin, -0.16)]]);
     g.beginPath(); g.moveTo(cx - r + 1, cy - 4); g.bezierCurveTo(cx - r + 1, cy - r - 4, cx + r - 1, cy - r - 4, cx + r - 1, cy - 4);
     g.bezierCurveTo(cx + r - 1, cy + 14, cx + 10, cy + r + 1, cx, cy + r + 1); g.bezierCurveTo(cx - 10, cy + r + 1, cx - r + 1, cy + 14, cx - r + 1, cy - 4); g.fill();
+    g.strokeStyle = shade(skin, -0.42); g.lineWidth = 1.3; g.stroke();
     // eyes: whites, coloured iris, pupil and a sparkle
     [-1, 1].forEach(function (s) {
       var ex = cx + s * 9, ey = cy + 2;
@@ -1281,7 +1293,7 @@ window.RubenLB = (function () {
     <b>Compete Session</b>, or skate with friends and practice tricks in a <b>Fun Session</b>.</p>
   <table id="moves">
     <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Indy grab</b></td><td><span class="keys">↑</span></td></tr>
-    <tr><td><b>3. Backflip</b></td><td><span class="keys">↓</span> (big air only)</td><td><b>4. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
+    <tr><td><b>3. Backflip</b></td><td>hold <span class="keys">↓</span>, let go at the top (big air only)</td><td><b>4. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
     <tr><td><b>5. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td><td><b>6. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td></tr>
     <tr><td><b>7. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td><td><b>8. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td></tr>
   </table>
@@ -2231,11 +2243,14 @@ window.RubenLB = (function () {
         }
       }
     } else if (len === 'buzzed') {
-      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
+      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
+      else add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.015, 20, 12, -Math.PI * 0.62, Math.PI * 1.24, Math.PI * 0.36, Math.PI * 0.18), hairM));   // just a fringe of stubble under the hat
     } else {
-      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
+      // under a hat there's no hair on top (it would poke through the crown): only the sides and back show
+      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
       // the back and sides, down to the nape (phi = 0 is the back of the head)
-      var back = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, 0, Math.PI * 0.8), hairM));
+      var th0 = hat === 'none' ? 0 : Math.PI * 0.34;
+      var back = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, th0, Math.PI * 0.8 - th0), hairM));
       back.material.side = THREE.DoubleSide;
       if ((len === 'long' || len === 'xlong') && !opts.noCurtain) {
         var L = R * (len === 'long' ? 2.3 : 4.0);
@@ -2258,8 +2273,8 @@ window.RubenLB = (function () {
     // ---- hats ----
     var hm = mkMat(col.hat, hat === 'helmet' ? 80 : 8), hm2 = mkMat(col.hat2, 8);
     if (hat === 'capF' || hat === 'capB') {
-      var crown = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.13, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hm));
-      crown.scale.set(1, 0.82, 1); crown.position.y = R * 0.12;
+      var crown = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.11, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hm));
+      crown.scale.set(1, 0.86, 1); crown.position.y = R * 0.1;
       var band = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.13, R * 1.13, R * 0.14, 20, 1, true), hm)); band.position.y = R * 0.07; band.material.side = THREE.DoubleSide;
       var btn = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.11, 8, 6), hm2)); btn.position.y = R * 1.06;
       var dir = hat === 'capF' ? 1 : -1;
@@ -3215,11 +3230,12 @@ window.RubenLB = (function () {
       P.boardYaw += clamp(ue, -9 * h, 9 * h);
     }
     // off a quarter pipe or bank with no spin pressed: the skater lines the board up to come straight back down it
-    if (P.qp && P.qpYaw !== undefined && lt === rt) {
+    // (only a plain air gets this help: spin it yourself and you have to stick the landing yourself)
+    if (P.qp && P.qpYaw !== undefined && lt === rt && Math.abs(P.spinTot || 0) < 0.1) {
       var tq = P.qpYaw, e0 = wrapAngle(tq - P.boardYaw), e1 = wrapAngle(tq + Math.PI - P.boardYaw), e = Math.abs(e0) < Math.abs(e1) ? e0 : e1;
       P.boardYaw += clamp(e, -2.6 * h, 2.6 * h);
     }
-    // ↓ backflip: once started it comes round to the top on its own
+    // ↓ backflip: rolls only while ↓ is held
     // ↓ in the air: backflip. First a moment to crouch and grab the board, then roll back end over end
     // a fresh press of ↓ in the air starts one (just holding ↓ while rolling off an edge doesn't)
     if (!P.bfStarted && dn && downPresses > (P.downMark || 0) && !lt && !rt && !P.popLock && !P.shoveDir && !P.rollDir && P.airT > 0.05) {
@@ -3228,16 +3244,11 @@ window.RubenLB = (function () {
       P.bfSign = bd.x * P.vx + bd.z * P.vz < -0.2 ? -1 : 1;   // rolling tail first? then "backwards" is the other way
     }
     if (P.bfStarted && P.bfWind > 0) P.bfWind -= h;
-    // one full turn per press of ↓: holding it doesn't start a second turn; tapping ↓ again during the turn does (a double)
-    else if (P.bfStarted && (P.flipMore || P.flip === 0 || downPresses > (P.bfPress || 0))) {
-      if (!P.flipMore) P.bfPress = downPresses;
-      // the roll eases in from the take-off (a smooth lean back into the flip), then turns at full speed
+    // ↓ held: keep rolling backward. Let go and the roll stops where it is, so time it to come round right
+    // (like Chimney): a part-turn when you land is a bail. Hold on longer for a double.
+    else if (P.bfStarted && dn) {
       P.bfT = (P.bfT || 0) + h;
-      var before = P.flip; P.flip += FLIP_RATE * h * (P.flip < TAU ? 0.5 + 0.5 * smooth(Math.min(1, P.bfT / 0.45)) : 1);   // same total time as before: still impossible from a flat-ground ollie
-      if (Math.floor(P.flip / TAU) > Math.floor(before / TAU)) {
-        if (downPresses > P.bfPress) { P.bfPress = downPresses; P.flipMore = true; }
-        else { P.flip = Math.floor(P.flip / TAU) * TAU; P.flipMore = false; }
-      } else P.flipMore = true;
+      P.flip += FLIP_RATE * h * (P.flip < TAU ? 0.5 + 0.5 * smooth(Math.min(1, P.bfT / 0.45)) : 1);
     }
     // ↑ alone: grab the board. Big air (ramps, quarter pipes, drops) with no flip started: grab it automatically
     var above = P.y - H(P.x, P.z);
@@ -3264,7 +3275,7 @@ window.RubenLB = (function () {
     if (shoveLeft > 0) P.shoveN++;
     if (Math.min(a0, a1) > tol) {
       // on or by a ramp: a board lined up with the way down it (nose or tail first) counts as a straight landing
-      var falls = [], qtol = Math.min(tol * 1.5, 1.3);
+      var falls = [], qtol = tol * 1.15;
       var gx = slopeX(P.x, P.z), gz = slopeZ(P.x, P.z);
       if (gx * gx + gz * gz > 0.04) falls.push(Math.atan2(gx, gz));
       if (wasQp0 && P.qpYaw !== undefined) falls.push(P.qpYaw);
@@ -3301,6 +3312,7 @@ window.RubenLB = (function () {
     if (kinds === 0 && P.ollied) { pts += PTS.ollie; name.push(halves ? '' : 'Ollie'); }
     if (wasQp && P.airT > 0.5) { pts += 60 + 60 * Math.max(0, height); if (kinds === 0) name.push('Air'); }
     if (kinds >= 2) pts *= 1.5;
+    if (backs > 0) pts *= 1.5;                                  // backflips take real timing now: they pay extra
     if (P.airT > 1.2 && pts > 0) pts += PTS.air + PTS.airPerHalfM * Math.floor(Math.max(0, height) / 0.5);
     if (kinds > 0) P.v *= 0.94;                                // a trick costs a little speed
     if (pts > 0) {
@@ -3859,7 +3871,7 @@ window.RubenLB = (function () {
     rollStart();
     btn.blur(); try { window.focus(); } catch (e) {}
     camSnap = true; camYaw = P.yaw;
-    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : 'Space ollie · ↑ Indy grab · ↓ backflip · ← → steer · ↑+← kickflip · ↑+→ heelflip · ↓+← / ↓+→ shove-its · Enter pauses · Esc quits', 5);
+    hint(isTouch ? '◀ ▶ steer · OLLIE to pop · add ▲+◀/▶ to flip, ▼+◀/▶ to shove-it' : 'Space ollie · ↑ Indy grab · hold ↓ backflip · ← → steer · ↑+← kickflip · ↑+→ heelflip · ↓+← / ↓+→ shove-its · Enter pauses · Esc quits', 5);
   }
   var menuMsg = null;
   function quitGame() {
@@ -3956,15 +3968,23 @@ window.RubenLB = (function () {
     try { fn(); } catch (e) { if (errCount++ < 8 && window.console) console.error('Southbank:', e); }
   }
   // if the skater's numbers ever go bad, put them back where they last were fine rather than lose the run
-  var lastGood = null;
-  function rescueIfLost() {
+  var lastGood = null, stuckT = 0, stuckAt = { x: 0, z: 0, y: 0 };
+  function rescueIfLost(force) {
     if (!P) return;
-    var ok = isFinite(P.x) && isFinite(P.y) && isFinite(P.z) && isFinite(P.v) && isFinite(P.vx) && isFinite(P.vy) && isFinite(P.vz) && isFinite(P.boardYaw) && isFinite(P.yaw);
-    if (ok) { if (!lastGood || now - lastGood.t > 1) lastGood = { t: now, x: P.x, z: P.z, yaw: P.yaw }; return; }
+    var ok = !force && isFinite(P.x) && isFinite(P.y) && isFinite(P.z) && isFinite(P.v) && isFinite(P.vx) && isFinite(P.vy) && isFinite(P.vz) && isFinite(P.boardYaw) && isFinite(P.yaw);
+    // a watchdog: stuck in one spot, in the air, on a rail or in a fall for far too long also counts as lost
+    if (ok && !P.crashed) {
+      var moved = Math.abs(P.x - stuckAt.x) + Math.abs(P.z - stuckAt.z) + Math.abs(P.y - stuckAt.y) > 0.02;
+      if (moved) { stuckAt.x = P.x; stuckAt.z = P.z; stuckAt.y = P.y; stuckT = now; }
+      if (now - stuckT > 3 || (P.air && P.airT > 6) || (P.grind && P.grind.time > 10)) ok = false;
+    } else if (ok && P.crashT > 5) ok = false;
+    if (ok) { if (!P.air && !P.grind && !P.crashed && (!lastGood || now - lastGood.t > 1)) lastGood = { t: now, x: P.x, z: P.z, yaw: P.yaw }; return; }
+    stuckT = now;
     var g = lastGood || { x: START.x, z: START.z, yaw: -Math.PI / 2 };
     var keepStats = P;
     P = newPlayer(); P.x = g.x; P.z = g.z; P.y = H(g.x, g.z); P.yaw = P.boardYaw = g.yaw;
     P.ollied = false; resetTricks(P);
+    camSnap = true;
     if (window.console) console.warn('Southbank: skater reset after a glitch', keepStats);
   }
 
@@ -4067,7 +4087,7 @@ window.RubenLB = (function () {
   if (isTouch) {
     document.body.classList.add('touch');
     var TK = function (t) { return '<span class="keys">' + t + '</span>'; };
-    var tm = [['Ollie', TK('OLLIE')], ['Indy grab', TK('▲')], ['Backflip', TK('▼') + ' (big air only)'], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Kickflip', TK('▲') + ' + ' + TK('◀')],
+    var tm = [['Ollie', TK('OLLIE')], ['Indy grab', TK('▲')], ['Backflip', 'hold ' + TK('▼') + ' (big air only)'], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Kickflip', TK('▲') + ' + ' + TK('◀')],
       ['Heelflip', TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('▼') + ' + ' + TK('▶')]];
     var tds = document.querySelectorAll('#moves td');
     for (var ti = 0; ti < 8; ti++) { tds[ti * 2].innerHTML = '<b>' + (ti + 1) + '. ' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
