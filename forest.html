@@ -9,7 +9,7 @@
 <meta property="og:title" content="Forest Quest · Ruben Games"><meta property="og:description" content="Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="rg-api.js?v=3"></script>
+<script src="rg-api.js?v=4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #070a0e;
@@ -1124,6 +1124,7 @@ window.RubenLB = (function () {
         text = (b.newBest ? '🎉 New personal best: ' : 'Your personal best: ') + fmt(b.best) + ' · Rank #' + b.rank + ' of ' + b.total;
       }
       if (text) box.appendChild(el('div', 'note' + (isErr ? ' err' : ''), text));
+      if (o.onBoard && b) o.onBoard(b);
     }
 
     function fetchBoard(lv) {
@@ -1178,14 +1179,14 @@ window.RubenLB = (function () {
         render();
         if (!boards[lv] && ready) fetchBoard(lv);
       },
-      /** Call when a game starts. */
-      beginRun: function () {
+      /** Call when a game starts. (Level-based games pass the level being played, e.g. 'L3'.) */
+      beginRun: function (runAs) {
         if (!hasServer) return;
         runId = null; finalScore = null; runLevel = level; runToken = tok();
         runPending = !!runToken;
         if (!runToken) return;
         var gen = ++runGen, t = runToken;
-        server('lbStartRun', [runToken, game, runLevel], function (id) {
+        server('lbStartRun', [runToken, game, runAs || runLevel], function (id) {
           if (gen !== runGen) { server('lbCancelRun', [t, game, id]); return; }   // that game was quit before its ticket arrived
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
@@ -1199,9 +1200,10 @@ window.RubenLB = (function () {
         runId = null; runPending = false; finalScore = null; level = runLevel;
         render();
       },
-      /** Call when a game ends, with the final score. */
+      /** Call when a game ends, with the final score (null: nothing to save, e.g. a level that wasn't finished). */
       finishRun: function (score, outcome) {
         if (!hasServer) return;
+        if (score === null) { runId = null; runPending = false; finalScore = null; level = runLevel; render(); return; }
         finalScore = { score: score, outcome: outcome || '' };
         level = runLevel;
         render('Saving your score…');

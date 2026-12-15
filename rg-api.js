@@ -6,7 +6,7 @@
   var API_URL = '/api';
   var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun',
-               'apStatus', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport'];
+               'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport'];
   function call(fn, args, ok, fail) {
     fetch(API_URL, { method: 'POST', credentials: 'same-origin', body: JSON.stringify({ fn: fn, args: args }),
                      headers: { 'Content-Type': 'application/json' } })

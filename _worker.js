@@ -75,8 +75,8 @@ const LB_GAMES = {
     "maxScore": 6000
   },
   "dino": {
-    "maxPerSecond": 150,
-    "maxScore": 40000
+    "levels": 12,
+    "minSeconds": 90
   },
   "snow": {
     "maxPerSecond": 200,
@@ -261,7 +261,7 @@ const API = {
 
   // ---------------------------------------------------------------- leaderboards
   async lbInit(c, token, game, level) {
-    checkGame(game); level = checkLevel(level);
+    checkGame(game); level = checkLevel(level, game);
     const s = await c.session(token);
     const name = await c.playerName(s.id);
     return { name, board: await c.board(game, level, s.id, '') };
@@ -271,7 +271,7 @@ const API = {
     checkGame(game);
     let id = '';
     try { id = (await c.session(token)).id; } catch (e) {}
-    return c.board(game, checkLevel(level), id, '');
+    return c.board(game, checkLevel(level, game), id, '');
   },
 
   async lbSetName(c, token, newName) {
@@ -286,8 +286,15 @@ const API = {
 
   /** A game starts: count the play, and hand back a one-time ticket for saving its score. */
   async lbStartRun(c, token, game, level) {
-    checkGame(game); level = checkLevel(level);
+    const cfg = checkGame(game);
     const s = await c.session(token);
+    if (cfg.levels) {
+      // a level can only be played for the leaderboard once the one before it has been completed
+      const n = runLevelNum(level, cfg);
+      if (!n) throw oops('Unknown level: ' + level);
+      const b = await c.first('SELECT score FROM bests WHERE game = ? AND difficulty = ? AND player_id = ?', game, 'levels', s.id);
+      if (n > (b ? b.score : 0) + 1) throw oops('Finish level ' + (n - 1) + ' first to unlock level ' + n + '.');
+    } else level = checkLevel(level);
     const runId = crypto.randomUUID(), now = Date.now();
     await c.run('INSERT INTO plays (play_id, player_id, game, difficulty, played_at, day, done) VALUES (?, ?, ?, ?, ?, ?, 0)',
                 runId, s.id, game, level, now, denverDay(now));
@@ -315,13 +322,16 @@ const API = {
     if (!used.meta || used.meta.changes !== 1) throw bad;  // each ticket works once
     const seconds = (Date.now() - run.played_at) / 1000;
     score = Math.round(Number(score));
-    const ok = cfg.lowerIsBetter
+    const ok = cfg.levels
+      // completing a level saves that level's number, and only after a believable time on the trail
+      ? score === runLevelNum(run.difficulty, cfg) && score > 0 && seconds >= cfg.minSeconds
+      : cfg.lowerIsBetter
       ? score >= cfg.minScore && score <= cfg.maxScore && score / 100 <= seconds + 2
       : score >= 0 && score <= cfg.maxScore && seconds >= LB_MIN_SECONDS && score <= Math.ceil(seconds * cfg.maxPerSecond) + 3;
     if (!ok || !isFinite(score)) throw oops('That score looks impossible, so it was not saved.');
     outcome = String(outcome || '').replace(/[^a-z_]/gi, '').slice(0, 20);
     await c.playerName(s.id);
-    const scoreId = crypto.randomUUID(), now = Date.now(), level = run.difficulty;
+    const scoreId = crypto.randomUUID(), now = Date.now(), level = cfg.levels ? 'levels' : run.difficulty;
     const better = cfg.lowerIsBetter ? '<' : '>';
     await c.db.batch([
       c.stmt('INSERT INTO scores (score_id, game, difficulty, player_id, score, outcome, duration_s, played_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -339,6 +349,12 @@ const API = {
   async apStatus(c) {
     const pw = await c.setting('admin_pw');
     return { ready: !!pw };
+  },
+
+  /** Is this admin token still good? (Lets the admin play-test any level of a game.) */
+  async apPing(c, token) {
+    await c.adminCheck(token);
+    return true;
   },
 
   async apLogin(c, password) {
@@ -659,9 +675,20 @@ function checkGame(game) {
   if (!cfg) throw oops('Unknown game: ' + game);
   return cfg;
 }
-function checkLevel(level) {
+function checkLevel(level, game) {
+  // level-based games (Jurassic Paint) keep one board, "levels", where the score is the highest level completed
+  if (game && LB_GAMES[game] && LB_GAMES[game].levels) {
+    if (level !== 'levels') throw oops('Unknown board: ' + level);
+    return level;
+  }
   if (!LB_LEVELS.includes(level)) throw oops('Unknown difficulty: ' + level);
   return level;
+}
+/** For level-based games a run is started for one level, "L1"…"L12". Returns that number, or 0. */
+function runLevelNum(level, cfg) {
+  const m = /^L(\d{1,2})$/.exec(String(level || ''));
+  const n = m ? +m[1] : 0;
+  return n >= 1 && n <= cfg.levels ? n : 0;
 }
 function cleanName(raw) {
   const v = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();

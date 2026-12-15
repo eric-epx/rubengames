@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="rg-api.js?v=3"></script>
+<script src="rg-api.js?v=4"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -135,6 +135,7 @@
   <h1>Ruben Games <small>Admin</small></h1>
   <div class="hdr-links">
     <a class="btn" href="./" target="_top">← Arcade</a>
+    <a class="btn" id="devDino" href="dino" target="_blank" title="Play any level of Jurassic Paint without unlocking it first. Test runs don't go on the leaderboard." hidden>🧪 Test Jurassic Paint levels</a>
     <button class="btn" id="refreshBtn" type="button" hidden>Refresh</button>
     <button class="btn" id="outBtn" type="button" hidden>Sign out</button>
   </div>
@@ -278,7 +279,7 @@
   function showLogin() {
     $('setup').hidden = true;
     $('login').hidden = false; $('dash').hidden = true; $('loading').hidden = true;
-    $('outBtn').hidden = $('refreshBtn').hidden = true;
+    $('outBtn').hidden = $('refreshBtn').hidden = $('devDino').hidden = true;
     setTimeout(function () { $('pw').focus(); }, 30);
   }
   function signOut() { token = null; try { store && store.removeItem(TOKEN_KEY); } catch (e) {} DATA = null; showLogin(); }
@@ -296,7 +297,8 @@
   $('refreshBtn').addEventListener('click', function () { load(true); });
 
   function load(quiet) {
-    $('login').hidden = true; $('setup').hidden = true; $('outBtn').hidden = $('refreshBtn').hidden = false;
+    $('login').hidden = true; $('setup').hidden = true; $('outBtn').hidden = $('refreshBtn').hidden = $('devDino').hidden = false;
+    $('devDino').href = 'dino#dev=' + encodeURIComponent(token || '');
     if (!quiet || !DATA) { $('dash').hidden = true; $('loading').hidden = false; $('loading').textContent = 'Loading the numbers…'; }
     $('refreshBtn').disabled = true;
     server('apData', [token], function (d) {
