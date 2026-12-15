@@ -1363,17 +1363,18 @@ window.RubenLB = (function () {
     // (The old "Hard" settings, gap [2.0, 2.9], 6 at once, raptor pairs, full speed, are kept for the later levels, around level 8.)
     1: { n: 1, theme: 'canyon', title: 'River Canyon', walk: 3.0, length: 600, yaw: [-0.22, Math.PI + 0.12],
          ramp: {
-           from: { gap: [5.5, 7.5], maxActive: 2, pack: 0, speedMul: 0.6, hitMul: 1.4, behind: 0.05,
+           from: { gap: [5.5, 7.5], maxActive: 2, pack: 0, speedMul: 0.45, hitMul: 1.45, behind: 0.05,
                    weights: { raptor: 3, trike: 2.4, trex: 1, bronto: 2.2, croc: 1, ptero: 0.25 } },
-           to:   { gap: [3.6, 5.0], maxActive: 3, pack: 0, speedMul: 0.78, hitMul: 1.2, behind: 0.16,
+           to:   { gap: [3.8, 5.2], maxActive: 3, pack: 0, speedMul: 0.58, hitMul: 1.25, behind: 0.14,
                    weights: { raptor: 3.5, trike: 2, trex: 1.6, bronto: 1.4, croc: 1.6, ptero: 1.2 } } },
          note: 'A canyon trail beside the river. It starts out calm, and the closer you get to the jeep, the more dinosaurs come after you. Watch out for crocs in the river and pterodactyls in the sky!' },
-    // Level 2: the dark jungle. You can't see far, so everything moves slowly enough to spot on the radar and turn to face.
+    // Level 2: the dark jungle. You can't see far, so everything moves slowly enough to spot on the radar and turn to face,
+    // and never more than 2 creatures come at you at once.
     2: { n: 2, theme: 'jungle', title: 'Dark Jungle', walk: 2.9, length: 600, yaw: null,
          ramp: {
-           from: { gap: [5.0, 7.0], maxActive: 2, pack: 0, speedMul: 0.5, hitMul: 1.35, behind: 0.15,
+           from: { gap: [6.5, 8.5], maxActive: 2, pack: 0, speedMul: 0.3, hitMul: 1.55, behind: 0.06,
                    weights: { raptor: 2.5, trike: 1.6, trex: 1, bronto: 1, spider: 2.4, snake: 1.6 } },
-           to:   { gap: [3.4, 4.8], maxActive: 3, pack: 0, speedMul: 0.62, hitMul: 1.2, behind: 0.3,
+           to:   { gap: [4.4, 6.0], maxActive: 2, pack: 0, speedMul: 0.4, hitMul: 1.35, behind: 0.18,
                    weights: { raptor: 3, trike: 1.6, trex: 1.6, bronto: 0.8, spider: 3, snake: 2.2 } } },
          note: 'A dim, misty path through thick jungle, with danger on every side. Giant spiders drop from the trees and anacondas slither out of the ferns. You can\'t see far, so keep an eye on the radar!' }
   };
@@ -1782,7 +1783,7 @@ window.RubenLB = (function () {
   // ---- each kind of place has its own light: the bright canyon, the dim and misty jungle ----
   var THEMES3D = {
     canyon: { fog: [0xc6dfe0, 70, 470], hemi: [0xd8ecff, 0x5b6a35, 0.78], sun: [0xfff0d2, 1.05], exposure: 1.12, sky: [0x2f7fd6, 0xcfe9ef], open: true, view: [130, 290], chunk: 80 },
-    jungle: { fog: [0x1b2a20, 3, 58], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
+    jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
   function applyTheme() {
     var t = THEMES3D[THEME];
@@ -2749,7 +2750,7 @@ window.RubenLB = (function () {
       var kn = grp('knee', s * 0.56, 0.36, 0); hip.add(kn);
       kn.add(mesh(loft([[0, 0, 0, 0.035, 0.035], [s * 0.22, -0.3, 0, 0.03, 0.03], [s * 0.4, -0.86, 0, 0.012, 0.012]], hair)));    // and down to the ground
     });
-    return { root: root, h: 0.8, speed: 9.2, attackR: 2.5, attackT: 0.38, roar: 'chitter',
+    return { root: root, h: 0.8, speed: 9.2, attackR: 2.1, attackT: 0.38, roar: 'chitter',
       spheres: [['body', 0, 0.64, -0.5, 0.46], ['body', 0, 0.54, 0.24, 0.32], ['body', 0.62, 0.5, 0.05, 0.34], ['body', -0.62, 0.5, 0.05, 0.34]],
       mouth: ['body', 0, 0.45, 0.56] };
   };
@@ -2788,7 +2789,7 @@ window.RubenLB = (function () {
     head = root.getObjectByName('head');
     var red = new THREE.MeshLambertMaterial({ color: 0xc0303a });
     [-1, 1].forEach(function (s) { var f = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.13), red); f.position.set(s * 0.012, 0, 0.06); f.rotation.y = s * 0.25; tongue.add(f); });
-    return { root: root, h: 0.5, speed: 5.8, attackR: 3.6, attackT: 0.45, roar: 'hiss', snake: true,
+    return { root: root, h: 0.5, speed: 5.8, attackR: 3.0, attackT: 0.45, roar: 'hiss', snake: true,
       spheres: [['head', 0, 0, 0.18, 0.34], ['seg1', 0, 0, 0, 0.3], ['seg3', 0, 0, 0, 0.3], ['seg5', 0, 0, 0, 0.3], ['seg7', 0, 0, 0, 0.3], ['seg9', 0, 0, 0, 0.3],
         ['seg12', 0, 0, 0, 0.3], ['seg15', 0, 0, 0, 0.29], ['seg18', 0, 0, 0, 0.25], ['seg21', 0, 0, 0, 0.19], ['seg24', 0, 0, 0, 0.14]],
       mouth: ['head', 0, -0.04, 0.44] };
@@ -2844,7 +2845,7 @@ window.RubenLB = (function () {
       var cands = C.spots.filter(function (s) {
         if (s.d < lo || s.d > hi || s.fits.indexOf(type) < 0 || (s.usedT && now - s.usedT < 25)) return false;
         var dist = Math.hypot(s.u - 0.4, s.d - P.d);
-        return dist > (s.kind === 'canopy' ? 10 : 16) && dist < 95;
+        return (s.kind === 'canopy' ? dist > 20 && s.d > P.d : dist > 16) && dist < 95;   // spiders only drop well ahead of you, where you can see them
       });
       if (cands.length) spot = pick(cands);
     }
@@ -2932,7 +2933,7 @@ window.RubenLB = (function () {
       } else if (d.type === 'spider') {
         // skitters in fits and starts, zig-zagging, then springs at you
         turnToward(d, px, pz, 5, dt);
-        spd = d.state === 'attack' ? d.speed * 1.2 : d.speed * (0.45 + 0.75 * Math.pow(Math.abs(Math.sin(d.t * 2.6 + d.phase)), 0.6));
+        spd = d.state === 'attack' ? d.speed * 1.1 : d.speed * (0.4 + 0.6 * Math.pow(Math.abs(Math.sin(d.t * 2.6 + d.phase)), 0.6));
         if (d.state === 'charge') d.yaw += Math.sin(d.t * 4.5 + d.phase) * 1.5 * dt;
         d.y = groundW(d.x, d.z) + (d.state === 'attack' ? Math.sin(Math.PI * clamp(d.atk / d.attackT, 0, 1)) * 0.9 : 0);
       } else {
