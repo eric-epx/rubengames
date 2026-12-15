@@ -38,11 +38,10 @@
   #msg b { color: #d6224f; }
   .keys { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: 6px; background: #fff;
     border: 1px solid #e8a3bb; box-shadow: 0 2px 0 #e8a3bb; font-size: 0.85em; }
-  .pick { display: flex; gap: 16px; justify-content: center; margin-bottom: 10px; }
-  .pick button { background: #fff; color: #5a1c32; padding: 8px 10px 6px; border-radius: 18px;
-    border: 3px solid #f3c1d3; box-shadow: 0 3px 0 #f3c1d3; font-size: 18px; }
-  .pick button.on { border-color: #d6224f; box-shadow: 0 3px 0 #d6224f; }
-  .pick canvas { display: block; width: 110px; height: 120px; }
+  .pick { display: flex; gap: 14px; justify-content: center; align-items: center; margin-bottom: 12px; }
+  .pick canvas { display: block; width: 110px; height: 120px; background: #fff; border-radius: 18px; border: 3px solid #f3c1d3; }
+  .pick button { background: #fff; color: #5a1c32; padding: 7px 14px; border-radius: 999px; border: 2px solid #f3c1d3; font-size: 16px; }
+  .pick button:hover { border-color: #d6224f; }
   .skins { display: flex; gap: 10px; justify-content: center; margin-bottom: 18px; }
   .skins span { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 3px solid #fff;
     box-shadow: 0 0 0 2px #f3c1d3; }
@@ -1263,10 +1262,9 @@ window.RubenLB = (function () {
     <span id="howto"><span class="keys">Space</span> jump &nbsp;·&nbsp; <span class="keys">↓</span> duck</span> &nbsp;·&nbsp; you have <b>1 minute</b></p>
   <p id="turn">📱↻ Tip: turn your phone sideways for a bigger view</p>
   <div class="pick">
-    <button data-av="girl"><canvas width="220" height="240"></canvas>Girl</button>
-    <button data-av="boy"><canvas width="220" height="240"></canvas>Boy</button>
+    <canvas id="kidPrev" width="220" height="240" aria-label="Your runner"></canvas>
+    <button id="avEdit" type="button">✏️ Change avatar</button>
   </div>
-  <div class="skins" id="skins"></div>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button>
     <button data-level="medium">Medium</button>
@@ -1300,10 +1298,22 @@ window.RubenLB = (function () {
     medium: { name: 'Medium', maxCupids: 1, every: [6, 9],   first: 6, aim: 1.1,  arrow: 640, run: 1.0 },
     hard:   { name: 'Hard',   maxCupids: 3, every: [1.6, 3], first: 3, aim: 0.85, arrow: 900, run: 1.0 }
   };
-  var AVATAR_KEY = 'chocoholicAvatar', LEVEL_KEY = 'chocoholicLevel';
-
-  var SKINS = ['#ffe0c7', '#f1c09a', '#c68b5f', '#8d5a3b'];
-  var HAIR  = ['#a0572a', '#6b3b1f', '#3a2314', '#1f1410'];
+  var LEVEL_KEY = 'chocoholicLevel';
+  // your runner wears your arcade avatar: hat, hair, skin, shirt and pants (the same choices as everywhere else)
+  var AV_FALLBACK = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  var AVC_FALLBACK = {
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
+    skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
+    shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
+    pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+  };
+  function curAvatar() { try { if (window.RubenAuth && RubenAuth.avatar) return RubenAuth.avatar(); } catch (e) {} return AV_FALLBACK; }
+  function avColors() { try { if (window.RubenAuth && RubenAuth.avatarColors) return RubenAuth.avatarColors; } catch (e) {} return AVC_FALLBACK; }
+  function mix(hex, k) {                  // k < 0 darker, k > 0 lighter
+    var n = parseInt(hex.slice(1), 16), r = n >> 16, gg = (n >> 8) & 255, b = n & 255, t = k < 0 ? 0 : 255, f = Math.abs(k);
+    return 'rgb(' + Math.round(r + (t - r) * f) + ',' + Math.round(gg + (t - gg) * f) + ',' + Math.round(b + (t - b) * f) + ')';
+  }
 
   var cv = document.getElementById('game');
   var ctx = cv.getContext('2d');
@@ -1319,7 +1329,7 @@ window.RubenLB = (function () {
   var sky = null;
 
   var state = 'title';   // title | playing | done
-  var avatar = loadAvatar();
+  var avatar = curAvatar();
   var P, camX = 0, genX = 0, playT = 0, timeLeft = GAME_SECONDS, count = 0, endedAt = 0;
   var boxes = [], plats = [], banners = [], chocs = [], parts = [], arrows = [];
   var level = loadLevel(), L = LEVELS[level];
@@ -1341,14 +1351,6 @@ window.RubenLB = (function () {
       var l = localStorage.getItem(LEVEL_KEY); return LEVELS[l] ? l : 'medium';
     } catch (e) { return 'medium'; }
   }
-  function loadAvatar() {
-    try {
-      var a = JSON.parse(localStorage.getItem(AVATAR_KEY));
-      if (a && (a.gender === 'girl' || a.gender === 'boy') && a.skin >= 0 && a.skin < SKINS.length) return a;
-    } catch (e) {}
-    return { gender: 'girl', skin: 0 };
-  }
-  function saveAvatar() { try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch (e) {} }
 
   // ---- Shapes ----
   function heartPath(g, x, y, s) {    // heart centered at x,y, roughly s wide
@@ -1364,50 +1366,113 @@ window.RubenLB = (function () {
     g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
 
-  // ---- The kid (feet at 0,0, facing right) ----
+  // ---- The kid (feet at 0,0, facing right): a small round runner, dressed in your avatar's hat, hair and clothes ----
   function drawKid(g, o) {
-    var skin = SKINS[o.skin], hair = HAIR[o.skin], girl = o.gender === 'girl';
-    var shirt = girl ? '#ff6f9c' : '#e8434f';
+    var av = o.av || avatar, C = avColors();
+    var skin = C.skin[av.skin] || '#c8906a', hair = C.hair[av.hairColor] || '#5a3a22', shirt = C.shirt[av.shirt] || '#3d9e43', pants = C.pants[av.pants] || '#3b5f96';
+    var len = av.hairLength, style = av.hairStyle, hat = av.hat, hatC = C.hat[hat] || '#1f3a6b';
+    var hairDark = mix(hair, -0.3), HX = 4, HY = -84, HR = 21;            // the head
     g.save();
     if (o.duck) g.scale(1.14, 0.62);
 
-    // Legs
+    // Legs, in your pants, with sneakers
     var sw = o.air ? 0 : Math.sin(o.run) * 0.65;
     var legs = [[-9, sw], [9, -sw]];
     for (var i = 0; i < 2; i++) {
       var lx = legs[i][0], a = o.air ? (i ? -0.5 : 0.4) : legs[i][1];
       g.save(); g.translate(lx, -22); g.rotate(a);
-      g.fillStyle = girl ? '#ffffff' : skin; g.fillRect(-5, 0, 10, 18);
-      g.fillStyle = girl ? '#b3244e' : '#3b5bdb';
+      g.fillStyle = pants; g.fillRect(-5, 0, 10, 18);
+      g.fillStyle = '#2b2b33';
       g.beginPath(); g.ellipse(4, 20, 9, 5, 0, 0, 6.283); g.fill();
+      g.fillStyle = '#f4f4f4'; g.fillRect(-4, 21, 14, 2);
       g.restore();
     }
 
-    // Body
-    if (girl) {
-      g.fillStyle = '#e24b7d';
-      g.beginPath(); g.moveTo(-20, -52); g.lineTo(20, -52); g.lineTo(31, -18); g.quadraticCurveTo(0, -12, -31, -18); g.closePath(); g.fill();
+    // Long hair hangs down the back (behind the body)
+    if (len === 'long' || len === 'xlong') {
+      var bot = len === 'long' ? -56 : -34;
+      g.fillStyle = hair;
+      g.beginPath(); g.moveTo(-6, -104);
+      if (style === 'curly') {
+        g.quadraticCurveTo(-26, -100, -24, -82);
+        for (var cy = -82; cy < bot; cy += 7) g.arc(-22 - (cy % 14 ? 2 : 0), cy + 3.5, 5, -Math.PI / 2, Math.PI / 2, true);
+        for (var cx = -22; cx < -4; cx += 7) g.arc(cx + 3.5, bot + 1, 4.5, Math.PI, 0, true);
+      } else if (style === 'wavy') {
+        g.quadraticCurveTo(-25, -100, -24, -82);
+        for (var wy = -82; wy < bot; wy += 9) g.quadraticCurveTo(wy % 18 ? -29 : -19, wy + 4.5, -24, wy + 9);
+        g.quadraticCurveTo(-14, bot + 6, -2, bot);
+      } else {
+        g.quadraticCurveTo(-24, -100, -24, -82); g.lineTo(-23, bot); g.quadraticCurveTo(-12, bot + 4, -2, bot);
+      }
+      g.lineTo(2, -70); g.closePath(); g.fill();
+      g.strokeStyle = hairDark; g.lineWidth = 1.2; g.globalAlpha = 0.5;
+      for (var st = 0; st < 3; st++) { g.beginPath(); g.moveTo(-18 + st * 5, -92); g.quadraticCurveTo(-21 + st * 5, (bot - 92) / 2, -17 + st * 5, bot - 3); g.stroke(); }
+      g.globalAlpha = 1;
     }
+
+    // Body: a round shirt with a heart, and a pants band
     g.fillStyle = shirt;
     g.beginPath(); g.ellipse(0, -46, 25, 25, 0, 0, 6.283); g.fill();
-    if (!girl) { g.fillStyle = '#3b5bdb'; rrect(g, -22, -32, 44, 13, 5); g.fill(); }
+    g.fillStyle = mix(shirt, -0.18); g.beginPath(); g.ellipse(0, -46, 25, 25, 0, 0.15, 1.6); g.lineTo(0, -46); g.fill();
+    g.fillStyle = pants; rrect(g, -22, -32, 44, 13, 5); g.fill();
     heart(g, -6, -48, 13, '#ffffff');
 
-    // Head + hair
-    g.fillStyle = hair;
-    if (girl) {                               // pigtail + bow at the back
-      g.beginPath(); g.arc(-22, -76, 9, 0, 6.283); g.fill();
-      g.fillStyle = '#ffd1e1';
-      g.beginPath(); g.moveTo(-18, -86); g.lineTo(-28, -92); g.lineTo(-28, -80); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(-18, -86); g.lineTo(-8, -93); g.lineTo(-10, -81); g.closePath(); g.fill();
-      g.fillStyle = hair;
-    }
+    // Head
     g.fillStyle = skin;
-    g.beginPath(); g.arc(4, -84, 21, 0, 6.283); g.fill();
+    g.beginPath(); g.arc(HX, HY, HR, 0, 6.283); g.fill();
+
+    // Hair on the head (a hat covers the top: only the hair below its band shows)
+    var covered = hat !== 'none';
     g.fillStyle = hair;
-    g.beginPath(); g.arc(4, -86, 22, Math.PI * 0.92, Math.PI * 2.02);
-    g.quadraticCurveTo(10, -94, -2, -92); g.quadraticCurveTo(-12, -86, -17, -76); g.closePath(); g.fill();
-    if (!girl) { g.beginPath(); g.moveTo(2, -106); g.quadraticCurveTo(10, -114, 14, -104); g.fill(); }
+    if (len === 'buzzed') {
+      if (!covered) { g.globalAlpha = 0.85; g.beginPath(); g.arc(HX, HY - 1, HR + 0.6, Math.PI * 0.95, Math.PI * 2.0); g.quadraticCurveTo(10, -97, 2, -96); g.quadraticCurveTo(-10, -92, -15, -80); g.closePath(); g.fill(); g.globalAlpha = 1; }
+    } else {
+      // a cap of hair over the back and top of the head, with a fringe over the forehead
+      g.beginPath(); g.arc(HX, HY - 2, HR + 1, Math.PI * 0.9, Math.PI * 2.02);
+      g.quadraticCurveTo(12, -95, 0, -92); g.quadraticCurveTo(-12, -86, -17, -74); g.closePath();
+      if (!covered) g.fill();
+      if (!covered && style === 'curly') {            // curls round the outline
+        for (var k = 0; k < 9; k++) { var aa = Math.PI * (0.95 + k * 0.12); g.beginPath(); g.arc(HX + Math.cos(aa) * (HR + 1), HY - 2 + Math.sin(aa) * (HR + 1), 5, 0, 6.283); g.fill(); }
+      }
+      if (!covered && style === 'wavy') { g.strokeStyle = hairDark; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-10, -100); g.quadraticCurveTo(-2, -96, 6, -101); g.quadraticCurveTo(12, -97, 18, -100); g.stroke(); }
+      if (!covered && len === 'medium' && style !== 'curly') { g.beginPath(); g.moveTo(2, -106); g.quadraticCurveTo(10, -114, 14, -104); g.fill(); }   // a tuft on top
+      // hair showing at the back of the neck and over the ear, under a hat or not
+      g.beginPath(); g.moveTo(-17, -92); g.quadraticCurveTo(-22, -80, -16, -68); g.quadraticCurveTo(-8, -72, -6, -84); g.closePath(); g.fill();
+      if (style === 'curly') { g.beginPath(); g.arc(-17, -72, 5, 0, 6.283); g.fill(); g.beginPath(); g.arc(-20, -82, 5, 0, 6.283); g.fill(); }
+    }
+
+    // Hat
+    if (hat === 'capF' || hat === 'capB') {
+      g.fillStyle = hatC;
+      g.beginPath(); g.arc(HX, HY - 3, HR + 2, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); g.fill();
+      g.fillStyle = mix(hatC, -0.25); g.fillRect(HX - HR - 1, HY - 5, HR * 2 + 2, 4);
+      g.fillStyle = hatC;
+      g.beginPath();
+      if (hat === 'capF') { g.moveTo(HX + 10, HY - 5); g.quadraticCurveTo(HX + 34, HY - 9, HX + 37, HY - 2); g.lineTo(HX + 12, HY - 1); }
+      else { g.moveTo(HX - 10, HY - 5); g.quadraticCurveTo(HX - 32, HY - 8, HX - 34, HY - 1); g.lineTo(HX - 12, HY - 1); }
+      g.closePath(); g.fill();
+      g.fillStyle = mix(hatC, 0.35); g.beginPath(); g.arc(HX, HY - HR - 4, 2.5, 0, 6.283); g.fill();
+    } else if (hat === 'beanie') {
+      g.fillStyle = hatC;
+      g.beginPath(); g.ellipse(HX, HY - 4, HR + 2, HR + 4, 0, Math.PI, 0); g.closePath(); g.fill();
+      g.strokeStyle = mix(hatC, -0.25); g.lineWidth = 1.5;
+      for (var rb = -16; rb <= 18; rb += 6) { g.beginPath(); g.moveTo(HX + rb, HY - 8); g.lineTo(HX + rb * 0.6, HY - HR - 2); g.stroke(); }
+      g.fillStyle = mix(hatC, -0.2); rrect(g, HX - HR - 3, HY - 9, HR * 2 + 6, 8, 3); g.fill();
+      g.fillStyle = mix(hatC, 0.45); g.beginPath(); g.arc(HX, HY - HR - 8, 5.5, 0, 6.283); g.fill();
+    } else if (hat === 'cowboy') {
+      g.fillStyle = hatC;
+      g.beginPath(); g.moveTo(HX - 13, HY - 8); g.lineTo(HX - 11, HY - 30); g.quadraticCurveTo(HX + 1, HY - 25, HX + 13, HY - 30); g.lineTo(HX + 15, HY - 8); g.closePath(); g.fill();
+      g.fillStyle = mix(hatC, -0.3); g.fillRect(HX - 13, HY - 13, 28, 4);
+      g.fillStyle = hatC; g.beginPath(); g.ellipse(HX + 1, HY - 8, 36, 6.5, 0, 0, 6.283); g.fill();
+      g.fillStyle = mix(hatC, 0.2); g.beginPath(); g.ellipse(HX + 1, HY - 9.5, 34, 3, 0, Math.PI, 0); g.fill();
+    } else if (hat === 'helmet') {
+      g.fillStyle = hatC;
+      g.beginPath(); g.arc(HX - 1, HY - 3, HR + 4, Math.PI * 0.92, Math.PI * 2.0); g.lineTo(HX + HR + 3, HY - 1); g.lineTo(HX - HR - 2, HY + 4); g.closePath(); g.fill();
+      g.fillStyle = '#d6224f'; g.beginPath(); g.arc(HX - 1, HY - 3, HR + 4, Math.PI * 1.42, Math.PI * 1.58); g.lineTo(HX - 1, HY - 3); g.closePath(); g.fill();
+      g.fillStyle = hatC; g.beginPath(); g.arc(HX - 1, HY - 3, HR - 2, 0, 6.283); g.fill();
+      g.strokeStyle = mix(hatC, -0.25); g.lineWidth = 1.5; g.beginPath(); g.arc(HX - 1, HY - 3, HR + 4, Math.PI * 0.92, Math.PI * 2.0); g.stroke();
+      g.fillStyle = skin; g.beginPath(); g.arc(HX, HY, HR - 1, -0.6, 1.9); g.fill();                  // the face shows below the shell
+    }
 
     // Face
     g.fillStyle = '#2b1a22';
@@ -1708,7 +1773,7 @@ window.RubenLB = (function () {
   function startGame() {
     if (menuMsg === null) { menuMsg = msg.innerHTML; menuBtn = btn.textContent; }
     lb.beginRun();
-    saveAvatar();
+    avatar = curAvatar();
     playT = 0; timeLeft = GAME_SECONDS; count = 0;
     P = newPlayer();
     resetCourse();
@@ -1876,17 +1941,10 @@ window.RubenLB = (function () {
   touchBox.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   function releaseAllTouches() { fingers = {}; held.duck = held.jump = 0; paintButtons(); }
 
-  // Avatar picker
-  var avBtns = document.querySelectorAll('.pick button');
-  var skinBox = document.getElementById('skins');
-  SKINS.forEach(function (c, i) {
-    var sp = document.createElement('span'); sp.style.background = c;
-    sp.addEventListener('click', function () { avatar.skin = i; saveAvatar(); refreshPicker(); });
-    skinBox.appendChild(sp);
-  });
-  for (var ai = 0; ai < avBtns.length; ai++) {
-    avBtns[ai].addEventListener('click', function () { avatar.gender = this.getAttribute('data-av'); saveAvatar(); refreshPicker(); });
-  }
+  // Your runner: drawn from your saved avatar. Change it from the button here (or the menu by your name).
+  var avEdit = document.getElementById('avEdit');
+  avEdit.addEventListener('click', function () { try { if (window.RubenAuth && RubenAuth.editAvatar) RubenAuth.editAvatar(); } catch (e) {} });
+  if (window.RubenAuth && RubenAuth.onUser) RubenAuth.onUser(function () { avatar = curAvatar(); refreshPicker(); });
   var diffBtns = document.querySelectorAll('#diff button');
   var lb = null;
   for (var di = 0; di < diffBtns.length; di++) {
@@ -1901,16 +1959,11 @@ window.RubenLB = (function () {
     updateHud();
   }
   function refreshPicker() {
-    for (var i = 0; i < avBtns.length; i++) {
-      var b = avBtns[i], g = b.getAttribute('data-av');
-      b.className = g === avatar.gender ? 'on' : '';
-      var pc = b.querySelector('canvas'), pg = pc.getContext('2d');
-      pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, pc.width, pc.height);
-      pg.setTransform(1.8, 0, 0, 1.8, pc.width / 2 - 18, pc.height - 14);
-      drawKid(pg, { gender: g, skin: avatar.skin, run: 0.8, count: 30 });
-    }
-    var sw = skinBox.children;
-    for (var j = 0; j < sw.length; j++) sw[j].className = j === avatar.skin ? 'on' : '';
+    var pc = document.getElementById('kidPrev'), pg = pc.getContext('2d');
+    pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, pc.width, pc.height);
+    pg.setTransform(1.75, 0, 0, 1.75, pc.width / 2 - 14, pc.height - 18);
+    drawKid(pg, { run: 0.8, count: 30 });
+    avEdit.hidden = !(window.RubenAuth && RubenAuth.signedIn && RubenAuth.signedIn());
   }
 
   // ---- Simulation ----
@@ -2095,7 +2148,7 @@ window.RubenLB = (function () {
       if (!(P.invuln > 0 && Math.floor(P.invuln * 12) % 2)) {
         ctx.save(); ctx.translate(P.x, P.y);
         if (P.stumble > 0) ctx.rotate(Math.sin(P.stumble * 20) * 0.15);
-        drawKid(ctx, { gender: avatar.gender, skin: avatar.skin, run: P.run, air: !P.onGround, duck: P.duck,
+        drawKid(ctx, { run: P.run, air: !P.onGround, duck: P.duck,
                        sad: P.sad > 0, count: count });
         ctx.restore();
       }

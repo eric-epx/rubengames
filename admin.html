@@ -507,10 +507,7 @@
       var o = el('option', '', p.name + (p.user && p.user.toLowerCase() !== p.name.toLowerCase() ? ' (' + p.user + ')' : '') + ' — ' + fmt(p.total) + (p.total === 1 ? ' play' : ' plays'));
       o.value = String(p.i); ps.appendChild(o);
     });
-    if (st.player === null || (st.player !== 'all' && !DATA.players[st.player])) {
-      var top = DATA.players.slice().sort(function (a, b) { return b.total - a.total; })[0];
-      st.player = top && top.total ? String(top.i) : 'all';
-    }
+    if (st.player === null || (st.player !== 'all' && !DATA.players[st.player])) st.player = 'all';   // start on everyone
     ps.value = String(st.player);
   }
   $('playerSel').addEventListener('change', function () { st.player = this.value; renderChart2(); });

@@ -4018,6 +4018,7 @@ window.RubenLB = (function () {
     else if (spot.kind === 'canopy') { d.y = 13; d.drop = true; }
     else if (spot.kind === 'fall') { d.y = groundW(d.x - 3, d.z); d.x -= 3; }
     else d.y = groundW(d.x, d.z);
+    blockStone(d, 0);
     d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     if (type === 'bronto') d.root.scale.setScalar(rand(0.9, 1.05));
     if (type === 'trex') d.root.scale.setScalar(rand(0.92, 1.08));
@@ -4040,7 +4041,7 @@ window.RubenLB = (function () {
         dinos.filter(function (o) { return o.state !== 'flee' && o.state !== 'gone'; }).length < L.maxActive) {   // a pair never goes over the limit        // raptors (and spiders) hunt in pairs
       var d2 = makeDino(type), side2 = spot.u < 0 ? -1 : 1;
       d2.spot = spot; d2.x = d.x + side2 * rand(1.5, 3); d2.z = d.z + rand(-3, 3); d2.y = groundW(d2.x, d2.z); d2.yaw = d.yaw; d2.t = -0.7;
-      d2.root.position.set(d2.x, d2.y, d2.z); d2.root.rotation.y = d2.yaw; d2.root.scale.setScalar(type === 'spider' ? rand(0.9, 1.15) : rand(0.9, 1.05));
+      blockStone(d2, 0); d2.root.position.set(d2.x, d2.y, d2.z); d2.root.rotation.y = d2.yaw; d2.root.scale.setScalar(type === 'spider' ? rand(0.9, 1.15) : rand(0.9, 1.05));
       d2.grp = d.grp; dinos.push(d2); stats.seen++;
     }
     if (type === 'raptor' && L.raptorPack) {                        // a pack of 3 or 4 raptors, fanned out and running together
@@ -4048,7 +4049,7 @@ window.RubenLB = (function () {
       for (var rp = 1; rp < nr; rp++) {
         var dr = makeDino('raptor'), ra = d.yaw + Math.PI + (rp % 2 ? 1 : -1) * rand(0.5, 1.3), rb = rand(1.8, 3.6) * (1 + (rp > 2 ? 0.6 : 0));
         dr.spot = spot; dr.x = d.x + Math.sin(ra) * rb; dr.z = d.z + Math.cos(ra) * rb; dr.y = groundW(dr.x, dr.z); dr.yaw = d.yaw; dr.t = -rand(0.15, 0.7);
-        dr.root.position.set(dr.x, dr.y, dr.z); dr.root.rotation.y = dr.yaw; dr.root.scale.setScalar(rand(0.92, 1.12));
+        blockStone(dr, 0); dr.root.position.set(dr.x, dr.y, dr.z); dr.root.rotation.y = dr.yaw; dr.root.scale.setScalar(rand(0.92, 1.12));
         dr.grp = d.grp; dinos.push(dr); stats.seen++;
       }
     }
@@ -4057,7 +4058,7 @@ window.RubenLB = (function () {
       for (var w = 1; w < Math.max(3, Math.min(4, n)); w++) {
         var dw = makeDino('wolf'), ang = d.yaw + Math.PI + rand(-1.1, 1.1), back = rand(1.6, 3.4);
         dw.spot = spot; dw.x = d.x + Math.sin(ang) * back; dw.z = d.z + Math.cos(ang) * back; dw.y = groundW(dw.x, dw.z); dw.yaw = d.yaw; dw.t = -rand(0.2, 0.9);
-        dw.root.position.set(dw.x, dw.y, dw.z); dw.root.rotation.y = dw.yaw; dw.root.scale.setScalar(rand(0.95, 1.12));
+        blockStone(dw, 0); dw.root.position.set(dw.x, dw.y, dw.z); dw.root.rotation.y = dw.yaw; dw.root.scale.setScalar(rand(0.95, 1.12));
         dw.grp = d.grp; dinos.push(dw); stats.seen++;
       }
     }
@@ -4177,9 +4178,67 @@ window.RubenLB = (function () {
       var uu = uOf(d.x, -d.z), lim2 = cliffU(-d.z) - 0.4;
       if (uu > lim2) d.x = toWorldX(lim2, -d.z);
     }
+    blockStone(d, dt);
     if (inWater && d.curSpeed > 1 && Math.random() < dt * 14) splash(d.x + rand(-1, 1), 0.1, d.z + rand(-1, 1), 3);
     d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     animateDino(d, dt);
+  }
+
+  // ---- solid stone: creatures walk round rocks, pillars, arches and mesas, never through them ----
+  // (trees, bushes, ferns, smoke and steam they can push through)
+  var STONE = null;
+  var BODY_R = { trex: 1.3, bronto: 2.2, mammoth: 2.2, trike: 1.5, sabertooth: 0.7, icelizard: 1.0, komodo: 0.7, croc: 0.8, wolf: 0.5, raptor: 0.45, spider: 0.6, snake: 0.35 };
+  function stoneIndex() {
+    if (STONE && STONE.c === C) return STONE;
+    var bins = {}, big = [];
+    function add(o) { var k = Math.floor(o.d / 10); (bins[k] = bins[k] || []).push(o); }
+    (C.boulders || []).forEach(function (b) { if (b.s >= 0.55) add({ x: toWorldX(b.u, b.d), z: -b.d, d: b.d, r: b.s * 1.15 }); });   // rubble you can step over doesn't count
+    (C.hoodoos || []).forEach(function (h) { add({ x: toWorldX(h.u, h.d), z: -h.d, d: h.d, r: 2.3 * h.s }); });
+    (C.arches || []).forEach(function (a) {                       // only the feet of an arch stand on the ground
+      var hd = a.over ? Math.atan2(-trailDX(a.d), 1) : a.yaw, half = a.span / 2 + a.thick * 0.2, cx = toWorldX(a.u, a.d), cz = -a.d;
+      [-1, 1].forEach(function (sd) { var lx = sd * half; add({ x: cx + lx * Math.cos(hd), z: cz - lx * Math.sin(hd), d: a.d + lx * Math.sin(hd), r: a.thick * 2.3 }); });
+    });
+    (C.mesas || []).forEach(function (m) { big.push({ m: m, x: toWorldX(m.u, m.d), z: -m.d, d: m.d, r: m.rb }); });
+    STONE = { c: C, bins: bins, big: big };
+    return STONE;
+  }
+  function mesaPush(o, x, z, br) {                // the mesa's real outline (the same shape it is drawn with); null if outside
+    var m = o.m, th = m.rot, wx = x - o.x, wz = z - o.z;
+    var lx = wx * Math.cos(th) - wz * Math.sin(th), lz = wx * Math.sin(th) + wz * Math.cos(th);
+    var ux = lx / m.sx, uz = lz / m.sz, rr = Math.hypot(ux, uz), ang = Math.atan2(uz, ux);
+    var B = m.R * (0.83 + fbm(Math.cos(ang) * 2 + m.seed, Math.sin(ang) * 2) * 0.6) * 1.22 + br / Math.min(m.sx, m.sz);
+    if (rr >= B || rr < 1e-6) return null;
+    ux *= B / rr; uz *= B / rr; lx = ux * m.sx; lz = uz * m.sz;
+    return { x: o.x + lx * Math.cos(th) + lz * Math.sin(th), z: o.z - lx * Math.sin(th) + lz * Math.cos(th) };
+  }
+  function blockStone(d, dt) {
+    if (d.state === 'eat' || d.state === 'gone' || d.fly || d.bug || d.type === 'ptero' || d.type === 'dragonfly') return;
+    var g0 = groundW(d.x, d.z);
+    if (d.y - g0 > 2.5) return;                                    // up in the air (a spider on its thread)
+    var S = stoneIndex(), dd = -d.z, k = Math.floor(dd / 10), br = (BODY_R[d.type] || 0.6) * d.root.scale.x, moved = false;
+    var ox = d.x, oz = d.z;
+    for (var kk = k - 2; kk <= k + 2; kk++) {
+      var list = S.bins[kk]; if (!list) continue;
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i], dx = d.x - o.x, dz = d.z - o.z, R = o.r + br, q = dx * dx + dz * dz;
+        if (q >= R * R) continue;
+        var dist = Math.sqrt(q) || 0.001; d.x = o.x + dx / dist * R; d.z = o.z + dz / dist * R; moved = true;
+      }
+    }
+    for (var j = 0; j < S.big.length; j++) {
+      var b = S.big[j]; if (Math.abs(b.d - dd) > b.r + 5) continue;
+      var pp = mesaPush(b, d.x, d.z, br); if (pp) { d.x = pp.x; d.z = pp.z; moved = true; }
+    }
+    if (!moved) return;
+    // slide round it: a little sideways, toward whichever side gets it closer to you
+    var nx = d.x - ox, nz = d.z - oz, nl = Math.hypot(nx, nz);
+    if (nl > 1e-4 && dt > 0) {
+      nx /= nl; nz /= nl;
+      var tx = -nz, tz = nx, cam = camera.position;
+      if (tx * (cam.x - d.x) + tz * (cam.z - d.z) < 0) { tx = -tx; tz = -tz; }
+      var sl = Math.max(1.5, d.curSpeed) * dt * 0.9; d.x += tx * sl; d.z += tz * sl;
+    }
+    if (d.y - g0 < 0.4) d.y = groundW(d.x, d.z);
   }
 
   function animateDino(d, dt) {
@@ -4292,6 +4351,7 @@ window.RubenLB = (function () {
     d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 4));
     var my = d.yaw + wig;
     d.x += Math.sin(my) * d.curSpeed * dt; d.z += Math.cos(my) * d.curSpeed * dt;
+    blockStone(d, dt);
     d.phase += dt * 3;
     placeSnake(d, my);
   }
