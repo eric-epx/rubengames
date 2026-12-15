@@ -1844,13 +1844,14 @@ window.RubenLB = (function () {
   // hot springs and geysers. Raptors hide behind the rocks and pillars; a T. rex comes from further out.
   function makeDesert(cfg) {
     var len = cfg.length;
-    var c = { cfg: cfg, len: len, spots: [], boulders: [], joshua: [], sage: [], hoodoos: [], arches: [], mesas: [], pools: [], geysers: [], falls: [], trees: [], bushes: [], tufts: [] };
+    var c = { cfg: cfg, len: len, spots: [], boulders: [], joshua: [], sage: [], hoodoos: [], arches: [], mesas: [], pools: [], geysers: [], bones: [], falls: [], trees: [], bushes: [], tufts: [] };
     var d0 = -60, d1 = len + 160;
     function side() { return Math.random() < 0.5 ? -1 : 1; }
     function on(list, u, d, s, extra) { var it = { u: u, d: d, s: s, y: groundAt(u, d) }; if (extra) for (var k in extra) it[k] = extra[k]; list.push(it); return it; }
     function clear(u, d, r) {                                   // keep things out of the pools and off each other
       for (var i = 0; i < DESERT_POOLS.length; i++) { var p = DESERT_POOLS[i]; if (Math.hypot(u - p.u, d - p.d) < p.r + r + 1.5) return false; }
       for (var j = 0; j < c.geysers.length; j++) { var g = c.geysers[j]; if (Math.hypot(u - g.u, d - g.d) < r + 4) return false; }
+      for (var k = 0; k < c.mesas.length; k++) { var m = c.mesas[k]; if (Math.abs(m.d - d) < m.rb + r + 8 && Math.hypot(u - m.u, d - m.d) < m.rb + r + 6) return false; }
       return true;
     }
     // hot springs first (the ground is shaped around them), then the geysers
@@ -1860,32 +1861,51 @@ window.RubenLB = (function () {
       DESERT_POOLS.push({ u: pu, d: pd, r: pr, y: desertBase(pu, pd), hue: Math.random() });
       if (Math.random() < 0.45) { var pr2 = rand(2.2, 3.8), a2 = rand(0, 6.28); DESERT_POOLS.push({ u: pu + Math.cos(a2) * (pr + pr2 + 2), d: pd + Math.sin(a2) * (pr + pr2 + 2), r: pr2, y: desertBase(pu, pd), hue: Math.random() }); }
     }
+    // bubbling mud pits, in little groups
+    for (var mdp = 45; mdp < d1; mdp += rand(60, 110)) {
+      var mu = side() * rand(9, 36), nm = 1 + Math.floor(Math.random() * 3);
+      for (var q = 0; q < nm; q++) {
+        var mr = rand(2.2, 4.5), qu = mu + rand(-7, 7), qd = mdp + rand(-7, 7);
+        if (Math.abs(qu) < 7 || !clear(qu, qd, mr)) continue;
+        DESERT_POOLS.push({ u: qu, d: qd, r: mr, y: desertBase(qu, qd), mud: true });
+      }
+    }
     c.pools = DESERT_POOLS;
     for (var gd = 60; gd < d1; gd += rand(90, 140)) {
       var gu = side() * rand(16, 48);
       if (!clear(gu, gd, 3)) continue;
       on(c.geysers, gu, gd, rand(0.9, 1.3), { period: rand(16, 26), phase: rand(0, 20), height: rand(16, 26) });
     }
+    // the mesas and buttes on the horizon (and a few closer). Each one's size and shape is settled here, so nothing
+    // else gets put down inside it: rb is the radius that its widest point (with the scree at its foot) can reach.
+    function mesa(u, d, s, far) {
+      var m = { u: u, d: d, s: s, far: far, seed: Math.random() * 100, sx: rand(0.8, 2.2), sz: rand(0.7, 1.3), rot: rand(0, 6.28) };
+      m.R = (far ? 38 : 22) * s; m.H = (far ? 46 : 30) * s * rand(0.8, 1.2);
+      m.rb = m.R * 1.32 * 1.45 * Math.max(m.sx, m.sz);
+      var room = Math.abs(u) - 22;                                   // keep well clear of the trail
+      if (m.rb > room) { var f = room / m.rb; if (f < 0.35) return; m.sx *= f; m.sz *= f; m.rb = room; }
+      if (!clear(u, d, m.rb)) return;
+      m.y = groundAt(u, d); c.mesas.push(m);
+    }
+    for (var md = -140; md < len + 340; md += rand(22, 42)) {
+      mesa(side() * rand(140, 250), md, rand(0.7, 1.4), true);
+      if (Math.random() < 0.3) mesa(side() * rand(70, 110), md + rand(-20, 20), rand(0.4, 0.75), false);
+    }
     // the arch the trail runs under, and more arches out in the desert
     on(c.arches, 0, len * 0.46, 1, { span: 22, h: 15, thick: 2.6, yaw: 0, over: true });
     for (var ad = 40; ad < d1; ad += rand(110, 170)) {
       var au = side() * rand(45, 110), sp = rand(12, 26);
-      on(c.arches, au, ad, 1, { span: sp, h: sp * rand(0.6, 0.95), thick: rand(1.8, 3.2), yaw: rand(-0.6, 0.6) });
+      if (clear(au, ad, sp * 0.6 + 4)) on(c.arches, au, ad, 1, { span: sp, h: sp * rand(0.6, 0.95), thick: rand(1.8, 3.2), yaw: rand(-0.6, 0.6) });
     }
     // sandstone pillars (hoodoos), in clusters
     for (var hd = d0; hd < d1; hd += rand(18, 34)) {
       var hs = side(), hu = hs * rand(14, 75), n = 1 + Math.floor(Math.random() * 4);
       for (var k = 0; k < n; k++) {
         var uu = hu + rand(-7, 7), dd = hd + rand(-7, 7);
-        if (Math.abs(uu) < 9 || !clear(uu, dd, 2)) continue;
+        if (Math.abs(uu) < 9 || !clear(uu, dd, 3.4)) continue;
         on(c.hoodoos, uu, dd, rand(0.6, 1.5), { v: Math.floor(Math.random() * 3) });
       }
       if (hd > 10 && hd < len && Math.abs(hu) < 40) c.spots.push({ kind: 'rock', u: hu - hs * 3, d: hd, fits: ['raptor', 'trex'] });
-    }
-    // the mesas and buttes on the horizon (and a few closer)
-    for (var md = -120; md < len + 320; md += rand(40, 80)) {
-      on(c.mesas, side() * rand(130, 260), md, rand(0.8, 1.6), { far: true, seed: Math.random() * 100 });
-      if (Math.random() < 0.35) on(c.mesas, side() * rand(70, 110), md + rand(-20, 20), rand(0.4, 0.75), { seed: Math.random() * 100 });
     }
     // red boulders and rubble
     for (var bd = d0; bd < d1; bd += rand(6, 12)) {
@@ -1905,13 +1925,23 @@ window.RubenLB = (function () {
       var sd2 = rand(d0, d1), su = side() * rand(2.3, 70);
       if (clear(su, sd2, 0.6)) on(c.sage, su, sd2, rand(0.45, 1.2));
     }
+    // dinosaur skeletons, half buried around the mud pits (and a few lying out in the open)
+    DESERT_POOLS.forEach(function (p) {
+      if (!p.mud || Math.random() < 0.25) return;
+      for (var b = 0, nb = 1 + (Math.random() < 0.4 ? 1 : 0); b < nb; b++) {
+        var ang = rand(0, 6.28), r = Math.random() < 0.3 ? p.r * rand(0.2, 0.6) : p.r + rand(1.5, 6), bu = p.u + Math.cos(ang) * r, bd = p.d + Math.sin(ang) * r;
+        if (Math.abs(bu) < 4) continue;
+        on(c.bones, bu, bd, rand(1.3, 2.3), { v: Math.floor(Math.random() * 3), rot: rand(0, 6.28), sink: r < p.r ? rand(0.3, 0.6) : rand(0.0, 0.25) });
+      }
+    });
+    for (var bo = 30; bo < len; bo += rand(70, 130)) { var bu2 = side() * rand(8, 30); if (clear(bu2, bo, 4)) on(c.bones, bu2, bo, rand(1.2, 2.0), { v: Math.floor(Math.random() * 3), rot: rand(0, 6.28), sink: rand(0, 0.2) }); }
     // hiding places: brush and rocks near the trail for raptors, further out for the T. rex
     for (var sp2 = 12; sp2 < len; sp2 += rand(5, 8)) {
       var ss = side();
       c.spots.push({ kind: 'bush', u: ss * rand(9, 18), d: sp2, fits: ['raptor'] });
       if (Math.random() < 0.4) c.spots.push({ kind: 'deep', u: ss * rand(26, 40), d: sp2, fits: ['trex'] });
     }
-    c.spots = c.spots.filter(function (s) { return !poolAt(s.u, s.d); });
+    c.spots = c.spots.filter(function (s) { return !poolAt(s.u, s.d) && clear(s.u, s.d, 1); });
     c.spots.sort(function (a, b) { return a.d - b.d; });
     return c;
   }
@@ -2284,8 +2314,13 @@ window.RubenLB = (function () {
   function desertColor(u, d, h, steep) {
     var c = new THREE.Color(), n = fbm(u * 0.09 + 5, d * 0.09), a = Math.abs(u);
     // around the hot springs: orange and yellow mats at the water's edge, then white mineral crust
-    var e = 9;
-    for (var i = 0; i < DESERT_POOLS.length; i++) { var p = DESERT_POOLS[i]; if (Math.abs(p.d - d) < p.r * 2.4) e = Math.min(e, Math.hypot(u - p.u, d - p.d) / p.r); }
+    var e = 9, np = null;
+    for (var i = 0; i < DESERT_POOLS.length; i++) { var p = DESERT_POOLS[i]; if (Math.abs(p.d - d) < p.r * 2.4) { var ee = Math.hypot(u - p.u, d - p.d) / p.r; if (ee < e) { e = ee; np = p; } } }
+    if (e < 2.3 && np.mud) {                                    // grey clay round the mud pits, cracked and drying further out
+      var clay = new THREE.Color(0x8b7d6c).multiplyScalar(0.8 + vnoise(u * 2, d * 2) * 0.3);
+      if (vnoise(u * 3.5, d * 3.5) > 0.62) clay.multiplyScalar(0.8);
+      return c.set(0xc8774a).lerp(clay, 1 - smooth((e - 1.1) / 1.2));
+    }
     if (e < 2.3) {
       if (e < 1.32) { c.set(0xd8642a).lerp(new THREE.Color(0xe8a43c), smooth((vnoise(u * 0.8, d * 0.8) - 0.3) * 2)); c.multiplyScalar(0.85 + n * 0.3); return c; }
       var crust = new THREE.Color(0xe9e4da).multiplyScalar(0.88 + vnoise(u * 1.3, d * 1.3) * 0.16);
@@ -2351,7 +2386,7 @@ window.RubenLB = (function () {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    var m = new THREE.Mesh(g, MAT.terrain); m.receiveShadow = true;
+    var m = new THREE.Mesh(g, MAT.terrain); m.receiveShadow = true; m.userData.noPaint = true;    // (paint on the ground is handled on its own)
     courseGroup.add(m);
     if (THEME !== 'canyon') return;
     // the river surface
@@ -2447,7 +2482,40 @@ window.RubenLB = (function () {
   }
 
   // ---- the safari jeep waiting at the end of the trail ----
+  function buildSnowcat(c) {
+    // a tracked snowcat: an enclosed red cab, wide rubber tracks, a plow blade in front and a light bar on the roof
+    var g = new THREE.Group(), red = new THREE.MeshPhongMaterial({ color: 0xc72c24, shininess: 50 }), white = new THREE.MeshLambertMaterial({ color: 0xeeeeea }),
+      dark = new THREE.MeshLambertMaterial({ color: 0x24272b }), tread = new THREE.MeshLambertMaterial({ color: 0x3a3d42 }), glass = new THREE.MeshPhongMaterial({ color: 0x24384a, shininess: 120, specular: 0x8899aa }),
+      metal = new THREE.MeshPhongMaterial({ color: 0x9aa0a6, shininess: 60 }), yellow = new THREE.MeshPhongMaterial({ color: 0xe6b422, shininess: 40 });
+    function box(w, h, l, x, y, z, m, rx) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.set(x, y, z); if (rx) b.rotation.x = rx; b.castShadow = true; g.add(b); return b; }
+    [-1, 1].forEach(function (sd) {                                   // the tracks: a belt round wheels, with cleats
+      var x = sd * 1.25;
+      box(0.8, 0.9, 3.6, x, 0.55, 0, tread);
+      [-1.8, 1.8].forEach(function (z) { var w = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.8, 16), tread); w.rotation.z = Math.PI / 2; w.position.set(x, 0.55, z); w.castShadow = true; g.add(w); });
+      for (var k = 0; k < 4; k++) { var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.84, 12), metal); hub.rotation.z = Math.PI / 2; hub.position.set(x, 0.5, -1.35 + k * 0.9); g.add(hub); }
+      for (var q = 0; q < 14; q++) box(0.84, 0.06, 0.12, x, 1.02, -1.7 + q * 0.26, dark);
+    });
+    box(1.9, 0.5, 4.2, 0, 1.15, 0, red);                                // the body
+    box(1.95, 1.3, 2.0, 0, 2.05, -0.55, red);                           // the cab
+    box(1.97, 0.12, 2.02, 0, 2.74, -0.55, white);                        // a white roof
+    box(1.6, 0.7, 0.05, 0, 2.15, -1.56, glass, -0.12);                   // windscreen
+    [-1, 1].forEach(function (sd) { var sw = box(0.05, 0.6, 1.6, sd * 0.99, 2.2, -0.55, glass); });
+    box(1.6, 0.5, 0.05, 0, 2.2, 0.46, glass);
+    box(1.85, 0.8, 1.6, 0, 1.75, 1.25, white);                           // the cargo box behind
+    box(1.9, 0.06, 0.06, 0, 1.78, 2.06, red);
+    var bar = box(1.5, 0.14, 0.22, 0, 2.88, -0.9, dark);                // amber light bar
+    [-0.5, 0, 0.5].forEach(function (x) { var l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.24), new THREE.MeshPhongMaterial({ color: 0xffa020, emissive: 0xc06000 })); l.position.set(x, 2.96, -0.9); g.add(l); });
+    [-0.6, 0.6].forEach(function (x) { var hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshPhongMaterial({ color: 0xfff6c8, emissive: 0x9a8a40 })); hl.position.set(x, 1.3, -2.12); g.add(hl); });
+    box(2.9, 0.75, 0.12, 0, 0.55, -2.75, yellow, 0.25);                  // the plow blade
+    [-0.6, 0.6].forEach(function (x) { box(0.1, 0.1, 0.7, x, 0.8, -2.35, metal); });
+    var d = c.len + 6, u = 0.4;
+    g.position.set(toWorldX(u, d), groundAt(u, d) - 0.05, -d);
+    g.rotation.y = Math.atan2(-trailDX(d), 1) + 0.25;
+    courseGroup.add(g);
+    c.jeep = g;
+  }
   function buildJeep(c) {
+    if (THEME === 'arctic') return buildSnowcat(c);
     var g = new THREE.Group(), olive = new THREE.MeshLambertMaterial({ color: 0x6f6a3c }), dark = new THREE.MeshLambertMaterial({ color: 0x2c2a20 }),
       tan = new THREE.MeshLambertMaterial({ color: 0xb8a174 }), tire = new THREE.MeshLambertMaterial({ color: 0x1b1b1b }), metal = new THREE.MeshPhongMaterial({ color: 0x9aa0a6, shininess: 60 });
     function box(w, h, l, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; }
@@ -2501,8 +2569,59 @@ window.RubenLB = (function () {
     }
   }
 
+  // ---- paint on anything solid in the scene: rocks, trees, pillars, arches, bones, the jeep ----
+  // Every object (and every copy of an instanced one) is listed once with a bounding sphere, filed by distance along the
+  // trail, so a paintball only checks the few things near it, and only does an exact test when it passes close.
+  var paintIdx = null, _pr = new THREE.Raycaster(), _pm = new THREE.Mesh(), _pHits = [], _pn = new THREE.Matrix3(), _pd = new THREE.Vector3();
+  var PBIN = 10;
+  function buildPaintIndex() {
+    var bins = {}, big = [], m4 = new THREE.Matrix4(), sph = new THREE.Sphere();
+    courseGroup.updateMatrixWorld(true);
+    function file(e) { if (e.r > 14) { big.push(e); return; } var k = Math.floor(-e.c.z / PBIN); (bins[k] = bins[k] || []).push(e); }
+    courseGroup.traverse(function (o) {
+      if (!o.isMesh || o.userData.noPaint || o.isSprite) return;
+      var mt = o.material; if (!mt || mt.transparent || mt.blending === THREE.AdditiveBlending) return;
+      var g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+      if (o.isInstancedMesh) {
+        for (var i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m4); m4.premultiply(o.matrixWorld);
+          sph.copy(g.boundingSphere).applyMatrix4(m4);
+          file({ o: o, m: m4.clone(), c: sph.center.clone(), r: sph.radius });
+        }
+      } else {
+        sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+        file({ o: o, m: o.matrixWorld.clone(), c: sph.center.clone(), r: sph.radius });
+      }
+    });
+    paintIdx = { group: courseGroup, bins: bins, big: big };
+  }
+  // the first solid thing the segment p0-p1 hits: { point, normal } in world space, or null
+  function paintHit(p0, p1) {
+    if (!courseGroup) return null;
+    if (!paintIdx || paintIdx.group !== courseGroup) buildPaintIndex();
+    _pd.copy(p1).sub(p0); var len = _pd.length(); if (len < 1e-6) return null; _pd.divideScalar(len);
+    var k0 = Math.floor(-Math.max(p0.z, p1.z) / PBIN) - 2, k1 = Math.floor(-Math.min(p0.z, p1.z) / PBIN) + 2, best = null, bestD = len;
+    function test(e) {
+      // quick check: does the segment come within the object's bounding sphere?
+      var cx = e.c.x - p0.x, cy = e.c.y - p0.y, cz = e.c.z - p0.z, t = cx * _pd.x + cy * _pd.y + cz * _pd.z;
+      t = t < 0 ? 0 : t > len ? len : t;
+      var dx = cx - _pd.x * t, dy = cy - _pd.y * t, dz = cz - _pd.z * t;
+      if (dx * dx + dy * dy + dz * dz > e.r * e.r) return;
+      _pm.geometry = e.o.geometry; _pm.material = e.o.material; _pm.matrixWorld.copy(e.m);
+      _pr.set(p0, _pd); _pr.near = 0; _pr.far = bestD; _pHits.length = 0;
+      _pm.raycast(_pr, _pHits);
+      for (var i = 0; i < _pHits.length; i++) if (_pHits[i].distance < bestD && _pHits[i].face) { bestD = _pHits[i].distance; best = { point: _pHits[i].point.clone(), face: _pHits[i].face.normal.clone(), m: e.m }; }
+    }
+    for (var k = k0; k <= k1; k++) { var list = paintIdx.bins[k]; if (list) for (var j = 0; j < list.length; j++) test(list[j]); }
+    for (var b = 0; b < paintIdx.big.length; b++) test(paintIdx.big[b]);
+    if (!best) return null;
+    _pn.getNormalMatrix(best.m); best.normal = best.face.applyMatrix3(_pn).normalize();
+    if (best.normal.dot(_pd) > 0) best.normal.negate();                 // face the side the ball came from
+    return best;
+  }
+
   // ---- paint splats and particles ----
-  var splats = [], splatNext = 0, SPLAT_N = 160;
+  var splats = [], splatNext = 0, SPLAT_N = 260;
   function buildSplats() {
     var geo = new THREE.PlaneGeometry(1, 1);
     for (var i = 0; i < SPLAT_N; i++) { var m = new THREE.Mesh(geo, MAT.splat); m.visible = false; splats.push(m); }
@@ -2561,11 +2680,11 @@ window.RubenLB = (function () {
       courseGroup.traverse(function (o) {
         if (o.isInstancedMesh && o.dispose) o.dispose();
         if (o.geometry && !o.userData.keepGeo) o.geometry.dispose();
-        if (o.material && shared.indexOf(o.material) < 0 && !o.userData.keepGeo) { if (o.material.map && [TEX.glow, TEX.cloud, TEX.ray, TEX.dot, TEX.flame, TEX.smoke, TEX.lava, TEX.flake].concat(TEX.pool || []).indexOf(o.material.map) < 0) o.material.map.dispose(); o.material.dispose(); }
+        if (o.material && shared.indexOf(o.material) < 0 && !o.userData.keepGeo) { if (o.material.map && [TEX.glow, TEX.cloud, TEX.ray, TEX.dot, TEX.flame, TEX.smoke, TEX.lava, TEX.flake, TEX.mud].concat(TEX.pool || []).indexOf(o.material.map) < 0) o.material.map.dispose(); o.material.dispose(); }
       });
       splats.forEach(function (m) { if (m.parent) m.parent.remove(m); m.visible = false; });
     }
-    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null;
+    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = [];
     courseGroup = new THREE.Group(); world.add(courseGroup);
     if (!GEO.tree) buildPlantGeos();
     applyTheme();
@@ -2818,7 +2937,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // Level 5: the red rock desert
   // =====================================================================
-  var steams = [], geysers = [], drops = null;
+  var steams = [], geysers = [], drops = null, bubbles = [];
   var SAND = [0xb24f2e, 0xc8643a, 0xd77d4a, 0xc25a33, 0xe2a272, 0xa9472a];
   function bandColor(y, x, z, cap) {           // layered sandstone: bands by height, wobbling a little, a pale cap on top
     var w = y + (vnoise(x * 0.05, z * 0.05) - 0.5) * 3, b = Math.floor(w / 2.3), c = new THREE.Color(SAND[((b % SAND.length) + SAND.length) % SAND.length]);
@@ -2832,7 +2951,7 @@ window.RubenLB = (function () {
   function buildDesertGeos() {
     if (!TEX.smoke) buildVolcanoGeos();
     // Joshua trees: a shaggy trunk that forks into crooked arms, each ending in a spiky ball of leaves
-    var bark = new THREE.Color(0x6c5c48), dead = new THREE.Color(0x5b4a36);
+    var bark = new THREE.Color(0x6c5c48), dead = new THREE.Color(0x45382a);
     GEO.joshua = [0, 1, 2].map(function (vi) {
       var parts = [], V = THREE.Vector3;
       function seg(a, dir, len, r0, r1) { parts.push({ geo: lumpy(new THREE.CylinderGeometry(r1, r0, len, 6, 1), 0.12, vi * 7 + parts.length), m: orient(a, dir, len), col: function () { return bark.clone().multiplyScalar(0.8 + Math.random() * 0.35); } }); return a.clone().addScaledVector(dir.clone().normalize(), len); }
@@ -2841,7 +2960,7 @@ window.RubenLB = (function () {
           var dir = new V(rand(-1, 1), rand(-0.5, 1.2), rand(-1, 1)).normalize(), L = rand(0.45, 0.7);
           parts.push({ geo: new THREE.ConeGeometry(0.055, L, 3), m: orient(at, dir, L), col: new THREE.Color(0x5d7634).lerp(new THREE.Color(0x93a84c), Math.random()) });
         }
-        parts.push({ geo: lumpy(new THREE.CylinderGeometry(0.22, 0.15, 0.6, 7), 0.2, vi + 3), m: orient(at.clone().add(new V(0, -0.65, 0)), new V(0, 1, 0), 0.6), col: dead });   // dead leaves hanging below
+        parts.push({ geo: lumpy(new THREE.CylinderGeometry(0.15, 0.09, 0.4, 7), 0.3, vi + 3), m: orient(at.clone().add(new V(0, -0.42, 0)), new V(0, 1, 0), 0.4), col: dead });   // dead leaves hanging below
       }
       var top = seg(new V(0, 0, 0), new V(rand(-0.1, 0.1), 1, rand(-0.1, 0.1)), rand(1.8, 2.6), 0.24, 0.18);
       var arms = 2 + (vi % 2) + (vi === 2 ? 1 : 0);
@@ -2877,6 +2996,62 @@ window.RubenLB = (function () {
       return merge(parts);
     });
     GEO.sinter = merge([{ geo: lumpy(new THREE.ConeGeometry(2.6, 1.3, 14, 2), 0.18, 71), m: placeM(0, 0.45, 0), col: function (p) { return new THREE.Color(0xe4ddd0).lerp(new THREE.Color(0xc98a4a), p.y < 0.2 ? 0.35 : 0).multiplyScalar(0.85 + Math.random() * 0.15); } }]);
+    TEX.mud = canvasTex(256, 256, function (g, w, h) {
+      var grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grd.addColorStop(0, '#54473c'); grd.addColorStop(0.55, '#66584a'); grd.addColorStop(0.82, '#7d6e5e'); grd.addColorStop(1, 'rgba(125,110,95,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 90; i++) {                    // soft swirls and wet highlights, no hard lines
+        var a = Math.random() * 6.28, r = Math.random() * 100, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, rr = 4 + Math.random() * 14;
+        var sg = g.createRadialGradient(x, y, 0, x, y, rr), lt = Math.random() < 0.5;
+        sg.addColorStop(0, lt ? 'rgba(160,145,128,0.35)' : 'rgba(45,36,30,0.35)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = sg; g.beginPath(); g.arc(x, y, rr, 0, 6.28); g.fill();
+      }
+    }, false);
+    // dinosaur skeletons, lying where they fell: a sagging chain of vertebrae, curved ribs arching up out of the ground,
+    // a long tapering skull with dark eye holes, and a few loose leg bones
+    var boneC = function () { return new THREE.Color(0xefe7d4).lerp(new THREE.Color(0xcbb994), Math.random() * 0.55); };
+    GEO.bones = [0, 1, 2].map(function (vi) {
+      var parts = [], V = THREE.Vector3;
+      var torso = [8, 7, 6][vi], ribR = [0.85, 1.0, 0.7][vi], tailN = [16, 18, 10][vi], neckN = [4, 12, 3][vi], gap = 0.2;
+      var spine = [];                                                     // tail tip -> hips -> shoulders -> neck
+      for (var t = tailN; t > 0; t--) spine.push(new V(Math.sin(t * 0.3) * 0.5 * t / tailN, 0.06 + ribR * 0.55 * Math.pow(1 - t / tailN, 1.5), -torso * gap - t * 0.17));
+      for (var b = 0; b < torso; b++) spine.push(new V(0, ribR * (0.62 + 0.08 * Math.sin(b / torso * Math.PI)), -torso * gap + b * gap * 2));
+      for (var nk = 1; nk <= neckN; nk++) { var f = nk / neckN; spine.push(new V(Math.sin(f * 2.2) * (vi === 1 ? 1.2 : 0.2), ribR * 0.62 * (1 - f) + 0.1 + (vi === 1 ? Math.sin(f * 2.8) * 0.25 : 0), torso * gap + nk * (vi === 1 ? 0.2 : 0.16))); }
+      spine.forEach(function (p, i) {
+        var sz = i < tailN ? 0.035 + 0.06 * i / tailN : 0.1;
+        parts.push({ geo: new THREE.DodecahedronGeometry(sz, 0), m: placeM(p.x, p.y, p.z, 0, 0, 0, 1, 0.85, 1.25), col: boneC() });
+        if (i >= tailN - 3 && i < tailN + torso) parts.push({ geo: new THREE.BoxGeometry(0.025, sz * 1.7, 0.06), m: placeM(p.x, p.y + sz * 1.1, p.z, -0.3, 0, 0), col: boneC() });
+      });
+      // ribs: each one a thin curved bone from the spine, out and down into the ground; a few broken off
+      for (var r = 0; r < torso; r++) {
+        var sp = spine[tailN + r], w = ribR * (0.75 + 0.35 * Math.sin((r + 0.5) / torso * Math.PI));
+        [-1, 1].forEach(function (sd) {
+          if (Math.random() < 0.12) return;
+          var cut = Math.random() < 0.2 ? 2 : 4;
+          var pts = [new V(0, sp.y, sp.z), new V(sd * w * 0.6, sp.y * 1.02, sp.z - 0.04), new V(sd * w, sp.y * 0.5, sp.z - 0.12), new V(sd * w * 0.88, -0.05, sp.z - 0.2)].slice(0, cut);
+          if (pts.length < 3) pts.splice(1, 0, new V(sd * w * 0.3, sp.y * 1.02, sp.z - 0.02));
+          parts.push({ geo: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.03, 4, false), m: new THREE.Matrix4(), col: boneC() });
+        });
+      }
+      // the skull: a long tapering snout, flattened, with a lower jaw lying a little open
+      var hd = spine[spine.length - 1], skL = [1.2, 0.45, 0.85][vi], hy = Math.max(hd.y, 0.16 * skL);
+      var skull = lumpy(new THREE.CylinderGeometry(0.08 * skL, 0.24 * skL, skL, 7, 3), 0.12, vi + 40);
+      parts.push({ geo: skull, m: placeM(hd.x, hy, hd.z + skL * 0.5, Math.PI / 2 + 0.12, 0, 0, 1, 1, 0.8), col: boneC() });
+      parts.push({ geo: new THREE.CylinderGeometry(0.05 * skL, 0.16 * skL, skL * 0.9, 6), m: placeM(hd.x + 0.04, hy - 0.16 * skL, hd.z + skL * 0.48, Math.PI / 2 - 0.15, 0, 0, 1, 1, 0.5), col: boneC() });
+      [-1, 1].forEach(function (sd) { parts.push({ geo: new THREE.SphereGeometry(0.07 * skL, 6, 5), m: placeM(hd.x + sd * 0.15 * skL, hy + 0.08 * skL, hd.z + skL * 0.25), col: new THREE.Color(0x2b2520) }); });
+      if (vi === 0) for (var tt = 0; tt < 10; tt++) parts.push({ geo: new THREE.ConeGeometry(0.022 * skL * 1.6, 0.1 * skL, 4), m: placeM(hd.x + (tt % 2 ? 0.1 : -0.1) * skL * (1 - tt / 14), hy - 0.13 * skL, hd.z + skL * (0.35 + tt * 0.06), Math.PI, 0, 0), col: boneC() });
+      if (vi === 2) {                                      // a horned, frilled skull
+        [-1, 1].forEach(function (sd) { parts.push({ geo: new THREE.ConeGeometry(0.05, 0.55, 6), m: placeM(hd.x + sd * 0.16, hy + 0.3, hd.z + skL * 0.45, 0.9, 0, sd * -0.2), col: boneC() }); });
+        parts.push({ geo: new THREE.CircleGeometry(0.55, 14, 0, Math.PI), m: placeM(hd.x, hy + 0.12, hd.z - 0.02, -0.5, 0, 0), col: boneC() });
+      }
+      // loose leg bones: long shafts with knobbly ends
+      for (var lb = 0; lb < 4; lb++) {
+        var L = rand(0.6, 1.2), lx = rand(-1.6, 1.6), lz = rand(-1.2, 1.2), ry = rand(0, 6.28);
+        parts.push({ geo: new THREE.CylinderGeometry(0.045, 0.045, L, 6), m: placeM(lx, 0.06, lz, Math.PI / 2, ry, 0), col: boneC() });
+        [-1, 1].forEach(function (e) { parts.push({ geo: new THREE.SphereGeometry(0.075, 6, 5), m: placeM(lx + Math.sin(ry) * e * L / 2, 0.07, lz + Math.cos(ry) * e * L / 2), col: boneC() }); });
+      }
+      return merge(parts);
+    });
     // the hot pools: deep blue in the middle, turquoise, then yellow and orange toward the edge
     TEX.pool = [['#1a4f96', '#2a9cd0', '#6fd6d4', '#d6d870', '#e4983a', '#cf5a26'], ['#1d6f8e', '#2fb4b8', '#8fdcb4', '#cfd662', '#e08a32', '#c25024']].map(function (cs) {
       return canvasTex(256, 256, function (g, w, h) {
@@ -2888,16 +3063,17 @@ window.RubenLB = (function () {
     });
   }
   function buildMesas(c) {                        // the mesas and buttes, all in one mesh (they are far away)
-    var parts = [];
+    var mat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 });
     c.mesas.forEach(function (m) {
-      var R = (m.far ? 38 : 22) * m.s, H = (m.far ? 46 : 30) * m.s * rand(0.8, 1.2), seg = 30;
-      var g = new THREE.CylinderGeometry(R, R * 1.04, H, seg, 8), P = g.attributes.position, v = new THREE.Vector3(), sx = rand(0.8, 2.2), sz = rand(0.7, 1.3);
+      var parts = [];
+      var R = m.R, H = m.H, seg = 30;
+      var g = new THREE.CylinderGeometry(R, R * 1.04, H, seg, 8), P = g.attributes.position, v = new THREE.Vector3(), sx = m.sx, sz = m.sz;
       for (var i = 0; i < P.count; i++) {                    // an irregular footprint, the same at every height, with crumbly walls
         v.fromBufferAttribute(P, i); var ang = Math.atan2(v.z, v.x), k = 0.75 + fbm(Math.cos(ang) * 2 + m.seed, Math.sin(ang) * 2) * 0.6 + vnoise(ang * 9 + m.seed, v.y * 0.15) * 0.08;
         P.setXYZ(i, v.x * k * sx, v.y, v.z * k * sz);
       }
       var x = toWorldX(m.u, m.d), y = m.y - 2, cap = H - 2.5 - rand(0, 2), bw = H / rand(6, 9);
-      parts.push({ geo: g, m: placeM(x, y + H / 2, -m.d, 0, rand(0, 6.28), 0), col: function (p, n) {
+      parts.push({ geo: g, m: placeM(x, y + H / 2, -m.d, 0, m.rot, 0), col: function (p, n) {
         var hy = p.y - y, w = hy + (vnoise(p.x * 0.03, p.z * 0.03) - 0.5) * bw * 0.8, b = Math.floor(w / bw);
         var c = new THREE.Color([0xa8442a, 0xdb8a52, 0x8f3a22, 0xe2a070, 0xb5502c, 0xc96a3a][((b % 6) + 6) % 6]);
         if (hy > cap) c.set(0xd9a878);                                                   // the pale cap rock
@@ -2906,11 +3082,10 @@ window.RubenLB = (function () {
       } });
       var sk = new THREE.CylinderGeometry(R * 1.0, R * 1.32, H * 0.2, seg * 2, 3, true), S = sk.attributes.position;          // a rough scree slope at its foot
       for (var j = 0; j < S.count; j++) { v.fromBufferAttribute(S, j); var a2 = Math.atan2(v.z, v.x), k2 = (0.75 + fbm(Math.cos(a2) * 2 + m.seed, Math.sin(a2) * 2) * 0.6) * (1 + (vnoise(a2 * 14 + m.seed, v.y * 0.4) - 0.5) * 0.1); S.setXYZ(j, v.x * k2 * sx, v.y + (vnoise(a2 * 20, m.seed) - 0.5) * H * 0.05, v.z * k2 * sz); }
-      parts.push({ geo: sk, m: placeM(x, y + H * 0.1, -m.d, 0, 0, 0), col: function (p) { return new THREE.Color(0xa64a2a).lerp(new THREE.Color(0xc8703e), Math.random() * 0.6).multiplyScalar(0.75 + Math.random() * 0.25); } });
+      parts.push({ geo: sk, m: placeM(x, y + H * 0.1, -m.d, 0, m.rot, 0), col: function (p) { return new THREE.Color(0xa64a2a).lerp(new THREE.Color(0xc8703e), Math.random() * 0.6).multiplyScalar(0.75 + Math.random() * 0.25); } });
+      var mm = new THREE.Mesh(merge(parts), mat); g.dispose(); sk.dispose();
+      courseGroup.add(mm);
     });
-    if (!parts.length) return;
-    var mm = new THREE.Mesh(merge(parts), new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 }));
-    mm.userData.ownGeo = true; courseGroup.add(mm);
   }
   function buildArch(a) {
     // a span of sandstone: a thick, flattened arc, with rough fins of rock under each foot
@@ -2945,15 +3120,25 @@ window.RubenLB = (function () {
     rocks.forEach(function (list, i) { instance(GEO.redRock[i], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.2, -it.d, rand(-0.2, 0.2), rand(0, 6.28), 0, it.s * rand(0.9, 1.3), it.s * rand(0.6, 1.0), it.s); }, true); });
     // the hot pools
     c.pools.forEach(function (p) {
+      if (p.mud) {
+        var mdm = new THREE.Mesh(new THREE.CircleGeometry(p.r * 1.2, 32), new THREE.MeshPhongMaterial({ map: TEX.mud, transparent: true, depthWrite: false, shininess: 70, specular: 0x555048 }));
+        mdm.rotation.x = -Math.PI / 2; mdm.rotation.z = rand(0, 6.28); mdm.position.set(toWorldX(p.u, p.d), p.y + 0.2, -p.d); mdm.renderOrder = 1; mdm.userData.noPaint = true;
+        courseGroup.add(mdm); return;
+      }
       var pm = new THREE.Mesh(new THREE.CircleGeometry(p.r * 1.25, 40), new THREE.MeshBasicMaterial({ map: TEX.pool[p.hue < 0.55 ? 0 : 1], transparent: true, depthWrite: false }));
       pm.rotation.x = -Math.PI / 2; pm.rotation.z = rand(0, 6.28); pm.position.set(toWorldX(p.u, p.d), p.y + 0.21, -p.d); pm.renderOrder = 1;
       courseGroup.add(pm);
     });
+    var bn = [[], [], []]; c.bones.forEach(function (b) { bn[b.v].push(b); });
+    bn.forEach(function (list, i) { instance(GEO.bones[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.sink, -it.d, rand(-0.08, 0.08), it.rot, rand(-0.12, 0.12), it.s, it.s, it.s); }, true); });
+    // mud bubbles that swell and pop
+    var bubGeo = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), bubMat = new THREE.MeshLambertMaterial({ color: 0x6a5b4c });
+    for (var bb = 0; bb < 36; bb++) { var bm = new THREE.Mesh(bubGeo, bubMat); bm.visible = false; bm.userData = { life: 1, noPaint: true }; courseGroup.add(bm); bubbles.push(bm); }
     // geysers: a mound of mineral crust round the vent
     instance(GEO.sinter, MAT.rock, c.geysers, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.2, -it.d, 0, rand(0, 6.28), 0, it.s, it.s, it.s); });
     geysers = c.geysers.map(function (g) { return { g: g, x: toWorldX(g.u, g.d), y: g.y + 1.1, z: -g.d, on: 0 }; });
     // steam: a pool of soft white puffs that drift up from the hot water and the geysers near you
-    for (var q = 0; q < 80; q++) {
+    for (var q = 0; q < 130; q++) {
       var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.smoke, color: 0xf6f7f8, transparent: true, depthWrite: false, opacity: 0 }));
       sm.userData = { life: 1, src: null }; courseGroup.add(sm); steams.push(sm);
     }
@@ -2969,7 +3154,7 @@ window.RubenLB = (function () {
   }
   function animateDesert(dt, pd) {
     var near = [];
-    DESERT_POOLS.forEach(function (p) { if (p.d > pd - 30 && p.d < pd + 160) near.push({ x: toWorldX(p.u, p.d), y: p.y + 0.3, z: -p.d, r: p.r, w: 1 }); });
+    DESERT_POOLS.forEach(function (p) { if (p.d > pd - 30 && p.d < pd + 140) near.push({ x: toWorldX(p.u, p.d), y: p.y + 0.3, z: -p.d, r: p.r, w: (p.mud ? 4 : 2.2) * (p.d < pd + 70 ? 1.6 : 1), mud: p.mud }); });
     geysers.forEach(function (G) {
       G.on = geyserLevel(G);
       if (G.g.d > pd - 40 && G.g.d < pd + 220) near.push({ x: G.x, y: G.y, z: G.z, r: 1.2, w: 0.6 + G.on * 12, gey: G });
@@ -2980,18 +3165,32 @@ window.RubenLB = (function () {
       var u = sm.userData;
       u.life += dt / (u.dur || 6);
       if (u.life >= 1 || !u.src) {
-        if (!near.length) { sm.material.opacity = 0; return; }
+        if (!near.length) { sm.material.opacity = 0; sm.visible = false; return; }
         var r = Math.random() * tot, src = near[0];
         for (var i = 0; i < near.length; i++) { r -= near[i].w; if (r <= 0) { src = near[i]; break; } }
         var gy = src.gey && src.gey.on > 0.3;
-        u.src = src; u.life = 0; u.dur = gy ? rand(3.5, 5.5) : rand(6, 10); u.big = gy ? 1 : 0;
+        u.src = src; u.life = 0; u.dur = gy ? rand(3.5, 5.5) : rand(7, 12); u.big = gy ? 1 : 0;
         var a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * src.r * 0.85;
-        u.x = src.x + Math.cos(a) * rr; u.z = src.z + Math.sin(a) * rr; u.y = src.y + (gy ? rand(0, src.gey.g.height * 0.7) : 0); u.rise = gy ? rand(3, 5) : rand(1.0, 2.0);
+        u.x = src.x + Math.cos(a) * rr; u.z = src.z + Math.sin(a) * rr; u.y = src.y + (gy ? rand(0, src.gey.g.height * 0.7) : 0); u.rise = gy ? rand(3, 5) : rand(2.0, 3.2);
       }
       var t = u.life;
       sm.position.set(u.x + t * wind * 6, u.y + t * u.rise * u.dur, u.z - t * 1.5);
-      sm.scale.setScalar(u.big ? 4 + t * 14 : 1.6 + t * 8);
-      sm.material.opacity = Math.min(1, t * 5) * (1 - t) * (u.big ? 0.9 : 0.42);
+      sm.scale.setScalar(u.big ? 4 + t * 14 : 3 + t * 18);
+      sm.material.opacity = Math.min(1, t * 6) * Math.pow(1 - t, 0.8) * (u.big ? 0.9 : 0.8);
+      sm.visible = sm.material.opacity > 0.015;
+    });
+    var muds = near.filter(function (n) { return n.mud; });
+    bubbles.forEach(function (bm) {
+      var u = bm.userData;
+      u.life += dt / (u.dur || 1);
+      if (u.life >= 1) {
+        if (!muds.length || Math.random() > dt * 3) { bm.visible = false; return; }
+        var m = muds[Math.floor(Math.random() * muds.length)], a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * m.r * 0.8;
+        u.life = 0; u.dur = rand(0.6, 1.5); u.size = rand(0.12, 0.45); bm.position.set(m.x + Math.cos(a) * rr, m.y - 0.12, m.z + Math.sin(a) * rr); bm.visible = true;
+      }
+      var k = u.life, sc = u.size * Math.sin(Math.min(1, k * 1.05) * Math.PI * 0.5);
+      bm.scale.set(sc, sc * 0.8, sc);
+      if (k > 0.92) bm.scale.multiplyScalar(1.4);                                         // pop!
     });
     if (!drops) return;
     var f = drops.userData.f, P = drops.geometry.attributes.position, live = geysers.filter(function (G) { return G.on > 0.05 && G.g.d > pd - 40 && G.g.d < pd + 220; });
@@ -3777,6 +3976,13 @@ window.RubenLB = (function () {
     for (k in w) { r -= w[k]; if (r <= 0) return k; }
     return 'raptor';
   }
+  // You keep walking, so a hunter coming up from behind must be quicker than you to catch up: it gets your walking speed
+  // on top of its own, plus a burst. One coming at you head-on is a little slower; one from the side runs as normal.
+  function chaseSpeed(d, spd) {
+    if ((d.state !== 'charge' && d.state !== 'attack') || spd <= 0 || d.fly || d.bug || d.type === 'ptero' || d.type === 'dragonfly' || !P) return spd;
+    var fdx = trailDX(P.d), dot = (Math.sin(d.yaw) * fdx - Math.cos(d.yaw)) / Math.hypot(fdx, 1);     // +1: running the way you walk
+    return spd * (dot > 0 ? 1 + 0.45 * dot : 1 + 0.22 * dot) + Math.max(0, dot) * L.walk;
+  }
   var groupN = 0;
   function spawnDino(force) {
     var tries = 0, type, spot = null, behind;
@@ -3959,6 +4165,7 @@ window.RubenLB = (function () {
       var mp2 = mouthPos(d), k2 = Math.min(1, dt * 5);
       d.x += (cam.x - mp2.x) * k2 * 0.8; d.z += (cam.z - mp2.z) * k2 * 0.8; d.y += (cam.y - 0.3 - mp2.y) * k2 * 0.8;
     }
+    spd = chaseSpeed(d, spd);
     d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 4));
     d.x += Math.sin(d.yaw) * d.curSpeed * dt; d.z += Math.cos(d.yaw) * d.curSpeed * dt;
     if (THEME === 'volcano' && !d.fly && !d.bug && d.state !== 'eat') {                // never into the lava
@@ -4081,6 +4288,7 @@ window.RubenLB = (function () {
       d.x += (cam.x - mp.x) * k2 * 0.8; d.z += (cam.z - mp.z) * k2 * 0.8; d.lift += (cam.y - 0.3 - mp.y) * k2 * 0.8;
     }
     d.rear = lerp(d.rear, rearT, Math.min(1, dt * 4));
+    spd = chaseSpeed(d, spd);
     d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 4));
     var my = d.yaw + wig;
     d.x += Math.sin(my) * d.curSpeed * dt; d.z += Math.cos(my) * d.curSpeed * dt;
@@ -4218,7 +4426,7 @@ window.RubenLB = (function () {
   }
 
   // ---- paintballs in flight ----
-  var balls = [], ballMeshes = [], nearRocks = [], rockT = 0;
+  var balls = [], ballMeshes = [];
   function initBalls() {
     var g = new THREE.SphereGeometry(0.065, 10, 8), m = new THREE.MeshPhongMaterial({ color: 0xffd60a, emissive: 0x6a5200, shininess: 80 });
     for (var i = 0; i < 90; i++) { var b = new THREE.Mesh(g, m); b.visible = false; scene.add(b); ballMeshes.push(b); }
@@ -4274,12 +4482,6 @@ window.RubenLB = (function () {
     return q.distanceTo(c) <= r ? q : null;
   }
   function updateBalls(dt) {
-    rockT -= dt;
-    if (rockT <= 0) {
-      rockT = 0.5;
-      nearRocks = C.boulders.filter(function (b) { return Math.abs(b.d - P.d) < 100 && b.s > 0.9; })
-        .map(function (b) { return { c: new THREE.Vector3(toWorldX(b.u, b.d), b.y + b.s * 0.2, -b.d), r: b.s * 0.9 }; });
-    }
     for (var i = 0; i < balls.length; i++) {
       var b = balls[i];
       if (!b.on) continue;
@@ -4298,10 +4500,10 @@ window.RubenLB = (function () {
           if (q) { onHit(d, q, sp); hit = true; break; }
         }
       }
-      // rocks
-      for (var r = 0; r < nearRocks.length && !hit; r++) {
-        var q2 = segSphere(p0, b.pos, nearRocks[r].c, nearRocks[r].r);
-        if (q2) { var nn = q2.clone().sub(nearRocks[r].c).normalize(); addSplat(world, nearRocks[r].c.clone().addScaledVector(nn, nearRocks[r].r), nn, 0.45); burst(q2.x, q2.y, q2.z, 14, 0xffd60a, 2); sfxSplat(q2, 0.5); hit = true; }
+      // anything solid: rocks, trees, pillars, arches, bones, the jeep
+      if (!hit) {
+        var ph = paintHit(p0, b.pos);
+        if (ph) { addSplat(world, ph.point, ph.normal, 0.45); burst(ph.point.x, ph.point.y, ph.point.z, 14, 0xffd60a, 2); sfxSplat(ph.point, 0.5); hit = true; }
       }
       // the ground or the river
       if (!hit) {
@@ -4430,6 +4632,7 @@ window.RubenLB = (function () {
     L = levelRun(level);
     C = makeCourse(level); C.cfg = L;
     buildCourse3D();
+    buildPaintIndex();                       // so the first paintball doesn't stall while it is made
     P = newPlayer();
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
     setGun(levelGun());
@@ -4468,7 +4671,7 @@ window.RubenLB = (function () {
     if (outcome === 'jeep') {
       if (!devMode) bestLevel = Math.max(bestLevel, played);
       var next = played + 1;
-      lines.push('🚙 You made it to the safari jeep! <b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
+      lines.push((THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
       if (next > LEVEL_COUNT) lines.push('🏆 You beat every level of Jurassic Paint!');
       else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); setLevel(next); }
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
