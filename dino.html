@@ -1376,7 +1376,15 @@ window.RubenLB = (function () {
                    weights: { raptor: 2.5, trike: 1.6, trex: 1, bronto: 1, spider: 2.4, snake: 1.6 } },
            to:   { gap: [4.4, 6.0], maxActive: 2, pack: 0, speedMul: 0.4, hitMul: 1.35, behind: 0.18,
                    weights: { raptor: 3, trike: 1.6, trex: 1.6, bronto: 0.8, spider: 3, snake: 2.2 } } },
-         note: 'A dim, misty path through thick jungle, with danger on every side. Giant spiders drop from the trees and anacondas slither out of the ferns. You can\'t see far, so keep an eye on the radar!' }
+         note: 'A dim, misty path through thick jungle, with danger on every side. Giant spiders drop from the trees and anacondas slither out of the ferns. You can\'t see far, so keep an eye on the radar!' },
+    // Level 3: the lava fields. You can see a long way, so a third creature can join in, but only near the end.
+    3: { n: 3, theme: 'volcano', title: 'Lava Fields', walk: 2.9, length: 640, yaw: null,
+         ramp: { lateAt: 0.8,
+           from: { gap: [6.2, 8.2], maxActive: 2, pack: 0, speedMul: 0.32, hitMul: 1.5, behind: 0.08,
+                   weights: { raptor: 2.5, trike: 1.5, trex: 1.2, bronto: 1, komodo: 2.6, dragonfly: 2.2 } },
+           to:   { gap: [4.4, 6.0], maxActive: 3, pack: 0, speedMul: 0.42, hitMul: 1.32, behind: 0.2,
+                   weights: { raptor: 3, trike: 1.6, trex: 1.6, bronto: 0.8, komodo: 3, dragonfly: 2.8 } } },
+         note: 'A smoky wasteland of black rock, burning trees and a river of lava, with an erupting volcano on the horizon. Komodo dragons prowl the rocks and giant dragonflies dart in from every side.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -1385,7 +1393,7 @@ window.RubenLB = (function () {
   function rampLevel(c, k) {
     var a = c.ramp.from, b = c.ramp.to, e = Math.pow(clamp(k, 0, 1), 1.35);
     c.gap = [lerp(a.gap[0], b.gap[0], e), lerp(a.gap[1], b.gap[1], e)];
-    c.maxActive = Math.round(lerp(a.maxActive, b.maxActive, e));
+    c.maxActive = c.ramp.lateAt !== undefined ? (k >= c.ramp.lateAt ? b.maxActive : a.maxActive) : Math.round(lerp(a.maxActive, b.maxActive, e));
     ['pack', 'speedMul', 'hitMul', 'behind'].forEach(function (f) { c[f] = lerp(a[f], b[f], e); });
     c.weights = {}; for (var t in b.weights) c.weights[t] = lerp(a.weights[t] || 0, b.weights[t], e);
   }      // which kind of place the current level is (set when a level's trail is laid out)
@@ -1420,7 +1428,26 @@ window.RubenLB = (function () {
   function toWorldX(u, d) { return trailX(d) + u; }
   function uOf(x, d) { return x - trailX(d); }
 
-  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : groundCanyon(u, d); }
+  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : THEME === 'volcano' ? groundVolcano(u, d) : groundCanyon(u, d); }
+  // level 3: a path across black volcanic rock, a river of lava on the left, ash slopes and ridges on the right
+  var LAVA_Y = TRAIL_Y - 0.75;
+  function lavaNear(d) { return -7.2 - 1.4 * Math.sin(d / 37) - 0.6 * Math.sin(d / 13 + 2); }
+  function lavaFar(d) { return lavaNear(d) - 9.5 - 2 * Math.sin(d / 53 + 1); }
+  function inLava(u, d) { return THEME === 'volcano' && u < lavaNear(d) - 0.3 && u > lavaFar(d) + 0.3; }
+  function groundVolcano(u, d) {
+    var a = Math.abs(u);
+    if (a <= 1.7) return TRAIL_Y + 0.05 * Math.sin(d * 0.6) + 0.04 * vnoise(u * 2, d * 2);
+    var rough = (fbm(u * 0.07 + 31, d * 0.07) - 0.42) * 3.0 + Math.abs(vnoise(u * 0.35, d * 0.35) - 0.5) * 1.2;
+    if (u > 0) return TRAIL_Y + smooth((u - 1.7) / 4) * rough + smooth((u - 35) / 90) * 26 + smooth((u - 150) / 80) * 40;
+    var ln = lavaNear(d), lf = lavaFar(d);
+    if (u > ln + 1.4) return TRAIL_Y + smooth((a - 1.7) / 3) * rough * 0.35;                   // the strip of rock between the path and the lava
+    if (u > lf - 1.4) {                                                                       // down the banks into the lava channel
+      var e = Math.min(u - ln, lf - u), bank = smooth((e + 1.4) / 1.4);                       // 0 in the channel, 1 at the bank tops
+      var top = u > (ln + lf) / 2 ? TRAIL_Y + 0.15 : TRAIL_Y + 0.6;
+      return lerp(LAVA_Y - 0.35, top, bank);
+    }
+    return TRAIL_Y + 0.6 + smooth((lf - 1.4 - u) / 14) * (5 + rough * 1.5) + smooth((-u - 60) / 90) * 30 + smooth((-u - 160) / 80) * 50;
+  }
   // level 2: a beaten path through the jungle, the floor rising and falling in hummocks and roots on both sides
   function groundJungle(u, d) {
     var a = Math.abs(u);
@@ -1590,7 +1617,7 @@ window.RubenLB = (function () {
     var cfg = LEVELS[lv];
     THEME = cfg.theme;
     if (cfg.yaw) { YAW_MIN = cfg.yaw[0]; YAW_MAX = cfg.yaw[1]; } else { YAW_MIN = -1e9; YAW_MAX = 1e9; }
-    return THEME === 'jungle' ? makeJungle(cfg) : makeCanyon(cfg);
+    return THEME === 'jungle' ? makeJungle(cfg) : THEME === 'volcano' ? makeVolcano(cfg) : makeCanyon(cfg);
   }
   function makeCanyon(cfg) {
     var len = cfg.length;
@@ -1707,6 +1734,40 @@ window.RubenLB = (function () {
     return c;
   }
 
+  // level 3: the lava fields. Burnt-out trees (some still burning), basalt boulders, smoking vents, and the lava river
+  function makeVolcano(cfg) {
+    var len = cfg.length;
+    var c = { cfg: cfg, len: len, spots: [], boulders: [], snags: [], fires: [], vents: [], falls: [], trees: [], bushes: [], tufts: [] };
+    var d0 = -60, d1 = len + 160;
+    function on(list, u, d, s, extra) { var it = { u: u, d: d, s: s, y: groundAt(u, d) }; if (extra) for (var k in extra) it[k] = extra[k]; list.push(it); return it; }
+    function rightU(a, b) { return rand(a, b); }
+    function leftU(dd, far) { return far ? lavaFar(dd) - rand(3, 40) : rand(lavaNear(dd) + 1.8, -3); }
+    // dead, charred trees: lots on the right, a few on the strip by the lava and on the far bank
+    for (var i = 0; i < (d1 - d0) * 0.55; i++) {
+      var dd = rand(d0, d1), r = Math.random(), uu = r < 0.62 ? rightU(4, 90) : r < 0.75 ? leftU(dd, false) : leftU(dd, true);
+      var sn = on(c.snags, uu, dd, rand(0.8, 1.35), { rot: rand(0, 6.28), lean: rand(-0.12, 0.12) });
+      if (Math.abs(uu) < 70 && Math.random() < 0.5) c.fires.push({ u: uu, d: dd, y: sn.y + rand(1.8, 4.6) * sn.s, s: rand(1.4, 2.4) * sn.s, tree: true });
+    }
+    // basalt boulders, in clusters
+    for (var rd = d0; rd < d1; rd += rand(10, 20)) {
+      var ru = Math.random() < 0.75 ? rand(4, 30) : leftU(rd, true), big = rand(1.1, 2.6);
+      on(c.boulders, ru, rd, big);
+      for (var q = 0; q < 3; q++) on(c.boulders, ru + rand(-3, 3), rd + rand(-3, 3), rand(0.4, 1.0));
+      if (ru > 0 && rd > 10 && rd < len) c.spots.push({ kind: 'rock', u: ru + big + 1, d: rd, fits: ['raptor', 'trex', 'trike', 'komodo'] });
+    }
+    for (var gd = d0; gd < d1; gd += rand(3, 6)) on(c.boulders, Math.random() < 0.7 ? rand(2.4, 12) : leftU(gd, false), gd, rand(0.25, 0.6));   // rubble by the path
+    // steaming vents: small fires on the ground and smoke
+    for (var vd = d0; vd < d1; vd += rand(14, 26)) { var vu = Math.random() < 0.7 ? rand(5, 40) : leftU(vd, true); var vy = groundAt(vu, vd); c.vents.push({ u: vu, d: vd, y: vy }); c.fires.push({ u: vu, d: vd, y: vy + 0.5, s: rand(0.7, 1.1), ground: true }); }
+    // hiding places: behind the rocks on the right, on the strip by the lava, and far out for the big beasts
+    for (var sd = 12; sd < len; sd += rand(6, 9)) {
+      c.spots.push({ kind: 'rock', u: rand(8, 26), d: sd, fits: ['raptor', 'trex', 'trike', 'komodo'] });
+      if (Math.random() < 0.4) c.spots.push({ kind: 'bank', u: rand(lavaNear(sd) + 1.6, -3.2), d: sd, fits: ['komodo', 'raptor'] });
+      if (Math.random() < 0.3) c.spots.push({ kind: 'deep', u: rand(26, 36), d: sd, fits: ['bronto', 'trex'] });
+    }
+    c.spots.sort(function (a, b) { return a.d - b.d; });
+    return c;
+  }
+
   // =====================================================================
   // 3D set-up
   // =====================================================================
@@ -1783,6 +1844,7 @@ window.RubenLB = (function () {
   // ---- each kind of place has its own light: the bright canyon, the dim and misty jungle ----
   var THEMES3D = {
     canyon: { fog: [0xc6dfe0, 70, 470], hemi: [0xd8ecff, 0x5b6a35, 0.78], sun: [0xfff0d2, 1.05], exposure: 1.12, sky: [0x2f7fd6, 0xcfe9ef], open: true, view: [130, 290], chunk: 80 },
+    volcano: { fog: [0x5a4642, 30, 210], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x3b2d2e, 0xa8684a], open: false, view: [120, 220], chunk: 60 },
     jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
   function applyTheme() {
@@ -1796,6 +1858,7 @@ window.RubenLB = (function () {
     C.needsUpdate = true;
     sunSprite.visible = t.open; clouds.forEach(function (s) { s.visible = t.open; });
     document.body.classList.toggle('jungle', THEME === 'jungle');
+    document.body.classList.toggle('volcano', THEME === 'volcano');
   }
 
   // ---- merge simple pieces into one geometry with per-piece colours ----
@@ -1961,6 +2024,17 @@ window.RubenLB = (function () {
   }
 
   // ---- the ground: one long mesh following the trail ----
+  var U_VOLC = (function () {
+    var a = [], u;
+    for (u = -280; u < -100; u += 14) a.push(u);
+    for (u = -100; u < -30; u += 3) a.push(u);
+    for (u = -30; u < -3; u += 0.7) a.push(u);
+    for (u = -3; u < 3; u += 0.4) a.push(u);
+    for (u = 3; u < 30; u += 1.2) a.push(u);
+    for (u = 30; u < 110; u += 4) a.push(u);
+    for (u = 110; u <= 280; u += 14) a.push(u);
+    return a;
+  })();
   var U_JUNGLE = (function () {
     var a = [], u;
     for (u = -140; u < -60; u += 10) a.push(u);
@@ -1994,8 +2068,23 @@ window.RubenLB = (function () {
     c.multiplyScalar(0.8 + n * 0.4);
     return c;
   }
+  function volcanoColor(u, d, h, steep) {
+    var c = new THREE.Color(), n = fbm(u * 0.09 + 5, d * 0.09), a = Math.abs(u);
+    if (a <= 1.8) { c.set(0x5d544d).multiplyScalar(0.8 + n * 0.35); if (a > 1.3) c.lerp(new THREE.Color(0x2f2a27), 0.45); return c; }   // a dusty ash path
+    var basalt = new THREE.Color(0x2b2725), ash = new THREE.Color(0x6a625b), rust = new THREE.Color(0x6e4528), sulfur = new THREE.Color(0x8a7a3a);
+    c.copy(basalt).lerp(ash, smooth((vnoise(u * 0.12, d * 0.12) - 0.5) * 3) * 0.55);
+    var r = vnoise(u * 0.3 + 9, d * 0.3);
+    if (r > 0.7) c.lerp(rust, (r - 0.7) * 2.5); else if (r < 0.15) c.lerp(sulfur, (0.15 - r) * 3);
+    c.multiplyScalar(0.72 + n * 0.5 + (steep ? -0.12 : 0));
+    if (u < 0) {                                                // the lava banks glow hot
+      var e = Math.min(Math.abs(u - lavaNear(d)), Math.abs(u - lavaFar(d)));
+      if (e < 2.4) c.lerp(new THREE.Color(0xc2481a), Math.pow(1 - e / 2.4, 2) * 0.85);
+    }
+    return c;
+  }
   function terrainColor(u, d, h, steep) {
     if (THEME === 'jungle') return jungleColor(u, d, h, steep);
+    if (THEME === 'volcano') return volcanoColor(u, d, h, steep);
     var c = new THREE.Color(), n = fbm(u * 0.08, d * 0.08), c0 = cliffU(d), rf = riverFar(d);
     if (u > c0 + 0.15 && h > TRAIL_Y + 0.6) {                   // banded sandstone cliff, like the canyon in Duck Dynasty
       var band = Math.floor((h + n * 3.5) / 3.1) % 4;
@@ -2021,7 +2110,7 @@ window.RubenLB = (function () {
   function buildTerrain(c) {
     var ds = [], d;
     for (d = -90; d <= c.len + 260; d += 2.5) ds.push(d);
-    var US = THEME === 'jungle' ? U_JUNGLE : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
+    var US = THEME === 'jungle' ? U_JUNGLE : THEME === 'volcano' ? U_VOLC : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
     for (var i = 0; i < ds.length; i++) {
       d = ds[i];
       for (var j = 0; j < nu; j++) {
@@ -2252,11 +2341,11 @@ window.RubenLB = (function () {
       courseGroup.traverse(function (o) {
         if (o.isInstancedMesh && o.dispose) o.dispose();
         if (o.geometry && !o.userData.keepGeo) o.geometry.dispose();
-        if (o.material && shared.indexOf(o.material) < 0 && !o.userData.keepGeo) { if (o.material.map && [TEX.glow, TEX.cloud, TEX.ray, TEX.dot].indexOf(o.material.map) < 0) o.material.map.dispose(); o.material.dispose(); }
+        if (o.material && shared.indexOf(o.material) < 0 && !o.userData.keepGeo) { if (o.material.map && [TEX.glow, TEX.cloud, TEX.ray, TEX.dot, TEX.flame, TEX.smoke, TEX.lava].indexOf(o.material.map) < 0) o.material.map.dispose(); o.material.dispose(); }
       });
       splats.forEach(function (m) { if (m.parent) m.parent.remove(m); m.visible = false; });
     }
-    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = [];
+    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = [];
     courseGroup = new THREE.Group(); world.add(courseGroup);
     if (!GEO.tree) buildPlantGeos();
     applyTheme();
@@ -2264,6 +2353,7 @@ window.RubenLB = (function () {
     buildTerrain(C);
     buildJeep(C);
     if (THEME === 'jungle') { buildJungle(C); return; }
+    if (THEME === 'volcano') { buildVolcano(C); return; }
     buildFalls(C);
     buildDistant(C);
     var trees = [[], [], []]; C.trees.forEach(function (t) { trees[Math.floor(Math.random() * 3)].push(t); });
@@ -2432,6 +2522,161 @@ window.RubenLB = (function () {
       P.needsUpdate = true; C.needsUpdate = true;
     }
     jeepGlow.forEach(function (g) { g.material.opacity = 0.85 + Math.sin(now * 3) * 0.1; });
+  }
+
+  // =====================================================================
+  // Level 3: the lava fields
+  // =====================================================================
+  var fireSprites = [], smokes = [], lavaMat = null, lavaLight = null, plume = [];
+  function buildVolcanoGeos() {
+    // a burnt, dead tree: a split black trunk, a few bare broken branches, ember-red in the cracks
+    var char = function (p, n) {
+      var c = new THREE.Color(0x1c1917).multiplyScalar(0.8 + vnoise(p.x * 3 + p.y, p.z * 5) * 0.7);
+      if (vnoise(p.y * 2.5 + p.x * 4, p.z * 6) > 0.72) c.lerp(new THREE.Color(0x8a2a0c), 0.7);       // glowing cracks
+      if (n.y > 0.5) c.lerp(new THREE.Color(0x6a625c), 0.5);                                         // ash settled on top
+      return c;
+    };
+    var parts = [{ geo: lumpy(new THREE.CylinderGeometry(0.16, 0.32, 6, 8, 6), 0.08, 2), m: placeM(0, 3, 0), col: char }];
+    [[2.6, 0.9, 0.5], [3.6, -1.0, 2.2], [4.4, 0.8, 4.0], [5.1, -0.7, 1.0], [2.0, -0.8, 5.2]].forEach(function (b, i) {
+      var L = rand(1.1, 2.2), a = b[2];
+      parts.push({ geo: new THREE.CylinderGeometry(0.03, 0.09, L, 5), m: placeM(Math.cos(a) * L * 0.4, b[0] + L * 0.3, Math.sin(a) * L * 0.4, Math.sin(a) * b[1], 0, -Math.cos(a) * b[1]), col: char });
+    });
+    parts.push({ geo: new THREE.ConeGeometry(0.17, 0.7, 6), m: placeM(0.05, 6.3, 0, 0.3, 0, 0.2), col: char });   // the snapped-off top
+    GEO.snag = merge(parts);
+    GEO.basalt = [0x2a2725, 0x3a3532].map(function (c0, vi) {
+      return merge([{ geo: lumpy(new THREE.DodecahedronGeometry(1, 1), 0.22, vi * 7 + 3), m: placeM(0, 0.3, 0, 0, 0, 0, 1, 0.7, 1), col: function (p, n) {
+        var c = new THREE.Color(c0).multiplyScalar(0.75 + vnoise(p.x * 4, p.z * 4 + p.y) * 0.5);
+        if (n.y > 0.45) c.lerp(new THREE.Color(0x6b635c), 0.45);                // a dusting of ash
+        return c; } }]);
+    });
+    TEX.flame = canvasTex(64, 128, function (g, w, h) {
+      var grd = g.createRadialGradient(32, 96, 2, 32, 80, 60);
+      grd.addColorStop(0, 'rgba(255,250,200,1)'); grd.addColorStop(0.25, 'rgba(255,190,60,0.95)'); grd.addColorStop(0.55, 'rgba(240,90,20,0.6)'); grd.addColorStop(1, 'rgba(200,40,10,0)');
+      g.fillStyle = grd; g.beginPath(); g.moveTo(32, 2); g.bezierCurveTo(60, 50, 62, 120, 32, 126); g.bezierCurveTo(2, 120, 4, 50, 32, 2); g.fill();
+    }, false);
+    TEX.smoke = canvasTex(128, 128, function (g, w, h) {
+      for (var i = 0; i < 9; i++) {
+        var x = rand(36, 92), y = rand(36, 92), r = rand(22, 36), grd = g.createRadialGradient(x, y, 0, x, y, r);
+        grd.addColorStop(0, 'rgba(255,255,255,0.5)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+    }, false);
+    TEX.lava = canvasTex(256, 256, function (g, w, h) {
+      // dark cooling crust plates with bright molten cracks between them
+      g.fillStyle = '#ffb02a'; g.fillRect(0, 0, w, h);
+      var grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, 'rgba(255,80,0,0.5)'); grd.addColorStop(1, 'rgba(255,210,60,0.3)'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 46; i++) {
+        var cx = rand(0, w), cy = rand(0, h), r = rand(12, 34), n = 7;
+        g.fillStyle = 'rgba(' + Math.round(rand(40, 80)) + ',' + Math.round(rand(14, 26)) + ',10,' + rand(0.75, 0.95) + ')';
+        [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]].forEach(function (o) {
+          g.beginPath();
+          for (var k = 0; k < n; k++) { var a = k / n * 6.28, rr = r * rand(0.65, 1); g.lineTo(cx + o[0] + Math.cos(a) * rr, cy + o[1] + Math.sin(a) * rr); }
+          g.closePath(); g.fill();
+        });
+      }
+    }, true);
+  }
+  function buildVolcano(c) {
+    if (!GEO.snag) buildVolcanoGeos();
+    instance(GEO.snag, MAT.veg, c.snags, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.1, -it.d, it.lean, it.rot, it.lean * 0.5, it.s, it.s * rand(0.85, 1.2), it.s); });
+    var rocks = [[], []]; c.boulders.forEach(function (b) { rocks[Math.random() < 0.5 ? 0 : 1].push(b); });
+    rocks.forEach(function (list, i) {
+      instance(GEO.basalt[i], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.2, -it.d, rand(-0.2, 0.2), rand(0, 6.28), 0, it.s * rand(0.9, 1.3), it.s * rand(0.6, 1.0), it.s); }, true);
+    });
+    // the lava river: a glowing, slowly flowing surface down the channel
+    var pos = [], uv = [], idx = [], N = 6, rows = 0;
+    for (var d = -90; d <= c.len + 260; d += 2.5, rows++) {
+      var a = lavaFar(d) - 0.6, b = lavaNear(d) + 0.6;
+      for (var j = 0; j <= N; j++) { var u = lerp(a, b, j / N); pos.push(toWorldX(u, d), LAVA_Y + 0.04 * Math.sin(d * 0.3 + j), -d); uv.push(u * 0.05, d * 0.035); }
+    }
+    for (var r = 0; r < rows - 1; r++) for (j = 0; j < N; j++) { var p0 = r * (N + 1) + j, p1 = p0 + N + 1; idx.push(p0, p0 + 1, p1, p0 + 1, p1 + 1, p1); }
+    var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); lg.setIndex(idx);
+    lavaMat = new THREE.MeshBasicMaterial({ map: TEX.lava, color: 0xffffff, fog: true });
+    var lava = new THREE.Mesh(lg, lavaMat); courseGroup.add(lava);
+    lavaLight = new THREE.PointLight(0xff6a20, 2.2, 34, 1.4); courseGroup.add(lavaLight);
+    // fires on the burning trees and vents: a few flickering flame sprites each
+    c.fires.forEach(function (f) {
+      for (var k = 0; k < 3; k++) {
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.flame, color: k ? 0xffb050 : 0xffe0a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        sp.userData = { f: f, k: k, ph: rand(0, 6.28), sp: rand(7, 12), w: f.s * rand(0.7, 1.1), h: f.s * rand(1.4, 2.0), ox: rand(-0.35, 0.35) * f.s, oz: rand(-0.35, 0.35) * f.s };
+        sp.position.set(toWorldX(f.u, f.d) + sp.userData.ox, f.y, -f.d + sp.userData.oz);
+        courseGroup.add(sp); fireSprites.push(sp);
+      }
+    });
+    // smoke: a pool of puffs that rise from the fires and vents near you, grow and fade
+    for (var q = 0; q < 90; q++) {
+      var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.smoke, color: 0x3c3633, transparent: true, depthWrite: false, opacity: 0 }));
+      sm.userData = { life: rand(0, 1), src: null }; courseGroup.add(sm); smokes.push(sm);
+    }
+    // the volcano on the horizon, its glowing crater and a column of smoke
+    var vd = c.len * 0.62, vx = toWorldX(-330, vd), vz = -vd;
+    var prof = [[0, 0], [300, 0], [230, 40], [150, 95], [80, 150], [52, 172], [40, 168], [30, 160]].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+    var cg = new THREE.LatheGeometry(prof, 40), cp = cg.attributes.position, cc = [];
+    for (var v = 0; v < cp.count; v++) {
+      var y = cp.getY(v), ang = Math.atan2(cp.getZ(v), cp.getX(v)), col = new THREE.Color(0x2a2422).multiplyScalar(0.7 + vnoise(ang * 6, y * 0.05) * 0.6);
+      var streak = Math.pow(Math.max(0, Math.sin(ang * 5 + Math.sin(y * 0.04) * 0.6)), 24) * smooth((y - 40) / 110);   // lava running down its sides
+      col.lerp(new THREE.Color(0xff5a14), streak); if (y > 160) col.lerp(new THREE.Color(0xff7a20), 0.8);
+      cc.push(col.r, col.g, col.b);
+    }
+    cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.computeVertexNormals();
+    var cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true })); cone.position.set(vx, -10, vz); courseGroup.add(cone);
+    var crater = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff6a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    crater.scale.set(160, 90, 1); crater.position.set(vx, 165, vz); courseGroup.add(crater); plume.push({ s: crater, glow: true });
+    for (var pi = 0; pi < 14; pi++) {
+      var ps = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.smoke, color: 0x2e2a29, transparent: true, depthWrite: false, opacity: 0.85, fog: false }));
+      ps.userData = { t: pi / 14, x: vx, z: vz }; courseGroup.add(ps); plume.push({ s: ps });
+    }
+    // embers drifting up on the hot air
+    var NE = 90, fp = new Float32Array(NE * 3), fc = new Float32Array(NE * 3), fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));
+    flies = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.12, map: TEX.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    flies.frustumCulled = false; flies.userData.f = []; flies.userData.ember = true;
+    for (var e = 0; e < NE; e++) flies.userData.f.push({ u: rand(-14, 16), d: rand(-10, 60), y: rand(0, 6), ph: rand(0, 6.28), sp: rand(0.5, 1.4) });
+    courseGroup.add(flies);
+  }
+  function animateVolcano(dt, pd) {
+    if (lavaMat) { lavaMat.map.offset.y = (lavaMat.map.offset.y - dt * 0.035) % 1; lavaMat.color.setRGB(1, 0.92 + 0.08 * Math.sin(now * 1.3), 0.9 + 0.1 * Math.sin(now * 0.9)); }
+    if (lavaLight) { var ld = pd + 6; lavaLight.position.set(toWorldX((lavaNear(ld) + lavaFar(ld)) / 2, ld), LAVA_Y + 2.5, -ld); lavaLight.intensity = 2.0 + Math.sin(now * 2.1) * 0.3 + Math.sin(now * 5.3) * 0.15; }
+    var near = [];
+    fireSprites.forEach(function (sp) {
+      var u = sp.userData, f = u.f, vis = f.d > pd - 120 && f.d < pd + 220;
+      sp.visible = vis; if (!vis) return;
+      if (u.k === 0 && f.d > pd - 40 && f.d < pd + 110) near.push(f);
+      var fl = 0.82 + 0.18 * Math.sin(now * u.sp + u.ph) + 0.1 * Math.sin(now * u.sp * 2.3 + u.ph);
+      sp.scale.set(u.w * fl, u.h * (0.85 + 0.3 * fl), 1);
+      sp.position.y = f.y + u.h * 0.35 * fl + u.k * 0.2;
+      sp.material.opacity = 0.7 + 0.3 * fl;
+    });
+    smokes.forEach(function (sm) {
+      var u = sm.userData;
+      u.life += dt / (u.dur || 5);
+      if (u.life >= 1 || !u.src) {
+        if (!near.length) { sm.material.opacity = 0; return; }
+        u.src = near[Math.floor(Math.random() * near.length)]; u.life = Math.random() * 0.15; u.dur = rand(5, 9);
+        u.x = toWorldX(u.src.u, u.src.d) + rand(-0.4, 0.4); u.z = -u.src.d + rand(-0.4, 0.4); u.y = u.src.y + 1; u.drift = rand(0.4, 1.2);
+      }
+      var t = u.life;
+      sm.position.set(u.x + t * u.drift * 5, u.y + t * 14, u.z - t * u.drift * 2);
+      sm.scale.setScalar(2.5 + t * 12);
+      sm.material.opacity = Math.min(1, t * 4) * (1 - t) * 0.62;
+    });
+    plume.forEach(function (p) {
+      if (p.glow) { p.s.material.opacity = 0.55 + 0.2 * Math.sin(now * 0.8) + 0.1 * Math.sin(now * 3.1); return; }
+      var u = p.s.userData; u.t = (u.t + dt * 0.02) % 1;
+      p.s.position.set(u.x + u.t * 120, 180 + u.t * 260, u.z - u.t * 40);
+      p.s.scale.setScalar(60 + u.t * 190);
+      p.s.material.opacity = 0.85 * Math.min(1, u.t * 6) * (1 - u.t * 0.7);
+    });
+    if (flies) {
+      var fl2 = flies.userData.f, P = flies.geometry.attributes.position, C = flies.geometry.attributes.color;
+      for (var i = 0; i < fl2.length; i++) {
+        var q = fl2[i]; q.ph += dt * q.sp; q.y += dt * q.sp * 0.8;
+        if (q.d < pd - 12 || q.y > 9) { q.d = pd + rand(-5, 60); q.u = rand(-14, 16); q.y = 0; }
+        P.setXYZ(i, toWorldX(q.u + Math.sin(q.ph * 0.9) * 0.6, q.d), groundAt(q.u, q.d) + q.y, -q.d + Math.cos(q.ph * 0.7) * 0.6);
+        var b = (0.6 + 0.4 * Math.sin(q.ph * 3)) * (1 - q.y / 9);
+        C.setXYZ(i, 1.0 * b, 0.45 * b, 0.1 * b);
+      }
+      P.needsUpdate = true; C.needsUpdate = true;
+    }
   }
 
   // =====================================================================
@@ -2754,6 +2999,64 @@ window.RubenLB = (function () {
       spheres: [['body', 0, 0.64, -0.5, 0.46], ['body', 0, 0.54, 0.24, 0.32], ['body', 0.62, 0.5, 0.05, 0.34], ['body', -0.62, 0.5, 0.05, 0.34]],
       mouth: ['body', 0, 0.45, 0.56] };
   };
+  // ---- level 3: a Komodo dragon, a big, low, heavy lizard (about 3 m nose to tail) ----
+  BUILD.komodo = function () {
+    var root = grp(), body = grp('body'); root.add(body);
+    var skin = { back: 0x3f4236, belly: 0x7d7660, spots: 0.45, flat: 0.7 };
+    body.add(mesh(loft([[0, 0.4, -0.85, 0.2, 0.17], [0, 0.46, -0.45, 0.36, 0.27], [0, 0.5, 0.05, 0.42, 0.3], [0, 0.48, 0.5, 0.34, 0.26], [0, 0.5, 0.85, 0.2, 0.18], [0, 0.55, 1.08, 0.15, 0.14]], skin)));
+    var tail = grp('tail', 0, 0.4, -0.8); body.add(tail);
+    tail.add(mesh(loft([[0, 0, 0.1, 0.2, 0.17], [0, -0.08, -0.55, 0.14, 0.13], [0, -0.18, -1.2, 0.08, 0.08], [0, -0.26, -1.8, 0.025, 0.025]], skin)));
+    var head = grp('head', 0, 0.58, 1.15); body.add(head); head.scale.setScalar(1.35);
+    head.add(mesh(loft([[0, 0.0, -0.1, 0.12, 0.11], [0, 0.02, 0.08, 0.14, 0.11], [0, 0.0, 0.25, 0.11, 0.08], [0, -0.02, 0.38, 0.07, 0.055], [0, -0.03, 0.43, 0.02, 0.02]], { back: 0x3c3f33, belly: 0x8a8268, spots: 0.3, flat: 0.7 })));
+    var jaw = grp('jaw', 0, -0.05, 0.02); head.add(jaw);
+    jaw.add(mesh(loft([[0, 0, 0, 0.11, 0.045], [0, -0.01, 0.2, 0.09, 0.04], [0, 0, 0.38, 0.03, 0.015]], { back: 0x8a8268, belly: 0xb2a886 })));
+    var tp = []; for (var q = 0; q < 7; q++) [-1, 1].forEach(function (sd) { tp.push([sd * (0.09 - q * 0.008), -0.045, 0.12 + q * 0.04, Math.PI]); });
+    head.add(teeth(tp, 0.03));
+    eyes(head, 0.09, 0.06, 0.12, 0.024);
+    var tongue = grp('tongue', 0, -0.03, 0.42); head.add(tongue);
+    var yel = new THREE.MeshLambertMaterial({ color: 0xe8b83a });
+    [-1, 1].forEach(function (sd) { var f = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.007, 0.18), yel); f.position.set(sd * 0.018, 0, 0.09); f.rotation.y = sd * 0.22; tongue.add(f); });
+    [[-0.36, 0.62], [0.36, 0.62], [-0.38, -0.5], [0.38, -0.5]].forEach(function (pp, i) {      // thick, splayed legs with long claws
+      var lg = grp(['legFL', 'legFR', 'legBL', 'legBR'][i], pp[0], 0.42, pp[1]); body.add(lg);
+      lg.rotation.z = pp[0] < 0 ? -0.85 : 0.85;
+      lg.add(mesh(limb(0.28, 0.13, 0.1, 0, skin)));
+      var kn = grp('knee', 0, -0.28, 0); lg.add(kn);
+      kn.rotation.z = pp[0] < 0 ? 1.0 : -1.0;
+      kn.add(mesh(limb(0.26, 0.1, 0.075, 0.2, skin)));
+    });
+    return { root: root, h: 0.8, speed: 8.4, attackR: 2.4, attackT: 0.45, roar: 'hiss',
+      spheres: [['body', 0, 0.48, -0.3, 0.55], ['body', 0, 0.5, 0.55, 0.48], ['head', 0, 0, 0.2, 0.3], ['tail', 0, -0.1, -0.7, 0.32]],
+      mouth: ['head', 0, -0.03, 0.42] };
+  };
+  // ---- level 3: a giant dragonfly, wings about 1.6 m across ----
+  BUILD.dragonfly = function () {
+    var root = grp(), body = grp('body'); root.add(body);
+    var green = { back: 0x1f7a6a, belly: 0x2a9a7a, flat: 0.6, spots: 0.1 }, blue = { back: 0x1d4fa0, belly: 0x3d7ad0, stripes: 0.65, freq: 22, flat: 0.5 };
+    var shiny = new THREE.MeshPhongMaterial({ vertexColors: true, map: TEX.skin, shininess: 90, specular: 0x88aaaa });
+    body.add(mesh(loft([[0, 0, -0.12, 0.08, 0.09], [0, 0.01, 0.0, 0.11, 0.12], [0, 0, 0.14, 0.09, 0.1], [0, -0.01, 0.2, 0.06, 0.06]], green), shiny));         // thorax
+    body.add(mesh(loft([[0, 0, -0.1, 0.05, 0.05], [0, 0.01, -0.35, 0.04, 0.04], [0, 0.03, -0.7, 0.035, 0.035], [0, 0.05, -0.95, 0.03, 0.03], [0, 0.04, -1.05, 0.012, 0.012]], blue), shiny));  // the long abdomen
+    var head = grp('head', 0, 0.01, 0.24); body.add(head);
+    var eyeM = new THREE.MeshPhongMaterial({ color: 0x2b8a3a, shininess: 140, specular: 0xccffcc, emissive: 0x0a2a10 });
+    [-1, 1].forEach(function (sd) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), eyeM); e.position.set(sd * 0.055, 0.03, 0.03); e.scale.set(1, 1.1, 1); head.add(e); });
+    var jaw = grp('jaw', 0, -0.05, 0.06); head.add(jaw);
+    [-1, 1].forEach(function (sd) { var m = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.07, 5), toothMat); m.position.set(sd * 0.022, -0.02, 0.02); m.rotation.set(Math.PI * 0.75, 0, sd * 0.4); jaw.add(m); });
+    var wingM = new THREE.MeshPhongMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, shininess: 120, specular: 0xffffff, depthWrite: false });
+    var veinM = new THREE.LineBasicMaterial({ color: 0x3a4a5a, transparent: true, opacity: 0.6 });
+    [[0.07, 0.9, 'wf'], [-0.06, 0.82, 'wb']].forEach(function (w) {
+      [-1, 1].forEach(function (sd) {
+        var g = grp(w[2] + (sd < 0 ? 'L' : 'R'), sd * 0.05, 0.08, w[0]); body.add(g);
+        var shape = new THREE.Shape(); shape.moveTo(0, -0.03); shape.bezierCurveTo(w[1] * 0.3, -0.12, w[1] * 0.85, -0.1, w[1], -0.02); shape.bezierCurveTo(w[1] * 0.85, 0.07, w[1] * 0.3, 0.06, 0, 0.03);
+        var sg = new THREE.ShapeGeometry(shape, 10); sg.rotateX(-Math.PI / 2); if (sd < 0) sg.scale(-1, 1, 1);
+        var m = new THREE.Mesh(sg, wingM); g.add(m);
+        var vp = []; for (var v = 0; v < 4; v++) { vp.push(0, 0.002, 0, sd * w[1] * (0.85 + v * 0.05), 0.002, -0.06 + v * 0.04); }
+        var vg = new THREE.BufferGeometry(); vg.setAttribute('position', new THREE.Float32BufferAttribute(vp, 3)); g.add(new THREE.LineSegments(vg, veinM));
+      });
+    });
+    [-1, 1].forEach(function (sd) { for (var l = 0; l < 3; l++) { var lg = new THREE.Mesh(limb(0.12, 0.008, 0.005, 0.6, green), shiny); lg.position.set(sd * 0.04, -0.06, 0.08 - l * 0.06); lg.rotation.z = sd * 0.5; body.add(lg); } });
+    return { root: root, h: 0.3, speed: 9.5, attackR: 1.6, attackT: 0.35, roar: 'buzz', bug: true,
+      spheres: [['body', 0, 0, 0.05, 0.3], ['body', 0, 0.02, -0.55, 0.25], ['head', 0, 0.02, 0.04, 0.18], ['body', 0.55, 0.08, 0.02, 0.38], ['body', -0.55, 0.08, 0.02, 0.38]],
+      mouth: ['head', 0, -0.04, 0.12] };
+  };
   // ---- level 2: an anaconda, a long chain of body pieces that follows the head's path ----
   var SNAKE_N = 28, SNAKE_GAP = 0.32;
   BUILD.snake = function () {
@@ -2799,7 +3102,7 @@ window.RubenLB = (function () {
     dinoMats();
     if (!TEMPLATES[type]) { var t = BUILD[type](); TEMPLATES[type] = t; t.root.traverse(function (o) { if (o.geometry) o.userData.keepGeo = true; }); }
     var tp = TEMPLATES[type], root = tp.root.clone(true);
-    var d = { type: type, root: root, h: tp.h, speed: tp.speed * L.speedMul, attackR: tp.attackR, attackT: tp.attackT, roar: tp.roar, fly: !!tp.fly, lunge: tp.lunge, snake: !!tp.snake,
+    var d = { type: type, root: root, h: tp.h, speed: tp.speed * L.speedMul, attackR: tp.attackR, attackT: tp.attackT, roar: tp.roar, fly: !!tp.fly, lunge: tp.lunge, snake: !!tp.snake, bug: !!tp.bug,
       parts: {}, spheres: [], phase: Math.random() * 6, state: 'emerge', t: 0, atk: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, curSpeed: 0, splats: 0 };
     root.traverse(function (o) { if (o.name && !d.parts[o.name]) d.parts[o.name] = o; });
     d.legs = [];
@@ -2837,8 +3140,12 @@ window.RubenLB = (function () {
     while (tries++ < 6 && !spot) {
       type = pickType(); behind = Math.random() < L.behind;
       if (type === 'ptero') { spot = { kind: 'sky', u: rand(-150, -110), d: P.d + (behind ? rand(-50, -15) : rand(20, 80)) }; break; }
+      if (type === 'dragonfly') {                                   // from over the lava, or across the rocks; never right on top of you
+        var du = Math.random() < 0.45 ? rand(lavaFar(P.d + 30), lavaNear(P.d + 30)) : rand(12, 40), dd2 = P.d + (behind ? rand(-40, -20) : rand(25, 65));
+        spot = { kind: 'air', u: du, d: dd2 }; break;
+      }
       var lo, hi;
-      if (type === 'bronto' && THEME === 'jungle') { lo = P.d + 15; hi = P.d + 45; }
+      if (type === 'bronto' && THEME !== 'canyon') { lo = P.d + 15; hi = P.d + 45; }
       else if (type === 'bronto') { lo = P.d + 18; hi = P.d + 42; }
       else if (type === 'croc') { lo = behind ? P.d - 22 : P.d + 14; hi = behind ? P.d - 8 : P.d + 40; }
       else { lo = behind ? P.d - 45 : P.d + 14; hi = behind ? P.d - 10 : P.d + 70; }
@@ -2857,6 +3164,7 @@ window.RubenLB = (function () {
     var gx = toWorldX(0.4, P.d), gz = -P.d;
     d.yaw = Math.atan2(gx - d.x, gz - d.z);
     if (type === 'ptero') { d.y = rand(48, 68); d.yaw += rand(-0.4, 0.4); }
+    else if (type === 'dragonfly') { d.y = groundW(d.x, d.z) + rand(5, 9); d.hov = 0; d.dash = 0; }
     else if (type === 'croc' || (type === 'bronto' && THEME === 'canyon')) d.y = (type === 'bronto' ? -9.5 : -2.2);
     else if (spot.kind === 'canopy') { d.y = 13; d.drop = true; }
     else if (spot.kind === 'fall') { d.y = groundW(d.x - 3, d.z); d.x -= 3; }
@@ -2866,6 +3174,8 @@ window.RubenLB = (function () {
     if (type === 'trex') d.root.scale.setScalar(rand(0.92, 1.08));
     if (type === 'raptor') d.root.scale.setScalar(rand(0.95, 1.15));
     if (type === 'spider') d.root.scale.setScalar(rand(0.95, 1.25));
+    if (type === 'komodo') d.root.scale.setScalar(rand(1.15, 1.35));
+    if (type === 'dragonfly') d.root.scale.setScalar(rand(1.0, 1.2));
     if (d.drop) {                                                   // the silk line it comes down on
       d.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xd8dccc, transparent: true, opacity: 0.6 }));
       d.root.add(d.thread);
@@ -2881,8 +3191,9 @@ window.RubenLB = (function () {
       dinos.push(d2); stats.seen++;
     }
     if (spot.kind === 'river') splash(d.x, 0.1, d.z, 40);
-    if (spot.kind === 'bush' || spot.kind === 'rock') burst(d.x, d.y + 1.2, d.z, 18, THEME === 'jungle' ? 0x3c5c22 : 0x4f7d2c, 2.2);
-    if (spot.kind === 'deep') burst(d.x, d.y + 5, d.z, 40, 0x3c5c22, 3);
+    var dust = THEME === 'jungle' ? 0x3c5c22 : THEME === 'volcano' ? 0x6a625b : 0x4f7d2c;
+    if (spot.kind === 'bush' || spot.kind === 'rock' || spot.kind === 'bank') burst(d.x, d.y + 1.2, d.z, 18, dust, 2.2);
+    if (spot.kind === 'deep') burst(d.x, d.y + 5, d.z, 40, dust, 3);
     stats.seen++;
   }
   function splash(x, y, z, n) { burst(x, y, z, n, 0xe6f4f4, 3.4, 9.8, 0.6); }
@@ -2898,10 +3209,11 @@ window.RubenLB = (function () {
     d.t += dt;
     var cam = camera.position, px = cam.x, pz = cam.z, dist = Math.hypot(px - d.x, pz - d.z), spd = 0, inWater = !d.fly && inRiver(uOf(d.x, -d.z), -d.z);
     if (d.state === 'emerge') {
-      var em = d.drop ? 1.9 : d.type === 'spider' ? 0.6 : d.type === 'bronto' ? (THEME === 'jungle' ? 1.6 : 3.2) : d.type === 'croc' ? 1.4 : d.type === 'ptero' ? 0.6 : 1.1;
+      var em = d.drop ? 1.9 : d.type === 'spider' ? 0.6 : d.type === 'dragonfly' ? 0.8 : d.type === 'bronto' ? (THEME !== 'canyon' ? 1.6 : 3.2) : d.type === 'croc' ? 1.4 : d.type === 'ptero' ? 0.6 : 1.1;
       turnToward(d, px, pz, 2, dt);
       if (d.drop) d.y = lerp(13, groundW(d.x, d.z), smooth(d.t / em));                 // lowering itself on its silk
-      else if (d.type === 'bronto' && THEME === 'jungle') { spd = d.speed * 0.6; d.y = groundW(d.x, d.z); }
+      else if (d.type === 'bronto' && THEME !== 'canyon') { spd = d.speed * 0.6; d.y = groundW(d.x, d.z); }
+      else if (d.type === 'dragonfly') { spd = d.speed * 0.2; d.y += Math.sin(d.t * 3) * dt * 0.5; }
       else if (d.type === 'bronto') d.y = lerp(-9.5, groundW(d.x, d.z) + 0.4, smooth(d.t / em));
       else if (d.type === 'croc') d.y = lerp(-2.2, -0.42, smooth(d.t / em));
       else if (d.type === 'ptero') { spd = d.speed * 0.8; }
@@ -2930,6 +3242,19 @@ window.RubenLB = (function () {
         spd = d.state === 'attack' ? d.lunge * L.speedMul : d.speed;
         if (d.state !== 'attack' && cu > -5.2) { var lim = toWorldX(-5.2, -d.z); if (d.x > lim) d.x = lim; }
         d.y = d.state === 'attack' ? Math.max(-0.42, groundW(d.x, d.z)) : -0.42;
+      } else if (d.type === 'dragonfly') {
+        // darts in fast bursts, stops to hover, then darts again: a zig-zag course toward your face
+        d.hov -= dt;
+        if (d.hov <= 0) { d.dash = d.dash ? 0 : 1; d.hov = d.dash ? rand(0.45, 0.8) : rand(0.35, 0.7); d.side = rand(-1.4, 1.4); }
+        var ty = cam.y + (d.state === 'attack' ? 0 : 0.3 + Math.sin(d.t * 1.7) * 0.4);
+        turnToward(d, px + Math.cos(d.yaw) * d.side * (d.state === 'attack' ? 0 : 2), pz - Math.sin(d.yaw) * d.side * (d.state === 'attack' ? 0 : 2), d.dash ? 3.2 : 5, dt);
+        spd = d.state === 'attack' ? d.speed * 1.3 : d.dash ? d.speed * 1.5 : d.speed * 0.15;
+        d.y += clamp(ty - d.y, -1, 1) * dt * (d.dash ? 2.2 : 1.2);
+      } else if (d.type === 'komodo') {
+        // a heavy, swinging walk, then a fast rush over the last few metres
+        turnToward(d, px, pz, 2.4, dt);
+        spd = d.state === 'attack' ? d.speed * 1.35 : d.speed * (dist < 9 ? 1.25 : 1);
+        d.y = groundW(d.x, d.z);
       } else if (d.type === 'spider') {
         // skitters in fits and starts, zig-zagging, then springs at you
         turnToward(d, px, pz, 5, dt);
@@ -2944,7 +3269,7 @@ window.RubenLB = (function () {
       }
       if (d.state === 'charge') {
         var mp = mouthPos(d), md = mp.distanceTo(cam);
-        if (md < d.attackR || (d.type !== 'ptero' && dist < d.attackR * 0.8)) { d.state = 'attack'; d.atk = 0; roar(d, true); }
+        if (md < d.attackR || (d.type !== 'ptero' && d.type !== 'dragonfly' && dist < d.attackR * 0.8)) { d.state = 'attack'; d.atk = 0; roar(d, true); }
       } else {
         d.atk += dt;
         if (d.atk > d.attackT) { eaten(d); return; }
@@ -2953,11 +3278,13 @@ window.RubenLB = (function () {
     } else if (d.state === 'flee') {
       // painted! run back the way it came, or dive under the water
       if (d.type === 'ptero') { d.vy = lerp(d.vy, 9, dt * 2); d.y += d.vy * dt; spd = d.speed; turnToward(d, d.x - 100, d.z, 1.5, dt); }
+      else if (d.type === 'dragonfly') { d.y += dt * 3; spd = d.speed * 1.2; turnToward(d, d.x + (d.x - px), d.z + (d.z - pz), 4, dt); }
       else if (d.type === 'croc' || (d.type === 'bronto' && THEME === 'canyon')) {
         d.y -= dt * (d.type === 'bronto' ? 2.4 : 1.6);
         turnToward(d, toWorldX(riverFar(-d.z), -d.z), d.z, 1.6, dt); spd = d.speed * 0.6;
       } else {
         var fx = d.spot ? toWorldX(d.spot.u + (d.spot.u < 0 ? -25 : 25), d.spot.d) : d.x - 50, fz = d.spot ? -d.spot.d : d.z;
+        if (THEME === 'volcano' && d.spot && d.spot.u < 0) { var fd2 = d.spot.d + (d.spot.d > P.d ? 30 : -30); fx = toWorldX(d.spot.u, fd2); fz = -fd2; }   // along the bank, not into the lava
         turnToward(d, fx, fz, 3.5, dt); spd = d.speed * 1.15 * (inWater ? 0.6 : 1);
         d.y = Math.max(groundW(d.x, d.z), inWater ? -0.6 * d.h * 0.45 : -99);
       }
@@ -2969,6 +3296,11 @@ window.RubenLB = (function () {
     }
     d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 4));
     d.x += Math.sin(d.yaw) * d.curSpeed * dt; d.z += Math.cos(d.yaw) * d.curSpeed * dt;
+    if (THEME === 'volcano' && !d.fly && !d.bug && d.state !== 'eat') {                // never into the lava
+      var lu = uOf(d.x, -d.z), ln = lavaNear(-d.z) + 0.9;
+      if (lu < ln && lu > lavaFar(-d.z) - 3) d.x = toWorldX(ln, -d.z);
+    }
+    if (d.bug) d.y = Math.max(d.y, groundW(d.x, d.z) + 0.5);
     if (THEME === 'canyon' && d.type !== 'ptero' && d.state !== 'flee') {              // never onto the cliff
       var uu = uOf(d.x, -d.z), lim2 = cliffU(-d.z) - 0.4;
       if (uu > lim2) d.x = toWorldX(lim2, -d.z);
@@ -2980,18 +3312,28 @@ window.RubenLB = (function () {
 
   function animateDino(d, dt) {
     var p = d.parts, sp = d.curSpeed, k = d.type;
-    var stride = { raptor: 1.6, trex: 4.2, trike: 2.4, bronto: 3.4, croc: 1.4, ptero: 1, spider: 0.9, snake: 1 }[k] || 1;
+    var stride = { raptor: 1.6, trex: 4.2, trike: 2.4, bronto: 3.4, croc: 1.4, ptero: 1, spider: 0.9, snake: 1, komodo: 1.2, dragonfly: 1 }[k] || 1;
     d.phase += dt * (sp / stride) * Math.PI * 1.2 + dt * (sp < 0.2 ? 0 : 0.5);
     var swing = clamp(sp / (d.speed + 0.01), 0, 1);
     d.legs.forEach(function (l) {
       var ph = d.phase + l.ph, s = Math.sin(ph);
-      if (k === 'croc') { l.g.rotation.y = s * 0.5 * swing; return; }
+      if (k === 'croc' || k === 'komodo') { l.g.rotation.y = s * 0.5 * swing; return; }
       l.g.rotation.x = s * (k === 'raptor' ? 0.75 : 0.5) * swing;
       if (l.knee) l.knee.rotation.x = -Math.max(0, Math.cos(ph)) * 0.7 * swing;
       if (l.ankle) l.ankle.rotation.x = Math.max(0, Math.cos(ph)) * 0.5 * swing;
     });
     if (p.body) p.body.position.y = Math.abs(Math.sin(d.phase)) * 0.06 * swing * (k === 'trex' ? 3 : k === 'bronto' ? 2 : 1);
-    if (p.tail) p.tail.rotation.y = Math.sin(d.phase * (k === 'croc' ? 1 : 0.5) + 1) * (k === 'croc' ? 0.45 : 0.14);
+    if (p.tail) p.tail.rotation.y = Math.sin(d.phase * (k === 'croc' || k === 'komodo' ? 1 : 0.5) + 1) * (k === 'croc' || k === 'komodo' ? 0.45 : 0.14);
+    if (k === 'komodo') {                                            // the lizard sway, and the forked tongue flicking
+      p.body.rotation.y = Math.sin(d.phase) * 0.14 * swing;
+      p.tongue.scale.z = Math.sin(d.t * 7 + d.phase) > 0.3 ? 1 : 0.02;
+    }
+    if (k === 'dragonfly') {                                         // a blur of four wings, the body pitching as it darts
+      var bz = Math.sin(d.t * 55) * 0.45, bz2 = Math.sin(d.t * 55 + 1.6) * 0.45;
+      p.wfL.rotation.z = bz; p.wfR.rotation.z = -bz; p.wbL.rotation.z = bz2; p.wbR.rotation.z = -bz2;
+      p.body.rotation.x = d.dash && d.state !== 'flee' ? 0.18 : -0.05;
+      if (d.state === 'flee') d.root.rotation.z = Math.sin(d.t * 8) * 0.5 * Math.max(0, 1 - d.t);
+    }
     // jaws: open when roaring and when attacking
     var open = 0;
     if (d.state === 'emerge') open = smooth(d.t * 3) * 0.6;
@@ -3133,7 +3475,7 @@ window.RubenLB = (function () {
   var lookMode = isTouch ? 'touch' : 'lock', locked = false;
   var SENS = 0.0023;
 
-  function newPlayer() { return { d: 0, yaw: THEME === 'jungle' ? 0 : 0.55, pitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0 }; }
+  function newPlayer() { return { d: 0, yaw: THEME !== 'canyon' ? 0 : 0.55, pitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0 }; }
 
   // ---- the gun lives in its own little scene, drawn on top so it never pokes into the scenery ----
   var gunScene, gunCam, gun, muzzleOff = new THREE.Vector3(0.2, -0.17, -0.92), hopperBalls = [];
@@ -3331,7 +3673,7 @@ window.RubenLB = (function () {
     keys.fire = false;
     $('hint').classList.remove('on');
     sfxChomp(d);
-    pop(d.type === 'trike' ? 'TRAMPLED!' : d.type === 'ptero' ? 'SNATCHED!' : d.type === 'spider' ? 'BITTEN!' : d.type === 'snake' ? 'SQUEEZED!' : 'CHOMP!', 'big bad');
+    pop(d.type === 'trike' ? 'TRAMPLED!' : d.type === 'ptero' ? 'SNATCHED!' : d.type === 'spider' || d.type === 'dragonfly' ? 'BITTEN!' : d.type === 'snake' ? 'SQUEEZED!' : 'CHOMP!', 'big bad');
     stats.eatenBy = d.type;
   }
   function reachJeep() {
@@ -3367,6 +3709,7 @@ window.RubenLB = (function () {
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
     hint(THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
+      THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       isTouch ? 'Drag to look around · hold FIRE to shoot paint' : 'Move the mouse to look around · Space or click to fire · Esc to pause', 4.5);
   }
   function endGame(outcome) {
@@ -3389,7 +3732,7 @@ window.RubenLB = (function () {
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
     } else {
       var nm = NAMES[stats.eatenBy];
-      var verb = stats.eatenBy === 'trike' ? 'trampled by a' : stats.eatenBy === 'ptero' ? 'snatched up by a' : stats.eatenBy === 'spider' ? 'bitten by a' :
+      var verb = stats.eatenBy === 'trike' ? 'trampled by a' : stats.eatenBy === 'ptero' ? 'snatched up by a' : stats.eatenBy === 'spider' || stats.eatenBy === 'dragonfly' ? 'bitten by a' :
         stats.eatenBy === 'snake' ? 'squeezed by an' : 'eaten by a' + (/^[AEIOU]/.test(nm) ? 'n' : '');
       lines.push('🦖 You were ' + verb + ' ' + nm + ' ' + at + ' m along the trail (' + Math.round(100 * clamp(P.d / C.len, 0, 1)) + '% of the way).<br>Try Level ' + played + ' again!');
     }
@@ -3456,7 +3799,7 @@ window.RubenLB = (function () {
 
   // ---- the radar: everything within 90 m, turned so straight up is the way you're looking ----
   var radarEl = $('radar'), rg = radarEl.getContext('2d'), RADAR_RANGE = 90, pinged = 0;
-  var BLIP = { trex: 5.2, bronto: 6, trike: 4.6, raptor: 3.6, croc: 4, ptero: 3.6, spider: 3.4, snake: 3.4 };
+  var BLIP = { trex: 5.2, bronto: 6, trike: 4.6, raptor: 3.6, croc: 4, ptero: 3.6, spider: 3.4, snake: 3.4, komodo: 3.8, dragonfly: 3.2 };
   function drawRadar() {
     if (!P || radarEl.hidden) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(radarEl.clientWidth * dpr);
@@ -3499,7 +3842,7 @@ window.RubenLB = (function () {
       }
       g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], size, 0, Math.PI * 2); g.fill();
       if (hot && !edge) { g.strokeStyle = col; g.lineWidth = dpr; g.beginPath(); g.arc(q[0], q[1], size + 3 * dpr + (now * 8 % 4) * dpr, 0, Math.PI * 2); g.stroke(); }
-      if (d.fly) { g.strokeStyle = col; g.lineWidth = dpr; g.beginPath(); g.moveTo(q[0] - size * 2, q[1]); g.lineTo(q[0] + size * 2, q[1]); g.stroke(); }
+      if (d.fly || d.bug) { g.strokeStyle = col; g.lineWidth = dpr; g.beginPath(); g.moveTo(q[0] - size * 2, q[1]); g.lineTo(q[0] + size * 2, q[1]); g.stroke(); }
       if (!d.pinged) { d.pinged = true; if (state === 'playing') sfxPing(); }
     });
     g.restore();
@@ -3524,6 +3867,7 @@ window.RubenLB = (function () {
     skyMesh.position.copy(cp);
     updateChunks(P ? P.d : 30);
     if (THEME === 'jungle') animateJungle(dt, P ? P.d : 30);
+    if (THEME === 'volcano') animateVolcano(dt, P ? P.d : 30);
     if (crossT > 0) { crossT -= dt; if (crossT <= 0) $('cross').classList.remove('hit'); }
     if (P) {
       P.recoil = Math.max(0, P.recoil - dt * 9);
@@ -3640,11 +3984,12 @@ window.RubenLB = (function () {
       case 'hiss': growl(pos, 0.9, 0.28 * k, 3200); voice('sawtooth', [[60, 64, 52]], 0.8, 0.16 * k, ['lowpass', 300, 200], pos); break;
       case 'shriek': voice('square', [[1250, 1600, 900], [1880, 2100, 1300]], 0.6, 0.08 * k, ['bandpass', 1800, 1300], pos, 2.5); break;
       case 'chitter': chitter(pos, k); break;
+      case 'buzz': voice('sawtooth', [[118, 126, 112], [236, 250, 224]], 0.9, 0.07 * k, ['bandpass', 700, 500], pos, 6); break;
     }
   }
   function yelp(d) {
     var a = audio(); if (!a || !soundOn) return;
-    var pos = new THREE.Vector3(d.x, d.y + d.h * 0.7, d.z), base = { raptor: 700, ptero: 1100, croc: 260, trike: 300, trex: 220, bronto: 160, spider: 1500, snake: 420 }[d.type];
+    var pos = new THREE.Vector3(d.x, d.y + d.h * 0.7, d.z), base = { raptor: 700, ptero: 1100, croc: 260, trike: 300, trex: 220, bronto: 160, spider: 1500, snake: 420, komodo: 380, dragonfly: 1900 }[d.type];
     voice('triangle', [[base, base * 1.8, base * 1.3]], 0.35, 0.22, ['lowpass', 3000, 2000], pos);
   }
   function sfxChomp(d) {
@@ -3681,14 +4026,15 @@ window.RubenLB = (function () {
   function ambienceStart() {
     var a = audio(); if (!a || amb) return;
     var master = a.createGain(); master.gain.value = soundOn ? 1 : 0; master.connect(a.destination);
-    var jungle = THEME === 'jungle';
-    var river = noise(), rf = a.createBiquadFilter(), rg = a.createGain(); rf.type = 'lowpass'; rf.frequency.value = jungle ? 140 : 520; rg.gain.value = jungle ? 0.12 : 0.09;
+    var jungle = THEME === 'jungle', volc = THEME === 'volcano';
+    var river = noise(), rf = a.createBiquadFilter(), rg = a.createGain(); rf.type = 'lowpass'; rf.frequency.value = jungle ? 140 : volc ? 85 : 520; rg.gain.value = jungle ? 0.12 : volc ? 0.2 : 0.09;
     river.connect(rf); rf.connect(rg); rg.connect(master); river.start();                                // the river (or, in the jungle, a low rumble of wind in the canopy)
     var bugs = noise(), bf = a.createBiquadFilter(), bg = a.createGain(), trem = a.createOscillator(), tg = a.createGain();
     bf.type = 'bandpass'; bf.frequency.value = 5200; bf.Q.value = 8; bg.gain.value = 0.012; trem.frequency.value = 23; tg.gain.value = 0.01;
     trem.connect(tg); tg.connect(bg.gain); bugs.connect(bf); bf.connect(bg); bg.connect(master); bugs.start(); trem.start();
     if (jungle) { bf.frequency.value = 4300; bg.gain.value = 0.02; trem.frequency.value = 31; }
-    amb = { master: master, nodes: [river, bugs, trem], birdT: 1, jungle: jungle };
+    if (volc) { bf.frequency.value = 900; bg.gain.value = 0.014; trem.frequency.value = 7; }        // the roar of the fires instead of insects
+    amb = { master: master, nodes: [river, bugs, trem], birdT: 1, jungle: jungle, volc: volc };
   }
   function ambienceStop() { if (!amb) return; amb.nodes.forEach(function (n) { try { n.stop(); } catch (e) {} }); amb.master.disconnect(); amb = null; }
   function birds(dt) {
@@ -3697,6 +4043,7 @@ window.RubenLB = (function () {
     if (amb.birdT > 0) return;
     amb.birdT = rand(1.2, 4);
     if (amb.jungle) { creepy(); return; }
+    if (amb.volc) { lavaSounds(); return; }
     var a = actx, t = a.currentTime, base = rand(1800, 3600), n = 2 + Math.floor(Math.random() * 4), g = out(0.03, rand(-0.9, 0.2));
     for (var i = 0; i < n; i++) {
       var o = a.createOscillator(), og = a.createGain(), st = t + i * rand(0.09, 0.16);
@@ -3706,6 +4053,28 @@ window.RubenLB = (function () {
     }
   }
 
+  function lavaSounds() {                    // the lava fields: crackling fires, bubbling lava, steam, and the volcano rumbling
+    var a = actx, t = a.currentTime, pan = rand(-0.95, 0.95), r = Math.random();
+    amb.birdT = rand(0.8, 2.6);
+    if (r < 0.4) {                             // fire crackle
+      for (var i = 0; i < 8; i++) {
+        var st = t + rand(0, 0.7), n = noise(), f = a.createBiquadFilter(), g = out(rand(0.03, 0.08), pan); f.type = 'highpass'; f.frequency.value = rand(1500, 3500);
+        n.connect(f); f.connect(g); env(g, st, 0.001, 1, 0.02); n.start(st); n.stop(st + 0.04);
+      }
+    } else if (r < 0.65) {                     // a lava bubble bursting
+      var o = a.createOscillator(), g2 = out(0.07, rand(-0.95, -0.2)); o.type = 'sine';
+      o.frequency.setValueAtTime(rand(70, 110), t); o.frequency.exponentialRampToValueAtTime(rand(35, 50), t + 0.25);
+      o.connect(g2); env(g2, t, 0.01, 1, 0.3); o.start(t); o.stop(t + 0.35);
+    } else if (r < 0.85) {                     // a hiss of steam
+      var n2 = noise(), f2 = a.createBiquadFilter(), g3 = out(0.035, pan); f2.type = 'bandpass'; f2.frequency.value = rand(4000, 6500); f2.Q.value = 1.2;
+      n2.connect(f2); f2.connect(g3); g3.gain.setValueAtTime(0.0001, t); g3.gain.exponentialRampToValueAtTime(0.035, t + 0.15); g3.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      n2.start(t); n2.stop(t + 1.3);
+    } else {                                   // a deep rumble from the volcano
+      var n3 = noise(), f3 = a.createBiquadFilter(), g4 = out(0.18, -0.5); f3.type = 'lowpass'; f3.frequency.value = 70;
+      n3.connect(f3); f3.connect(g4); g4.gain.setValueAtTime(0.0001, t); g4.gain.exponentialRampToValueAtTime(0.18, t + 0.6); g4.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+      n3.start(t); n3.stop(t + 3.3);
+    }
+  }
   function creepy() {                        // the dark jungle: distant howls, hoots, creaks and rustles, from any side
     var a = actx, t = a.currentTime, pan = rand(-0.95, 0.95), r = Math.random();
     amb.birdT = rand(2, 5.5);
