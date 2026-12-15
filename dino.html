@@ -1388,13 +1388,13 @@ window.RubenLB = (function () {
          note: 'A smoky wasteland of black rock, burning trees and a river of lava, with an erupting volcano on the horizon. Komodo dragons prowl the rocks and giant dragonflies dart in from every side.' },
     // Level 4: the frozen tundra, and a new gun. Dire wolves hunt in packs, and while a pack is out nothing else comes;
     // otherwise no more than 2 creatures come at a time.
-    4: { n: 4, theme: 'arctic', title: 'Frozen Tundra', walk: 2.9, length: 660, yaw: null, gun: 'shotgun', wolves: true,
+    4: { n: 4, theme: 'arctic', title: 'Frozen Tundra', walk: 2.9, length: 660, yaw: null, wolves: true,
          ramp: { lateAt: 0.3,
            from: { gap: [6.2, 8.2], maxActive: 1, pack: 0, speedMul: 0.32, hitMul: 1.4, behind: 0.08, wolfPack: 3,
                    weights: { sabertooth: 2, wolf: 1.4, mammoth: 1.2, icelizard: 2 } },
            to:   { gap: [4.6, 6.2], maxActive: 2, pack: 0, speedMul: 0.42, hitMul: 1.28, behind: 0.22, wolfPack: 4,
                    weights: { sabertooth: 2.4, wolf: 2, mammoth: 1, icelizard: 2.4 } } },
-         note: 'A misty, snowy trail between rocky ridges and pine trees. You\'ve got a new paint shotgun: 20 paintballs a shot! Saber-toothed tigers, mammoths and polar lizards roam here, and dire wolves hunt in packs.' }
+         note: 'A misty, snowy trail between rocky ridges and spruce forest. Saber-toothed tigers, mammoths and polar lizards roam here, and dire wolves hunt in packs.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -1555,6 +1555,23 @@ window.RubenLB = (function () {
         g.strokeStyle = 'rgba(80,80,80,0.18)'; g.lineWidth = rand(1, 2); g.beginPath();
         var x0 = Math.random() * w, y0 = Math.random() * h; g.moveTo(x0, y0);
         g.bezierCurveTo(x0 + rand(-30, 30), y0 + rand(-10, 10), x0 + rand(-30, 30), y0 + rand(-10, 10), x0 + rand(-50, 50), y0 + rand(-15, 15)); g.stroke();
+      }
+    }, true);
+    // lizard scales: rows of rounded, overlapping scales with dark edges (the polar lizard's face, hands and shins)
+    TEX.lizard = canvasTex(256, 256, function (g, w, h) {
+      g.fillStyle = '#5a5a5a'; g.fillRect(0, 0, w, h);
+      var sz = 16;
+      for (var row = -1; row <= h / (sz * 0.7) + 1; row++) {
+        for (var col = -1; col <= w / sz + 1; col++) {
+          var x = col * sz + (row % 2 ? sz / 2 : 0), y = row * sz * 0.7, r = sz * 0.56;
+          [[0, 0], [w, 0], [0, h], [-w, 0], [0, -h]].forEach(function (o) {             // wrap round the edges so it tiles
+            var cx = x + o[0], cy = y + o[1]; if (cx < -r || cx > w + r || cy < -r || cy > h + r) return;
+            var grd = g.createRadialGradient(cx - r * 0.25, cy - r * 0.3, 0, cx, cy, r);
+            var v = 200 + Math.floor(Math.random() * 40);
+            grd.addColorStop(0, 'rgb(' + v + ',' + v + ',' + v + ')'); grd.addColorStop(0.7, 'rgb(' + (v - 45) + ',' + (v - 45) + ',' + (v - 45) + ')'); grd.addColorStop(1, 'rgb(70,70,70)');
+            g.fillStyle = grd; g.beginPath(); g.ellipse(cx, cy, r, r * 0.8, 0, 0, Math.PI * 2); g.fill();
+          });
+        }
       }
     }, true);
     // a fern frond / palm leaf: midrib and leaflets, transparent around them
@@ -3151,16 +3168,19 @@ window.RubenLB = (function () {
       tail: [[0, 0.96, -0.2, 0.21, 0.24], [0, 0.98, -0.75, 0.13, 0.15], [0, 0.97, -1.3, 0.07, 0.075], [0, 0.94, -1.8, 0.015, 0.015]],
       skull: [[0, 0.04, -0.06, 0.1, 0.12], [0, 0.05, 0.06, 0.115, 0.125], [0, 0.03, 0.2, 0.095, 0.095], [0, 0.0, 0.33, 0.07, 0.065], [0, -0.01, 0.42, 0.04, 0.035], [0, -0.02, 0.46, 0.01, 0.01]],
       jawPivot: [0, -0.06, 0.02], jaw: [[0, 0, 0, 0.085, 0.05], [0, -0.02, 0.14, 0.08, 0.045], [0, -0.01, 0.3, 0.055, 0.03], [0, 0, 0.42, 0.012, 0.01]],
-      teethRow: [7, 0.14, 0.42, 0.055, -0.065, 0.005, 0.022], eye: [0.08, 0.08, 0.12, 0.017],
+      teethRow: [7, 0.14, 0.42, 0.055, -0.065, 0.005, 0.022], eye: [0.1, 0.085, 0.1, 0.02],
       leg: [0.42, 0.4, 0.21, 0.15], legX: 0.19, legZ: -0.02, arm: [0.12, 0.1, 0.034, 0.22, 0.9, 0.6], feathers: false, sickle: false
     });
     var root = t.root, body = root.getObjectByName('body'), head = root.getObjectByName('head');
     head.scale.setScalar(1.35);
-    // a grey snout and scaly grey-brown shins and feet, as the fur stops there
-    var snout = new THREE.MeshLambertMaterial({ color: 0xa9a49e, vertexColors: false });
-    head.children.forEach(function (c) { if (c.isMesh && c.geometry.type !== 'ConeGeometry' && !c.name) { c.material = c.material.clone(); c.material.color = new THREE.Color(0xb8b2ab); } });
-    var shinMat = new THREE.MeshLambertMaterial({ color: 0x7d7065 });
-    ['legL', 'legR'].forEach(function (n) { var an = root.getObjectByName(n).getObjectByName('ankle'); an.traverse(function (o) { if (o.isMesh) o.material = shinMat; }); });
+    // bare, scaly lizard skin where the fur stops: the face and jaw, the hands, and the shins and feet
+    var faceMat = new THREE.MeshPhongMaterial({ map: TEX.lizard, color: 0xb3aca4, shininess: 28, specular: 0x333333 });
+    var legMat = new THREE.MeshPhongMaterial({ map: TEX.lizard, color: 0x9a8b80, shininess: 24, specular: 0x2a2a2a });
+    function scaly(g, m) { g.traverse(function (o) { if (o.isMesh && o.material === skinMat) o.material = m; }); }
+    scaly(head.getObjectByName('jaw'), new THREE.MeshPhongMaterial({ map: TEX.lizard, color: 0xb09a90, shininess: 28, specular: 0x333333 }));
+    scaly(head, faceMat);
+    ['legL', 'legR'].forEach(function (n) { scaly(root.getObjectByName(n).getObjectByName('knee'), legMat); });
+    ['armL', 'armR'].forEach(function (n) { scaly(root.getObjectByName(n).getObjectByName('elbow'), legMat); });
     // shaggy fur: tufts swept back along the neck, back, chest, belly, thighs, arms and tail
     var furMat = new THREE.MeshLambertMaterial({ vertexColors: true }), cone = new THREE.ConeGeometry(0.05 * S, 0.12 * S, 5, 1);
     var Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), M = new THREE.Matrix4(), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -3197,7 +3217,7 @@ window.RubenLB = (function () {
     furAlong(torso.slice(3), 90, body, 1.5);
     var claw = new THREE.MeshPhongMaterial({ color: 0x3a3430 });
     ['armL', 'armR'].forEach(function (n) { var el = root.getObjectByName(n).getObjectByName('elbow'); for (var c2 = -1; c2 <= 1; c2 += 2) { var cl = new THREE.Mesh(new THREE.ConeGeometry(0.012 * S, 0.06 * S, 5), claw); cl.position.set(c2 * 0.01 * S, -0.09 * S, 0.06 * S); cl.rotation.x = 2.4; el.add(cl); } });
-    return { root: root, h: 3.0, speed: 8.0, attackR: 3.4, attackT: 0.45, roar: 'roar',
+    return { root: root, h: 3.0, speed: 9.2, attackR: 3.4, attackT: 0.45, roar: 'roar',
       spheres: [['body', 0, 2.15, 0.6, 0.8], ['body', 0, 2.65, 1.75, 0.5], ['head', 0, 0, 0.35, 0.55], ['tail', 0, 0, -1.2, 0.4], ['legL', 0, -0.65, 0.2, 0.35], ['legR', 0, -0.65, 0.2, 0.35]],
       mouth: ['head', 0, -0.06, 0.95] };
   };
@@ -3313,7 +3333,7 @@ window.RubenLB = (function () {
       var cv = new THREE.CatmullRomCurve3([new THREE.Vector3(sd * 0.3, -0.35, 0.65), new THREE.Vector3(sd * 0.42, -1.0, 0.95), new THREE.Vector3(sd * 0.5, -1.4, 1.55), new THREE.Vector3(sd * 0.38, -1.15, 2.15), new THREE.Vector3(sd * 0.18, -0.65, 2.3)]);
       var tg = new THREE.Mesh(new THREE.TubeGeometry(cv, 20, 0.085, 8, false), ivory); tg.castShadow = true; m.head.add(tg);
     });
-    return { root: m.root, h: 3.8, speed: 5.6, attackR: 5.2, attackT: 0.6, roar: 'trumpet',
+    return { root: m.root, h: 3.8, speed: 6.6, attackR: 5.2, attackT: 0.6, roar: 'trumpet',
       spheres: [['body', 0, 2.9, -0.8, 1.6], ['body', 0, 3.0, 0.8, 1.6], ['head', 0, 0.2, 0.2, 1.0], ['trunk', 0, -0.8, 0.1, 0.45], ['legFL', 0, -1.2, 0, 0.5], ['legFR', 0, -1.2, 0, 0.5]],
       mouth: ['trunk2', 0, -0.9, 0.2] };
   };
@@ -3795,8 +3815,8 @@ window.RubenLB = (function () {
     var dl = new THREE.DirectionalLight(0xfff0d2, 0.9); dl.position.set(-1, 2, 1); gunScene.add(dl);
     setGun('marker');
   }
-  // the gun for this level: the paintball marker, or (from level 4) the paint shotgun
-  function levelGun() { return L.gun || (L.n >= 4 ? 'shotgun' : 'marker'); }
+  // the gun for this level: the paintball marker, or (from level 5) the paint shotgun
+  function levelGun() { return L.gun || (L.n >= 5 ? 'shotgun' : 'marker'); }
   function setGun(kind) {
     if (kind === gunKind && gun) return;
     gunKind = kind;
@@ -3985,7 +4005,7 @@ window.RubenLB = (function () {
       camera.rotation.y += wrapAngle(wy - camera.rotation.y) * k; camera.rotation.x += (wp - camera.rotation.x) * k;
       camera.rotation.z = Math.sin(now * 40) * 0.03 * P.shake;
     } else {
-      camera.rotation.set(P.pitch, baseYaw + P.yaw, Math.sin(P.walkT * Math.PI * 1.7) * 0.004 + (Math.random() - 0.5) * 0.02 * P.shake);
+      camera.rotation.set(P.pitch, baseYaw + P.yaw, state === 'playing' ? Math.sin(P.walkT * Math.PI * 1.7) * 0.004 : 0);
     }
     camera.updateMatrixWorld();
   }
@@ -4073,15 +4093,15 @@ window.RubenLB = (function () {
     btn.blur();
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
-    if (L.gun === 'shotgun') setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
+    if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
     hint(THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
-      THEME === 'arctic' ? 'Your new paint shotgun fires a spray of 20 balls. Great for a wolf pack!' :
+      THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
       isTouch ? 'Drag to look around · hold FIRE to shoot paint' : 'Move the mouse to look around · Space or click to fire · Esc to pause', 4.5);
   }
   function endGame(outcome) {
     if (state === 'menu' || state === 'done') return;
-    state = 'done'; endT = now;
+    state = 'done'; endT = now; if (P) P.shake = 0;
     document.body.classList.remove('playing');
     ambienceStop();
     for (var k in keys) keys[k] = false;
@@ -4116,7 +4136,7 @@ window.RubenLB = (function () {
   var menuMsg = null;
   function quitGame() {
     if (state !== 'playing' && state !== 'paused' && state !== 'dying') return false;
-    state = 'done'; endT = now;
+    state = 'done'; endT = now; if (P) P.shake = 0;
     document.body.classList.remove('playing');
     ambienceStop();
     for (var k in keys) keys[k] = false;
