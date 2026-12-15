@@ -653,26 +653,68 @@ window.RubenAuth = (function () {
     var hairDark = shade(hair, -0.35), hairLight = shade(hair, 0.28);
     var drop = { buzzed: 0, medium: 10, long: 52, xlong: 104 }[len];     // how far the hair falls below the eyes
 
-    // ---------- hair that hangs behind the shoulders ----------
+    // ---------- hair that hangs behind the head and neck (the body covers the rest) ----------
     function backHair() {
       if (len !== 'long' && len !== 'xlong') return;
-      var top = cy - 4, bot = cy + drop, w = r + 9;
-      g.fillStyle = lin(0, top, 0, bot, [[0, hairDark], [0.5, hair], [1, shade(hair, -0.15)]]);
-      g.beginPath();
-      g.moveTo(cx - w, top);
-      if (style === 'curly') {
-        for (var y = top; y < bot; y += 10) g.arc(cx - w - 2, y + 5, 7, -Math.PI / 2, Math.PI / 2, true);
-        for (var x = cx - w; x < cx + w; x += 11) g.arc(x + 5.5, bot, 7, Math.PI, 0, true);
-        for (y = bot; y > top; y -= 10) g.arc(cx + w + 2, y - 5, 7, Math.PI / 2, -Math.PI / 2, true);
-      } else if (style === 'wavy') {
-        for (var t = 0; t <= 1.001; t += 0.05) g.lineTo(cx - w - 3 + Math.sin(t * Math.PI * 4) * 4, top + (bot - top) * t);
-        g.quadraticCurveTo(cx, bot + 12, cx + w + 3, bot);
-        for (t = 1; t >= -0.001; t -= 0.05) g.lineTo(cx + w + 3 + Math.sin(t * Math.PI * 4 + 1) * 4, top + (bot - top) * t);
-      } else {
-        g.lineTo(cx - w - 2, bot - 6); g.quadraticCurveTo(cx, bot + 8, cx + w + 2, bot - 6); g.lineTo(cx + w, top);
-      }
+      var bot = cy + 34, curly = style === 'curly', wid = curly ? r + 9 : r + 4;
+      g.fillStyle = lin(0, cy - r, 0, bot, [[0, hairDark], [0.6, shade(hair, -0.2)], [1, hairDark]]);
+      g.beginPath(); g.moveTo(cx - wid, cy - 6);
+      g.bezierCurveTo(cx - wid - 1, cy + 14, cx - r + 2, bot - 4, cx - r + 6, bot);
+      g.lineTo(cx + r - 6, bot); g.bezierCurveTo(cx + r - 2, bot - 4, cx + wid + 1, cy + 14, cx + wid, cy - 6);
       g.closePath(); g.fill();
+      if (curly) for (var y = cy - 4; y < bot - 4; y += 7) [-1, 1].forEach(function (sd) {
+        g.fillStyle = rad(cx + sd * (wid - 1) - 2, y - 2, 1, 8, [[0, hair], [1, hairDark]]); g.beginPath(); g.arc(cx + sd * (wid - 1), y, 6.5, 0, Math.PI * 2); g.fill(); });
     }
+    // ---------- long hair falling over the shoulders, in front of the body ----------
+    // each side is a lock that starts at the temple, frames the face, settles on the shoulder and falls down the front
+    function frontLocks() {
+      if (len !== 'long' && len !== 'xlong') return;
+      var xl = len === 'xlong', bot = cy + (xl ? 94 : 58), curly = style === 'curly', wavy = style === 'wavy';
+      [-1, 1].forEach(function (sd) {
+        var P0 = [cx + sd * (r - 4), cy - 12], P1 = [cx + sd * (r + 9), cy + 8], P2 = [cx + sd * (r + 7), cy + 34], P3 = [cx + sd * (r - (xl ? 5 : 2)), bot];
+        function at(t) { var u = 1 - t; return [u * u * u * P0[0] + 3 * u * u * t * P1[0] + 3 * u * t * t * P2[0] + t * t * t * P3[0], u * u * u * P0[1] + 3 * u * u * t * P1[1] + 3 * u * t * t * P2[1] + t * t * t * P3[1]]; }
+        function width(t) { var w = curly ? 15 : 12; return t < 0.12 ? lerpN(6, w, t / 0.12) : t > 0.6 ? lerpN(w, curly ? 7 : 2, Math.pow((t - 0.6) / 0.4, 1.3)) : w; }
+        function wave(t) { return wavy ? Math.sin(t * Math.PI * (xl ? 6 : 4)) * 2.6 * Math.min(1, t * 3) : 0; }
+        var N = 30, L = [], Rr = [], C = [];
+        for (var k = 0; k <= N; k++) {
+          var t = k / N, p = at(t), q = at(Math.min(1, t + 0.01)), p0 = at(Math.max(0, t - 0.01));
+          var dx = q[0] - p0[0], dy = q[1] - p0[1], n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n, w = width(t) / 2, wv = wave(t);
+          var c = [p[0] + nx * wv, p[1] + ny * wv]; C.push([c, nx, ny, w]);
+          L.push([c[0] + nx * w, c[1] + ny * w]); Rr.push([c[0] - nx * w, c[1] - ny * w]);
+        }
+        if (curly) {
+          // a dark mass under springy, overlapping ringlets down the lock
+          g.beginPath(); g.moveTo(L[0][0], L[0][1]);
+          for (var kb = 1; kb <= N; kb++) g.lineTo(L[kb][0], L[kb][1]);
+          for (kb = N; kb >= 0; kb--) g.lineTo(Rr[kb][0], Rr[kb][1]);
+          g.closePath(); g.fillStyle = hairDark; g.fill();
+          for (var k2 = 0; k2 <= N; k2++) {
+            var e = C[k2], cr = e[3] * 0.62 + 1.4, off = (k2 % 2 ? 1 : -1) * e[3] * 0.38;
+            var x = e[0][0] + e[1] * off, y2 = e[0][1] + e[2] * off;
+            g.fillStyle = rad(x - cr * 0.3, y2 - cr * 0.3, 0.5, cr * 1.1, [[0, hairLight], [0.55, hair], [1, hairDark]]);
+            g.beginPath(); g.arc(x, y2, cr, 0, Math.PI * 2); g.fill();
+          }
+          return;
+        }
+        g.beginPath(); g.moveTo(L[0][0], L[0][1]);
+        for (k = 1; k <= N; k++) g.lineTo(L[k][0], L[k][1]);
+        for (k = N; k >= 0; k--) g.lineTo(Rr[k][0], Rr[k][1]);
+        g.closePath();
+        g.fillStyle = lin(0, cy - 10, 0, bot, [[0, hair], [0.55, hair], [1, shade(hair, -0.22)]]); g.fill();
+        g.strokeStyle = shade(hair, -0.4); g.lineWidth = 0.9; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
+        // strands following the lock, and a soft shine where it curves over the shoulder
+        [-0.45, -0.1, 0.25, 0.55].forEach(function (f, fi) {
+          g.strokeStyle = fi % 2 ? shade(hair, -0.28) : hairLight; g.globalAlpha = fi % 2 ? 0.45 : 0.55; g.lineWidth = 0.9;
+          g.beginPath();
+          for (var k3 = 2; k3 <= N - 2; k3++) { var e3 = C[k3], x3 = e3[0][0] + e3[1] * e3[3] * f, y3 = e3[0][1] + e3[2] * e3[3] * f; if (k3 === 2) g.moveTo(x3, y3); else g.lineTo(x3, y3); }
+          g.stroke();
+        });
+        g.globalAlpha = 0.35; g.strokeStyle = '#ffffff'; g.lineWidth = 2;
+        g.beginPath(); for (var k4 = 6; k4 <= 12; k4++) { var e4 = C[k4]; if (k4 === 6) g.moveTo(e4[0][0] - e4[1] * e4[3] * 0.2, e4[0][1]); else g.lineTo(e4[0][0] - e4[1] * e4[3] * 0.2, e4[0][1]); } g.stroke();
+        g.globalAlpha = 1;
+      });
+    }
+    function lerpN(a, b, t) { return a + (b - a) * t; }
     backHair();
 
     if (!headOnly) {
@@ -805,21 +847,10 @@ window.RubenAuth = (function () {
       g.globalAlpha = 0.5; g.strokeStyle = '#ffffff'; g.lineWidth = 2.2;
       g.beginPath(); g.arc(cx - 2, cy - 6, r - 2, Math.PI * 1.22, Math.PI * 1.45); g.stroke();
       g.globalAlpha = 1;
-      // long hair falling in front of the shoulders
-      if (len === 'long' || len === 'xlong') {
-        [-1, 1].forEach(function (s) {
-          var x0 = cx + s * (r + 1), bot = cy + drop - 4;
-          g.fillStyle = lin(0, cy, 0, bot, [[0, hair], [1, hairDark]]);
-          g.beginPath(); g.moveTo(x0 - s * 4, cy - 4);
-          if (style === 'wavy') { for (var t2 = 0; t2 <= 1.001; t2 += 0.1) g.lineTo(x0 + s * (3 + Math.sin(t2 * Math.PI * 3.5) * 4), cy + (bot - cy) * t2); }
-          else g.lineTo(x0 + s * 6, bot);
-          g.quadraticCurveTo(x0 + s * 1, bot + 6, x0 - s * 6, bot - 4);
-          g.lineTo(x0 - s * 6, cy + 10); g.closePath(); g.fill();
-        });
-      }
     }
 
     g.restore();
+    frontLocks();
     // ---------- hats ----------
     var hc = C.hat[hat];
     if (hat === 'capF' || hat === 'capB') {
