@@ -114,13 +114,21 @@
   body.playing #cross { display: block; }
   #cross.hit::before, #cross.hit::after { background: #ff5a3c; }
   #cross.hit i { border-color: #ff5a3c; }
-  /* the paint supply */
-  #ammo { transition: background 0.2s, color 0.2s; }
-  #ammo.low { background: #c62828; color: #fff; }
-  #ammo.gain { background: #ffd60a; color: #3a2c00; }
+  /* the paint supply: a yellow thermometer on the right */
+  #paintGauge { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); width: 34px; height: 210px; z-index: 4; display: none; pointer-events: none; }
+  body.playing #paintGauge { display: block; }
+  #paintGauge .tube { position: absolute; left: 9px; top: 0; width: 16px; height: 186px; border-radius: 9px 9px 0 0; background: rgba(255,255,255,0.78); box-shadow: 0 2px 8px rgba(20,35,10,0.3), inset 0 0 0 2px rgba(60,45,0,0.35); overflow: hidden; }
+  #paintGauge .tube i { position: absolute; left: 3px; right: 3px; bottom: 0; height: 100%; border-radius: 6px 6px 0 0; background: linear-gradient(90deg, #ffc400, #ffe866 45%, #ffd000); transition: height 0.15s ease-out; }
+  #paintGauge .tube b { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(to top, transparent 0 17px, rgba(60,45,0,0.35) 17px 18.5px); }
+  #paintGauge .bulb { position: absolute; left: 2px; bottom: 0; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #fff3a0, #ffd000 55%, #e0a800); box-shadow: 0 2px 8px rgba(20,35,10,0.3), 0 0 0 2px rgba(60,45,0,0.35); }
+  #paintNum { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 12px/18px system-ui, sans-serif; color: #3a2c00; }
+  #paintGauge.low .tube i { background: linear-gradient(90deg, #d32f2f, #ff6b5b 45%, #e53935); }
+  #paintGauge.low .bulb { background: radial-gradient(circle at 38% 35%, #ffb3a8, #e53935 55%, #b71c1c); animation: gaugePulse 0.8s ease-in-out infinite alternate; }
+  #paintGauge.low #paintNum { color: #fff; }
+  @keyframes gaugePulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+  @media (max-height: 520px) { #paintGauge { height: 150px; } #paintGauge .tube { height: 126px; } }
   /* level 7: the tail gun's burst meter, and the crosshair dims when you look outside the gun's arc */
   #burst { position: fixed; left: 50%; top: calc(50% + 34px); width: 64px; height: 6px; margin-left: -32px; border-radius: 3px; background: rgba(0,0,0,0.35); z-index: 3; display: none; overflow: hidden; }
-  body.sky.playing #burst { display: block; }
   #burst i { display: block; height: 100%; width: 100%; background: #ffd60a; transition: width 0.05s linear; }
   #burst.cool i { background: #9aa0a6; }
   #cross.off { opacity: 0.3; filter: grayscale(1); }
@@ -1336,7 +1344,6 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="lvlPill">Level 1</span>
   <span class="pill" id="acc">🎯 0 / 0</span>
-  <span class="pill" id="ammo" title="Paint left">🟡 0</span>
 </div>
 <div id="prog" hidden><i id="progFill"></i><span id="progIcon">🥾</span><span id="progFlag">🚙</span></div>
 <button id="sndHud" type="button" title="Sound on/off (M)" hidden>🔊</button>
@@ -1358,7 +1365,7 @@ window.RubenLB = (function () {
   </div>
 </div>
 <div id="cross"><i></i></div>
-<div id="burst" aria-hidden="true"><i id="burstBar"></i></div>
+<div id="paintGauge" title="Paint left"><div class="tube"><i id="paintFill"></i><b></b></div><div class="bulb"></div><span id="paintNum">0</span></div>
 <div id="warn"></div>
 <canvas id="radar" hidden></canvas>
 <div id="flash"></div>
@@ -4805,7 +4812,6 @@ window.RubenLB = (function () {
     dinoMats();
     if (!TEMPLATES[type]) { var t = BUILD[type](); TEMPLATES[type] = t; t.root.traverse(function (o) { if (o.geometry) o.userData.keepGeo = true; }); }
     var tp = TEMPLATES[type], root = tp.root.clone(true);
-    giveAmmo(type);                                      // each predator brings its share of paint
     var d = { type: type, root: root, h: tp.h, speed: tp.speed * L.speedMul, attackR: tp.attackR, attackT: tp.attackT, roar: tp.roar, fly: !!tp.fly, lunge: tp.lunge, snake: !!tp.snake, bug: !!tp.bug,
       swim: !!tp.swim || !!(L.plane && tp.fly), flyer: !!(L.plane && tp.fly), turn: L.plane && tp.fly ? 1.8 : tp.turn || 2, pturn: L.plane && tp.fly ? 1.4 : tp.pturn || 1, rad: tp.rad || 0.6, pitch: 0, roll: 0,
       parts: {}, spheres: [], phase: Math.random() * 6, state: 'emerge', t: 0, atk: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, curSpeed: 0, splats: 0 };
@@ -5482,7 +5488,7 @@ window.RubenLB = (function () {
   var lookMode = isTouch ? 'touch' : 'lock', locked = false;
   var SENS = 0.0023;
 
-  function newPlayer() { var y = THEME === 'sky' ? Math.PI : THEME !== 'canyon' ? 0 : 0.55; return { ammo: THEME === 'sky' ? 2 : 6, outT: 0, burst: 0, burstT: 0, d: 0, yaw: y, pitch: THEME === 'sky' ? 0.18 : 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
+  function newPlayer() { var y = THEME === 'sky' ? Math.PI : THEME !== 'canyon' ? 0 : 0.55; return { ammo: 0, ammoMax: 1, outT: 0, burst: 0, burstT: 0, d: 0, yaw: y, pitch: THEME === 'sky' ? 0.18 : 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
 
   // ---- the gun lives in its own little scene, drawn on top so it never pokes into the scenery ----
   var gunScene, gunCam, gun, muzzleOff = new THREE.Vector3(0.2, -0.17, -0.92), hopperBalls = [];
@@ -5575,11 +5581,10 @@ window.RubenLB = (function () {
   var _tailOff = new THREE.Vector3(0, -0.12, -0.9);
   function tailShot() {
     if (!aimInArc()) return;
-    var b = freeBall(), start = camera.localToWorld(_mz.copy(_tailOff).setX(P.burst % 2 ? 0.08 : -0.08)), dist = aimDistance(), tFly = dist / BALL_SPEED;
+    var b = freeBall(), start = camera.localToWorld(_mz.copy(_tailOff).setX((stats.shots % 2) ? 0.08 : -0.08)), dist = aimDistance(), tFly = dist / BALL_SPEED;
     camera.getWorldDirection(_dir);
     var target = _a.copy(camera.position).addScaledVector(_dir, dist); target.y += 0.5 * BALL_G * tFly * tFly;
     b.pos = start.clone(); b.vel = target.clone().sub(start).normalize().multiplyScalar(BALL_SPEED);
-    b.vel.x += rand(-0.6, 0.6); b.vel.y += rand(-0.6, 0.6); b.vel.z += rand(-0.6, 0.6);
     b.vel.add(PLANE_V);                        // a ball leaves the plane at the plane's own speed too
     b.life = 2.4; b.on = true; b.mesh.visible = true; b.mesh.position.copy(b.pos);
     stats.shots++; P.recoil = 0.6;
@@ -5741,28 +5746,24 @@ window.RubenLB = (function () {
   }
   var SHOT_PELLETS = 20, SHOT_CONE = 0.075, SHOT_GAP = 0.55;     // the paint shotgun: 20 paintballs in a narrow cone (about 4 degrees)
   var _up = new THREE.Vector3(), _rt = new THREE.Vector3();
-  // ---- the paint supply. Each predator that shows up adds its share to your hopper, so there's enough for a careful
-  // shot (or a few) at each one, but not for spraying. Shares depend on how hard it is to hit: big beasts one shot,
-  // underwater hunters one and a half, flyers three; the rest three early on, then 2.5, 2 and 1.5 as the levels go up.
-  // On level 7 a 'shot' is one burst of the tail gun. Run out with a predator still coming, and the run is over.
-  function ammoShare(t) {
-    if (t === 'ptero' || t === 'pteranodon' || t === 'dragonfly') return 3;
-    if (t === 'plesio' || t === 'mosa' || t === 'spino') return 1.5;
-    if (t === 'trex' || t === 'bronto' || t === 'mammoth' || t === 'trike') return level === 5 && t === 'trex' ? 1.5 : level <= 2 ? 1.5 : 1;
-    return level <= 2 ? 3 : level === 3 ? 2.5 : level <= 5 ? 2 : 1.5;
-  }
-  function giveAmmo(t) { if (P && state === 'playing') { P.ammo += ammoShare(t); ammoFlash = 0.6; } }
-  var ammoFlash = 0, dryT = 0;
+  // ---- the paint supply. You get the whole level's paint at the start, and it's all you get. The amount is what an
+  // average run of the level needs: how many of each creature typically turn up (measured over many runs) times a
+  // fair number of shots for each, by how hard it is to hit: big beasts one shot (1.5 on the first two levels and
+  // for the tough level 5 T-rex), underwater hunters 1.5, flyers 3, the rest 3 early on, then 2.5, 2 and 1.5.
+  // Run out with a predator still coming, and the run is over.
+  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 73, 4: 91, 5: 157, 6: 53, 7: 98 };
+  function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
+  var dryT = 0;
   function useAmmo() {
     if (P.ammo < 1) { if (now - dryT > 0.35) { dryT = now; sfxDry(); } return false; }
     P.ammo -= 1; return true;
   }
   function fire() {
     if (state !== 'playing' || P.fireCool > 0) return;
-    if (gunKind === 'tailgun' && P.burst > 0) return;
+    if (gunKind === 'tailgun' && !aimInArc()) return;     // the gun can't swing there, so it doesn't fire (or use paint)
     if (!useAmmo()) return;
     if (gunKind === 'torpedo') return fireTorpedo();
-    if (gunKind === 'tailgun') { if (P.burst === 0) { P.burst = 20; P.burstT = 0; } return; }
+    if (gunKind === 'tailgun') { P.fireCool = FIRE_GAP; tailShot(); return; }
     var shotgun = gunKind === 'shotgun';
     P.fireCool = shotgun ? SHOT_GAP : FIRE_GAP; P.recoil = 1;
     stats.shots++;
@@ -5986,7 +5987,7 @@ window.RubenLB = (function () {
     C = makeCourse(level); C.cfg = L;
     buildCourse3D();
     buildPaintIndex();                       // so the first paintball doesn't stall while it is made
-    P = newPlayer();
+    P = newPlayer(); P.ammo = P.ammoMax = levelPaint(level);
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
     setGun(levelGun()); $('cross').classList.remove('off');
     stats = { shots: 0, hits: 0, seen: 0, byType: {} };
@@ -6008,7 +6009,7 @@ window.RubenLB = (function () {
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
       THEME === 'desert' ? 'Raptors come in packs and a T. rex takes a whole blast. One shotgun blast can stop a whole pack!' :
-      THEME === 'sky' ? 'You are the tail gunner: your gun covers behind the plane, from level up to 60°. Each pull fires a burst of 20, then it cools for 2 seconds.' :
+      THEME === 'sky' ? 'You are the tail gunner: your gun covers behind the plane, from level up to 60°. Flyers weave and dodge, so lead them, and watch your paint!' :
       THEME === 'lake' ? 'Hunters swim in from every side, and from above. A torpedo bursts in a cloud of paint, so a near miss still counts!' :
       isTouch ? 'Drag to look around · hold FIRE to shoot paint' : 'Move the mouse to look around · Space or click to fire · Esc to pause', 4.5);
   }
@@ -6032,7 +6033,7 @@ window.RubenLB = (function () {
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
     } else if (outcome === 'ammo') {
       var nm2 = NAMES[stats.outOfPaint] || 'predator';
-      lines.push('🟡 You ran out of paint ' + at + ' m along (' + Math.round(100 * clamp(P.d / C.len, 0, 1)) + '% of the way), with a' + (/^[AEIOU]/.test(nm2) ? 'n ' : ' ') + nm2 + ' still coming!<br>Take careful aim: each creature brings only a little more paint. Try Level ' + played + ' again!');
+      lines.push('🟡 You ran out of paint ' + at + ' m along (' + Math.round(100 * clamp(P.d / C.len, 0, 1)) + '% of the way), with a' + (/^[AEIOU]/.test(nm2) ? 'n ' : ' ') + nm2 + ' still coming!<br>Take careful aim: the paint you start with has to last the whole level. Try Level ' + played + ' again!');
     } else {
       var nm = NAMES[stats.eatenBy];
       var verb = stats.eatenBy === 'trike' || stats.eatenBy === 'mammoth' ? 'trampled by a' : stats.eatenBy === 'wolf' ? 'caught by a pack of dire wolves, led by a' : stats.eatenBy === 'ptero' ? 'snatched up by a' : stats.eatenBy === 'spider' || stats.eatenBy === 'dragonfly' ? 'bitten by a' :
@@ -6099,11 +6100,12 @@ window.RubenLB = (function () {
     for (var i = used; i < arrows.length; i++) arrows[i].style.display = 'none';
     drawRadar();
     if (L.swim) diveHud();
-    var am = $('ammo');
-    if (am) {
-      var n = Math.floor(P.ammo + 1e-6), unit = gunKind === 'tailgun' ? (n === 1 ? ' burst' : ' bursts') : gunKind === 'shotgun' ? (n === 1 ? ' shell' : ' shells') : gunKind === 'torpedo' ? (n === 1 ? ' torpedo' : ' torpedoes') : '';
-      var txt = '🟡 ' + n + unit; if (am.textContent !== txt) am.textContent = txt;
-      am.classList.toggle('low', n <= 2); ammoFlash = Math.max(0, ammoFlash - 1 / 60); am.classList.toggle('gain', ammoFlash > 0);
+    var pf = $('paintFill');
+    if (pf) {
+      var n = Math.floor(P.ammo + 1e-6), f = clamp(P.ammo / P.ammoMax, 0, 1);
+      pf.style.height = (f * 100).toFixed(1) + '%';
+      var g = $('paintGauge'), num = $('paintNum'); g.classList.toggle('low', f < 0.15 || n <= 3);
+      if (num.textContent !== String(n)) num.textContent = n;
     }
   }
   // the dive computer in your mask: compass heading, depth, no-stop time, dive time, air and water temperature
@@ -6204,7 +6206,7 @@ window.RubenLB = (function () {
       if (gunKind === 'torpedo') { var ld = gun.getObjectByName('loaded'); if (ld && !ld.visible && P.fireCool < 0.15) ld.visible = true; }
       if (gunKind === 'tailgun' && state === 'playing') {
         var ok = aimInArc(); gun.visible = ok; $('cross').classList.toggle('off', !ok);
-        var bm = $('burstBar'); if (bm) { bm.style.width = (P.burst > 0 ? P.burst / 20 : P.fireCool > 0 ? 1 - P.fireCool / 2 : 1) * 100 + '%'; bm.parentNode.classList.toggle('cool', P.burst === 0 && P.fireCool > 0); }
+
       }
       if (gunKind === 'shotgun') {                       // rack the pump after each shot
         var pk = gun.getObjectByName('pump'), hk = gun.getObjectByName('hand2'), slide = Math.sin(clamp(1 - P.recoil, 0, 1) * Math.PI) * (P.recoil > 0 ? 0.06 : 0);
