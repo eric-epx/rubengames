@@ -1433,13 +1433,14 @@ window.RubenLB = (function () {
            to:   { gap: [4.4, 6.0], maxActive: 2, pack: 0, speedMul: 0.4, hitMul: 1.35, behind: 0.18,
                    weights: { raptor: 3, trike: 1.6, trex: 1.6, bronto: 0.8, spider: 3, snake: 2.2 } } },
          note: 'A dim, misty path through thick jungle, with danger on every side. Giant spiders drop from the trees and anacondas slither out of the ferns. You can\'t see far, so keep an eye on the radar!' },
-    // Level 3: the lava fields. You can see a long way, so a third creature can join in, but only near the end.
+    // Level 3: the lava fields, thick with smoke. Mostly quick raptors and darting dragonflies; the big slow beasts are rarer.
+    // A third creature can join in, but only near the end.
     3: { n: 3, theme: 'volcano', title: 'Lava Fields', walk: 2.9, length: 640, yaw: null,
          ramp: { lateAt: 0.8,
            from: { gap: [6.2, 8.2], maxActive: 2, pack: 0, speedMul: 0.32, hitMul: 1.5, behind: 0.08,
-                   weights: { raptor: 2.5, trike: 1.5, trex: 1.2, bronto: 1, komodo: 2.6, dragonfly: 2.2 } },
+                   weights: { raptor: 4, trike: 0.8, trex: 0.7, bronto: 0.5, komodo: 2.6, dragonfly: 3.6 } },
            to:   { gap: [4.4, 6.0], maxActive: 3, pack: 0, speedMul: 0.42, hitMul: 1.32, behind: 0.2,
-                   weights: { raptor: 3, trike: 1.6, trex: 1.6, bronto: 0.8, komodo: 3, dragonfly: 2.8 } } },
+                   weights: { raptor: 4.6, trike: 0.9, trex: 0.9, bronto: 0.4, komodo: 3, dragonfly: 4.2 } } },
          note: 'A smoky wasteland of black rock, burning trees and a river of lava, with an erupting volcano on the horizon. Komodo dragons prowl the rocks and giant dragonflies dart in from every side.' },
     // Level 4: the frozen tundra, and a new gun. Dire wolves hunt in packs, and while a pack is out nothing else comes;
     // otherwise no more than 2 creatures come at a time.
@@ -2237,7 +2238,7 @@ window.RubenLB = (function () {
     sky: { fog: [0x93a89a, 10, 135], hemi: [0xe2eee6, 0x2c3c26, 0.95], sun: [0xfff4dc, 0.6], exposure: 1.05, sky: [0xb4c4bc, 0x93a89a], open: false, view: [70, 170], chunk: 60 },
     lake: { fog: [0x2c544a, 1, 42], hemi: [0x8cb8a0, 0x16281f, 0.6], sun: [0xcfe6b8, 0.32], exposure: 1.0, sky: [0x4a7a62, 0x1a3830], open: false, view: [55, 80], chunk: 40 },
     arctic: { fog: [0xc9d3dc, 8, 125], hemi: [0xeef4ff, 0x8a94a0, 1.0], sun: [0xf4f6ff, 0.55], exposure: 1.0, sky: [0x9fadbb, 0xd4dce4], open: false, view: [90, 150], chunk: 40 },
-    volcano: { fog: [0x5a4642, 30, 210], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x3b2d2e, 0xa8684a], open: false, view: [120, 220], chunk: 60 },
+    volcano: { fog: [0x6a5852, 4, 78], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x3b2d2e, 0xa8684a], open: false, view: [72, 110], chunk: 60 },
     jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
   function applyTheme() {
@@ -5078,6 +5079,9 @@ window.RubenLB = (function () {
       if (d.state === 'emerge' && there && !d.holding) { d.holding = true; d.hold = d.pat === 'flank' ? rand(4, 7) : d.pat === 'circle' ? rand(5, 8) : 0; }
       if (d.holding) d.hold -= dt;
       if (d.state === 'emerge' && ((d.holding && d.hold <= 0) || d.t > (d.pat === 'direct' ? d.cruiseT : 15) || (d.pat === 's' && d.t > 2.5))) { d.state = 'charge'; d.t = 0; roar(d, false); flyerCall(d, 'scream'); }
+      // getting close: a shriek at about 22 m and again at about 10 m
+      if (d.state === 'charge' && dist < 22 && !d.shriek1) { d.shriek1 = true; flyerCall(d, 'close'); d.callT = Math.max(d.callT, 1.2); }
+      if (d.state === 'charge' && dist < 10 && !d.shriek2) { d.shriek2 = true; flyerCall(d, 'close'); d.callT = Math.max(d.callT, 1.2); }
       // threatening calls, more often the closer it gets and while it shadows the plane
       d.callT -= dt;
       if (d.callT <= 0) { flyerCall(d, d.state === 'charge' ? 'screech' : d.holding ? (Math.random() < 0.5 ? 'rattle' : 'screech') : 'caw'); d.callT = d.state === 'charge' ? rand(0.8, 1.5) : d.holding ? rand(1.0, 2.0) : rand(2.2, 3.8); }
@@ -5599,18 +5603,32 @@ window.RubenLB = (function () {
   }
   // is the view inside the gun's arc (the back half, level to 60 degrees up)?
   function aimInArc() { camera.getWorldDirection(_dir); return inGunArc(camera.position.x + _dir.x * 10, camera.position.y + _dir.y * 10, camera.position.z + _dir.z * 10, 0); }
-  var _tailOff = new THREE.Vector3(0, -0.12, -0.9);
+  // where the tail gun actually points: where you look, until it reaches the end of its travel (straight out to the
+  // side, or level, or 60 degrees up), and there it stops
+  var _gd = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gfwd = new THREE.Vector3(0, 0, -1), _gbase = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0, 0));
+  function gunDir(out) {
+    camera.getWorldDirection(out); planeAxes();
+    var b = out.dot(_axB), u = out.dot(_axU), r = out.dot(_axR), hz = Math.hypot(b, r);
+    var side = clamp(Math.atan2(r, b), -Math.PI / 2, Math.PI / 2), el = clamp(Math.atan2(u, hz), -0.05, 1.05);
+    var cb = Math.cos(el) * Math.cos(side), cr = Math.cos(el) * Math.sin(side), cu = Math.sin(el);
+    return out.set(_axB.x * cb + _axR.x * cr + _axU.x * cu, _axB.y * cb + _axR.y * cr + _axU.y * cu, _axB.z * cb + _axR.z * cr + _axU.z * cu).normalize();
+  }
+  var _tailOff = new THREE.Vector3(0, -0.12, -0.9), _tailShot = 0, _countedShot = -1, _ballShot = 0;
   function tailShot() {
-    if (!aimInArc()) return;
-    var b = freeBall(), start = camera.localToWorld(_mz.copy(_tailOff).setX((stats.shots % 2) ? 0.08 : -0.08)), dist = aimDistance(), tFly = dist / BALL_SPEED;
-    camera.getWorldDirection(_dir);
+    // one ball from each barrel, both where the gun points
+    var inArc = aimInArc(), dist = inArc ? aimDistance() : 40, tFly = dist / BALL_SPEED;
+    gunDir(_dir); _tailShot++;
     var target = _a.copy(camera.position).addScaledVector(_dir, dist); target.y += 0.5 * BALL_G * tFly * tFly;
-    b.pos = start.clone(); b.vel = target.clone().sub(start).normalize().multiplyScalar(BALL_SPEED);
-    b.vel.add(PLANE_V);                        // a ball leaves the plane at the plane's own speed too
-    b.life = 2.4; b.on = true; b.mesh.visible = true; b.mesh.position.copy(b.pos);
+    [-0.075, 0.075].forEach(function (x) {
+      var off = _mz.copy(_tailOff).setX(x); if (!inArc) off.set(x, -0.12, 0).addScaledVector(_c.copy(_dir).applyQuaternion(_gq.copy(camera.quaternion).invert()), 0.9);
+      var b = freeBall(), start = camera.localToWorld(off);
+      b.pos = start.clone(); b.vel = target.clone().sub(start).normalize().multiplyScalar(BALL_SPEED);
+      b.vel.add(PLANE_V);                      // a ball leaves the plane at the plane's own speed too
+      b.life = 2.4; b.on = true; b.mesh.visible = true; b.mesh.position.copy(b.pos); b.shot = _tailShot;
+      burst(start.x, start.y, start.z, 2, 0xfff1b0, 0.5, 0, 0.25);
+    });
     stats.shots++; P.recoil = 0.6;
     sfxTat();
-    burst(start.x, start.y, start.z, 2, 0xfff1b0, 0.5, 0, 0.25);
   }
   function torpedoModel() {
     // an underwater launcher: a stubby tube with a paint torpedo loaded (its yellow nose shows), and spare canisters on top
@@ -5772,7 +5790,7 @@ window.RubenLB = (function () {
   // fair number of shots for each, by how hard it is to hit: big beasts one shot (1.5 on the first two levels and
   // for the tough level 5 T-rex), underwater hunters 1.5, flyers 3, the rest 3 early on, then 2.5, 2 and 1.5.
   // Run out with a predator still coming, and the run is over.
-  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 73, 4: 91, 5: 157, 6: 53, 7: 98 };
+  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
   function useAmmo() {
@@ -5781,7 +5799,6 @@ window.RubenLB = (function () {
   }
   function fire() {
     if (state !== 'playing' || P.fireCool > 0) return;
-    if (gunKind === 'tailgun' && !aimInArc()) return;     // the gun can't swing there, so it doesn't fire (or use paint)
     if (!useAmmo()) return;
     if (gunKind === 'torpedo') return fireTorpedo();
     if (gunKind === 'tailgun') { P.fireCool = FIRE_GAP; tailShot(); return; }
@@ -5826,7 +5843,7 @@ window.RubenLB = (function () {
         var sc = d.root.scale.x;
         for (var s = 0; s < d.spheres.length; s++) {
           var sp = d.spheres[s], c = sp.o.localToWorld(_c.copy(sp.off)), q = segSphere(p0, b.pos, c, sp.r * sc * L.hitMul);
-          if (q) { onHit(d, q, sp); hit = true; break; }
+          if (q) { _ballShot = b.shot || 0; onHit(d, q, sp); _ballShot = 0; hit = true; break; }
         }
       }
       // anything solid: rocks, trees, pillars, arches, bones, the jeep
@@ -5858,6 +5875,8 @@ window.RubenLB = (function () {
       if (L.tough && L.tough[d.type] && d.state !== 'flee' && !d.told) { d.told = true; pop(NAMES[d.type] + ' is tough. Keep shooting!', 'small'); }
       return;
     }
+    if (_ballShot && _ballShot === _countedShot) return;   // the twin gun's second ball on the same pull
+    if (_ballShot) _countedShot = _ballShot;
     stats.hits++; stats.byType[d.type] = (stats.byType[d.type] || 0) + 1;
     pop(NAMES[d.type] + ' painted!' + (r.close ? ' Close call!' : ''), r.close ? 'gold' : 'gold small');
   }
@@ -6029,7 +6048,7 @@ window.RubenLB = (function () {
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
       THEME === 'desert' ? 'Raptors come in packs and a T. rex takes a whole blast. One shotgun blast can stop a whole pack!' :
-      THEME === 'sky' ? 'You are the tail gunner: your gun covers behind the plane, from level up to 60°. Flyers weave and dodge, so lead them, and watch your paint!' :
+      THEME === 'sky' ? 'You are the tail gunner: your gun covers behind the plane, from level up to 60°. Both barrels fire on each pull. Flyers weave and dodge, so lead them, and watch your paint!' :
       THEME === 'lake' ? 'Hunters swim in from every side, and from above. A torpedo bursts in a cloud of paint, so a near miss still counts!' :
       isTouch ? 'Drag to look around · hold FIRE to shoot paint' : 'Move the mouse to look around · Space or click to fire · Esc to pause', 4.5);
   }
@@ -6225,7 +6244,7 @@ window.RubenLB = (function () {
       P.recoil = Math.max(0, P.recoil - dt * (gunKind === 'shotgun' ? 4.5 : gunKind === 'torpedo' ? 3 : 9));
       if (gunKind === 'torpedo') { var ld = gun.getObjectByName('loaded'); if (ld && !ld.visible && P.fireCool < 0.15) ld.visible = true; }
       if (gunKind === 'tailgun' && state === 'playing') {
-        var ok = aimInArc(); gun.visible = ok; $('cross').classList.toggle('off', !ok);
+        var ok = aimInArc(); gun.visible = true; $('cross').classList.toggle('off', !ok);
 
       }
       if (gunKind === 'shotgun') {                       // rack the pump after each shot
@@ -6234,7 +6253,12 @@ window.RubenLB = (function () {
       }
       if (gunKind === 'tailgun') {                       // centred under the sight, shaking as it fires
         gun.position.set((Math.random() - 0.5) * 0.008 * P.recoil, -0.2 + (Math.random() - 0.5) * 0.008 * P.recoil, -0.36 + P.recoil * 0.012);
-        gun.rotation.set(0.05, 0, 0);
+        // turned toward where it really points (which differs from the view only past the end of its travel), but never
+        // so far that it swings off the screen
+        gunDir(_gd).applyQuaternion(_gq.copy(camera.quaternion).invert());
+        var ang = _gd.angleTo(_gfwd);
+        if (ang > 0.7) _gd.lerp(_gfwd, 1 - 0.7 / ang).normalize();
+        gun.quaternion.setFromUnitVectors(_gfwd, _gd).multiply(_gbase);
       } else {
         gun.position.set(0.165 + Math.sin(P.walkT * Math.PI * 1.7) * 0.003, -0.15 + Math.abs(Math.cos(P.walkT * Math.PI * 1.7)) * 0.003, -0.37 + P.recoil * 0.025);
         gun.rotation.set(0.04 + P.recoil * 0.1, 0.1, 0);
@@ -6304,6 +6328,21 @@ window.RubenLB = (function () {
   function flyerCall(d, kind) {
     var a = actx; if (!a || !soundOn) return;
     var t = a.currentTime, pos = new THREE.Vector3(d.x, d.y, d.z), sp = spatial(pos), vp = d.voice || 1, k = sp.v;
+    if (kind === 'close') {
+      // right on your tail: a piercing, wavering shriek that climbs, over a harsh rasp
+      var o1 = a.createOscillator(), o2 = a.createOscillator(), lfo = a.createOscillator(), lg = a.createGain(), bp = a.createBiquadFilter(), gg = out(0.0001, sp.pan);
+      o1.type = 'sawtooth'; o2.type = 'square'; lfo.frequency.value = 17; lg.gain.value = 140 * vp;
+      o1.frequency.setValueAtTime(1700 * vp, t); o1.frequency.linearRampToValueAtTime(2700 * vp, t + 0.5); o1.frequency.linearRampToValueAtTime(2100 * vp, t + 1.5);
+      o2.frequency.setValueAtTime(1790 * vp, t); o2.frequency.linearRampToValueAtTime(2890 * vp, t + 0.5); o2.frequency.linearRampToValueAtTime(1960 * vp, t + 1.5);
+      lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency);
+      bp.type = 'bandpass'; bp.frequency.value = 2400 * vp; bp.Q.value = 1.2; o1.connect(bp); o2.connect(bp); bp.connect(gg);
+      var pk = Math.min(1, 0.45 + k);
+      gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.2 * pk, t + 0.06); gg.gain.setValueAtTime(0.2 * pk, t + 1.0); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o1.start(t); o2.start(t); lfo.start(t); o1.stop(t + 1.65); o2.stop(t + 1.65); lfo.stop(t + 1.65);
+      var n2 = noise(), nf2 = a.createBiquadFilter(), ng2 = out(0.0001, sp.pan); nf2.type = 'bandpass'; nf2.frequency.value = 900 * vp; nf2.Q.value = 0.8; n2.connect(nf2); nf2.connect(ng2);
+      ng2.gain.setValueAtTime(0.0001, t); ng2.gain.exponentialRampToValueAtTime(0.12 * pk, t + 0.05); ng2.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); n2.start(t); n2.stop(t + 1.25);
+      return;
+    }
     if (kind === 'caw') { voice('sawtooth', [[700 * vp, 1100 * vp, 520 * vp], [1060 * vp, 1500 * vp, 800 * vp]], 0.45, 0.07, ['bandpass', 1400 * vp, 900 * vp], pos, 3); return; }
     if (kind === 'rattle') {
       var o = a.createOscillator(), f = a.createBiquadFilter(), g = out(0.0001, sp.pan), am = a.createOscillator(), ag = a.createGain();
