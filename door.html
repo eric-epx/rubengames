@@ -3028,7 +3028,7 @@ window.RubenLB = (function () {
     // Camera: the driver's eyes, or a slow fly-around above the pizza shop on the start screen
     var lookX, lookZ;
     if (state === 'playing' || (state === 'done' && performance.now() - endedAt < 1200)) {
-      var ca = Math.cos(P.a), sa = Math.sin(P.a), shk = shake > 0 ? shake * 6 : 0;
+      var ca = Math.cos(P.a), sa = Math.sin(P.a), shk = shake > 0 && state === 'playing' ? shake * 6 : 0;   // never shake once the game is over
       var ex = P.x + ca * 4 + rand(-shk, shk), ez = P.y + sa * 4 + rand(-shk, shk), bobY = Math.sin(playT * 9) * Math.min(1, Math.abs(P.v) / 300) * 0.35;
       if (P.surf !== 'road') bobY += rand(-1, 1) * Math.min(1, Math.abs(P.v) / 90) * (P.surf === 'grass' ? 0.7 : 0.3);   // bumpy ride off the road
       camera.position.set(ex, EYE_H + P.h + bobY, ez);

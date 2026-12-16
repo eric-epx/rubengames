@@ -1491,12 +1491,12 @@ window.RubenLB = (function () {
 
   function crash(why) {
     crashWhy = why;
-    state = 'crash'; endT = 1.9; shake = 0.9;
+    state = 'crash'; endT = 1.9; shake = 0;      // no screen shake when the run ends
     var p = proj(P.x, P.y, P.z);
     if (why === 'river') {
       var wp = proj(P.x, 0, P.z);
       splash = { x: wp.x, y: wp.y, s: wp.s, t: 0 };
-      shake = 0.5; endT = 2.1;
+      endT = 2.1;
       for (var d = 0; d < 70; d++) {                       // flying droplets
         var a = rand(-Math.PI * 0.95, -Math.PI * 0.05), sp = rand(0.6, 1.6) * wp.s * 3.2;
         parts.push({ x: wp.x + rand(-0.6, 0.6) * wp.s, y: wp.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 1.3,
@@ -2326,7 +2326,7 @@ window.RubenLB = (function () {
 
   function draw(t) {
     ctx.save();
-    if (shake > 0) ctx.translate(rand(-1, 1) * shake * 16, rand(-1, 1) * shake * 12);
+    if (shake > 0 && state === 'playing') ctx.translate(rand(-1, 1) * shake * 16, rand(-1, 1) * shake * 12);
     // Roll the whole view a little with the glider for a flying feel
     var pp = proj(P.x, P.y, P.z);
     ctx.translate(pp.x, pp.y); ctx.rotate(-P.bank * 0.28); ctx.translate(-pp.x, -pp.y);

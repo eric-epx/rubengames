@@ -1499,7 +1499,7 @@ window.RubenLB = (function () {
     }[kind];
     burst(p.x, p.y, 22, fx[0], 260, 120);
     floatText(fx[1], p.x, p.y - 1.2 * p.s, '#ff6b6b');
-    if (lives <= 0) { state = 'dying'; endT = 1.3; }
+    if (lives <= 0) { state = 'dying'; endT = 1.3; shake = 0; }   // no screen shake when the game is lost
     updateHud();
   }
 
@@ -2033,7 +2033,7 @@ window.RubenLB = (function () {
 
   function draw(t) {
     ctx.save();
-    if (shake > 0) ctx.translate(rand(-1, 1) * shake * 14, rand(-1, 1) * shake * 10);
+    if (shake > 0 && state === 'playing') ctx.translate(rand(-1, 1) * shake * 14, rand(-1, 1) * shake * 10);
     drawSky(t);
     if (!P) { ctx.restore(); return; }
     drawGround();
