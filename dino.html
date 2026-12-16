@@ -2238,7 +2238,7 @@ window.RubenLB = (function () {
     sky: { fog: [0x93a89a, 10, 135], hemi: [0xe2eee6, 0x2c3c26, 0.95], sun: [0xfff4dc, 0.6], exposure: 1.05, sky: [0xb4c4bc, 0x93a89a], open: false, view: [70, 170], chunk: 60 },
     lake: { fog: [0x2c544a, 1, 42], hemi: [0x8cb8a0, 0x16281f, 0.6], sun: [0xcfe6b8, 0.32], exposure: 1.0, sky: [0x4a7a62, 0x1a3830], open: false, view: [55, 80], chunk: 40 },
     arctic: { fog: [0xc9d3dc, 8, 125], hemi: [0xeef4ff, 0x8a94a0, 1.0], sun: [0xf4f6ff, 0.55], exposure: 1.0, sky: [0x9fadbb, 0xd4dce4], open: false, view: [90, 150], chunk: 40 },
-    volcano: { fog: [0x6a5852, 4, 78], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x3b2d2e, 0xa8684a], open: false, view: [72, 110], chunk: 60 },
+    volcano: { fog: [0x6b5953, 1, 52], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x5e4d48, 0x6e5a53], open: false, view: [56, 80], chunk: 60 },
     jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
   function applyTheme() {
@@ -2948,7 +2948,8 @@ window.RubenLB = (function () {
     buildTerrain(C);
     buildJeep(C);
     if (THEME === 'jungle') { buildJungle(C); return; }
-    if (THEME === 'volcano') { buildVolcano(C); return; }
+    ASH.value = 0;
+    if (THEME === 'volcano') { buildVolcano(C); ashOver(courseGroup); return; }
     if (THEME === 'arctic') { buildArctic(C); return; }
     if (THEME === 'desert') { buildDesert(C); return; }
     if (THEME === 'lake') { buildLake(C); return; }
@@ -4026,6 +4027,17 @@ window.RubenLB = (function () {
     }
     cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.computeVertexNormals();
     var cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true })); cone.position.set(vx, -10, vz); courseGroup.add(cone);
+    // its lava streaks again, glowing through the smoke even when the mountain itself is lost in it
+    var gcol = [];
+    for (var gv = 0; gv < cp.count; gv++) {
+      var gy = cp.getY(gv), gang = Math.atan2(cp.getZ(gv), cp.getX(gv));
+      var gst = Math.pow(Math.max(0, Math.sin(gang * 5 + Math.sin(gy * 0.04) * 0.6)), 24) * smooth((gy - 40) / 110) + (gy > 160 ? 0.9 : 0);
+      gcol.push(gst * 1.0, gst * 0.36, gst * 0.08);
+    }
+    var cg2 = cg.clone(); cg2.setAttribute('color', new THREE.Float32BufferAttribute(gcol, 3));
+    var coneGlow = new THREE.Mesh(cg2, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+    coneGlow.position.copy(cone.position); coneGlow.scale.setScalar(1.004); courseGroup.add(coneGlow);
+    buildLavaFlows(c);
     var crater = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff6a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     crater.scale.set(160, 90, 1); crater.position.set(vx, 165, vz); courseGroup.add(crater); plume.push({ s: crater, glow: true });
     for (var pi = 0; pi < 14; pi++) {
@@ -4039,8 +4051,94 @@ window.RubenLB = (function () {
     flies.frustumCulled = false; flies.userData.f = []; flies.userData.ember = true;
     for (var e = 0; e < NE; e++) flies.userData.f.push({ u: rand(-14, 16), d: rand(-10, 60), y: rand(0, 6), ph: rand(0, 6.28), sp: rand(0.5, 1.4) });
     courseGroup.add(flies);
+    // thick ash falling all around you: fine grey dust plus bigger flakes that flutter as they drift down on the wind
+    ashFall = [];
+    [[4200, 0.12, 0.85, [0.3, 0.75]], [1500, 0.26, 0.95, [0.45, 1.0]], [260, 0.5, 0.8, [0.6, 1.1]]].forEach(function (L) {
+      var n = L[0], ap = new Float32Array(n * 3), ac = new Float32Array(n * 3), ag = new THREE.BufferGeometry();
+      ag.setAttribute('position', new THREE.BufferAttribute(ap, 3)); ag.setAttribute('color', new THREE.BufferAttribute(ac, 3));
+      var pts = new THREE.Points(ag, new THREE.PointsMaterial({ size: L[1], map: TEX.dot, vertexColors: true, transparent: true, depthWrite: false, opacity: L[2] }));
+      pts.frustumCulled = false; pts.userData.f = [];
+      for (var i = 0; i < n; i++) {
+        var g = rand(0.42, 0.78), warm = Math.random() < 0.06;
+        ac[i * 3] = warm ? 0.95 : g; ac[i * 3 + 1] = warm ? 0.55 : g * 0.97; ac[i * 3 + 2] = warm ? 0.3 : g * 0.94;   // a few still glowing
+        pts.userData.f.push({ x: rand(-18, 18), y: rand(-3, 14), z: rand(-18, 18), sp: rand(L[3][0], L[3][1]), ph: rand(0, 6.28), fl: rand(0.6, 1.6) });
+      }
+      courseGroup.add(pts); ashFall.push(pts);
+    });
   }
+  // ---- lava running down the hills on both sides, glowing through the haze ----
+  var lavaFlows = [];
+  function buildLavaFlows(c) {
+    lavaFlows = [];
+    var flowMat = new THREE.MeshBasicMaterial({ map: TEX.lava, color: 0xffa060, fog: false, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (var d0 = 30, k = 0; d0 < c.len + 60; d0 += rand(28, 46), k++) {
+      var side = (k % 2 ? 1 : -1) * (Math.random() < 0.2 ? -1 : 1);
+      var uTop = side > 0 ? rand(115, 160) : -rand(120, 170), uBot = side > 0 ? rand(62, 78) : -rand(68, 82);
+      var N = 40, ph = rand(0, 6.28), wig = rand(3, 8), w0 = rand(0.6, 1.3), pos = [], uv = [], idx = [];
+      for (var i = 0; i <= N; i++) {
+        var t = i / N, u = lerp(uTop, uBot, t), d = d0 + Math.sin(t * 5 + ph) * wig + t * rand(-0.3, 0.3);
+        var w = w0 * (0.5 + 0.7 * t) * (0.8 + 0.3 * Math.sin(t * 9 + ph)), y = groundAt(u, d) + 0.5;
+        var x = toWorldX(u, d), z = -d;
+        pos.push(x, y, z - w, x, y, z + w); uv.push(0, t * 6, 1, t * 6);
+        if (i < N) { var a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      var m = new THREE.Mesh(g, flowMat); m.userData.d = d0; m.userData.noAsh = true; courseGroup.add(m);
+      // a soft glow hanging over the flow, so it reads through the smoke
+      var gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff6a20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.35 }));
+      var mu = lerp(uTop, uBot, 0.55); gs.position.set(toWorldX(mu, d0), groundAt(mu, d0) + 6, -d0); gs.scale.set(30, 22, 1); courseGroup.add(gs);
+      lavaFlows.push({ m: m, g: gs, d: d0, ph: rand(0, 6.28) });
+    }
+  }
+  // ---- ash settling on everything that faces up, thicker the further you go ----
+  var ASH = { value: 0 };
+  function ashOver(group) {
+    group.traverse(function (o) {
+      var mt = o.material;
+      if (!o.isMesh || !mt || o.userData.noAsh || mt === lavaMat || mt === MAT.splat || mt.userData.ash) return;
+      if (!(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || mt.isMeshStandardMaterial) || mt.transparent) return;
+      mt.userData.ash = true;
+      var prev = mt.onBeforeCompile, prevKey = mt.customProgramCacheKey;
+      mt.onBeforeCompile = function (sh, r) {
+        if (prev) prev.call(this, sh, r);
+        sh.uniforms.uAsh = ASH;
+        sh.vertexShader = 'varying float vAshUp;\nvarying vec3 vAshP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' +
+          '  vAshUp = (vec4(transformedNormal, 0.0) * viewMatrix).y;\n' +
+          '  vec4 ashW = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  ashW = instanceMatrix * ashW;\n  #endif\n  vAshP = (modelMatrix * ashW).xyz;');
+        sh.fragmentShader = 'uniform float uAsh;\nvarying float vAshUp;\nvarying vec3 vAshP;\n' +
+          'float ashH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+          'float ashN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ashH(i), ashH(i + vec2(1, 0)), f.x), mix(ashH(i + vec2(0, 1)), ashH(i + 1.0), f.x), f.y); }\n' +
+          sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
+          '  float ashUp = smoothstep(0.3, 0.85, vAshUp);\n' +
+          '  float ashV = ashN(vAshP.xz * 0.45) * 0.6 + ashN(vAshP.xz * 2.3) * 0.4;\n' +
+          '  float ashA = ashUp * clamp(uAsh * (0.55 + ashV * 0.9) - (1.0 - ashV) * 0.12, 0.0, 0.88);\n' +
+          '  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.555, 0.55) * (0.85 + ashV * 0.25), ashA);');
+      };
+      mt.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|ash'; };
+      mt.needsUpdate = true;
+    });
+  }
+  var ashFall = [];
   function animateVolcano(dt, pd) {
+    ASH.value = 0.28 + 0.5 * clamp(pd / (C ? C.len : 640), 0, 1);           // the ash builds up as you go
+    lavaFlows.forEach(function (f) {
+      var vis = f.d > pd - 60 && f.d < pd + 190; f.m.visible = f.g.visible = vis;
+      if (vis) f.g.material.opacity = 0.28 + 0.08 * Math.sin(now * 0.9 + f.ph);
+    });
+    var cp = camera.position, wind = 0.55 + 0.25 * Math.sin(now * 0.21);
+    ashFall.forEach(function (pts) {
+      var f = pts.userData.f, arr = pts.geometry.attributes.position.array;
+      for (var i = 0; i < f.length; i++) {
+        var a = f[i];
+        a.y -= a.sp * dt; a.x += (wind + Math.sin(now * a.fl + a.ph) * 0.5) * dt; a.z += Math.cos(now * a.fl * 0.8 + a.ph) * 0.35 * dt;
+        if (a.y < -3) { a.y += 17; a.x = rand(-18, 18); a.z = rand(-18, 18); }
+        if (a.x > 18) a.x -= 36; else if (a.x < -18) a.x += 36;
+        // the flakes live in a box that travels with you, so the fall never thins out as you walk
+        var wx = cp.x + a.x, wz = cp.z + a.z;
+        arr[i * 3] = wx; arr[i * 3 + 1] = cp.y - 1.6 + a.y; arr[i * 3 + 2] = wz;
+      }
+      pts.geometry.attributes.position.needsUpdate = true;
+    });
     if (lavaMat) { lavaMat.map.offset.y = (lavaMat.map.offset.y - dt * 0.035) % 1; lavaMat.color.setRGB(1, 0.92 + 0.08 * Math.sin(now * 1.3), 0.9 + 0.1 * Math.sin(now * 0.9)); }
     if (lavaLight) { var ld = pd + 6; lavaLight.position.set(toWorldX((lavaNear(ld) + lavaFar(ld)) / 2, ld), LAVA_Y + 2.5, -ld); lavaLight.intensity = 2.0 + Math.sin(now * 2.1) * 0.3 + Math.sin(now * 5.3) * 0.15; }
     var near = [];
