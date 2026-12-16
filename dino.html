@@ -114,6 +114,10 @@
   body.playing #cross { display: block; }
   #cross.hit::before, #cross.hit::after { background: #ff5a3c; }
   #cross.hit i { border-color: #ff5a3c; }
+  /* the paint supply */
+  #ammo { transition: background 0.2s, color 0.2s; }
+  #ammo.low { background: #c62828; color: #fff; }
+  #ammo.gain { background: #ffd60a; color: #3a2c00; }
   /* level 7: the tail gun's burst meter, and the crosshair dims when you look outside the gun's arc */
   #burst { position: fixed; left: 50%; top: calc(50% + 34px); width: 64px; height: 6px; margin-left: -32px; border-radius: 3px; background: rgba(0,0,0,0.35); z-index: 3; display: none; overflow: hidden; }
   body.sky.playing #burst { display: block; }
@@ -1332,6 +1336,7 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="lvlPill">Level 1</span>
   <span class="pill" id="acc">🎯 0 / 0</span>
+  <span class="pill" id="ammo" title="Paint left">🟡 0</span>
 </div>
 <div id="prog" hidden><i id="progFill"></i><span id="progIcon">🥾</span><span id="progFlag">🚙</span></div>
 <button id="sndHud" type="button" title="Sound on/off (M)" hidden>🔊</button>
@@ -4800,6 +4805,7 @@ window.RubenLB = (function () {
     dinoMats();
     if (!TEMPLATES[type]) { var t = BUILD[type](); TEMPLATES[type] = t; t.root.traverse(function (o) { if (o.geometry) o.userData.keepGeo = true; }); }
     var tp = TEMPLATES[type], root = tp.root.clone(true);
+    giveAmmo(type);                                      // each predator brings its share of paint
     var d = { type: type, root: root, h: tp.h, speed: tp.speed * L.speedMul, attackR: tp.attackR, attackT: tp.attackT, roar: tp.roar, fly: !!tp.fly, lunge: tp.lunge, snake: !!tp.snake, bug: !!tp.bug,
       swim: !!tp.swim || !!(L.plane && tp.fly), flyer: !!(L.plane && tp.fly), turn: L.plane && tp.fly ? 1.8 : tp.turn || 2, pturn: L.plane && tp.fly ? 1.4 : tp.pturn || 1, rad: tp.rad || 0.6, pitch: 0, roll: 0,
       parts: {}, spheres: [], phase: Math.random() * 6, state: 'emerge', t: 0, atk: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, curSpeed: 0, splats: 0 };
@@ -4817,8 +4823,37 @@ window.RubenLB = (function () {
   function disposeDino(d) {
     world.remove(d.root);
     if (d.thread) { d.thread.geometry.dispose(); d.thread.material.dispose(); d.thread = null; }
-    d.root.traverse(function (o) { if (o.material === MAT.splat) o.visible = false; });
+    d.root.traverse(function (o) { if (o.material === MAT.splat) o.visible = false; else if (o.material && o.material.userData && o.material.userData.own) o.material.dispose(); });
   }
+  // level 7: flyers come in different colours and sizes (a tint over the skin, and a scale)
+  var FLYER_LOOKS = [
+    { tint: [1, 1, 1], s: 1, w: 3 },                    // the usual colours
+    { tint: [0.42, 0.42, 0.48], s: 1.25, w: 2 },        // charcoal, big
+    { tint: [0.62, 0.95, 0.55], s: 0.8, w: 2 },         // jungle green, small and quick
+    { tint: [0.55, 0.72, 1.15], s: 1.05, w: 2 },        // slate blue
+    { tint: [1.2, 0.5, 0.45], s: 0.95, w: 2 },          // blood red
+    { tint: [1.0, 0.95, 0.78], s: 1.7, w: 1 }           // a pale giant
+  ];
+  function dressFlyer(d) {
+    var tot = 0; FLYER_LOOKS.forEach(function (l) { tot += l.w; });
+    var r = Math.random() * tot, look = FLYER_LOOKS[0];
+    for (var i = 0; i < FLYER_LOOKS.length; i++) { r -= FLYER_LOOKS[i].w; if (r <= 0) { look = FLYER_LOOKS[i]; break; } }
+    var made = new Map();
+    d.root.traverse(function (o) {
+      if (!o.isMesh || !o.material || o.material === eyeMat || o.material === toothMat || o.material === MAT.splat) return;
+      var m = made.get(o.material);
+      if (!m) { m = o.material.clone(); m.userData = { own: true }; m.color.setRGB(m.color.r * look.tint[0], m.color.g * look.tint[1], m.color.b * look.tint[2]); made.set(o.material, m); }
+      o.material = m;
+    });
+    d.root.scale.multiplyScalar(look.s);
+    d.speed *= look.s > 1.4 ? 0.85 : look.s < 0.9 ? 1.15 : 1;
+    d.turn *= look.s > 1.4 ? 0.8 : look.s < 0.9 ? 1.2 : 1;
+    d.voice = 1 / look.s;                                // big ones call lower
+  }
+  // how a flyer comes at you: straight in; out wide alongside the plane first; weaving in an S; circling behind; or a
+  // climb and a steep dive
+  var FLY_PATTERNS = [['direct', 2], ['flank', 3], ['s', 3], ['circle', 2], ['dive', 2]];
+  function pickPattern() { var tot = 0; FLY_PATTERNS.forEach(function (p) { tot += p[1]; }); var r = Math.random() * tot; for (var i = 0; i < FLY_PATTERNS.length; i++) { r -= FLY_PATTERNS[i][1]; if (r <= 0) return FLY_PATTERNS[i][0]; } return 'direct'; }
 
   // =====================================================================
   // Dinosaur behaviour
@@ -4867,6 +4902,9 @@ window.RubenLB = (function () {
     d.y = Math.max(d.y, groundW(d.x, d.z) + 24);
     d.yaw = Math.atan2(cam.x - d.x, cam.z - d.z); d.pitch = 0; d.vy = 0;
     d.cruiseT = rand(3.5, 6); d.side = (Math.random() < 0.5 ? -1 : 1) * rand(6, 14);
+    dressFlyer(d);
+    d.pat = pickPattern(); d.hold = 0; d.holding = false; d.orbit = rand(0, 6.28); d.callT = rand(0.5, 1.5); d.weave = rand(1.4, 2.2);
+    if (d.pat === 'flank') d.side = (Math.random() < 0.5 ? -1 : 1) * rand(26, 34);
     d.root.rotation.order = 'YXZ'; d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     d.grp = ++groupN; dinos.push(d); stats.seen++;
     roar(d);
@@ -4994,14 +5032,30 @@ window.RubenLB = (function () {
       // keep to the gun's arc: line up behind and above the tail, then swoop in at the gunner
       planeAxes();
       var lineUp = d.state === 'emerge' || (!inGunArc(d.x, d.y, d.z, 3) && dist > 8);
-      var gx = tx, gy = ty, gz = tz;
-      if (lineUp) { gx = tx + _axB.x * 16 + _axU.x * 8 + _axR.x * d.side * 0.5; gy = ty + _axB.y * 16 + 8; gz = tz + _axB.z * 16 + _axR.z * d.side * 0.5; }
+      var gx = tx, gy = ty, gz = tz, ob = 16, ou = 8, orr = d.side * 0.5;
+      if (d.state === 'emerge') {
+        // the run-up, by pattern: where to be (behind ob, up ou, out to the side orr, in the plane's frame)
+        if (d.pat === 'flank') { ob = 6; ou = 6; orr = d.side; }                                  // out wide, alongside the plane
+        else if (d.pat === 'circle') { d.orbit += dt * 1.3; ob = 28 + Math.sin(d.orbit) * 12; ou = 12 + Math.sin(d.orbit * 2) * 5; orr = Math.cos(d.orbit) * 16; }
+        else if (d.pat === 'dive') { ob = 26; ou = 34; orr = d.side * 0.3; }                      // climb high above the tail
+        else if (d.pat === 's') { ob = 30; ou = 10; orr = Math.sin(d.t * d.weave) * 14; }
+      } else if (d.pat === 's' && dist > 9) { orr = Math.sin(d.t * d.weave) * Math.min(14, dist * 0.45); }   // weaving all the way in
+      if (lineUp || (d.pat === 's' && d.state === 'charge' && dist > 9)) {
+        var ob2 = d.state === 'charge' ? Math.min(ob, dist * 0.6) : ob, ou2 = d.state === 'charge' ? Math.min(ou, dist * 0.3) : ou;
+        gx = tx + _axB.x * ob2 + _axR.x * orr; gy = ty + _axB.y * ob2 + ou2; gz = tz + _axB.z * ob2 + _axR.z * orr;
+      }
       var gdx = gx - d.x, gdz = gz - d.z, ghd = Math.hypot(gdx, gdz);
       turnToward(d, gx, gz, d.turn * (lineUp ? 0.9 : 1.15), dt);
       pitchT = clamp(Math.atan2(gy - d.y, Math.max(ghd, 0.5)), -0.9, 0.9);
       spd = d.speed * (lineUp ? 0.85 : 1);
-      if (d.state === 'emerge' && (d.t > d.cruiseT || Math.hypot(ghd, gy - d.y) < 6)) { d.state = 'charge'; d.t = 0; roar(d, false); }
-      if (d.state === 'charge' && !lineUp && mouthPos(d).distanceTo(cam) < d.attackR) { d.state = 'attack'; d.atk = 0; roar(d, true); }
+      var there = Math.hypot(ghd, gy - d.y) < (d.pat === 'circle' ? 14 : 7);
+      if (d.state === 'emerge' && there && !d.holding) { d.holding = true; d.hold = d.pat === 'flank' ? rand(4, 7) : d.pat === 'circle' ? rand(5, 8) : 0; }
+      if (d.holding) d.hold -= dt;
+      if (d.state === 'emerge' && ((d.holding && d.hold <= 0) || d.t > (d.pat === 'direct' ? d.cruiseT : 15) || (d.pat === 's' && d.t > 2.5))) { d.state = 'charge'; d.t = 0; roar(d, false); flyerCall(d, 'scream'); }
+      // threatening calls, more often the closer it gets and while it shadows the plane
+      d.callT -= dt;
+      if (d.callT <= 0) { flyerCall(d, d.state === 'charge' ? 'screech' : d.holding ? (Math.random() < 0.5 ? 'rattle' : 'screech') : 'caw'); d.callT = d.state === 'charge' ? rand(0.8, 1.5) : d.holding ? rand(1.0, 2.0) : rand(2.2, 3.8); }
+      if (d.state === 'charge' && !lineUp && mouthPos(d).distanceTo(cam) < d.attackR * d.root.scale.x / 1.2) { d.state = 'attack'; d.atk = 0; roar(d, true); flyerCall(d, 'scream'); }
       d.dive = d.state === 'charge' && !lineUp && dist < 24;
     } else if (d.flyer && d.state === 'attack') {
       turnToward(d, tx, tz, d.turn * 1.4, dt); pitchT = clamp(Math.atan2(dy, Math.max(hd, 0.5)), -0.9, 0.9); spd = d.speed * 1.1; d.dive = true;
@@ -5428,7 +5482,7 @@ window.RubenLB = (function () {
   var lookMode = isTouch ? 'touch' : 'lock', locked = false;
   var SENS = 0.0023;
 
-  function newPlayer() { var y = THEME === 'sky' ? Math.PI : THEME !== 'canyon' ? 0 : 0.55; return { burst: 0, burstT: 0, d: 0, yaw: y, pitch: THEME === 'sky' ? 0.18 : 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
+  function newPlayer() { var y = THEME === 'sky' ? Math.PI : THEME !== 'canyon' ? 0 : 0.55; return { ammo: THEME === 'sky' ? 2 : 6, outT: 0, burst: 0, burstT: 0, d: 0, yaw: y, pitch: THEME === 'sky' ? 0.18 : 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
 
   // ---- the gun lives in its own little scene, drawn on top so it never pokes into the scenery ----
   var gunScene, gunCam, gun, muzzleOff = new THREE.Vector3(0.2, -0.17, -0.92), hopperBalls = [];
@@ -5687,8 +5741,26 @@ window.RubenLB = (function () {
   }
   var SHOT_PELLETS = 20, SHOT_CONE = 0.075, SHOT_GAP = 0.55;     // the paint shotgun: 20 paintballs in a narrow cone (about 4 degrees)
   var _up = new THREE.Vector3(), _rt = new THREE.Vector3();
+  // ---- the paint supply. Each predator that shows up adds its share to your hopper, so there's enough for a careful
+  // shot (or a few) at each one, but not for spraying. Shares depend on how hard it is to hit: big beasts one shot,
+  // underwater hunters one and a half, flyers three; the rest three early on, then 2.5, 2 and 1.5 as the levels go up.
+  // On level 7 a 'shot' is one burst of the tail gun. Run out with a predator still coming, and the run is over.
+  function ammoShare(t) {
+    if (t === 'ptero' || t === 'pteranodon' || t === 'dragonfly') return 3;
+    if (t === 'plesio' || t === 'mosa' || t === 'spino') return 1.5;
+    if (t === 'trex' || t === 'bronto' || t === 'mammoth' || t === 'trike') return level === 5 && t === 'trex' ? 1.5 : level <= 2 ? 1.5 : 1;
+    return level <= 2 ? 3 : level === 3 ? 2.5 : level <= 5 ? 2 : 1.5;
+  }
+  function giveAmmo(t) { if (P && state === 'playing') { P.ammo += ammoShare(t); ammoFlash = 0.6; } }
+  var ammoFlash = 0, dryT = 0;
+  function useAmmo() {
+    if (P.ammo < 1) { if (now - dryT > 0.35) { dryT = now; sfxDry(); } return false; }
+    P.ammo -= 1; return true;
+  }
   function fire() {
     if (state !== 'playing' || P.fireCool > 0) return;
+    if (gunKind === 'tailgun' && P.burst > 0) return;
+    if (!useAmmo()) return;
     if (gunKind === 'torpedo') return fireTorpedo();
     if (gunKind === 'tailgun') { if (P.burst === 0) { P.burst = 20; P.burstT = 0; } return; }
     var shotgun = gunKind === 'shotgun';
@@ -5876,6 +5948,11 @@ window.RubenLB = (function () {
     }
     if (state === 'playing' || state === 'dying') { updateBalls(dt); updateTorps(dt); }
     if (state === 'playing' && P.d >= C.len) reachJeep();
+    if (state === 'playing' && P.ammo < 1 && P.burst === 0 && !balls.some(function (b) { return b.on; }) && !torps.some(function (t) { return t.on; }) &&
+        dinos.some(function (d) { return d.state !== 'flee' && d.state !== 'gone' && d.state !== 'eat'; })) {
+      P.outT += dt;
+      if (P.outT > 0.8) { stats.outOfPaint = (dinos.filter(function (d) { return d.state !== 'flee' && d.state !== 'gone'; })[0] || {}).type; endGame('ammo'); }
+    } else if (P) P.outT = 0;
     if (state === 'dying') {
       dyingT += dt; P.shake = Math.min(1, dyingT * 2);
       $('flash').style.opacity = clamp((dyingT - 0.35) * 1.4, 0, 0.85);
@@ -5953,6 +6030,9 @@ window.RubenLB = (function () {
       if (next > LEVEL_COUNT) lines.push('🏆 You beat every level of Jurassic Paint!');
       else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); setLevel(next); }
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
+    } else if (outcome === 'ammo') {
+      var nm2 = NAMES[stats.outOfPaint] || 'predator';
+      lines.push('🟡 You ran out of paint ' + at + ' m along (' + Math.round(100 * clamp(P.d / C.len, 0, 1)) + '% of the way), with a' + (/^[AEIOU]/.test(nm2) ? 'n ' : ' ') + nm2 + ' still coming!<br>Take careful aim: each creature brings only a little more paint. Try Level ' + played + ' again!');
     } else {
       var nm = NAMES[stats.eatenBy];
       var verb = stats.eatenBy === 'trike' || stats.eatenBy === 'mammoth' ? 'trampled by a' : stats.eatenBy === 'wolf' ? 'caught by a pack of dire wolves, led by a' : stats.eatenBy === 'ptero' ? 'snatched up by a' : stats.eatenBy === 'spider' || stats.eatenBy === 'dragonfly' ? 'bitten by a' :
@@ -6019,6 +6099,12 @@ window.RubenLB = (function () {
     for (var i = used; i < arrows.length; i++) arrows[i].style.display = 'none';
     drawRadar();
     if (L.swim) diveHud();
+    var am = $('ammo');
+    if (am) {
+      var n = Math.floor(P.ammo + 1e-6), unit = gunKind === 'tailgun' ? (n === 1 ? ' burst' : ' bursts') : gunKind === 'shotgun' ? (n === 1 ? ' shell' : ' shells') : gunKind === 'torpedo' ? (n === 1 ? ' torpedo' : ' torpedoes') : '';
+      var txt = '🟡 ' + n + unit; if (am.textContent !== txt) am.textContent = txt;
+      am.classList.toggle('low', n <= 2); ammoFlash = Math.max(0, ammoFlash - 1 / 60); am.classList.toggle('gain', ammoFlash > 0);
+    }
   }
   // the dive computer in your mask: compass heading, depth, no-stop time, dive time, air and water temperature
   var diveT = 0, diveEls = null;
@@ -6191,6 +6277,28 @@ window.RubenLB = (function () {
     if (pan !== undefined && pan !== null && a.createStereoPanner) { var p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(dst); }
     else g.connect(dst);
     return g;
+  }
+  // the flyers' threatening calls: a harsh caw, a clattering rattle, a long screech, and the scream as it strikes
+  function flyerCall(d, kind) {
+    var a = actx; if (!a || !soundOn) return;
+    var t = a.currentTime, pos = new THREE.Vector3(d.x, d.y, d.z), sp = spatial(pos), vp = d.voice || 1, k = sp.v;
+    if (kind === 'caw') { voice('sawtooth', [[700 * vp, 1100 * vp, 520 * vp], [1060 * vp, 1500 * vp, 800 * vp]], 0.45, 0.07, ['bandpass', 1400 * vp, 900 * vp], pos, 3); return; }
+    if (kind === 'rattle') {
+      var o = a.createOscillator(), f = a.createBiquadFilter(), g = out(0.0001, sp.pan), am = a.createOscillator(), ag = a.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(240 * vp, t); o.frequency.linearRampToValueAtTime(180 * vp, t + 0.9);
+      f.type = 'bandpass'; f.frequency.value = 1300 * vp; f.Q.value = 2; am.type = 'square'; am.frequency.value = rand(28, 40); ag.gain.value = 0.5;
+      var vca = a.createGain(); vca.gain.value = 0.5; am.connect(ag); ag.connect(vca.gain);
+      o.connect(f); f.connect(vca); vca.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * k, t + 0.08); g.gain.setValueAtTime(0.16 * k, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+      o.start(t); am.start(t); o.stop(t + 1.05); am.stop(t + 1.05); return;
+    }
+    var long = kind === 'scream';
+    voice('sawtooth', [[1500 * vp, 2300 * vp, 900 * vp], [2250 * vp, 2900 * vp, 1300 * vp], [760 * vp, 1100 * vp, 500 * vp]], long ? 1.1 : 0.7, long ? 0.12 : 0.085, ['bandpass', 2000 * vp, 1100 * vp], pos, 1.6);
+    var n = noise(), nf = a.createBiquadFilter(), ng = out(0.0001, sp.pan); nf.type = 'bandpass'; nf.frequency.value = 3200 * vp; nf.Q.value = 1.5; n.connect(nf); nf.connect(ng);
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime((long ? 0.1 : 0.06) * k, t + 0.05); ng.gain.exponentialRampToValueAtTime(0.0001, t + (long ? 1.0 : 0.6)); n.start(t); n.stop(t + 1.1);
+  }
+  function sfxDry() {                        // out of paint: the gun just clicks
+    var a = audio(); if (!a || !soundOn) return; var t = a.currentTime;
+    var n = noise(), f = a.createBiquadFilter(), g = out(0.12, null, true); f.type = 'highpass'; f.frequency.value = 3000; n.connect(f); f.connect(g); env(g, t, 0.001, 0.12, 0.03); n.start(t); n.stop(t + 0.05);
   }
   function sfxTat() {                        // one round from the tail gun: a sharp pop
     var a = actx; if (!a || !soundOn) return; var t = a.currentTime;
