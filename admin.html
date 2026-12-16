@@ -15,23 +15,23 @@
 <style>
   :root {
     --bg: #0d1016; --surface: #151a22; --surface-2: #1b212b; --surface-3: #222a36; --text: #e9edf3; --muted: #97a1b0; --faint: #687283;
-    --border: #232a35; --grid: #232a35; --brand: #f0a64a; --brand-hi: #ffc47a; --danger: #ff7b6b; --ok: #7fd99a;
+    --border: #232a35; --grid: #232a35; --brand: #52f502; --brand-hi: #8bff4d; --danger: #ff7b6b; --ok: #7fd99a;
     --shadow: 0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.30);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 400 14.5px/1.5 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-  body { min-height: 100vh; background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(240,166,74,0.07), transparent 60%), var(--bg); }
+  body { min-height: 100vh; background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(82,245,2,0.06), transparent 60%), var(--bg); }
   a { color: var(--brand); }
   button, input, select { font: inherit; color: inherit; }
   header { max-width: 1120px; margin: 0 auto; padding: 34px 20px 8px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .logo { width: 44px; height: 44px; border-radius: 12px; flex: none; display: grid; place-items: center;
-    background: linear-gradient(145deg, #f6b765, #c9662a); color: #1a0e05; font: 700 19px 'Outfit', sans-serif; }
+    background: linear-gradient(145deg, #8bff4d, #3cc200); color: #0b1d03; font: 700 19px 'Outfit', sans-serif; }
   h1 { font: 700 28px 'Outfit', sans-serif; margin: 0; letter-spacing: -0.4px; }
   h1 small { font: 500 15px 'Inter', sans-serif; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
   .hdr-links { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   .btn { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 7px 13px; cursor: pointer; text-decoration: none; color: var(--text); font-weight: 500; white-space: nowrap; }
   .btn:hover { border-color: #3a4352; background: var(--surface-3); }
-  .btn.primary { background: var(--brand); border-color: var(--brand); color: #1a0e05; font-weight: 600; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #0b1d03; font-weight: 600; }
   .btn.primary:hover { background: var(--brand-hi); }
   .btn.danger { color: var(--danger); }
   .btn.danger.solid { background: #b8402f; border-color: #b8402f; color: #fff; }
@@ -170,16 +170,16 @@
 
     <div class="row2">
       <section class="card">
-        <h2 id="c1Title">Games played</h2>
+        <h2 id="c1Title">Trends</h2>
         <p class="sub" id="c1Sub"></p>
         <div class="ctl">
-          <div class="seg" id="unitSeg" role="group" aria-label="Time unit">
-            <button type="button" data-u="day">Days</button><button type="button" data-u="week">Weeks</button><button type="button" data-u="month">Months</button><button type="button" data-u="year">Years</button>
-          </div>
-          <select id="gameSel" aria-label="Game"></select>
-          <div class="seg" id="metricSeg" role="group" aria-label="Count">
-            <button type="button" data-m="plays" title="How many games were started">Plays</button><button type="button" data-m="players" title="How many different players played">Players</button>
-          </div>
+          <select id="trendSel" aria-label="Trend type">
+            <option value="game">Game</option><option value="player">Player</option>
+          </select>
+          <select id="filterSel" aria-label="Which game or player" style="flex:1;min-width:0;max-width:260px"></select>
+          <select id="unitSel" aria-label="Range">
+            <option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option><option value="year">Years</option>
+          </select>
           <span class="spacer"></span>
           <span class="nav"><button class="btn" id="prevBtn" type="button" aria-label="Earlier">‹</button><button class="btn" id="nextBtn" type="button" aria-label="Later">›</button></span>
         </div>
@@ -259,9 +259,9 @@
   var store = null; try { store = window.sessionStorage; store.getItem('x'); } catch (e) { store = null; }
   var token = null; try { token = store && store.getItem(TOKEN_KEY); } catch (e) {}
   var DATA = null;
-  var st = { unit: 'week', game: 'all', metric: 'plays', back: 0, player: null, sort: 'plays', dir: -1, q: '', showTbl: false };
-  try { var saved = JSON.parse((window.localStorage && localStorage.getItem('rgAdminView')) || '{}'); ['unit', 'game', 'metric'].forEach(function (k) { if (saved[k]) st[k] = saved[k]; }); } catch (e) {}
-  function remember() { try { localStorage.setItem('rgAdminView', JSON.stringify({ unit: st.unit, game: st.game, metric: st.metric })); } catch (e) {} }
+  var st = { trend: 'game', unit: 'week', game: 'all', tplayer: 'all', back: 0, player: null, sort: 'plays', dir: -1, q: '', showTbl: false };
+  try { var saved = JSON.parse((window.localStorage && localStorage.getItem('rgAdminView')) || '{}'); ['trend', 'unit', 'game', 'tplayer'].forEach(function (k) { if (saved[k]) st[k] = saved[k]; }); } catch (e) {}
+  function remember() { try { localStorage.setItem('rgAdminView', JSON.stringify({ trend: st.trend, unit: st.unit, game: st.game, tplayer: st.tplayer })); } catch (e) {} }
 
   // ---------------------------------------------------------------- server calls
   function server(fn, args, ok, fail) {
@@ -383,22 +383,35 @@
     });
   }
 
+  // Trends: Game (plays of one game or all games) or Player (one player's plays, or how many players played),
+  // over 7 days, weeks, months or years
+  function playerList() {
+    return DATA.players.filter(function (p) { return !p.gone || p.total; }).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+  }
   function renderControls() {
-    var gs = $('gameSel'); gs.innerHTML = '';
-    var o = el('option', '', 'All Games'); o.value = 'all'; gs.appendChild(o);
-    DATA.games.forEach(function (g) { var x = el('option', '', g.emoji + ' ' + g.title); x.value = g.id; gs.appendChild(x); });
+    if (st.trend !== 'player') st.trend = 'game';
     if (st.game !== 'all' && !DATA.gi[st.game]) st.game = 'all';
-    gs.value = st.game;
+    if (st.tplayer !== 'all' && !DATA.players[+st.tplayer]) st.tplayer = 'all';
+    if (['day', 'week', 'month', 'year'].indexOf(st.unit) < 0) st.unit = 'week';
+    $('trendSel').value = st.trend; $('unitSel').value = st.unit;
+    var fs = $('filterSel'); fs.innerHTML = '';
+    if (st.trend === 'game') {
+      var o = el('option', '', 'All Games'); o.value = 'all'; fs.appendChild(o);
+      DATA.games.forEach(function (g) { var x = el('option', '', g.emoji + ' ' + g.title); x.value = g.id; fs.appendChild(x); });
+      fs.value = st.game;
+    } else {
+      var a = el('option', '', 'All Players'); a.value = 'all'; fs.appendChild(a);
+      playerList().forEach(function (p) {
+        var x = el('option', '', p.name + (p.user && p.user.toLowerCase() !== p.name.toLowerCase() ? ' (' + p.user + ')' : '')); x.value = String(p.i); fs.appendChild(x);
+      });
+      fs.value = String(st.tplayer);
+    }
     paintSeg();
   }
-  function paintSeg() {
-    [].forEach.call($('unitSeg').children, function (b) { b.setAttribute('aria-pressed', b.dataset.u === st.unit); });
-    [].forEach.call($('metricSeg').children, function (b) { b.setAttribute('aria-pressed', b.dataset.m === st.metric); });
-    $('nextBtn').disabled = st.back <= 0;
-  }
-  $('unitSeg').addEventListener('click', function (e) { var u = e.target.dataset && e.target.dataset.u; if (!u) return; st.unit = u; st.back = 0; remember(); paintSeg(); renderChart1(); });
-  $('metricSeg').addEventListener('click', function (e) { var m = e.target.dataset && e.target.dataset.m; if (!m) return; st.metric = m; remember(); paintSeg(); renderChart1(); });
-  $('gameSel').addEventListener('change', function () { st.game = this.value; remember(); renderChart1(); });
+  function paintSeg() { $('nextBtn').disabled = st.back <= 0; }
+  $('trendSel').addEventListener('change', function () { st.trend = this.value; remember(); renderControls(); renderChart1(); });
+  $('filterSel').addEventListener('change', function () { if (st.trend === 'game') st.game = this.value; else st.tplayer = this.value; remember(); renderChart1(); });
+  $('unitSel').addEventListener('change', function () { st.unit = this.value; st.back = 0; remember(); paintSeg(); renderChart1(); });
   $('prevBtn').addEventListener('click', function () { st.back += 7; paintSeg(); renderChart1(); });
   $('nextBtn').addEventListener('click', function () { st.back = Math.max(0, st.back - 7); paintSeg(); renderChart1(); });
   $('tbl1Btn').addEventListener('click', function () { st.showTbl = !st.showTbl; renderChart1(); });
@@ -409,31 +422,33 @@
     for (var i = 6; i >= 0; i--) starts.push(shift(end, u, -i));
     var idx = {}; starts.forEach(function (s, i) { idx[s] = i; });
     var vals = [0, 0, 0, 0, 0, 0, 0], who = starts.map(function () { return {}; });
+    var countPlayers = st.trend === 'player' && st.tplayer === 'all';      // all players: how many different players played
     DATA.plays.forEach(function (r) {
-      if (st.game !== 'all' && r[1] !== st.game) return;
+      if (st.trend === 'game' && st.game !== 'all' && r[1] !== st.game) return;
+      if (st.trend === 'player' && st.tplayer !== 'all' && r[0] !== +st.tplayer) return;
       var k = idx[periodStart(r[2], u)];
       if (k === undefined) return;
-      if (st.metric === 'plays') vals[k] += r[3]; else who[k][r[0]] = 1;
+      if (countPlayers) who[k][r[0]] = 1; else vals[k] += r[3];
     });
-    if (st.metric === 'players') vals = who.map(function (w) { return Object.keys(w).length; });
-    return { starts: starts, vals: vals };
+    if (countPlayers) vals = who.map(function (w) { return Object.keys(w).length; });
+    return { starts: starts, vals: vals, players: countPlayers };
   }
   function renderChart1() {
     var s = series1(), u = st.unit;
-    var g = st.game === 'all' ? 'All Games' : DATA.gi[st.game].title;
-    $('c1Title').textContent = (st.metric === 'plays' ? 'Games played' : 'Players who played') + ' — ' + g;
+    var what = st.trend === 'game' ? (st.game === 'all' ? 'Plays of all games' : 'Plays of ' + DATA.gi[st.game].title)
+      : st.tplayer === 'all' ? 'Players who played' : 'Plays by ' + DATA.players[+st.tplayer].name;
     var sum = s.vals.reduce(function (a, b) { return a + b; }, 0);
-    $('c1Sub').textContent = longLabel(s.starts[0], u).replace(/^Week of /, 'Weeks of ') .split(' – ')[0] + ' to ' + longLabel(s.starts[6], u).replace(/^Week of /, '').split(' – ').pop() +
-      (st.metric === 'plays' ? ' · ' + fmt(sum) + ' plays in all' : '');
+    $('c1Sub').textContent = what + ' · ' + longLabel(s.starts[0], u).replace(/^Week of /, 'Weeks of ') .split(' – ')[0] + ' to ' + longLabel(s.starts[6], u).replace(/^Week of /, '').split(' – ').pop() +
+      (!s.players ? ' · ' + fmt(sum) + (sum === 1 ? ' play' : ' plays') + ' in all' : '');
     var labels = s.starts.map(function (x) { return label(x, u); });
     var tips = s.starts.map(function (x, i) {
-      return [longLabel(x, u), fmt(s.vals[i]) + (st.metric === 'plays' ? (s.vals[i] === 1 ? ' play' : ' plays') : (s.vals[i] === 1 ? ' player' : ' players'))];
+      return [longLabel(x, u), fmt(s.vals[i]) + (!s.players ? (s.vals[i] === 1 ? ' play' : ' plays') : (s.vals[i] === 1 ? ' player' : ' players'))];
     });
     columnChart($('chart1'), labels, s.vals, tips);
     // number table (accessible view of the same numbers)
     var t = $('tbl1'); t.hidden = !st.showTbl; $('tbl1Btn').textContent = st.showTbl ? 'Hide numbers' : 'Show numbers';
     if (st.showTbl) {
-      var tb = el('table'), hr = el('tr'); hr.appendChild(el('th', '', u === 'week' ? 'Week of' : u.charAt(0).toUpperCase() + u.slice(1))); hr.appendChild(el('th', 'num', st.metric === 'plays' ? 'Plays' : 'Players')); tb.appendChild(hr);
+      var tb = el('table'), hr = el('tr'); hr.appendChild(el('th', '', u === 'week' ? 'Week of' : u.charAt(0).toUpperCase() + u.slice(1))); hr.appendChild(el('th', 'num', !s.players ? 'Plays' : 'Players')); tb.appendChild(hr);
       s.starts.forEach(function (x, i) { var r = el('tr'); r.appendChild(el('td', '', longLabel(x, u).replace(/^Week of /, ''))); r.appendChild(el('td', 'num', fmt(s.vals[i]))); tb.appendChild(r); });
       t.innerHTML = ''; t.appendChild(tb);
     }
