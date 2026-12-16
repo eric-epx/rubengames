@@ -114,6 +114,12 @@
   body.playing #cross { display: block; }
   #cross.hit::before, #cross.hit::after { background: #ff5a3c; }
   #cross.hit i { border-color: #ff5a3c; }
+  /* level 7: the tail gun's burst meter, and the crosshair dims when you look outside the gun's arc */
+  #burst { position: fixed; left: 50%; top: calc(50% + 34px); width: 64px; height: 6px; margin-left: -32px; border-radius: 3px; background: rgba(0,0,0,0.35); z-index: 3; display: none; overflow: hidden; }
+  body.sky.playing #burst { display: block; }
+  #burst i { display: block; height: 100%; width: 100%; background: #ffd60a; transition: width 0.05s linear; }
+  #burst.cool i { background: #9aa0a6; }
+  #cross.off { opacity: 0.3; filter: grayscale(1); }
   /* level 6: looking out through a dive mask, with a green dive-computer readout */
   #mask { position: fixed; inset: 0; z-index: 2; pointer-events: none; display: none; }
   body.lake.playing #mask { display: block; }
@@ -1347,6 +1353,7 @@ window.RubenLB = (function () {
   </div>
 </div>
 <div id="cross"><i></i></div>
+<div id="burst" aria-hidden="true"><i id="burstBar"></i></div>
 <div id="warn"></div>
 <canvas id="radar" hidden></canvas>
 <div id="flash"></div>
@@ -1390,7 +1397,7 @@ window.RubenLB = (function () {
   var NAMES = { raptor: 'Velociraptor', ptero: 'Pterodactyl', croc: 'Jurassic croc', trike: 'Triceratops', trex: 'T. rex', bronto: 'Brontosaurus',
     spider: 'Giant spider', snake: 'Anaconda', komodo: 'Komodo dragon', dragonfly: 'Giant dragonfly',
     sabertooth: 'Saber-toothed tiger', wolf: 'Dire wolf', mammoth: 'Woolly mammoth', icelizard: 'Polar lizard',
-    plesio: 'Plesiosaur', mosa: 'Mosasaurus', spino: 'Spinosaurus' };
+    plesio: 'Plesiosaur', mosa: 'Mosasaurus', spino: 'Spinosaurus', pteranodon: 'Pteranodon' };
   var LAKE_TOP = TRAIL_Y + 21;   // level 6: the lake's surface, high over the bed
 
   // ---- the levels: reach the jeep to pass one and unlock the next. 12 in all; the ones not built yet show as "coming soon" ----
@@ -1446,8 +1453,16 @@ window.RubenLB = (function () {
     6: { n: 6, theme: 'lake', title: 'Jurassic Lake', walk: 2.4, length: 600, yaw: null, gun: 'torpedo', swim: true,
          ramp: { lateAt: 0.6,
            from: { gap: [6.5, 8.5], maxActive: 2, pack: 0, speedMul: 1, hitMul: 1.2, behind: 0.15, weights: { plesio: 2.4, mosa: 1.4, spino: 1.4 } },
-           to:   { gap: [5.0, 6.8], maxActive: 3, pack: 0, speedMul: 1.12, hitMul: 1.12, behind: 0.25, weights: { plesio: 2.4, mosa: 1.8, spino: 1.6 } } },
-         note: 'Put on your scuba gear: this hike is along the bottom of a Jurassic lake, among coral, kelp and fish. Plesiosaurs, mosasaurs and spinosaurs hunt here. Your paint torpedoes burst in a cloud, so a near miss still counts!' }
+           to:   { gap: [5.0, 6.8], maxActive: 3, pack: 0, speedMul: 1.24, hitMul: 1.12, behind: 0.25, weights: { plesio: 2.4, mosa: 1.8, spino: 1.6 } } },
+         note: 'Put on your scuba gear: this hike is along the bottom of a Jurassic lake, among coral, kelp and fish. Plesiosaurs, mosasaurs and spinosaurs hunt here. Your paint torpedoes burst in a cloud, so a near miss still counts!' },
+    // Level 7: in the air. You ride in the back seat of a little yellow plane as its tail gunner, down a misty, winding
+    // jungle canyon to a landing strip by a village. Pterodactyls and pteranodons come at you from behind and above,
+    // the only way your gun can point. 'walk' is the plane's speed.
+    7: { n: 7, theme: 'sky', title: 'Jungle Canyon Flight', walk: 12, length: 2600, yaw: [Math.PI - 2.95, Math.PI + 2.95], gun: 'tailgun', plane: true,
+         ramp: { lateAt: 0.6,
+           from: { gap: [5.0, 7.0], maxActive: 2, pack: 0, speedMul: 0.95, hitMul: 1.35, behind: 0, weights: { ptero: 2, pteranodon: 2 } },
+           to:   { gap: [3.8, 5.2], maxActive: 3, pack: 0, speedMul: 1.12, hitMul: 1.22, behind: 0, weights: { ptero: 2.4, pteranodon: 2.4 } } },
+         note: 'Take to the air! You are the tail gunner of a little yellow plane flying down a misty jungle canyon to a village landing strip. Pterodactyls and pteranodons attack from behind. Each pull of the trigger fires a burst of 20 paintballs, then the gun needs 2 seconds to cool.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -1482,7 +1497,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // The valley's shape
   // =====================================================================
-  function trailX(d) { return 7 * Math.sin(d / 95) + 3 * Math.sin(d / 41 + 1.3); }
+  function trailX(d) { return THEME === 'sky' ? 46 * Math.sin(d / 520) + 20 * Math.sin(d / 260 + 1) : 7 * Math.sin(d / 95) + 3 * Math.sin(d / 41 + 1.3); }   // level 7's canyon bends in long, gentle curves
   function trailDX(d) { return (trailX(d + 0.5) - trailX(d - 0.5)); }
   function riverW(d) { return 13 + 4 * Math.sin(d / 60 + 0.5) + 2 * Math.sin(d / 23); }
   function riverFar(d) { return -4 - riverW(d); }                 // far (left) edge of the river
@@ -1491,7 +1506,7 @@ window.RubenLB = (function () {
   function toWorldX(u, d) { return trailX(d) + u; }
   function uOf(x, d) { return x - trailX(d); }
 
-  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : THEME === 'volcano' ? groundVolcano(u, d) : THEME === 'arctic' ? groundArctic(u, d) : THEME === 'desert' ? groundDesert(u, d) : THEME === 'lake' ? groundLake(u, d) : groundCanyon(u, d); }
+  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : THEME === 'volcano' ? groundVolcano(u, d) : THEME === 'arctic' ? groundArctic(u, d) : THEME === 'desert' ? groundDesert(u, d) : THEME === 'lake' ? groundLake(u, d) : THEME === 'sky' ? groundSky(u, d) : groundCanyon(u, d); }
   // level 5: a sandy trail across open red desert, gently rolling, with hot pools set into white mineral crust
   var DESERT_POOLS = [];                                       // { u, d, r } (set when the course is laid out, before anything sits on the ground)
   function desertBase(u, d) {
@@ -1732,9 +1747,55 @@ window.RubenLB = (function () {
     var cfg = LEVELS[lv];
     THEME = cfg.theme;
     if (cfg.yaw) { YAW_MIN = cfg.yaw[0]; YAW_MAX = cfg.yaw[1]; } else { YAW_MIN = -1e9; YAW_MAX = 1e9; }
-    return THEME === 'jungle' ? makeJungle(cfg) : THEME === 'volcano' ? makeVolcano(cfg) : THEME === 'arctic' ? makeArctic(cfg) : THEME === 'desert' ? makeDesert(cfg) : THEME === 'lake' ? makeLake(cfg) : makeCanyon(cfg);
+    return THEME === 'jungle' ? makeJungle(cfg) : THEME === 'volcano' ? makeVolcano(cfg) : THEME === 'arctic' ? makeArctic(cfg) : THEME === 'desert' ? makeDesert(cfg) : THEME === 'lake' ? makeLake(cfg) : THEME === 'sky' ? makeSky(cfg) : makeCanyon(cfg);
   }
   // ---- level 6: the lake bed. A sandy path across rippled sand, mounds and hollows, rising to rocky slopes ----
+  // ---- level 7: a wide jungle canyon with steep, green-hung cliffs. Near the end it opens into a valley with a
+  // grass landing strip and a village. ----
+  var SKY_LEN = 2600, SKY_ALT = 42;
+  var VILLAGE = { u: 34, d: 0, r: 24 };         // the village's centre (its d is set from the course length)
+  function skyHalfW(d) { return 62 + 14 * Math.sin(d / 310 + 2) + 8 * Math.sin(d / 97) + smooth((d - (SKY_LEN - 420)) / 280) * 130; }
+  function groundSky(u, d) {
+    var a = Math.abs(u), W = skyHalfW(d);
+    var floor = TRAIL_Y + (fbm(u * 0.03 + 4, d * 0.03) - 0.5) * 7;
+    // the clearing at the end: flat grass for the strip, and the village beside it
+    var flat = smooth((d - (SKY_LEN - 360)) / 60) * (1 - smooth((a - 48) / 25));
+    var vd = Math.hypot(u - VILLAGE.u, d - VILLAGE.d); flat = Math.max(flat, 1 - smooth((vd - VILLAGE.r - 18) / 20));
+    floor = lerp(floor, TRAIL_Y, flat);
+    var e = a - W;
+    var wall = smooth(e / 24) * (92 + 26 * fbm(u * 0.01 + 3, d * 0.012));
+    var ledge = (vnoise(u * 0.12, d * 0.06) - 0.5) * 9 * smooth(e / 8) * (1 - smooth((e - 40) / 20));
+    var top = smooth((e - 30) / 60) * (fbm(u * 0.02 + 9, d * 0.02) - 0.4) * 30;
+    return floor + wall + ledge + top;
+  }
+  function planeAlt(d) {                         // the plane's height above the canyon floor: level, then down to land
+    return SKY_ALT * (1 - smooth((d - (SKY_LEN - 470)) / 320));
+  }
+  function makeSky(cfg) {
+    var len = cfg.length; SKY_LEN = len; VILLAGE.d = len + 40;
+    var c = { cfg: cfg, len: len, spots: [], boulders: [], canopy: [], emergent: [], huts: [], fence: [], trees: [], bushes: [], tufts: [], falls: [] };
+    function on(list, u, d, s, extra) { var it = { u: u, d: d, s: s, y: groundAt(u, d) }; if (extra) for (var k in extra) it[k] = extra[k]; list.push(it); return it; }
+    function clearing(u, d) { var a = Math.abs(u); return (d > len - 350 && a < 46) || Math.hypot(u - VILLAGE.u, d - VILLAGE.d) < VILLAGE.r + 14; }
+    // jungle canopy: clumps of trees all over the floor, up the cliffs and along the rims
+    for (var d = -80; d < len + 300; d += rand(7, 10)) {
+      for (var u = -170; u < 170; u += rand(7.5, 10.5)) {
+        var uu = u + rand(-2.5, 2.5), dd = d + rand(-2.5, 2.5);
+        if (clearing(uu, dd)) continue;
+        on(c.canopy, uu, dd, rand(0.8, 1.45), { v: Math.floor(Math.random() * 3) });
+      }
+    }
+    for (var ed = -60; ed < len + 250; ed += rand(18, 34)) { var eu = (Math.random() < 0.5 ? -1 : 1) * rand(5, 150); if (!clearing(eu, ed)) on(c.emergent, eu, ed, rand(0.85, 1.25)); }
+    // the village: round huts with thatched roofs in a ring, a longhouse, a fire pit, and a fence round it all
+    var V = VILLAGE;
+    for (var h = 0; h < 9; h++) { var ang = h / 9 * Math.PI * 2 + 0.3, rr = V.r * rand(0.55, 0.8); on(c.huts, V.u + Math.cos(ang) * rr, V.d + Math.sin(ang) * rr, rand(0.85, 1.2), { v: h === 4 ? 1 : 0, rot: -ang + Math.PI / 2 }); }
+    c.fire = { u: V.u, d: V.d, y: groundAt(V.u, V.d) };
+    var fr = V.r + 8, gapA = Math.PI;                        // the gate faces the landing strip
+    for (var fa = 0; fa < Math.PI * 2; fa += 1.7 / fr) {
+      if (Math.abs(wrapAngle(fa - gapA)) < 0.16) continue;
+      on(c.fence, V.u + Math.cos(fa) * fr, V.d + Math.sin(fa) * fr, 1, { fa: fa });
+    }
+    return c;
+  }
   function groundLake(u, d) {
     var a = Math.abs(u);
     var ripple = Math.sin(u * 1.6 + d * 0.9 + vnoise(u * 0.08, d * 0.08) * 5) * 0.045 + Math.sin(u * 0.7 - d * 1.3) * 0.025;
@@ -2161,6 +2222,7 @@ window.RubenLB = (function () {
   var THEMES3D = {
     canyon: { fog: [0xc6dfe0, 70, 470], hemi: [0xd8ecff, 0x5b6a35, 0.78], sun: [0xfff0d2, 1.05], exposure: 1.12, sky: [0x2f7fd6, 0xcfe9ef], open: true, view: [130, 290], chunk: 80 },
     desert: { fog: [0xe7c7a4, 110, 560], hemi: [0xcfe2ff, 0x9a5634, 0.82], sun: [0xfff0d6, 1.15], exposure: 1.1, sky: [0x2a6fd0, 0xf0d4b4], open: true, view: [130, 300], chunk: 80 },
+    sky: { fog: [0x93a89a, 10, 135], hemi: [0xe2eee6, 0x2c3c26, 0.95], sun: [0xfff4dc, 0.6], exposure: 1.05, sky: [0xb4c4bc, 0x93a89a], open: false, view: [70, 170], chunk: 60 },
     lake: { fog: [0x2c544a, 1, 42], hemi: [0x8cb8a0, 0x16281f, 0.6], sun: [0xcfe6b8, 0.32], exposure: 1.0, sky: [0x4a7a62, 0x1a3830], open: false, view: [55, 80], chunk: 40 },
     arctic: { fog: [0xc9d3dc, 8, 125], hemi: [0xeef4ff, 0x8a94a0, 1.0], sun: [0xf4f6ff, 0.55], exposure: 1.0, sky: [0x9fadbb, 0xd4dce4], open: false, view: [90, 150], chunk: 40 },
     volcano: { fog: [0x5a4642, 30, 210], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x3b2d2e, 0xa8684a], open: false, view: [120, 220], chunk: 60 },
@@ -2181,8 +2243,9 @@ window.RubenLB = (function () {
     document.body.classList.toggle('arctic', THEME === 'arctic');
     document.body.classList.toggle('desert', THEME === 'desert');
     document.body.classList.toggle('lake', THEME === 'lake');
+    document.body.classList.toggle('sky', THEME === 'sky');
     CAUSTIC.uCaus.value = THEME === 'lake' ? 1 : 0;
-    var fl = $('progFlag'), ic = $('progIcon'); if (fl) fl.textContent = THEME === 'lake' ? '⚓' : THEME === 'arctic' ? '❄️' : '🚙'; if (ic) ic.textContent = THEME === 'lake' ? '🤿' : '🥾';
+    var fl = $('progFlag'), ic = $('progIcon'); if (fl) fl.textContent = THEME === 'sky' ? '🛖' : THEME === 'lake' ? '⚓' : THEME === 'arctic' ? '❄️' : '🚙'; if (ic) ic.textContent = THEME === 'sky' ? '🛩️' : THEME === 'lake' ? '🤿' : '🥾';
   }
 
   // ---- merge simple pieces into one geometry with per-piece colours ----
@@ -2357,6 +2420,15 @@ window.RubenLB = (function () {
     for (u = 60; u <= 260; u += 12) a.push(u);
     return a;
   })();
+  var U_SKY = (function () {                 // level 7: the canyon is wide, so the samples are spread further
+    var a = [], u;
+    for (u = -300; u < -150; u += 14) a.push(u);
+    for (u = -150; u < -40; u += 4) a.push(u);
+    for (u = -40; u < 40; u += 5) a.push(u);
+    for (u = 40; u < 150; u += 4) a.push(u);
+    for (u = 150; u <= 300; u += 14) a.push(u);
+    return a;
+  })();
   var U_VOLC = (function () {
     var a = [], u;
     for (u = -280; u < -100; u += 14) a.push(u);
@@ -2455,7 +2527,20 @@ window.RubenLB = (function () {
     if (steep > 0.45 || a > 40) c.lerp(new THREE.Color(0x5b6d62), clamp(Math.max((steep - 0.45) * 1.6, (a - 40) / 40), 0, 0.85));   // rock slopes up the sides
     return c;
   }
+  function skyColor(u, d, h, steep) {
+    var c = new THREE.Color(), n = fbm(u * 0.04 + 1, d * 0.04), a = Math.abs(u);
+    var vd = Math.hypot(u - VILLAGE.u, d - VILLAGE.d);
+    if (vd < VILLAGE.r + 12) return c.set(0x9a8058).multiplyScalar(0.85 + n * 0.25);                            // bare earth in the village
+    if (d > SKY_LEN - 360 && a < 48) {                                                                         // the landing field
+      if (a < 6 && d > SKY_LEN - 330) return c.set(0x8f7450).multiplyScalar(0.85 + n * 0.25);                 // the dirt strip
+      return c.set(0x7a9a46).lerp(new THREE.Color(0x5f8236), n).multiplyScalar(0.9 + vnoise(u * 0.5, d * 0.5) * 0.2);
+    }
+    c.set(0x2c4a22).lerp(new THREE.Color(0x3f6a2c), n);                                                       // under the trees
+    if (steep > 0.9) c.lerp(new THREE.Color(0x56604c).lerp(new THREE.Color(0x3c5a2e), smooth((vnoise(u * 0.2, h * 0.15) - 0.4) * 3)), clamp((steep - 0.9) * 0.8, 0, 0.9));   // mossy rock cliffs
+    return c.multiplyScalar(0.85 + vnoise(u * 0.7, d * 0.7) * 0.25);
+  }
   function terrainColor(u, d, h, steep) {
+    if (THEME === 'sky') return skyColor(u, d, h, steep);
     if (THEME === 'lake') return lakeColor(u, d, h, steep);
     if (THEME === 'jungle') return jungleColor(u, d, h, steep);
     if (THEME === 'desert') return desertColor(u, d, h, steep);
@@ -2485,8 +2570,8 @@ window.RubenLB = (function () {
   }
   function buildTerrain(c) {
     var ds = [], d;
-    for (d = -90; d <= c.len + 260; d += 2.5) ds.push(d);
-    var US = THEME === 'jungle' ? U_JUNGLE : THEME === 'volcano' ? U_VOLC : THEME === 'arctic' || THEME === 'desert' || THEME === 'lake' ? U_ARC : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
+    for (d = -90; d <= c.len + 260; d += THEME === 'sky' ? 4 : 2.5) ds.push(d);
+    var US = THEME === 'sky' ? U_SKY : THEME === 'jungle' ? U_JUNGLE : THEME === 'volcano' ? U_VOLC : THEME === 'arctic' || THEME === 'desert' || THEME === 'lake' ? U_ARC : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
     for (var i = 0; i < ds.length; i++) {
       d = ds[i];
       for (var j = 0; j < nu; j++) {
@@ -2671,6 +2756,7 @@ window.RubenLB = (function () {
     c.jeep = g;
   }
   function buildJeep(c) {
+    if (THEME === 'sky') return;                  // (level 7 ends at the village, built with the rest of the scene)
     if (THEME === 'lake') return buildSub(c);
     if (THEME === 'arctic') return buildSnowcat(c);
     var g = new THREE.Group(), olive = new THREE.MeshLambertMaterial({ color: 0x6f6a3c }), dark = new THREE.MeshLambertMaterial({ color: 0x2c2a20 }),
@@ -2841,7 +2927,7 @@ window.RubenLB = (function () {
       });
       splats.forEach(function (m) { if (m.parent) m.parent.remove(m); m.visible = false; });
     }
-    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null;
+    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null; sky = null;
     courseGroup = new THREE.Group(); world.add(courseGroup);
     if (!GEO.tree) buildPlantGeos();
     applyTheme();
@@ -2853,6 +2939,7 @@ window.RubenLB = (function () {
     if (THEME === 'arctic') { buildArctic(C); return; }
     if (THEME === 'desert') { buildDesert(C); return; }
     if (THEME === 'lake') { buildLake(C); return; }
+    if (THEME === 'sky') { buildSkyLevel(C); return; }
     buildFalls(C);
     buildDistant(C);
     var trees = [[], [], []]; C.trees.forEach(function (t) { trees[Math.floor(Math.random() * 3)].push(t); });
@@ -3090,6 +3177,161 @@ window.RubenLB = (function () {
       P.setXYZ(i, cam.x + q.x, cam.y - 2 + q.y, cam.z + q.z);
     }
     P.needsUpdate = true;
+  }
+
+  // =====================================================================
+  // Level 7: the jungle canyon flight
+  // =====================================================================
+  var sky = null;
+  function buildSkyGeos() {
+    var greens = [0x2c5824, 0x3d6c2c, 0x557c34, 0x24461e, 0x4a7a3a, 0x335e22];
+    function leaf() { return new THREE.Color(greens[Math.floor(Math.random() * greens.length)]).multiplyScalar(0.8 + Math.random() * 0.35); }
+    // a clump of jungle trees seen from above: a trunk and a heap of leafy crowns
+    GEO.canopy = [0, 1, 2].map(function (vi) {
+      var parts = [{ geo: new THREE.CylinderGeometry(0.25, 0.4, 8, 6), m: placeM(0, 4, 0), col: new THREE.Color(0x4a3a2a) }];
+      for (var k = 0; k < 5 + vi; k++) {
+        var r = rand(2.6, 4.0);
+        parts.push({ geo: lumpy(new THREE.IcosahedronGeometry(r, 1), 0.2, vi * 11 + k), m: placeM(rand(-2.6, 2.6), rand(7.5, 11.5), rand(-2.6, 2.6), rand(0, 3), rand(0, 3), 0, 1, rand(0.7, 0.95), 1),
+          col: (function (base) { return function (p) { return base.clone().multiplyScalar(0.8 + Math.max(0, p.y - 8) * 0.05 + Math.random() * 0.1); }; })(leaf()) });
+      }
+      return merge(parts);
+    });
+    // a tall emergent tree, its umbrella crown standing above the rest
+    GEO.emergent = merge((function () {
+      var parts = [{ geo: new THREE.CylinderGeometry(0.35, 0.7, 24, 7), m: placeM(0, 12, 0), col: new THREE.Color(0x8a7a62) }];
+      for (var k = 0; k < 5; k++) parts.push({ geo: lumpy(new THREE.IcosahedronGeometry(rand(3.5, 5), 1), 0.2, 50 + k), m: placeM(rand(-3, 3), rand(23, 25.5), rand(-3, 3), 0, rand(0, 3), 0, 1, 0.45, 1), col: function () { return leaf(); } });
+      for (var b = 0; b < 4; b++) parts.push({ geo: new THREE.CylinderGeometry(0.12, 0.2, 5, 5), m: orient(new THREE.Vector3(0, 19, 0), new THREE.Vector3(Math.cos(b * 1.6), 1.1, Math.sin(b * 1.6)), 5), col: new THREE.Color(0x7a6a52) });
+      return parts;
+    })());
+    // huts: round tan walls under a steep thatched roof, and a longhouse
+    var tan = function () { return new THREE.Color(0xcaa46c).multiplyScalar(0.85 + Math.random() * 0.2); }, thatch = function (p) { return new THREE.Color(0xb08a48).multiplyScalar(0.75 + Math.random() * 0.3 + (Math.sin(p.y * 9) > 0.6 ? -0.12 : 0)); };
+    GEO.hut = [
+      merge([{ geo: new THREE.CylinderGeometry(2.7, 2.9, 2.4, 16, 2), m: placeM(0, 1.2, 0), col: tan },
+        { geo: lumpy(new THREE.ConeGeometry(3.7, 3.4, 16, 4), 0.05, 7), m: placeM(0, 3.9, 0), col: thatch },
+        { geo: new THREE.BoxGeometry(0.95, 1.75, 0.2), m: placeM(0, 0.88, 2.78), col: new THREE.Color(0x3a2a1c) },
+        { geo: new THREE.CylinderGeometry(0.06, 0.06, 0.9, 5), m: placeM(0, 5.9, 0), col: new THREE.Color(0x6a5232) }]),
+      merge([{ geo: new THREE.BoxGeometry(9, 2.4, 4.4), m: placeM(0, 1.2, 0), col: tan },
+        { geo: lumpy(new THREE.CylinderGeometry(0.01, 3.4, 9.8, 3, 1), 0.04, 9), m: placeM(0, 3.4, 0, 0, 0, Math.PI / 2, 1, 1, 1.0), col: thatch },
+        { geo: new THREE.BoxGeometry(1.1, 1.8, 0.2), m: placeM(0, 0.9, 2.25), col: new THREE.Color(0x3a2a1c) }])
+    ];
+    // a section of fence: a post and two rails running to the next post
+    var wood = function () { return new THREE.Color(0x8a6a44).multiplyScalar(0.8 + Math.random() * 0.3); };
+    GEO.fence = merge([{ geo: new THREE.CylinderGeometry(0.09, 0.11, 1.9, 6), m: placeM(0, 0.95, 0), col: wood },
+      { geo: new THREE.BoxGeometry(1.75, 0.1, 0.07), m: placeM(0.85, 1.35, 0), col: wood }, { geo: new THREE.BoxGeometry(1.75, 0.1, 0.07), m: placeM(0.85, 0.7, 0), col: wood }]);
+    if (!TEX.beam) TEX.beam = canvasTex(64, 256, function (g, w, h) {
+      var gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      var v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.15, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, w, h);
+    }, false);
+    if (!TEX.smoke) buildVolcanoGeos();
+  }
+  // the plane: a little yellow low-wing two-seater. You sit in the back, facing the tail; the pilot sits in front.
+  // (+z is toward the tail; the plane flies toward -z)
+  function buildPlane() {
+    var g = new THREE.Group(), yel = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x555533 }), Y = new THREE.MeshPhongMaterial({ color: 0xf2c218, shininess: 60, specular: 0x555533 }),
+      red = new THREE.MeshPhongMaterial({ color: 0xc8302a, shininess: 50 }), dark = new THREE.MeshPhongMaterial({ color: 0x24282c, shininess: 40 }), metal = new THREE.MeshPhongMaterial({ color: 0xa0a8b0, shininess: 90 }),
+      leather = new THREE.MeshLambertMaterial({ color: 0x5a3a22 }), glass = new THREE.MeshPhongMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.25, shininess: 120, depthWrite: false }), skin = new THREE.MeshLambertMaterial({ color: 0xd8a07a });
+    function add(geo, m, x, y, z, rx, ry, rz) { var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; }
+    add(loft([[0, 0, -3.5, 0.5, 0.55], [0, 0.02, -2.6, 0.6, 0.64], [0, 0.04, -1.2, 0.62, 0.68], [0, 0.05, 0.6, 0.56, 0.62], [0, 0.08, 2.4, 0.33, 0.38], [0, 0.18, 4.0, 0.1, 0.12]], { back: 0xf2c218, belly: 0xe2ae10, flat: 0.9 }), yel, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.52, 0.5, 0.35, 20, 1, true), dark, 0, 0, -3.55, Math.PI / 2);   // the cowling ring
+    add(new THREE.ConeGeometry(0.2, 0.5, 14), red, 0, 0, -3.95, -Math.PI / 2);                       // spinner
+    var prop = new THREE.Group(); prop.name = 'prop'; prop.position.set(0, 0, -3.85); g.add(prop);
+    [0, Math.PI].forEach(function (a) { var b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.04), dark); b.position.y = 0.55; var arm = new THREE.Group(); arm.rotation.z = a; arm.add(b); prop.add(arm); });
+    var blur = new THREE.Mesh(new THREE.CircleGeometry(1.15, 24), new THREE.MeshBasicMaterial({ color: 0x333333, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })); prop.add(blur);
+    // the two open cockpits, with leather rims and little windscreens
+    [-0.9, 0.85].forEach(function (z) {
+      add(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 18), dark, 0, 0.6, z);
+      add(new THREE.TorusGeometry(0.44, 0.06, 8, 20), leather, 0, 0.64, z, Math.PI / 2);
+      var ws = add(new THREE.PlaneGeometry(0.75, 0.38), glass, 0, 0.84, z - 0.55, -0.45); ws.renderOrder = 3;
+    });
+    add(new THREE.TorusGeometry(0.55, 0.035, 6, 24), metal, 0, 0.72, 0.85, Math.PI / 2);              // the gun ring round your cockpit
+    // the pilot, facing forward: leather jacket, helmet, goggles and a white scarf
+    var pilot = new THREE.Group(); pilot.position.set(0, 0.55, -0.85); g.add(pilot);
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 0.34), leather); torso.position.y = 0.25; pilot.add(torso);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), skin); head.position.y = 0.66; pilot.add(head);
+    var helm = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshLambertMaterial({ color: 0x4a2e1a })); helm.position.y = 0.67; pilot.add(helm);
+    [-0.06, 0.06].forEach(function (x) { var gg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 10), metal); gg.rotation.x = Math.PI / 2; gg.position.set(x, 0.72, -0.13); pilot.add(gg); });
+    var scarf = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.5), new THREE.MeshLambertMaterial({ color: 0xf4f4f0 })); scarf.position.set(0.12, 0.5, 0.3); scarf.name = 'scarf'; pilot.add(scarf);
+    pilot.name = 'pilot';
+    // low wings with a slight dihedral, red tips; landing gear with wheel spats; the tail with twin fins at the tips
+    [-1, 1].forEach(function (sd) {
+      var w = add(new THREE.BoxGeometry(4.9, 0.14, 1.6), Y, sd * 2.75, -0.42, -0.95, 0, 0, sd * 0.06);
+      add(new THREE.BoxGeometry(0.7, 0.15, 1.45), red, sd * 4.95, -0.29, -0.95, 0, 0, sd * 0.06);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 8), metal, sd * 1.35, -0.85, -1.1, 0, 0, sd * 0.15);
+      var spat = add(new THREE.SphereGeometry(0.28, 12, 8), Y, sd * 1.42, -1.12, -1.1); spat.scale.set(0.55, 0.65, 1.4);
+      add(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 14), dark, sd * 1.42, -1.13, -1.1, 0, 0, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.06, 0.95, 0.85), Y, sd * 1.7, 0.45, 3.65);
+      add(new THREE.BoxGeometry(0.065, 0.3, 0.86), red, sd * 1.7, 0.82, 3.65);
+    });
+    add(new THREE.BoxGeometry(3.45, 0.08, 0.9), Y, 0, 0.1, 3.6);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6), metal, 0, -0.1, 3.8); add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10), dark, 0, -0.32, 3.8, 0, 0, Math.PI / 2);
+    g.traverse(function (o) { if (o.isMesh) { o.userData.noPaint = true; o.castShadow = false; } });
+    return g;
+  }
+  // where the plane is at distance d along the canyon: position and orientation, banking into the bends
+  var _pq = new THREE.Quaternion(), _pe = new THREE.Euler(0, 0, 0, 'YXZ');
+  function planeAt(d, out) {
+    var fx = trailDX(d), n = Math.hypot(fx, 1), yaw = Math.atan2(-fx / n, 1 / n);
+    var alt = planeAlt(d), air = clamp(alt / 6, 0, 1);
+    var curve = (trailX(d + 10) - 2 * trailX(d) + trailX(d - 10)) / 100;
+    var roll = clamp(-curve * 520, -0.38, 0.38) * air + Math.sin(now * 0.7) * 0.035 * air;
+    var pitch = Math.atan2(planeAlt(d + 4) - planeAlt(d - 4), 8) + Math.sin(now * 0.53 + 1) * 0.015 * air;
+    out.pos.set(toWorldX(0, d), TRAIL_Y + alt + 1.25 + Math.sin(now * 0.9) * 0.35 * air, -d);
+    _pe.set(pitch, yaw, roll); out.quat.setFromEuler(_pe);
+    return out;
+  }
+  function buildSkyLevel(c) {
+    if (!GEO.canopy) buildSkyGeos();
+    var cs = [[], [], []]; c.canopy.forEach(function (t) { cs[t.v].push(t); });
+    cs.forEach(function (list, i) { instance(GEO.canopy[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, rand(-0.05, 0.05), rand(0, 6.28), rand(-0.05, 0.05), it.s, it.s * rand(0.85, 1.2), it.s); }); });
+    instance(GEO.emergent, MAT.veg, c.emergent, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, 0, rand(0, 6.28), 0, it.s, it.s, it.s); });
+    var hs = [[], []]; c.huts.forEach(function (h) { hs[h.v].push(h); });
+    hs.forEach(function (list, i) { instance(GEO.hut[i], MAT.veg, list, function (it) { var x = toWorldX(it.u, it.d), vx = toWorldX(VILLAGE.u, VILLAGE.d); return placeM(x, it.y - 0.05, -it.d, 0, Math.atan2(vx - x, -VILLAGE.d + it.d), 0, it.s, it.s, it.s); }, true); });
+    instance(GEO.fence, MAT.veg, c.fence, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.05, -it.d, 0, it.fa + Math.PI / 2, 0, 1, 1, 1); });
+    sky = { plane: buildPlane(), mist: [], rays: [], smoke: [] };
+    courseGroup.add(sky.plane);
+    // drifting banks of mist in the canyon (you fly right through some of them)
+    for (var i = 0; i < 46; i++) {
+      var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: 0xe6eee8, transparent: true, depthWrite: false, opacity: 0 }));
+      m.userData = { u: rand(-70, 70), d: rand(-40, 260), h: rand(6, 80), s: rand(30, 70), op: rand(0.16, 0.36), dr: rand(-0.6, 0.6) };
+      courseGroup.add(m); sky.mist.push(m);
+    }
+    for (var r = 0; r < 10; r++) {
+      var bm = new THREE.Mesh(new THREE.PlaneGeometry(rand(5, 11), 110), new THREE.MeshBasicMaterial({ map: TEX.beam, color: 0xfff6dc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, side: THREE.DoubleSide }));
+      bm.userData = { u: rand(-50, 50), d: rand(20, 300), op: rand(0.07, 0.15), ph: rand(0, 6), noPaint: true };
+      courseGroup.add(bm); sky.rays.push(bm);
+    }
+    // the village fire pit: a ring of stones, flames and a thread of smoke
+    var fx = toWorldX(c.fire.u, c.fire.d), fz = -c.fire.d, fy = c.fire.y;
+    for (var st = 0; st < 10; st++) { var a = st / 10 * 6.28, sm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshLambertMaterial({ color: 0x6a6660 })); sm.position.set(fx + Math.cos(a) * 0.9, fy + 0.12, fz + Math.sin(a) * 0.9); courseGroup.add(sm); }
+    var fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.flame || TEX.glow, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fl.scale.set(1.4, 1.8, 1); fl.position.set(fx, fy + 0.8, fz); courseGroup.add(fl); sky.flame = fl;
+    for (var k = 0; k < 14; k++) { var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.smoke, color: 0xd8d8d0, transparent: true, depthWrite: false, opacity: 0 })); sp.userData = { t: k / 14 }; sp.userData.x = fx; sp.userData.y = fy; sp.userData.z = fz; courseGroup.add(sp); sky.smoke.push(sp); }
+  }
+  function animateSky(dt, pd) {
+    if (!sky) return;
+    var cam = camera.position;
+    sky.plane.getObjectByName('prop').rotation.z += dt * (state === 'won' ? 8 : 55);
+    var sc = sky.plane.getObjectByName('scarf'); if (sc) sc.rotation.y = Math.sin(now * 9) * 0.25;
+    sky.mist.forEach(function (m) {
+      var u = m.userData;
+      if (u.d < pd - 60) { u.d = pd + rand(140, 240); u.u = rand(-70, 70); u.h = rand(6, 80); }
+      u.u += u.dr * dt;
+      m.position.set(toWorldX(u.u, u.d), TRAIL_Y + u.h, -u.d); m.scale.set(u.s, u.s * 0.55, 1);
+      var near = m.position.distanceTo(cam);
+      m.material.opacity = u.op * smooth((near - 4) / 14);               // fade as you fly into it, so it doesn't pop
+    });
+    sky.rays.forEach(function (b) {
+      var u = b.userData; u.ph += dt * 0.3;
+      if (u.d < pd - 40) { u.d = pd + rand(120, 260); u.u = rand(-50, 50); }
+      var x = toWorldX(u.u, u.d); b.position.set(x, TRAIL_Y + 50, -u.d); b.rotation.set(0, Math.atan2(cam.x - x, cam.z + u.d), 0.25);
+      b.material.opacity = u.op * (0.55 + 0.45 * Math.sin(u.ph));
+    });
+    if (sky.flame) { sky.flame.scale.set(1.3 + Math.sin(now * 13) * 0.15, 1.7 + Math.sin(now * 17) * 0.25, 1); }
+    sky.smoke.forEach(function (sp) {
+      var u = sp.userData; u.t += dt / 7; if (u.t > 1) u.t -= 1;
+      sp.position.set(u.x + u.t * 4, u.y + 1 + u.t * 16, u.z - u.t * 1.5); sp.scale.setScalar(1 + u.t * 7); sp.material.opacity = Math.sin(u.t * Math.PI) * 0.4;
+    });
   }
 
   // =====================================================================
@@ -4366,6 +4608,41 @@ window.RubenLB = (function () {
       mouth: ['head', 0, -0.04, 0.12] };
   };
   // ---- level 2: an anaconda, a long chain of body pieces that follows the head's path ----
+  // the pteranodon (level 7): bigger than the pterodactyl, with a long toothless beak, a great swept-back crest and
+  // broad orange-gold wings
+  BUILD.pteranodon = function () {
+    var root = grp(), body = grp('body'); root.add(body);
+    var skin = { back: 0x6a4a30, belly: 0xd8b888, flat: 0.9, spots: 0.2 };
+    body.add(mesh(loft([[0, 0, -0.6, 0.05, 0.05], [0, 0, -0.32, 0.16, 0.17], [0, 0.02, 0.05, 0.2, 0.2], [0, 0.04, 0.38, 0.13, 0.13], [0, 0.12, 0.6, 0.08, 0.08]], skin)));
+    var head = grp('head', 0, 0.18, 0.66); body.add(head);
+    head.add(mesh(loft([[0, 0, -0.14, 0.08, 0.1], [0, 0.02, 0.05, 0.085, 0.1], [0, 0, 0.4, 0.045, 0.05], [0, -0.02, 0.85, 0.02, 0.022], [0, -0.03, 1.05, 0.004, 0.004]], { back: 0x5a3e28, belly: 0xe0c070 })));
+    head.add(mesh(loft([[0, 0.04, -0.05, 0.03, 0.08], [0, 0.18, -0.45, 0.02, 0.12], [0, 0.28, -0.95, 0.01, 0.05]], { back: 0xb84a22, belly: 0xd87a32, flat: 1 })));   // the crest
+    var jaw = grp('jaw', 0, -0.05, 0.05); head.add(jaw);
+    jaw.add(mesh(loft([[0, 0, 0, 0.06, 0.03], [0, -0.01, 0.45, 0.035, 0.02], [0, 0, 0.92, 0.004, 0.004]], { back: 0xe0c070, belly: 0xe0c070 })));
+    eyes(head, 0.07, 0.05, 0.04, 0.024);
+    var wmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    [-1, 1].forEach(function (s) {
+      var w = grp(s < 0 ? 'wingL' : 'wingR', s * 0.13, 0.06, 0.15); body.add(w);
+      w.add(mesh(loft([[0, 0, 0, 0.045, 0.045], [s * 0.8, 0.05, 0.05, 0.035, 0.035], [s * 1.6, 0.08, 0.1, 0.028, 0.028]], skin)));
+      var wo = grp('wingOut', s * 1.6, 0.08, 0.1); w.add(wo);
+      wo.add(mesh(loft([[0, 0, 0, 0.028, 0.028], [s * 1.3, 0.02, -0.15, 0.02, 0.02], [s * 2.6, 0, -0.5, 0.006, 0.006]], skin)));
+      function memb(pts) {
+        var g = new THREE.BufferGeometry(), pos = [], col = [];
+        pts.forEach(function (p) { pos.push(p[0], p[1], p[2]); var c = new THREE.Color(0x9a4c1c).lerp(new THREE.Color(0xf2b648), p[3] || 0); col.push(c.r, c.g, c.b); });
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
+        var m = new THREE.Mesh(g, wmat); m.castShadow = true; return m;
+      }
+      w.add(memb([[0, 0, 0.05, 0.1], [s * 1.6, 0.08, 0.12, 0.45], [s * 1.6, 0.02, -0.35, 0.8], [0, -0.02, -0.5, 0.5]]));
+      wo.add(memb([[0, 0, 0, 0.45], [s * 2.6, 0, -0.5, 0.35], [s * 0.7, -0.03, -0.7, 0.95], [0, -0.05, -0.45, 0.8]]));
+    });
+    [-1, 1].forEach(function (s) { var lg = new THREE.Mesh(limb(0.4, 0.035, 0.022, 2.6, skin), skinMat); lg.position.set(s * 0.09, -0.05, -0.4); body.add(lg); });
+    root.scale.setScalar(1.2);
+    return { root: root, h: 0.7, speed: 10, attackR: 3.4, attackT: 0.32, roar: 'shriek', fly: true,
+      spheres: [['body', 0, 0, 0, 0.5], ['head', 0, 0, 0.35, 0.3], ['wingL', -1.0, 0.05, -0.1, 0.6], ['wingR', 1.0, 0.05, -0.1, 0.6], ['wingL', -2.4, 0.05, -0.3, 0.5], ['wingR', 2.4, 0.05, -0.3, 0.5]],
+      mouth: ['head', 0, -0.02, 0.9] };
+  };
+
   // =====================================================================
   // Level 6: the lake's swimming hunters
   // =====================================================================
@@ -4524,7 +4801,7 @@ window.RubenLB = (function () {
     if (!TEMPLATES[type]) { var t = BUILD[type](); TEMPLATES[type] = t; t.root.traverse(function (o) { if (o.geometry) o.userData.keepGeo = true; }); }
     var tp = TEMPLATES[type], root = tp.root.clone(true);
     var d = { type: type, root: root, h: tp.h, speed: tp.speed * L.speedMul, attackR: tp.attackR, attackT: tp.attackT, roar: tp.roar, fly: !!tp.fly, lunge: tp.lunge, snake: !!tp.snake, bug: !!tp.bug,
-      swim: !!tp.swim, turn: tp.turn || 2, pturn: tp.pturn || 1, rad: tp.rad || 0.6, pitch: 0, roll: 0,
+      swim: !!tp.swim || !!(L.plane && tp.fly), flyer: !!(L.plane && tp.fly), turn: L.plane && tp.fly ? 1.8 : tp.turn || 2, pturn: L.plane && tp.fly ? 1.4 : tp.pturn || 1, rad: tp.rad || 0.6, pitch: 0, roll: 0,
       parts: {}, spheres: [], phase: Math.random() * 6, state: 'emerge', t: 0, atk: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, curSpeed: 0, splats: 0 };
     root.traverse(function (o) { if (o.name && !d.parts[o.name]) d.parts[o.name] = o; });
     d.legs = [];
@@ -4565,7 +4842,37 @@ window.RubenLB = (function () {
     return spd * (dot > 0 ? 1 + 0.45 * dot : 1 + 0.22 * dot) + Math.max(0, dot) * L.walk;
   }
   var groupN = 0;
+  // level 7: the plane's motion (so the flyers can keep pace with it) and which way its tail points
+  var PLANE_V = new THREE.Vector3(), _axB = new THREE.Vector3(), _axU = new THREE.Vector3(), _axR = new THREE.Vector3(), _axL = new THREE.Vector3();
+  function planeAxes() {
+    var q = sky && sky.plane ? sky.plane.quaternion : null;
+    _axB.set(0, 0, 1); _axU.set(0, 1, 0); _axR.set(1, 0, 0);
+    if (q) { _axB.applyQuaternion(q); _axU.applyQuaternion(q); _axR.applyQuaternion(q); }
+  }
+  // is this point inside the tail gun's reach: behind the plane, and between level and 60 degrees up?
+  function inGunArc(x, y, z, margin) {
+    planeAxes(); var cam = camera.position; _axL.set(x - cam.x, y - cam.y, z - cam.z);
+    var b = _axL.dot(_axB), up = _axL.dot(_axU), r = _axL.dot(_axR), hz = Math.hypot(b, r), el = Math.atan2(up, hz), m = margin || 0;
+    return b > -m && el > -0.05 - m * 0.05 && el < 1.05 + m * 0.05;
+  }
+  function spawnFlyer(force) {
+    // out of the mist behind the plane, 55-75 m away, from level up to about 50 degrees above
+    if (P.d + 380 > C.len) return;
+    var type = force || pickType(), cam = camera.position;
+    planeAxes();
+    var yo = rand(-1.25, 1.25), el = rand(0.12, 0.85), R = rand(55, 75);
+    var hx = _axB.x * Math.cos(yo) + _axR.x * Math.sin(yo), hz = _axB.z * Math.cos(yo) + _axR.z * Math.sin(yo), hn = Math.hypot(hx, hz) || 1;
+    var d = makeDino(type);
+    d.spot = null; d.x = cam.x + hx / hn * R * Math.cos(el); d.z = cam.z + hz / hn * R * Math.cos(el); d.y = cam.y + R * Math.sin(el);
+    d.y = Math.max(d.y, groundW(d.x, d.z) + 24);
+    d.yaw = Math.atan2(cam.x - d.x, cam.z - d.z); d.pitch = 0; d.vy = 0;
+    d.cruiseT = rand(3.5, 6); d.side = (Math.random() < 0.5 ? -1 : 1) * rand(6, 14);
+    d.root.rotation.order = 'YXZ'; d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
+    d.grp = ++groupN; dinos.push(d); stats.seen++;
+    roar(d);
+  }
   function spawnSwimmer(force) {
+    if (L.plane) return spawnFlyer(force);
     // out of the murk, 50-60 m away: mostly ahead and to the sides, sometimes behind you, at any depth
     if (P.d + 20 > C.len) return;
     var type = force || pickType(), behind = Math.random() < L.behind, cam = camera.position;
@@ -4583,7 +4890,7 @@ window.RubenLB = (function () {
     roar(d);
   }
   function spawnDino(force) {
-    if (L.swim) return spawnSwimmer(force);
+    if (L.swim || L.plane) return spawnSwimmer(force);
     var tries = 0, type, spot = null, behind;
     while (tries++ < 6 && !spot) {
       type = force || pickType(); behind = Math.random() < L.behind;
@@ -4683,7 +4990,23 @@ window.RubenLB = (function () {
     if (d.cruiseT === undefined) d.cruiseT = 6;
     var cam = camera.position, tx = cam.x, ty = cam.y - 0.25, tz = cam.z;
     var dx = tx - d.x, dy = ty - d.y, dz = tz - d.z, hd = Math.hypot(dx, dz), dist = Math.hypot(hd, dy), spd = 0, pitchT = 0;
-    if (d.state === 'emerge') {
+    if (d.flyer && (d.state === 'emerge' || d.state === 'charge')) {
+      // keep to the gun's arc: line up behind and above the tail, then swoop in at the gunner
+      planeAxes();
+      var lineUp = d.state === 'emerge' || (!inGunArc(d.x, d.y, d.z, 3) && dist > 8);
+      var gx = tx, gy = ty, gz = tz;
+      if (lineUp) { gx = tx + _axB.x * 16 + _axU.x * 8 + _axR.x * d.side * 0.5; gy = ty + _axB.y * 16 + 8; gz = tz + _axB.z * 16 + _axR.z * d.side * 0.5; }
+      var gdx = gx - d.x, gdz = gz - d.z, ghd = Math.hypot(gdx, gdz);
+      turnToward(d, gx, gz, d.turn * (lineUp ? 0.9 : 1.15), dt);
+      pitchT = clamp(Math.atan2(gy - d.y, Math.max(ghd, 0.5)), -0.9, 0.9);
+      spd = d.speed * (lineUp ? 0.85 : 1);
+      if (d.state === 'emerge' && (d.t > d.cruiseT || Math.hypot(ghd, gy - d.y) < 6)) { d.state = 'charge'; d.t = 0; roar(d, false); }
+      if (d.state === 'charge' && !lineUp && mouthPos(d).distanceTo(cam) < d.attackR) { d.state = 'attack'; d.atk = 0; roar(d, true); }
+      d.dive = d.state === 'charge' && !lineUp && dist < 24;
+    } else if (d.flyer && d.state === 'attack') {
+      turnToward(d, tx, tz, d.turn * 1.4, dt); pitchT = clamp(Math.atan2(dy, Math.max(hd, 0.5)), -0.9, 0.9); spd = d.speed * 1.1; d.dive = true;
+      d.atk += dt; if (d.atk > d.attackT) { eaten(d); return; }
+    } else if (d.state === 'emerge') {
       // cruising in, weaving off to one side of you, at its own depth
       var ex = tx + Math.cos(d.yaw) * d.side * 0.6, ez = tz - Math.sin(d.yaw) * d.side * 0.6;
       turnToward(d, ex, ez, d.turn * 0.7, dt);
@@ -4704,16 +5027,18 @@ window.RubenLB = (function () {
     } else if (d.state === 'eat') {
       var mp = mouthPos(d), k2 = Math.min(1, dt * 5);
       d.x += (cam.x - mp.x) * k2 * 0.8; d.z += (cam.z - mp.z) * k2 * 0.8; d.y += (cam.y - 0.3 - mp.y) * k2 * 0.8;
+      if (d.flyer) { d.x += PLANE_V.x * dt; d.y += PLANE_V.y * dt; d.z += PLANE_V.z * dt; }
     }
     if (d.state !== 'eat') {
       d.pitch += clamp(pitchT - d.pitch, -d.pturn * dt, d.pturn * dt);
       d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 1.3));
       var cp = Math.cos(d.pitch);
       d.x += Math.sin(d.yaw) * cp * d.curSpeed * dt; d.z += Math.cos(d.yaw) * cp * d.curSpeed * dt; d.y += Math.sin(d.pitch) * d.curSpeed * dt;
+      if (d.flyer && d.state !== 'flee') { d.x += PLANE_V.x * dt; d.y += PLANE_V.y * dt; d.z += PLANE_V.z * dt; }   // keeping pace with the plane
       d.y += Math.sin(d.t * 1.2 + d.phase) * 0.18 * dt;                                  // a gentle rise and fall
-      var floor = groundW(d.x, d.z) + d.rad * d.root.scale.x;
+      var floor = groundW(d.x, d.z) + (d.flyer ? 18 : d.rad * d.root.scale.x);
       if (d.y < floor) { d.y = lerp(d.y, floor, Math.min(1, dt * 6)); if (d.pitch < 0) d.pitch *= 0.9; }
-      if (d.y > LAKE_TOP - 2) d.y = LAKE_TOP - 2;
+      if (!d.flyer && d.y > LAKE_TOP - 2) d.y = LAKE_TOP - 2;
       blockStone(d, dt);
     }
     var yv = wrapAngle(d.yaw - (d.pyaw === undefined ? d.yaw : d.pyaw)) / Math.max(dt, 1e-4); d.pyaw = d.yaw;
@@ -4889,7 +5214,7 @@ window.RubenLB = (function () {
 
   function animateDino(d, dt) {
     var p = d.parts, sp = d.curSpeed, k = d.type;
-    if (d.swim) return animateSwim(d, dt);
+    if (d.swim && !d.flyer) return animateSwim(d, dt);
     var stride = { raptor: 1.6, trex: 4.2, trike: 2.4, bronto: 3.4, croc: 1.4, ptero: 1, spider: 0.9, snake: 1, komodo: 1.2, dragonfly: 1, icelizard: 2.6, sabertooth: 1.9, wolf: 1.5, mammoth: 3.6 }[k] || 1;
     d.phase += dt * (sp / stride) * Math.PI * 1.2 + dt * (sp < 0.2 ? 0 : 0.5);
     var swing = clamp(sp / (d.speed + 0.01), 0, 1);
@@ -5103,7 +5428,7 @@ window.RubenLB = (function () {
   var lookMode = isTouch ? 'touch' : 'lock', locked = false;
   var SENS = 0.0023;
 
-  function newPlayer() { var y = THEME !== 'canyon' ? 0 : 0.55; return { d: 0, yaw: y, pitch: 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
+  function newPlayer() { var y = THEME === 'sky' ? Math.PI : THEME !== 'canyon' ? 0 : 0.55; return { burst: 0, burstT: 0, d: 0, yaw: y, pitch: THEME === 'sky' ? 0.18 : 0.06, lyaw: y, lpitch: 0.06, walkT: 0, fireCool: 0, recoil: 0, shake: 0, stepT: 0, br: 0, exT: 0, diveT: 0 }; }
 
   // ---- the gun lives in its own little scene, drawn on top so it never pokes into the scenery ----
   var gunScene, gunCam, gun, muzzleOff = new THREE.Vector3(0.2, -0.17, -0.92), hopperBalls = [];
@@ -5124,6 +5449,7 @@ window.RubenLB = (function () {
     gun = new THREE.Group(); gun.scale.setScalar(gunScale); gunScene.add(gun); hopperBalls = [];
     if (kind === 'shotgun') { shotgunModel(); return; }
     if (kind === 'torpedo') { torpedoModel(); return; }
+    if (kind === 'tailgun') { tailgunModel(); return; }
     var dark = new THREE.MeshPhongMaterial({ color: 0x2b2f36, shininess: 50, specular: 0x444444 }), metal = new THREE.MeshPhongMaterial({ color: 0x8c949c, shininess: 90 }),
       green = new THREE.MeshPhongMaterial({ color: 0x4f5a33, shininess: 20 }), glove = new THREE.MeshLambertMaterial({ color: 0x5a4a34 });
     function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); gun.add(m); return m; }
@@ -5171,6 +5497,41 @@ window.RubenLB = (function () {
     gun.position.set(0.165, -0.15, -0.37); gun.rotation.set(0.04, 0.1, 0);
   }
 
+  function tailgunModel() {
+    // twin guns on the ring mount behind the rear cockpit: two barrels, a drum of paintballs between them, spade grips and a ring sight
+    var dark = new THREE.MeshPhongMaterial({ color: 0x2a2e33, shininess: 70, specular: 0x667788 }), metal = new THREE.MeshPhongMaterial({ color: 0x9aa2aa, shininess: 100 }),
+      yel = new THREE.MeshPhongMaterial({ color: 0xffd60a, emissive: 0x3a2c00, shininess: 70 }), glove = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
+    function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); gun.add(m); return m; }
+    [-0.075, 0.075].forEach(function (x) {
+      add(new THREE.CylinderGeometry(0.018, 0.022, 0.62, 12), dark, x, 0, -0.33, Math.PI / 2);
+      add(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 12), dark, x, 0, -0.12, Math.PI / 2);   // the barrel jackets
+      for (var r = 0; r < 4; r++) add(new THREE.TorusGeometry(0.031, 0.005, 5, 12), metal, x, 0, -0.06 - r * 0.06);
+      add(new THREE.BoxGeometry(0.06, 0.07, 0.16), dark, x, -0.01, 0.06);
+    });
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.07, 18), yel, 0, 0.06, 0.02, 0, 0, Math.PI / 2);      // the paintball drum
+    add(new THREE.BoxGeometry(0.2, 0.03, 0.05), metal, 0, -0.03, 0.02);
+    add(new THREE.TorusGeometry(0.05, 0.004, 6, 24), metal, 0, 0.1, -0.52);                           // the ring sight
+    add(new THREE.BoxGeometry(0.004, 0.1, 0.004), metal, 0, 0.1, -0.52); add(new THREE.BoxGeometry(0.1, 0.004, 0.004), metal, 0, 0.1, -0.52);
+    add(new THREE.BoxGeometry(0.008, 0.05, 0.008), metal, 0, 0.065, -0.52);
+    [-0.09, 0.09].forEach(function (x) { add(new THREE.BoxGeometry(0.03, 0.09, 0.03), dark, x, -0.05, 0.14); var h = add(lumpy(new THREE.SphereGeometry(0.04, 10, 8), 0.12, x > 0 ? 1 : 2), glove, x, -0.08, 0.15); h.scale.set(1, 1.2, 1.1); });
+    gun.position.set(0, -0.15, -0.36); gun.rotation.set(0.02, 0, 0);
+  }
+  // is the view inside the gun's arc (the back half, level to 60 degrees up)?
+  function aimInArc() { camera.getWorldDirection(_dir); return inGunArc(camera.position.x + _dir.x * 10, camera.position.y + _dir.y * 10, camera.position.z + _dir.z * 10, 0); }
+  var _tailOff = new THREE.Vector3(0, -0.12, -0.9);
+  function tailShot() {
+    if (!aimInArc()) return;
+    var b = freeBall(), start = camera.localToWorld(_mz.copy(_tailOff).setX(P.burst % 2 ? 0.08 : -0.08)), dist = aimDistance(), tFly = dist / BALL_SPEED;
+    camera.getWorldDirection(_dir);
+    var target = _a.copy(camera.position).addScaledVector(_dir, dist); target.y += 0.5 * BALL_G * tFly * tFly;
+    b.pos = start.clone(); b.vel = target.clone().sub(start).normalize().multiplyScalar(BALL_SPEED);
+    b.vel.x += rand(-0.6, 0.6); b.vel.y += rand(-0.6, 0.6); b.vel.z += rand(-0.6, 0.6);
+    b.vel.add(PLANE_V);                        // a ball leaves the plane at the plane's own speed too
+    b.life = 2.4; b.on = true; b.mesh.visible = true; b.mesh.position.copy(b.pos);
+    stats.shots++; P.recoil = 0.6;
+    sfxTat();
+    burst(start.x, start.y, start.z, 2, 0xfff1b0, 0.5, 0, 0.25);
+  }
   function torpedoModel() {
     // an underwater launcher: a stubby tube with a paint torpedo loaded (its yellow nose shows), and spare canisters on top
     var dark = new THREE.MeshPhongMaterial({ color: 0x22303a, shininess: 60, specular: 0x556677 }), yel = new THREE.MeshPhongMaterial({ color: 0xffd60a, emissive: 0x3a2c00, shininess: 70 }),
@@ -5329,6 +5690,7 @@ window.RubenLB = (function () {
   function fire() {
     if (state !== 'playing' || P.fireCool > 0) return;
     if (gunKind === 'torpedo') return fireTorpedo();
+    if (gunKind === 'tailgun') { if (P.burst === 0) { P.burst = 20; P.burstT = 0; } return; }
     var shotgun = gunKind === 'shotgun';
     P.fireCool = shotgun ? SHOT_GAP : FIRE_GAP; P.recoil = 1;
     stats.shots++;
@@ -5417,7 +5779,28 @@ window.RubenLB = (function () {
   function flashCross() { $('cross').classList.add('hit'); crossT = 0.18; }
 
   // ---- where the player stands and looks ----
+  var _pf = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() }, _seat = new THREE.Vector3(), _prevSeat = new THREE.Vector3(), _lookQ = new THREE.Quaternion(), _le2 = new THREE.Euler(0, 0, 0, 'YXZ');
+  function placePlaneCamera(dt) {
+    // you ride in the plane's back seat: the plane follows the canyon, and you look about from your seat
+    var d = P ? P.d : 30;
+    planeAt(d, _pf);
+    sky.plane.position.copy(_pf.pos); sky.plane.quaternion.copy(_pf.quat); sky.plane.updateMatrixWorld(true);
+    _seat.set(0, 1.12, 0.85).applyQuaternion(_pf.quat).add(_pf.pos);
+    if (P && dt > 0 && (state === 'playing' || state === 'dying') && _prevSeat.distanceTo(_seat) < 5) PLANE_V.copy(_seat).sub(_prevSeat).divideScalar(dt); else PLANE_V.set(0, 0, 0);
+    _prevSeat.copy(_seat);
+    camera.position.copy(_seat);
+    if (state === 'dying' && eater) {
+      var mp = mouthPos(eater); camera.up.set(0, 1, 0); camera.lookAt(mp);
+      camera.rotation.z += Math.sin(now * 40) * 0.03 * P.shake;
+    } else {
+      if (state === 'menu' || !P) _le2.set(0.12 + Math.sin(now * 0.13) * 0.08, Math.PI + Math.sin(now * 0.09) * 1.3, 0);
+      else _le2.set(P.pitch, P.yaw, 0);
+      _lookQ.setFromEuler(_le2); camera.quaternion.copy(_pf.quat).multiply(_lookQ);
+    }
+    camera.updateMatrixWorld();
+  }
   function placeCamera(dt) {
+    if (L.plane && sky && sky.plane) return placePlaneCamera(dt);
     var d = P ? P.d : 30;
     var fx = trailDX(d), fz = -1, n = Math.hypot(fx, fz), baseYaw = Math.atan2(-fx / n, -fz / n);
     var bob = P && state === 'playing' ? (L.swim ? Math.sin(P.walkT * Math.PI * 2 * 0.8) * 0.06 : Math.sin(P.walkT * Math.PI * 2 * 1.7) * 0.035) : 0;
@@ -5442,13 +5825,18 @@ window.RubenLB = (function () {
 
   // ---- one step of the game ----
   function update(dt) {
+    if (state === 'playing' || (state === 'dying' && L.plane)) P.d += L.walk * dt * (L.plane ? 1 - 0.68 * smooth((P.d - (C.len - 160)) / 160) : 1);
     if (state === 'playing') {
-      P.d += L.walk * dt; P.walkT += dt;
+      P.walkT += dt;
       if (L.ramp) rampLevel(L, P.d / C.len);
       P.fireCool = Math.max(0, P.fireCool - dt);
       var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), tilt = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
       P.yaw = clamp(P.yaw + turn * 1.9 * dt, YAW_MIN, YAW_MAX); if (!L.yaw) P.yaw = wrapAngle(P.yaw); P.pitch = clamp(P.pitch + tilt * 1.3 * dt, PITCH_MIN, PITCH_MAX);
-      P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); }
+      if (!L.plane) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); } }
+      if (P.burst > 0) {                       // the tail gun: a burst of 20, then 2 seconds to cool
+        P.burstT -= dt;
+        while (P.burst > 0 && P.burstT <= 0) { P.burstT += 0.065; P.burst--; tailShot(); if (P.burst === 0) { P.fireCool = 2.0; sfxReload(); } }
+      }
       if (L.swim) {
         // breathing through the regulator: breathe in, then out in a rush of bubbles past your mask
         P.diveT += dt; P.br += dt;
@@ -5501,7 +5889,7 @@ window.RubenLB = (function () {
     keys.fire = false;
     $('hint').classList.remove('on');
     sfxChomp(d);
-    pop(d.type === 'trike' || d.type === 'mammoth' ? 'TRAMPLED!' : d.type === 'wolf' ? 'MAULED!' : d.type === 'ptero' ? 'SNATCHED!' : d.type === 'spider' || d.type === 'dragonfly' ? 'BITTEN!' : d.type === 'snake' ? 'SQUEEZED!' : 'CHOMP!', 'big bad');
+    pop(d.type === 'trike' || d.type === 'mammoth' ? 'TRAMPLED!' : d.type === 'wolf' ? 'MAULED!' : d.type === 'ptero' || d.type === 'pteranodon' ? 'SNATCHED!' : d.type === 'spider' || d.type === 'dragonfly' ? 'BITTEN!' : d.type === 'snake' ? 'SQUEEZED!' : 'CHOMP!', 'big bad');
     stats.eatenBy = d.type;
   }
   function reachJeep() {
@@ -5523,7 +5911,7 @@ window.RubenLB = (function () {
     buildPaintIndex();                       // so the first paintball doesn't stall while it is made
     P = newPlayer();
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
-    setGun(levelGun());
+    setGun(levelGun()); $('cross').classList.remove('off');
     stats = { shots: 0, hits: 0, seen: 0, byType: {} };
     balls.forEach(function (b) { b.on = false; b.mesh.visible = false; });
     $('lvlPill').textContent = 'Level ' + level + (devMode ? ' 🧪' : ''); $('acc').textContent = '🎯 0 / 0';
@@ -5543,6 +5931,7 @@ window.RubenLB = (function () {
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
       THEME === 'desert' ? 'Raptors come in packs and a T. rex takes a whole blast. One shotgun blast can stop a whole pack!' :
+      THEME === 'sky' ? 'You are the tail gunner: your gun covers behind the plane, from level up to 60°. Each pull fires a burst of 20, then it cools for 2 seconds.' :
       THEME === 'lake' ? 'Hunters swim in from every side, and from above. A torpedo bursts in a cloud of paint, so a near miss still counts!' :
       isTouch ? 'Drag to look around · hold FIRE to shoot paint' : 'Move the mouse to look around · Space or click to fire · Esc to pause', 4.5);
   }
@@ -5560,7 +5949,7 @@ window.RubenLB = (function () {
     if (outcome === 'jeep') {
       if (!devMode) bestLevel = Math.max(bestLevel, played);
       var next = played + 1;
-      lines.push((THEME === 'lake' ? '🤿 You made it to the submersible! ' : THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
+      lines.push((THEME === 'sky' ? '🛩️ You landed safely at the jungle village! ' : THEME === 'lake' ? '🤿 You made it to the submersible! ' : THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
       if (next > LEVEL_COUNT) lines.push('🏆 You beat every level of Jurassic Paint!');
       else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); setLevel(next); }
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
@@ -5649,13 +6038,14 @@ window.RubenLB = (function () {
 
   // ---- the radar: everything within 90 m, turned so straight up is the way you're looking ----
   var radarEl = $('radar'), rg = radarEl.getContext('2d'), RADAR_RANGE = 90, pinged = 0;
-  var BLIP = { trex: 5.2, bronto: 6, trike: 4.6, raptor: 3.6, croc: 4, ptero: 3.6, spider: 3.4, snake: 3.4, komodo: 3.8, dragonfly: 3.2, sabertooth: 4.2, wolf: 3.4, mammoth: 6, icelizard: 3.8, plesio: 4.6, mosa: 5.6, spino: 5.8 };
+  var BLIP = { trex: 5.2, bronto: 6, trike: 4.6, raptor: 3.6, croc: 4, ptero: 3.6, spider: 3.4, snake: 3.4, komodo: 3.8, dragonfly: 3.2, sabertooth: 4.2, wolf: 3.4, mammoth: 6, icelizard: 3.8, plesio: 4.6, mosa: 5.6, spino: 5.8, pteranodon: 3.8 };
   function drawRadar() {
     if (!P || radarEl.hidden) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(radarEl.clientWidth * dpr);
     if (!W) return;
     if (radarEl.width !== W) { radarEl.width = radarEl.height = W; }
-    var g = rg, c = W / 2, R = c - 2 * dpr, k = R / RADAR_RANGE, cam = camera.position, yaw = camera.rotation.y, cs = Math.cos(yaw), sn = Math.sin(yaw);
+    camera.getWorldDirection(_dir);
+    var g = rg, c = W / 2, R = c - 2 * dpr, k = R / RADAR_RANGE, cam = camera.position, yaw = L.plane ? Math.atan2(-_dir.x, -_dir.z) : camera.rotation.y, cs = Math.cos(yaw), sn = Math.sin(yaw);
     function at(x, z) { var dx = x - cam.x, dz = z - cam.z; return [c + (dx * cs - dz * sn) * k, c - (-dx * sn - dz * cs) * k]; }
     g.clearRect(0, 0, W, W);
     g.save(); g.beginPath(); g.arc(c, c, R, 0, Math.PI * 2); g.fillStyle = 'rgba(6,22,12,0.74)'; g.fill(); g.clip();
@@ -5721,16 +6111,26 @@ window.RubenLB = (function () {
     if (THEME === 'arctic') animateArctic(dt, P ? P.d : 30);
     if (THEME === 'desert') animateDesert(dt, P ? P.d : 30);
     if (THEME === 'lake') animateLake(dt, P ? P.d : 30);
+    if (THEME === 'sky') animateSky(dt, P ? P.d : 30);
     if (crossT > 0) { crossT -= dt; if (crossT <= 0) $('cross').classList.remove('hit'); }
     if (P) {
       P.recoil = Math.max(0, P.recoil - dt * (gunKind === 'shotgun' ? 4.5 : gunKind === 'torpedo' ? 3 : 9));
       if (gunKind === 'torpedo') { var ld = gun.getObjectByName('loaded'); if (ld && !ld.visible && P.fireCool < 0.15) ld.visible = true; }
+      if (gunKind === 'tailgun' && state === 'playing') {
+        var ok = aimInArc(); gun.visible = ok; $('cross').classList.toggle('off', !ok);
+        var bm = $('burstBar'); if (bm) { bm.style.width = (P.burst > 0 ? P.burst / 20 : P.fireCool > 0 ? 1 - P.fireCool / 2 : 1) * 100 + '%'; bm.parentNode.classList.toggle('cool', P.burst === 0 && P.fireCool > 0); }
+      }
       if (gunKind === 'shotgun') {                       // rack the pump after each shot
         var pk = gun.getObjectByName('pump'), hk = gun.getObjectByName('hand2'), slide = Math.sin(clamp(1 - P.recoil, 0, 1) * Math.PI) * (P.recoil > 0 ? 0.06 : 0);
         if (pk) pk.position.z = -0.3 + slide; if (hk) hk.position.z = -0.3 + slide;
       }
-      gun.position.set(0.165 + Math.sin(P.walkT * Math.PI * 1.7) * 0.003, -0.15 + Math.abs(Math.cos(P.walkT * Math.PI * 1.7)) * 0.003, -0.37 + P.recoil * 0.025);
-      gun.rotation.set(0.04 + P.recoil * 0.1, 0.1, 0);
+      if (gunKind === 'tailgun') {                       // centred under the sight, shaking as it fires
+        gun.position.set((Math.random() - 0.5) * 0.008 * P.recoil, -0.2 + (Math.random() - 0.5) * 0.008 * P.recoil, -0.36 + P.recoil * 0.012);
+        gun.rotation.set(0.05, 0, 0);
+      } else {
+        gun.position.set(0.165 + Math.sin(P.walkT * Math.PI * 1.7) * 0.003, -0.15 + Math.abs(Math.cos(P.walkT * Math.PI * 1.7)) * 0.003, -0.37 + P.recoil * 0.025);
+        gun.rotation.set(0.04 + P.recoil * 0.1, 0.1, 0);
+      }
     }
   }
 
@@ -5791,6 +6191,15 @@ window.RubenLB = (function () {
     if (pan !== undefined && pan !== null && a.createStereoPanner) { var p = a.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(dst); }
     else g.connect(dst);
     return g;
+  }
+  function sfxTat() {                        // one round from the tail gun: a sharp pop
+    var a = actx; if (!a || !soundOn) return; var t = a.currentTime;
+    var n = noise(), f = a.createBiquadFilter(), g = out(0.1, null, true); f.type = 'bandpass'; f.frequency.value = rand(1500, 2100); f.Q.value = 1.2; n.connect(f); f.connect(g); env(g, t, 0.002, 0.1, 0.045); n.start(t); n.stop(t + 0.06);
+    var o = a.createOscillator(), og = out(0.08, null, true); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.05); o.connect(og); env(og, t, 0.002, 0.08, 0.05); o.start(t); o.stop(t + 0.07);
+  }
+  function sfxReload() {                     // the gun cycles: two metal clacks
+    var a = actx; if (!a || !soundOn) return; var t = a.currentTime;
+    [0.12, 0.42].forEach(function (dl) { var n = noise(), f = a.createBiquadFilter(), g = out(0.09, null, true); f.type = 'highpass'; f.frequency.value = 2500; n.connect(f); f.connect(g); env(g, t + dl, 0.002, 0.09, 0.04); n.start(t + dl); n.stop(t + dl + 0.06); });
   }
   function sfxBreath(inhale) {               // the regulator: a hiss as you breathe in; a rush of bubbles as you breathe out
     var a = actx; if (!a || !soundOn) return; var t = a.currentTime;
@@ -5918,7 +6327,7 @@ window.RubenLB = (function () {
   }
   function yelp(d) {
     var a = audio(); if (!a || !soundOn) return;
-    var pos = new THREE.Vector3(d.x, d.y + d.h * 0.7, d.z), base = { raptor: 700, ptero: 1100, croc: 260, trike: 300, trex: 220, bronto: 160, spider: 1500, snake: 420, komodo: 380, dragonfly: 1900, sabertooth: 420, wolf: 900, mammoth: 300, icelizard: 420, plesio: 480, mosa: 200, spino: 280 }[d.type];
+    var pos = new THREE.Vector3(d.x, d.y + d.h * 0.7, d.z), base = { raptor: 700, ptero: 1100, croc: 260, trike: 300, trex: 220, bronto: 160, spider: 1500, snake: 420, komodo: 380, dragonfly: 1900, sabertooth: 420, wolf: 900, mammoth: 300, icelizard: 420, plesio: 480, mosa: 200, spino: 280, pteranodon: 1100 }[d.type];
     voice('triangle', [[base, base * 1.8, base * 1.3]], 0.35, 0.22, ['lowpass', 3000, 2000], pos);
   }
   function sfxChomp(d) {
@@ -5966,7 +6375,17 @@ window.RubenLB = (function () {
     if (arc) { bf.frequency.value = 700; bg.gain.value = 0.02; trem.frequency.value = 0.15; }     // the wind rising and falling
     if (des) { bf.frequency.value = 4200; bg.gain.value = 0.006; trem.frequency.value = 22; rg.gain.value = 0.035; rf.frequency.value = 380; }   // dry wind and cicadas
     if (lk) { rf.frequency.value = 110; rg.gain.value = 0.22; bf.frequency.value = 260; bf.Q.value = 1.5; bg.gain.value = 0.02; trem.frequency.value = 0.09; tg.gain.value = 0.018; }   // the low rumble of deep water, swelling
-    amb = { master: master, nodes: [river, bugs, trem], birdT: 1, jungle: jungle, volc: volc, arc: arc, des: des, lake: lk };
+    var nodes = [river, bugs, trem], sk = THEME === 'sky';
+    if (sk) {
+      // the engine's drone and the propeller's beat, and the rush of wind past the cockpit
+      rf.type = 'bandpass'; rf.frequency.value = 900; rf.Q.value = 0.6; rg.gain.value = 0.05; bg.gain.value = 0.004;
+      var e1 = a.createOscillator(), e2 = a.createOscillator(), ef = a.createBiquadFilter(), eg = a.createGain(), lfo = a.createOscillator(), lg = a.createGain();
+      e1.type = 'sawtooth'; e1.frequency.value = 68; e2.type = 'sawtooth'; e2.frequency.value = 137; ef.type = 'lowpass'; ef.frequency.value = 480; eg.gain.value = 0.09;
+      lfo.frequency.value = 25; lg.gain.value = 0.035; lfo.connect(lg); lg.connect(eg.gain);
+      e1.connect(ef); e2.connect(ef); ef.connect(eg); eg.connect(master); e1.start(); e2.start(); lfo.start();
+      nodes.push(e1, e2, lfo);
+    }
+    amb = { master: master, nodes: nodes, birdT: 1, jungle: jungle || sk, volc: volc, arc: arc, des: des, lake: lk, sky: sk };
   }
   function ambienceStop() { if (!amb) return; amb.nodes.forEach(function (n) { try { n.stop(); } catch (e) {} }); amb.master.disconnect(); amb = null; }
   function birds(dt) {
