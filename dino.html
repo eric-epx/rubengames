@@ -5464,7 +5464,7 @@ window.RubenLB = (function () {
     } else if (d.state === 'emerge') {
       var em = 1.0;
       d.y = lerp(d.y, surfY, Math.min(1, dt * 4)); turnToward(d, cam.x, cam.z, 2.2, dt); spd = d.speed * 0.2;
-      if (Math.random() < dt * 12) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
+      if (d.type === 'plesio' && Math.random() < dt * 12) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
       if (d.t > em) { d.state = 'charge'; d.t = 0; }
     } else if (d.state === 'charge' || d.state === 'attack') {
       var at8 = d.state === 'charge' ? arcTarget(d, cam.x, cam.z, dist) : _arcT.set(cam.x, 0, cam.z);
@@ -5472,7 +5472,7 @@ window.RubenLB = (function () {
       d.y = lerp(d.y, d.state === 'attack' && d.type === 'croc' ? 0.15 : surfY, Math.min(1, dt * 4));
       spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.62 : 1);   // a plesiosaur comes on slowly, swaying
       if (dist < keepOff) spd = 0;                         // it strikes from where it is; it never swims into the boat
-      if (d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
+      if (d.type === 'plesio' && d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
       if (d.state === 'charge') {
         if (dist < (d.type === 'plesio' ? 5.4 * sc / 1.6 : 4.6)) { d.state = 'attack'; d.atk = 0; roar(d, true); }      // close enough to strike at the boat
       } else { d.atk += dt; if (d.atk > (d.type === 'croc' ? 1.0 : 1.35)) { eaten(d); return; } }      // its slow jaws give you a moment
@@ -5502,7 +5502,10 @@ window.RubenLB = (function () {
       var bx = d.x - cam.x, bz = d.z - cam.z, bd2 = Math.hypot(bx, bz);       // and never inside the boat
       if (bd2 < keepOff * 0.92 && bd2 > 1e-3) { d.x = cam.x + bx / bd2 * keepOff * 0.92; d.z = cam.z + bz / bd2 * keepOff * 0.92; }
     }
-    d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
+    if (!d.vis || d.state === 'eat') d.vis = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
+    var vk = Math.min(1, dt * 9), vy = Math.min(1, dt * 5), dyaw = Math.atan2(Math.sin(d.yaw - d.vis.yaw), Math.cos(d.yaw - d.vis.yaw));
+    d.vis.x += (d.x - d.vis.x) * vk; d.vis.y += (d.y - d.vis.y) * vk; d.vis.z += (d.z - d.vis.z) * vk; d.vis.yaw += dyaw * vy;
+    d.root.position.set(d.vis.x, d.vis.y, d.vis.z); d.root.rotation.y = d.vis.yaw;
     if (d.type === 'plesio') { d.root.rotation.x = 0; d.root.rotation.z = 0; }
     animateDino(d, dt);
   }
@@ -5861,6 +5864,7 @@ window.RubenLB = (function () {
       var b = S.big[j]; if (Math.abs(b.d - dd) > b.r + 5) continue;
       var pp = mesaPush(b, d.x, d.z, br); if (pp) { d.x = pp.x; d.z = pp.z; moved = true; }
     }
+    if (d.avT > 0) d.avT -= dt;
     if (!moved) {
       // nothing in the way yet; if something solid stands just ahead, start turning round it now
       var ax = d.x + Math.sin(d.yaw) * (br + 2.2), az = d.z + Math.cos(d.yaw) * (br + 2.2), ak = Math.floor(-az / 10);
@@ -5869,8 +5873,8 @@ window.RubenLB = (function () {
         for (var i2 = 0; i2 < l2.length; i2++) {
           var o2 = l2[i2], ex = ax - o2.x, ez = az - o2.z;
           if (ex * ex + ez * ez < (o2.r + br) * (o2.r + br)) {
-            var side = Math.sin(d.yaw) * (o2.z - d.z) - Math.cos(d.yaw) * (o2.x - d.x);       // which side of its path the obstacle is on
-            d.yaw += (side > 0 ? -1 : 1) * Math.min(1, dt * 2.6); return;
+            if (!(d.avT > 0)) { var side = Math.sin(d.yaw) * (o2.z - d.z) - Math.cos(d.yaw) * (o2.x - d.x); d.avSide = side > 0 ? -1 : 1; }   // which way round
+            d.avT = 0.9; d.yaw += d.avSide * Math.min(1, dt * 2.6); return;
           }
         }
       }
@@ -5887,6 +5891,7 @@ window.RubenLB = (function () {
     if (d.y - g0 < 0.4) d.y = groundW(d.x, d.z);
   }
 
+  var _wk = new THREE.Vector3();
   function animateDino(d, dt) {
     var p = d.parts, sp = d.curSpeed, k = d.type;
     if (d.swim && !d.flyer) return animateSwim(d, dt);
@@ -5905,6 +5910,23 @@ window.RubenLB = (function () {
     var liz = k === 'croc' || k === 'komodo';
     if (p.tail) p.tail.rotation.y = Math.sin(d.phase * (liz ? 1 : 0.5) + 1) * (liz ? 0.45 : 0.14);
     if (k === 'wolf' && p.tail) p.tail.rotation.x = d.state === 'flee' ? 0.5 : -0.1;
+    if (k === 'croc') {
+      var wet = d.state !== 'eat' && (d.river || (THEME === 'canyon' && d.y < -0.1 && inRiver(uOf(d.x, -d.z), -d.z)));
+      d.wetK = lerp(d.wetK || 0, wet ? 1 : 0, Math.min(1, dt * 4));
+      // swimming, only the head and shoulders show: it rides nose-up, its back half and tail sunk under the water
+      d.root.rotation.x = -0.3 * d.wetK; d.root.position.y -= 0.26 * d.root.scale.x * d.wetK;
+      if (p.tail) { p.tail.rotation.x = -0.75 * d.wetK; p.tail.visible = d.wetK < 0.5; }      // (out on the bank it shows again)
+      // and the water churns behind it as it swims
+      if (wet && sp > 0.8 && d.state !== 'lurk') {
+        d.wakeT = (d.wakeT || 0) - dt;
+        if (d.wakeT <= 0) {
+          d.wakeT = 0.06;
+          var w = d.root.localToWorld(_wk.set(rand(-0.35, 0.35), 0, -rand(0.6, 1.2))), night = THEME === 'swamp';
+          burst(w.x, WATER_Y + 0.05, w.z, 3, night ? 0xaebfb2 : 0xeef4f2, 0.9 + sp * 0.12, 0.5, 0.32);
+          if (Math.random() < 0.12) splash(w.x, WATER_Y + 0.05, w.z, 4);
+        }
+      }
+    }
     if (k === 'mammoth' && p.trunk) {                                 // the trunk swings, and curls up to trumpet
       var up = d.state === 'attack' || d.state === 'emerge' ? 1 : 0;
       p.trunk.rotation.x = Math.sin(d.phase * 0.5) * 0.15 + up * -0.9; p.trunk2.rotation.x = Math.sin(d.phase * 0.5 + 0.8) * 0.2 + up * -1.0;
@@ -6686,7 +6708,7 @@ window.RubenLB = (function () {
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
-    hint(THEME === 'swamp' ? 'Danger from every side! Blue rings on the radar are hunters gliding in under the water: watch for their bubbles.' :
+    hint(THEME === 'swamp' ? 'Danger from every side! Some hunters glide in under the water: watch the radar, and for their bubbles.' :
       THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
@@ -6850,10 +6872,6 @@ window.RubenLB = (function () {
         g.strokeStyle = col; g.lineWidth = 2.4 * dpr; g.beginPath();
         d.segs.forEach(function (sg, i) { if (i % 3) return; var p = at(sg.position.x, sg.position.z); if (!i) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); });
         g.stroke();
-      }
-      if (d.state === 'lurk') {                             // something big moving under the water: a pulsing hollow ring
-        g.strokeStyle = 'rgba(120,220,255,' + (0.55 + 0.35 * Math.sin(now * 5 + d.phase)) + ')'; g.lineWidth = 2 * dpr;
-        g.beginPath(); g.arc(q[0], q[1], size + dpr, 0, Math.PI * 2); g.stroke(); return;
       }
       g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], size, 0, Math.PI * 2); g.fill();
       if (hot && !edge) { g.strokeStyle = col; g.lineWidth = dpr; g.beginPath(); g.arc(q[0], q[1], size + 3 * dpr + (now * 8 % 4) * dpr, 0, Math.PI * 2); g.stroke(); }
