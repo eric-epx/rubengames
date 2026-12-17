@@ -5417,12 +5417,12 @@ window.RubenLB = (function () {
       if (r > 0.42 && r < 0.72) {                                   // out of a side channel, if one opens nearby
         BRANCHES.some(function (b) { if (b.d0 > P.d - 15 && b.d0 < P.d + 65) { br = b; return true; } return false; });
         if (br) {
-          var bd = br.d0 + rand(26, 48), bb = branchAt(br, bd);
-          if (bb && bb.hw > 2.5) { x = toWorldX(bb.c, bd); z = -bd; mode = 'branch'; }
+          var bd = br.d0 + rand(30, 50), bb = branchAt(br, bd);
+          if (bb && bb.hw > 2.5 && Math.hypot(toWorldX(bb.c, bd) - cam.x, -bd - cam.z) > 28) { x = toWorldX(bb.c, bd); z = -bd; mode = 'branch'; }
         }
       }
       while (mode === 'surface' && tries++ < 40) {
-        var lurk = r <= 0.42, a2 = rand(0, 6.283), R2 = lurk ? rand(24, 34) : rand(26, 38);
+        var lurk = r <= 0.42, a2 = rand(0, 6.283), R2 = lurk ? rand(32, 42) : rand(30, 40);
         var tx = cam.x + Math.sin(a2) * R2, tz = cam.z + Math.cos(a2) * R2;
         if (inWaterAt(tx, tz, lurk ? 1.8 : 1.5) && inWaterAt(tx + 3, tz, 1.0) && inWaterAt(tx - 3, tz, 1.0) && inWaterAt(tx, tz + 3, 1.0) && inWaterAt(tx, tz - 3, 1.0)) { x = tx; z = tz; if (lurk) mode = 'lurk'; break; }
       }
@@ -5434,7 +5434,7 @@ window.RubenLB = (function () {
     d.yaw = Math.atan2(cam.x - d.x, cam.z - d.z) + rand(-0.3, 0.3);
     if (type === 'dragonfly') { d.hov = 0; d.dash = 0; d.root.scale.setScalar(rand(1.7, 2.05)); }
     else {
-      d.river = true; d.riseAt = rand(8, 13);
+      d.river = true; d.riseAt = type === 'plesio' ? rand(13, 21) : rand(11, 18);     // how close it comes before it shows itself
       d.root.scale.setScalar(type === 'plesio' ? rand(1.5, 1.75) : rand(1.2, 1.45));
       if (mode === 'lurk') { d.state = 'lurk'; d.bubT = 0; }
     }
@@ -5455,15 +5455,15 @@ window.RubenLB = (function () {
   function updateRiver(d, dt) {
     d.t += dt;
     var cam = camera.position, dx = cam.x - d.x, dz = cam.z - d.z, dist = Math.hypot(dx, dz), spd = 0, sc = d.root.scale.x;
-    var surfY = d.type === 'plesio' ? -0.4 * sc : -0.36 * sc, deepY = -3.4;
+    var surfY = d.type === 'plesio' ? -0.4 * sc : -0.36 * sc, deepY = -3.4, keepOff = d.type === 'plesio' ? 4.4 * sc / 1.6 : 2.6 * sc / 1.3;
     if (d.state === 'lurk') {
       // gliding in under the murky water; a trail of bubbles is the only sign
-      turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * 0.85; d.y = Math.max(deepY, groundSwamp(uOf(d.x, -d.z), -d.z) + 0.5);
+      turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * (dist < d.riseAt + 8 ? 0.5 : 0.85); d.y = Math.max(deepY, groundSwamp(uOf(d.x, -d.z), -d.z) + 0.5);
       d.bubT -= dt; if (d.bubT <= 0) { d.bubT = rand(0.35, 0.8); burst(d.x + rand(-0.6, 0.6), WATER_Y + 0.03, d.z + rand(-0.6, 0.6), 3, 0xb8c8bc, 0.5, 1.2, 0.12); if (dist < 22) sfxBubbles(d); }
       if (dist < d.riseAt || d.t > 14) { d.state = 'emerge'; d.t = 0; roar(d); splash(d.x, WATER_Y + 0.1, d.z, 45); }
     } else if (d.state === 'emerge') {
       var em = 1.0;
-      d.y = lerp(d.y, surfY, Math.min(1, dt * 4)); turnToward(d, cam.x, cam.z, 2.2, dt); spd = d.speed * 0.5;
+      d.y = lerp(d.y, surfY, Math.min(1, dt * 4)); turnToward(d, cam.x, cam.z, 2.2, dt); spd = d.speed * 0.2;
       if (Math.random() < dt * 12) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
       if (d.t > em) { d.state = 'charge'; d.t = 0; }
     } else if (d.state === 'charge' || d.state === 'attack') {
@@ -5471,10 +5471,10 @@ window.RubenLB = (function () {
       turnToward(d, at8.x, at8.z, d.state === 'attack' ? 3.2 : 1.9, dt);
       d.y = lerp(d.y, d.state === 'attack' && d.type === 'croc' ? 0.15 : surfY, Math.min(1, dt * 4));
       spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.62 : 1);   // a plesiosaur comes on slowly, swaying
-      if (dist < 2.2) spd = 0;
+      if (dist < keepOff) spd = 0;                         // it strikes from where it is; it never swims into the boat
       if (d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
       if (d.state === 'charge') {
-        if (dist < (d.type === 'plesio' ? 4.2 : 4.6)) { d.state = 'attack'; d.atk = 0; roar(d, true); }      // close enough to strike at the boat
+        if (dist < (d.type === 'plesio' ? 5.4 * sc / 1.6 : 4.6)) { d.state = 'attack'; d.atk = 0; roar(d, true); }      // close enough to strike at the boat
       } else { d.atk += dt; if (d.atk > (d.type === 'croc' ? 1.0 : 1.35)) { eaten(d); return; } }      // its slow jaws give you a moment
     } else if (d.state === 'flee') {
       // painted! it dives and swims off
@@ -5496,6 +5496,11 @@ window.RubenLB = (function () {
       var sx = d.x + Math.sin(d.yaw) * d.curSpeed * dt * 0.6, sz = d.z + Math.cos(d.yaw) * d.curSpeed * dt * 0.6;
       if (riverRoom(d, sx, sz, d.yaw)) { d.x = sx; d.z = sz; }
       if (d.stuck > 6 && d.state !== 'attack') { d.state = 'flee'; d.t = 0; }      // hopelessly stranded: it gives up and sinks away
+    }
+    if (d.state !== 'eat') {
+      blockStone(d, dt);                                    // round the mangroves and logs, not through them
+      var bx = d.x - cam.x, bz = d.z - cam.z, bd2 = Math.hypot(bx, bz);       // and never inside the boat
+      if (bd2 < keepOff * 0.92 && bd2 > 1e-3) { d.x = cam.x + bx / bd2 * keepOff * 0.92; d.z = cam.z + bz / bd2 * keepOff * 0.92; }
     }
     d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     if (d.type === 'plesio') { d.root.rotation.x = 0; d.root.rotation.z = 0; }
@@ -5813,6 +5818,14 @@ window.RubenLB = (function () {
     function add(o) { var k = Math.floor(o.d / 10); (bins[k] = bins[k] || []).push(o); }
     (C.boulders || []).forEach(function (b) { if (b.s >= 0.55) add({ x: toWorldX(b.u, b.d), z: -b.d, d: b.d, r: b.s * 1.15 }); });   // rubble you can step over doesn't count
     (C.hoodoos || []).forEach(function (h) { add({ x: toWorldX(h.u, h.d), z: -h.d, d: h.d, r: 2.3 * h.s }); });
+    // tree trunks, mangrove roots and fallen logs are solid too
+    [['trees', 0.45], ['giants', 1.4], ['palms', 0.35], ['cycads', 0.45], ['snags', 0.4], ['joshua', 0.45], ['pines', 0.5], ['roots', 1.9]].forEach(function (k) {
+      (C[k[0]] || []).forEach(function (t) { add({ x: toWorldX(t.u, t.d), z: -t.d, d: t.d, r: k[1] * (t.s || 1) }); });
+    });
+    (C.logs || []).forEach(function (l) {                 // a log lies along its length: a row of circles
+      var len = 3.2 * (l.s || 1), dx = Math.sin(l.rot || 0), dz = Math.cos(l.rot || 0);
+      for (var q = -1; q <= 1; q += 0.5) add({ x: toWorldX(l.u, l.d) + dx * q * len / 2, z: -l.d + dz * q * len / 2, d: l.d - dz * q * len / 2, r: 0.5 * (l.s || 1) });
+    });
     (C.arches || []).forEach(function (a) {                       // only the feet of an arch stand on the ground
       var hd = a.over ? Math.atan2(-trailDX(a.d), 1) : a.yaw, half = a.span / 2 + a.thick * 0.2, cx = toWorldX(a.u, a.d), cz = -a.d;
       [-1, 1].forEach(function (sd) { var lx = sd * half; add({ x: cx + lx * Math.cos(hd), z: cz - lx * Math.sin(hd), d: a.d + lx * Math.sin(hd), r: a.thick * 2.3 }); });
@@ -5848,7 +5861,21 @@ window.RubenLB = (function () {
       var b = S.big[j]; if (Math.abs(b.d - dd) > b.r + 5) continue;
       var pp = mesaPush(b, d.x, d.z, br); if (pp) { d.x = pp.x; d.z = pp.z; moved = true; }
     }
-    if (!moved) return;
+    if (!moved) {
+      // nothing in the way yet; if something solid stands just ahead, start turning round it now
+      var ax = d.x + Math.sin(d.yaw) * (br + 2.2), az = d.z + Math.cos(d.yaw) * (br + 2.2), ak = Math.floor(-az / 10);
+      for (var a2 = ak - 1; a2 <= ak + 1; a2++) {
+        var l2 = S.bins[a2]; if (!l2) continue;
+        for (var i2 = 0; i2 < l2.length; i2++) {
+          var o2 = l2[i2], ex = ax - o2.x, ez = az - o2.z;
+          if (ex * ex + ez * ez < (o2.r + br) * (o2.r + br)) {
+            var side = Math.sin(d.yaw) * (o2.z - d.z) - Math.cos(d.yaw) * (o2.x - d.x);       // which side of its path the obstacle is on
+            d.yaw += (side > 0 ? -1 : 1) * Math.min(1, dt * 2.6); return;
+          }
+        }
+      }
+      return;
+    }
     // slide round it: a little sideways, toward whichever side gets it closer to you
     var nx = d.x - ox, nz = d.z - oz, nl = Math.hypot(nx, nz);
     if (nl > 1e-4 && dt > 0) {
@@ -6329,6 +6356,12 @@ window.RubenLB = (function () {
       if (pc.life <= 0) pc.s.visible = false;
     }
   }
+  // anything still in flight when a level ends (or is quit, or a new one starts) is put away, and its sound stopped
+  function clearShots() {
+    torps.forEach(function (t) { if (t.snd) { torpSoundStop(t.snd); t.snd = null; } t.on = false; if (t.mesh) t.mesh.visible = false; });
+    paintClouds.forEach(function (pc) { pc.life = 0; if (pc.s) pc.s.visible = false; });
+    balls.forEach(function (b) { b.on = false; if (b.mesh) b.mesh.visible = false; });
+  }
   function torpBurst(at, nrm) {
     // a muffled boom, a billowing milky cloud of yellow paint, and paint on anything within reach of the cloud
     sfxBoom(at);
@@ -6595,7 +6628,7 @@ window.RubenLB = (function () {
       var far = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) > 260;
       if (d.state === 'gone' || far) { disposeDino(d); dinos.splice(i, 1); }
     }
-    if (state === 'playing' || state === 'dying') { updateBalls(dt); updateTorps(dt); }
+    if (state === 'playing' || state === 'dying' || state === 'won') { updateBalls(dt); updateTorps(dt); }
     if (state === 'playing' && P.d >= C.len) reachJeep();
     if (state === 'playing' && P.ammo < 1 && P.burst === 0 && !balls.some(function (b) { return b.on; }) && !torps.some(function (t) { return t.on; }) &&
         dinos.some(function (d) { return d.state !== 'flee' && d.state !== 'gone' && d.state !== 'eat'; })) {
@@ -6637,7 +6670,7 @@ window.RubenLB = (function () {
     buildPaintIndex();                       // so the first paintball doesn't stall while it is made
     P = newPlayer(); P.ammo = P.ammoMax = levelPaint(level);
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
-    setGun(levelGun()); gunForTheme(); $('cross').classList.remove('off');
+    clearShots(); setGun(levelGun()); gunForTheme(); $('cross').classList.remove('off');
     stats = { shots: 0, hits: 0, seen: 0, byType: {} };
     balls.forEach(function (b) { b.on = false; b.mesh.visible = false; });
     $('lvlPill').textContent = 'Level ' + level + (devMode ? ' 🧪' : ''); $('acc').textContent = '🎯 0 / 0';
@@ -6653,7 +6686,7 @@ window.RubenLB = (function () {
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
-    hint(THEME === 'swamp' ? 'Danger from every side! Some hunters glide in under the water: watch for their bubbles.' :
+    hint(THEME === 'swamp' ? 'Danger from every side! Blue rings on the radar are hunters gliding in under the water: watch for their bubbles.' :
       THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
@@ -6666,19 +6699,19 @@ window.RubenLB = (function () {
     if (state === 'menu' || state === 'done') return;
     state = 'done'; endT = now; if (P) P.shake = 0;
     document.body.classList.remove('playing');
-    ambienceStop();
+    ambienceStop(); clearShots();
     for (var k in keys) keys[k] = false;
     if (document.exitPointerLock && locked) document.exitPointerLock();
     $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true; $('pause').hidden = true; $('radar').hidden = true;
     $('hint').classList.remove('on'); hintTimer = 0; $('flash').style.opacity = 0;
-    var lines = [], at = Math.round(P.d), played = level;
+    var lines = [], at = Math.round(P.d), played = level, nextUp = 0;
     lastOutcome = outcome;
     if (outcome === 'jeep') {
       if (!devMode) bestLevel = Math.max(bestLevel, played);
       var next = played + 1;
       lines.push((THEME === 'swamp' ? '🚤 You made it up the river to the dock! ' : THEME === 'sky' ? '🛩️ You landed safely at the jungle village! ' : THEME === 'lake' ? '🤿 You made it to the submersible! ' : THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
       if (next > LEVEL_COUNT) lines.push('🏆 You beat every level of Jurassic Paint!');
-      else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); setLevel(next); }
+      else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); nextUp = next; }
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
     } else if (outcome === 'ammo') {
       var nm2 = NAMES[stats.outOfPaint] || 'predator';
@@ -6694,9 +6727,10 @@ window.RubenLB = (function () {
     lines.push('<span class="breakdown">Creatures painted: ' + stats.hits + (parts.length ? ' (' + parts.join(', ') + ')' : '') +
       ' &nbsp;·&nbsp; Shots: ' + stats.shots + ' &nbsp;·&nbsp; Accuracy: ' + acc + '%</span>');
     msg.innerHTML = lines.join('<br>');
-    refreshLevels();
     overlay.hidden = false;
-    if (!devMode) lb.finishRun(outcome === 'jeep' ? played : null, outcome);
+    if (!devMode) { try { lb.finishRun(outcome === 'jeep' ? played : null, outcome); } catch (e) { if (window.console) console.error('Jurassic Paint:', e); } }
+    try { if (nextUp) setLevel(nextUp); } catch (e) { if (window.console) console.error('Jurassic Paint:', e); }
+    refreshLevels();
   }
   // Esc: quit back to the menu (from the pause screen, or straight away in drag-to-look mode). No score, no play counted.
   var menuMsg = null;
@@ -6704,7 +6738,7 @@ window.RubenLB = (function () {
     if (state !== 'playing' && state !== 'paused' && state !== 'dying') return false;
     state = 'done'; endT = now; if (P) P.shake = 0;
     document.body.classList.remove('playing');
-    ambienceStop();
+    ambienceStop(); clearShots();
     for (var k in keys) keys[k] = false;
     if (document.exitPointerLock && locked) document.exitPointerLock();
     $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true; $('pause').hidden = true; $('radar').hidden = true;
@@ -6806,7 +6840,7 @@ window.RubenLB = (function () {
     }
     // creatures
     dinos.forEach(function (d) {
-      if (d.state === 'gone' || d.state === 'lurk') return;         // (what's under the water doesn't show)
+      if (d.state === 'gone') return;
       var q = at(d.x, d.z), dx = q[0] - c, dy = q[1] - c, dist = Math.hypot(dx, dy), edge = dist > R - 4 * dpr;
       if (edge) { q[0] = c + dx / dist * (R - 4 * dpr); q[1] = c + dy / dist * (R - 4 * dpr); }
       var hot = d.state === 'charge' || d.state === 'attack', fleeing = d.state === 'flee' || d.state === 'eat';
@@ -6816,6 +6850,10 @@ window.RubenLB = (function () {
         g.strokeStyle = col; g.lineWidth = 2.4 * dpr; g.beginPath();
         d.segs.forEach(function (sg, i) { if (i % 3) return; var p = at(sg.position.x, sg.position.z); if (!i) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); });
         g.stroke();
+      }
+      if (d.state === 'lurk') {                             // something big moving under the water: a pulsing hollow ring
+        g.strokeStyle = 'rgba(120,220,255,' + (0.55 + 0.35 * Math.sin(now * 5 + d.phase)) + ')'; g.lineWidth = 2 * dpr;
+        g.beginPath(); g.arc(q[0], q[1], size + dpr, 0, Math.PI * 2); g.stroke(); return;
       }
       g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], size, 0, Math.PI * 2); g.fill();
       if (hot && !edge) { g.strokeStyle = col; g.lineWidth = dpr; g.beginPath(); g.arc(q[0], q[1], size + 3 * dpr + (now * 8 % 4) * dpr, 0, Math.PI * 2); g.stroke(); }
