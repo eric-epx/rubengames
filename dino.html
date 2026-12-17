@@ -142,6 +142,10 @@
   #burst.cool i { background: #9aa0a6; }
   #cross.off { opacity: 0.3; filter: grayscale(1); }
   /* level 6: looking out through a dive mask, with a green dive-computer readout */
+  /* level 8: the night. The edges of your view fall away into darkness around the flashlight's beam (never quite black) */
+  #flashVig { position: fixed; inset: 0; z-index: 2; pointer-events: none; display: none;
+    background: radial-gradient(ellipse 58% 62% at 50% 50%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 30%, rgba(2,6,4,0.34) 55%, rgba(2,6,4,0.6) 78%, rgba(2,6,4,0.7) 100%); }
+  body.swamp #flashVig { display: block; }
   #mask { position: fixed; inset: 0; z-index: 2; pointer-events: none; display: none; }
   body.lake.playing #mask { display: block; }
   #mask svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1356,6 +1360,7 @@ window.RubenLB = (function () {
 </div>
 <div id="prog" hidden><i id="progFill"></i><span id="progIcon">🥾</span><span id="progFlag">🚙</span></div>
 <button id="sndHud" type="button" title="Sound on/off (M)" hidden>🔊</button>
+<div id="flashVig" aria-hidden="true"></div>
 <div id="mask" aria-hidden="true">
   <svg viewBox="0 0 100 100" preserveAspectRatio="none">
     <defs><filter id="mblur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.6"/></filter>
@@ -1484,7 +1489,15 @@ window.RubenLB = (function () {
          ramp: { lateAt: 0.6,
            from: { gap: [5.0, 7.0], maxActive: 2, pack: 0, speedMul: 0.95, hitMul: 1.35, behind: 0, weights: { ptero: 2, pteranodon: 2 } },
            to:   { gap: [3.8, 5.2], maxActive: 3, pack: 0, speedMul: 1.12, hitMul: 1.22, behind: 0, weights: { ptero: 2.4, pteranodon: 2.4 } } },
-         note: 'Take to the air! You are the tail gunner of a little yellow plane flying down a misty jungle canyon to a village landing strip. Pterodactyls and pteranodons attack from behind. Each pull of the trigger fires a burst of 20 paintballs, then the gun needs 2 seconds to cool.' }
+         note: 'Take to the air! You are the tail gunner of a little yellow plane flying down a misty jungle canyon to a village landing strip. Pterodactyls and pteranodons attack from behind. Both barrels of your tail gun fire a paintball with each pull, so lead those flyers!' },
+    // Level 8: up a swampy jungle river at night, in a little motor boat that steers itself. All you can see is what your
+    // flashlight (on the gun) lights up. Crocs and plesiosaurs come through the water from any side, some of them only
+    // surfacing close to the boat, others out of side channels; big swamp dragonflies come out of the dark.
+    8: { n: 8, theme: 'swamp', title: 'Night River', walk: 3.2, length: 760, yaw: null, gun: 'marker', boat: true,
+         ramp: { lateAt: 0.55,
+           from: { gap: [5.5, 7.5], maxActive: 2, pack: 0, speedMul: 0.9, hitMul: 1.25, behind: 0, weights: { croc: 2.2, plesio: 1.8, dragonfly: 1.6 } },
+           to:   { gap: [4.2, 5.8], maxActive: 3, pack: 0, speedMul: 1.05, hitMul: 1.15, behind: 0, weights: { croc: 2.4, plesio: 2.2, dragonfly: 2.0 } } },
+         note: 'A night boat ride up a foggy jungle river. Your little motor boat steers itself; you can only see what your flashlight lights up. Crocs and plesiosaurs hunt in the water, some surfacing right beside you, and giant dragonflies come out of the dark. Watch every side!' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -1519,7 +1532,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // The valley's shape
   // =====================================================================
-  function trailX(d) { return THEME === 'sky' ? 46 * Math.sin(d / 520) + 20 * Math.sin(d / 260 + 1) : 7 * Math.sin(d / 95) + 3 * Math.sin(d / 41 + 1.3); }   // level 7's canyon bends in long, gentle curves
+  function trailX(d) { return THEME === 'sky' ? 46 * Math.sin(d / 520) + 20 * Math.sin(d / 260 + 1) : THEME === 'swamp' ? 46 * Math.sin(d / 118) + 13 * Math.sin(d / 47 + 1.1) : 7 * Math.sin(d / 95) + 3 * Math.sin(d / 41 + 1.3); }   // level 7's canyon bends in long, gentle curves
   function trailDX(d) { return (trailX(d + 0.5) - trailX(d - 0.5)); }
   function riverW(d) { return 13 + 4 * Math.sin(d / 60 + 0.5) + 2 * Math.sin(d / 23); }
   function riverFar(d) { return -4 - riverW(d); }                 // far (left) edge of the river
@@ -1528,7 +1541,7 @@ window.RubenLB = (function () {
   function toWorldX(u, d) { return trailX(d) + u; }
   function uOf(x, d) { return x - trailX(d); }
 
-  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : THEME === 'volcano' ? groundVolcano(u, d) : THEME === 'arctic' ? groundArctic(u, d) : THEME === 'desert' ? groundDesert(u, d) : THEME === 'lake' ? groundLake(u, d) : THEME === 'sky' ? groundSky(u, d) : groundCanyon(u, d); }
+  function groundAt(u, d) { return THEME === 'jungle' ? groundJungle(u, d) : THEME === 'volcano' ? groundVolcano(u, d) : THEME === 'arctic' ? groundArctic(u, d) : THEME === 'desert' ? groundDesert(u, d) : THEME === 'lake' ? groundLake(u, d) : THEME === 'sky' ? groundSky(u, d) : THEME === 'swamp' ? groundSwamp(u, d) : groundCanyon(u, d); }
   // level 5: a sandy trail across open red desert, gently rolling, with hot pools set into white mineral crust
   var DESERT_POOLS = [];                                       // { u, d, r } (set when the course is laid out, before anything sits on the ground)
   function desertBase(u, d) {
@@ -1614,7 +1627,31 @@ window.RubenLB = (function () {
     }
     return h;
   }
-  function inRiver(u, d) { return THEME === 'canyon' && u < -3.6 && u > riverFar(d) + 0.4; }
+  function inRiver(u, d) { return THEME === 'swamp' ? groundSwamp(u, d) < WATER_Y - 0.05 : THEME === 'canyon' && u < -3.6 && u > riverFar(d) + 0.4; }
+
+  // ---- level 8: a winding jungle river. Side channels fork off it now and then (and peter out in the swamp). The
+  // water is murky; the banks are low and muddy, rising gently into the jungle. ----
+  var BRANCHES = [];                                     // { d0, side, k, len, w } (set when the course is laid out)
+  function swampHW(d) { return 10.5 + 2.6 * Math.sin(d / 53) + 1.6 * Math.sin(d / 21 + 2); }    // half the river's width
+  function branchAt(b, d) {                               // a side channel's centre and half-width at d (or null)
+    var t = d - b.d0; if (t < -6 || t > b.len) return null;
+    var hw = b.w * (1 - 0.45 * clamp(t / b.len, 0, 1)) * (1 - smooth((t - (b.len - 28)) / 28));
+    return { c: b.side * (Math.max(0, t) * b.k + Math.max(0, t) * Math.max(0, t) * 0.0011), hw: hw };
+  }
+  function swampEdge(u, d) {                              // how far outside the nearest channel's edge (negative in the water), and how deep in
+    var hw = swampHW(d), o = Math.abs(u) - hw, e = Math.abs(u) / hw;
+    for (var i = 0; i < BRANCHES.length; i++) {
+      var br = branchAt(BRANCHES[i], d); if (!br || br.hw < 0.5) continue;
+      var ob = Math.abs(u - br.c) - br.hw; if (ob < o) { o = ob; e = Math.abs(u - br.c) / br.hw; }
+    }
+    return { o: o, e: e };
+  }
+  function groundSwamp(u, d) {
+    var s = swampEdge(u, d);
+    if (s.o < 0) return -0.3 - 2.3 * Math.pow(Math.max(0, 1 - s.e * s.e), 0.5) + (vnoise(u * 0.3, d * 0.3) - 0.5) * 0.3;     // the river bed
+    var o = s.o;
+    return lerp(-0.3, 0.5, smooth(o / 2.4)) + smooth(o / 7) * ((fbm(u * 0.05 + 3, d * 0.05) - 0.45) * 2.0 + (vnoise(u * 0.5, d * 0.5) - 0.5) * 0.35) + smooth((o - 30) / 60) * 5;
+  }
 
   // =====================================================================
   // Canvas textures (generated, so the page needs no image files)
@@ -1769,7 +1806,7 @@ window.RubenLB = (function () {
     var cfg = LEVELS[lv];
     THEME = cfg.theme;
     if (cfg.yaw) { YAW_MIN = cfg.yaw[0]; YAW_MAX = cfg.yaw[1]; } else { YAW_MIN = -1e9; YAW_MAX = 1e9; }
-    return THEME === 'jungle' ? makeJungle(cfg) : THEME === 'volcano' ? makeVolcano(cfg) : THEME === 'arctic' ? makeArctic(cfg) : THEME === 'desert' ? makeDesert(cfg) : THEME === 'lake' ? makeLake(cfg) : THEME === 'sky' ? makeSky(cfg) : makeCanyon(cfg);
+    return THEME === 'jungle' ? makeJungle(cfg) : THEME === 'volcano' ? makeVolcano(cfg) : THEME === 'arctic' ? makeArctic(cfg) : THEME === 'desert' ? makeDesert(cfg) : THEME === 'lake' ? makeLake(cfg) : THEME === 'sky' ? makeSky(cfg) : THEME === 'swamp' ? makeSwamp(cfg) : makeCanyon(cfg);
   }
   // ---- level 6: the lake bed. A sandy path across rippled sand, mounds and hollows, rising to rocky slopes ----
   // ---- level 7: a wide jungle canyon with steep, green-hung cliffs. Near the end it opens into a valley with a
@@ -1970,6 +2007,55 @@ window.RubenLB = (function () {
       if (Math.random() < 0.45) c.spots.push({ kind: 'canopy', u: side() * rand(2.6, 6), d: sd, fits: ['spider'] });
     }
     c.spots.sort(function (a, b) { return a.d - b.d; });
+    return c;
+  }
+
+  // level 8: the night river. Jungle crowds both banks (and the banks of the side channels): moss-hung giants leaning
+  // out over the water, mangrove roots in the shallows, palms, ferns and logs; lily pads and fallen leaves float by the banks.
+  function makeSwamp(cfg) {
+    var len = cfg.length;
+    BRANCHES = [];
+    for (var bd = rand(95, 130), bs = Math.random() < 0.5 ? -1 : 1; bd < len - 110; bd += rand(120, 175), bs = Math.random() < 0.7 ? -bs : bs)
+      BRANCHES.push({ d0: bd, side: bs, k: rand(0.5, 0.75), len: rand(120, 170), w: rand(6.5, 8.5) });
+    var c = { cfg: cfg, len: len, spots: [], boulders: [], bushes: [], trees: [], giants: [], ferns: [], palms: [], cycads: [], tufts: [], logs: [],
+      moss: [], roots: [], lilies: [], leaves: [], canopy: [] };
+    var d0 = -60, d1 = len + 140;
+    function on(list, u, d, s, extra) { var it = { u: u, d: d, s: s, y: groundAt(u, d) }; if (extra) for (var k in extra) it[k] = extra[k]; list.push(it); return it; }
+    function dry(u, d, m) { return groundSwamp(u, d) > (m || 0.3); }
+    function side() { return Math.random() < 0.5 ? -1 : 1; }
+    // every channel's banks, as (u, d, which way the water is) samples
+    function bankAt(d, sd, out) {
+      var hw = swampHW(d); out.push({ u: sd * hw, d: d, w: -sd });
+      BRANCHES.forEach(function (b) { var br = branchAt(b, d); if (br && br.hw > 1.5) { out.push({ u: br.c + sd * br.hw, d: d, w: -sd }); } });
+    }
+    for (var gd = d0; gd < d1; gd += rand(3.2, 5.5)) {
+      var banks = []; bankAt(gd, side(), banks);
+      banks.forEach(function (b) {
+        var gu = b.u - b.w * rand(1.2, 6);                                            // giants right by the water, leaning out over it
+        if (dry(gu, gd)) { var g = on(c.giants, gu, gd, rand(0.9, 1.3), { lean: b.w * rand(0.05, 0.16) });
+          for (var m = 0; m < 4; m++) on(c.moss, gu + b.w * rand(1, 6), gd + rand(-3, 3), 1, { top: g.y + rand(8.5, 12.5), len: rand(3, 7.5) }); }
+        if (Math.random() < 0.7) { var ru = b.u + b.w * rand(-0.6, 1.4); on(c.roots, ru, gd + rand(-1.5, 1.5), rand(0.8, 1.35), { rot: rand(0, 6.28) }); }
+        for (var l = 0; l < 3; l++) { var lu = b.u + b.w * rand(0.6, 4.5); if (!dry(lu, gd, -0.15)) on(c.lilies, lu, gd + rand(-2, 2), rand(0.6, 1.3), { rot: rand(0, 6.28) }); }
+        if (Math.random() < 0.6) { var fu = b.u + b.w * rand(1, 7); if (!dry(fu, gd, -0.15)) on(c.leaves, fu, gd + rand(-2, 2), rand(0.7, 1.2), { rot: rand(0, 6.28) }); }
+      });
+    }
+    // ordinary trees packed in behind, thinning out far back; palms, cycads, ferns, bushes and logs in the gaps
+    for (var i = 0; i < (d1 - d0) * 2.2; i++) {
+      var dd = rand(d0, d1), uu = side() * (swampHW(dd) + 1.5 + Math.pow(Math.random(), 1.5) * 110);
+      if (dry(uu, dd)) on(c.trees, uu, dd, rand(0.9, 1.6));
+    }
+    for (var p = 0; p < (d1 - d0) * 0.9; p++) { var pd = rand(d0, d1), pu = side() * (swampHW(pd) + rand(1.5, 30)); if (dry(pu, pd)) on(Math.random() < 0.55 ? c.palms : c.cycads, pu, pd, rand(0.85, 1.3)); }
+    for (var f = 0; f < (d1 - d0) * 2.4; f++) {
+      var fd = rand(d0, d1), fu2 = side() * (swampHW(fd) + rand(0.8, 34)), fern = Math.random() < 0.6;
+      if (dry(fu2, fd, 0.1)) on(fern ? c.ferns : c.bushes, fu2, fd, fern ? rand(0.9, 1.9) : rand(1.0, 2.1));
+    }
+    for (var t = 0; t < (d1 - d0) * 1.0; t++) { var td = rand(d0, d1), tu = side() * (swampHW(td) + rand(0.2, 4)); if (dry(tu, td, -0.1)) on(c.tufts, tu, td, rand(0.6, 1.2)); }
+    for (var ld = d0; ld < d1; ld += rand(14, 26)) { var lu2 = side() * (swampHW(ld) + rand(-1, 3)); on(c.logs, lu2, ld, rand(0.9, 1.4), { rot: rand(-0.6, 0.6) + Math.PI / 2 }); }
+    for (var rd = d0; rd < d1; rd += rand(22, 40)) { var ru2 = side() * (swampHW(rd) + rand(2, 12)); if (dry(ru2, rd)) on(c.boulders, ru2, rd, rand(0.8, 1.8)); }
+    // the canopy over the banks (the middle of the river is open to the night sky)
+    for (var cd = d0 - 20; cd < d1 + 40; cd += 5.2) for (var cs = -1; cs <= 1; cs += 2) for (var ck = 0; ck < 3; ck++) {
+      var cu = cs * (swampHW(cd) + rand(-4, 2) + ck * 7.5); on(c.canopy, cu, cd + rand(-2, 2), rand(1.3, 2.0), { y: Math.max(0.5, groundSwamp(cu, cd)) + rand(12, 16) });
+    }
     return c;
   }
 
@@ -2248,6 +2334,7 @@ window.RubenLB = (function () {
     lake: { fog: [0x2c544a, 1, 42], hemi: [0x8cb8a0, 0x16281f, 0.6], sun: [0xcfe6b8, 0.32], exposure: 1.0, sky: [0x4a7a62, 0x1a3830], open: false, view: [55, 80], chunk: 40 },
     arctic: { fog: [0xc9d3dc, 8, 125], hemi: [0xeef4ff, 0x8a94a0, 1.0], sun: [0xf4f6ff, 0.55], exposure: 1.0, sky: [0x9fadbb, 0xd4dce4], open: false, view: [90, 150], chunk: 40 },
     volcano: { fog: [0x6b5953, 1, 52], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x5e4d48, 0x6e5a53], open: false, view: [56, 80], chunk: 60 },
+    swamp: { fog: [0x101c17, 2, 46], hemi: [0x6a82a0, 0x0e150c, 0.72], sun: [0x9fb4d8, 0.16], exposure: 1.0, sky: [0x04080b, 0x0d1713], open: false, view: [55, 75], chunk: 30 },
     jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
   function applyTheme() {
@@ -2266,8 +2353,10 @@ window.RubenLB = (function () {
     document.body.classList.toggle('desert', THEME === 'desert');
     document.body.classList.toggle('lake', THEME === 'lake');
     document.body.classList.toggle('sky', THEME === 'sky');
+    document.body.classList.toggle('swamp', THEME === 'swamp');
     CAUSTIC.uCaus.value = THEME === 'lake' ? 1 : 0;
-    var fl = $('progFlag'), ic = $('progIcon'); if (fl) fl.textContent = THEME === 'sky' ? '🛖' : THEME === 'lake' ? '⚓' : THEME === 'arctic' ? '❄️' : '🚙'; if (ic) ic.textContent = THEME === 'sky' ? '🛩️' : THEME === 'lake' ? '🤿' : '🥾';
+    var fl = $('progFlag'), ic = $('progIcon'); if (fl) fl.textContent = THEME === 'sky' ? '🛖' : THEME === 'lake' ? '⚓' : THEME === 'arctic' ? '❄️' : '🚙'; if (ic) ic.textContent = THEME === 'sky' ? '🛩️' : THEME === 'lake' ? '🤿' : THEME === 'swamp' ? '🚤' : '🥾';
+    FLASH.on.value = THEME === 'swamp' ? 1 : 0;
   }
 
   // ---- merge simple pieces into one geometry with per-piece colours ----
@@ -2473,6 +2562,13 @@ window.RubenLB = (function () {
     for (u = 60; u <= 140; u += 10) a.push(u);
     return a;
   })();
+  var U_SWAMP = (function () {
+    var a = [], u;
+    for (u = -170; u < -70; u += 7) a.push(u);
+    for (u = -70; u < 70; u += 1.3) a.push(u);
+    for (u = 70; u <= 170; u += 7) a.push(u);
+    return a;
+  })();
   var U_SAMPLES = (function () {
     var a = [], u;
     for (u = -300; u < -160; u += 20) a.push(u);
@@ -2561,7 +2657,15 @@ window.RubenLB = (function () {
     if (steep > 0.9) c.lerp(new THREE.Color(0x56604c).lerp(new THREE.Color(0x3c5a2e), smooth((vnoise(u * 0.2, h * 0.15) - 0.4) * 3)), clamp((steep - 0.9) * 0.8, 0, 0.9));   // mossy rock cliffs
     return c.multiplyScalar(0.85 + vnoise(u * 0.7, d * 0.7) * 0.25);
   }
+  function swampColor(u, d, h, steep) {
+    var c = new THREE.Color(), n = fbm(u * 0.09, d * 0.09);
+    if (h < -0.2) return c.set(0x221c13).multiplyScalar(0.8 + n * 0.4);                       // the muddy river bed
+    if (h < 0.45) return c.set(0x3a3020).lerp(new THREE.Color(0x2c3a1c), smooth((h + 0.2) / 0.65)).multiplyScalar(0.8 + n * 0.4);   // wet mud at the water's edge
+    c.set(0x2c3d1d).lerp(new THREE.Color(0x3b4a22), smooth((n - 0.35) * 3)).lerp(new THREE.Color(0x3a2e1e), clamp(vnoise(u * 0.35, d * 0.35) - 0.45, 0, 0.5));
+    return c;
+  }
   function terrainColor(u, d, h, steep) {
+    if (THEME === 'swamp') return swampColor(u, d, h, steep);
     if (THEME === 'sky') return skyColor(u, d, h, steep);
     if (THEME === 'lake') return lakeColor(u, d, h, steep);
     if (THEME === 'jungle') return jungleColor(u, d, h, steep);
@@ -2593,7 +2697,7 @@ window.RubenLB = (function () {
   function buildTerrain(c) {
     var ds = [], d;
     for (d = -90; d <= c.len + 260; d += THEME === 'sky' ? 4 : 2.5) ds.push(d);
-    var US = THEME === 'sky' ? U_SKY : THEME === 'jungle' ? U_JUNGLE : THEME === 'volcano' ? U_VOLC : THEME === 'arctic' || THEME === 'desert' || THEME === 'lake' ? U_ARC : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
+    var US = THEME === 'swamp' ? U_SWAMP : THEME === 'sky' ? U_SKY : THEME === 'jungle' ? U_JUNGLE : THEME === 'volcano' ? U_VOLC : THEME === 'arctic' || THEME === 'desert' || THEME === 'lake' ? U_ARC : U_SAMPLES, nu = US.length, pos = [], col = [], uv = [], idx = [];
     for (var i = 0; i < ds.length; i++) {
       d = ds[i];
       for (var j = 0; j < nu; j++) {
@@ -2778,7 +2882,8 @@ window.RubenLB = (function () {
     c.jeep = g;
   }
   function buildJeep(c) {
-    if (THEME === 'sky') return;                  // (level 7 ends at the village, built with the rest of the scene)
+    if (THEME === 'sky') return;
+    if (THEME === 'swamp') return buildDock(c);                  // (level 7 ends at the village, built with the rest of the scene)
     if (THEME === 'lake') return buildSub(c);
     if (THEME === 'arctic') return buildSnowcat(c);
     var g = new THREE.Group(), olive = new THREE.MeshLambertMaterial({ color: 0x6f6a3c }), dark = new THREE.MeshLambertMaterial({ color: 0x2c2a20 }),
@@ -2807,11 +2912,12 @@ window.RubenLB = (function () {
     var spare = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 10, 22), tire); spare.position.set(0, 1.15, 2.05); g.add(spare);
     box(2.0, 0.14, 0.18, 0, 0.62, -2.02, dark); box(2.0, 0.14, 0.18, 0, 0.62, 1.98, dark);
     var d = c.len + 6, u = 0.4;
-    g.position.set(toWorldX(u, d), groundAt(u, d) - 0.05, -d);
-    g.rotation.y = Math.atan2(-trailDX(d), 1) + 0.25;
+    if (c.jeepAt) { g.position.set(c.jeepAt[0], c.jeepAt[1], c.jeepAt[2]); g.rotation.y = c.jeepAt[3]; }
+    else { g.position.set(toWorldX(u, d), groundAt(u, d) - 0.05, -d); g.rotation.y = Math.atan2(-trailDX(d), 1) + 0.25; }
     courseGroup.add(g);
     c.jeep = g;
   }
+  function buildJeepModel(c, x, y, z, ry) { c.jeepAt = [x, y, z, ry]; var t = THEME; THEME = 'canyon'; try { buildJeep(c); } finally { THEME = t; } }
 
   // ---- sky, sun and clouds ----
   var skyMesh, sunSprite;
@@ -2949,7 +3055,7 @@ window.RubenLB = (function () {
       });
       splats.forEach(function (m) { if (m.parent) m.parent.remove(m); m.visible = false; });
     }
-    chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null; sky = null;
+    swampMist = []; dockGlow = []; flashBeam = null; swampWater = null; swampBoat = null; chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null; sky = null;
     courseGroup = new THREE.Group(); world.add(courseGroup);
     if (!GEO.tree) buildPlantGeos();
     applyTheme();
@@ -2963,6 +3069,7 @@ window.RubenLB = (function () {
     if (THEME === 'desert') { buildDesert(C); return; }
     if (THEME === 'lake') { buildLake(C); return; }
     if (THEME === 'sky') { buildSkyLevel(C); return; }
+    if (THEME === 'swamp') { buildSwamp(C); flashOver(courseGroup); return; }
     buildFalls(C);
     buildDistant(C);
     var trees = [[], [], []]; C.trees.forEach(function (t) { trees[Math.floor(Math.random() * 3)].push(t); });
@@ -4194,6 +4301,205 @@ window.RubenLB = (function () {
   }
 
   // =====================================================================
+  // Level 8: the night river
+  // =====================================================================
+  // ---- the flashlight on your gun. Every surface gets the beam added on top of the (dim, moonlit) scene: brightest
+  // along the beam, falling off with distance, and the fog swallows it further out. ----
+  var FLASH = { on: { value: 0 }, pos: { value: new THREE.Vector3() }, dir: { value: new THREE.Vector3(0, 0, -1) } };
+  function flashOver(group) {
+    group.traverse(function (o) {
+      var mt = o.material;
+      if (!o.isMesh || !mt || Array.isArray(mt) || mt.userData.flash || mt.blending === THREE.AdditiveBlending) return;
+      if (!(mt.isMeshLambertMaterial || mt.isMeshPhongMaterial || mt.isMeshStandardMaterial || mt.isMeshBasicMaterial)) return;
+      mt.userData.flash = true;
+      var prev = mt.onBeforeCompile, prevKey = mt.customProgramCacheKey;
+      mt.onBeforeCompile = function (sh, r) {
+        if (prev) prev.call(this, sh, r);
+        sh.uniforms.uFlOn = FLASH.on; sh.uniforms.uFlPos = FLASH.pos; sh.uniforms.uFlDir = FLASH.dir;
+        sh.vertexShader = 'varying vec3 vFlP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' +
+          '  vec4 flW = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  flW = instanceMatrix * flW;\n  #endif\n  vFlP = (modelMatrix * flW).xyz;');
+        sh.fragmentShader = 'uniform float uFlOn;\nuniform vec3 uFlPos;\nuniform vec3 uFlDir;\nvarying vec3 vFlP;\n' +
+          sh.fragmentShader.replace('#include <tonemapping_fragment>',
+          '  if (uFlOn > 0.5) {\n' +
+          '    vec3 flv = vFlP - uFlPos; float fld = length(flv) + 0.001; float flc = dot(flv / fld, uFlDir);\n' +
+          '    float fls = smoothstep(0.885, 0.972, flc) * 1.45 + smoothstep(0.62, 0.92, flc) * 0.3;\n' +
+          '    gl_FragColor.rgb += diffuseColor.rgb * vec3(1.0, 0.94, 0.8) * fls / (1.0 + fld * fld * 0.0042);\n' +
+          '  }\n#include <tonemapping_fragment>');
+      };
+      mt.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|flash'; };
+      mt.needsUpdate = true;
+    });
+  }
+  var flashBeam = null, swampWater = null, swampBoat = null, swampMist = [], dockGlow = [], wakeT = 0;
+  function makeBeam() {
+    // the beam itself, a faint cone of light in the fog and mist
+    var g = new THREE.CylinderGeometry(0.05, 6.5, 34, 28, 1, true); g.translate(0, -17, 0); g.rotateX(Math.PI / 2);
+    var m = new THREE.ShaderMaterial({
+      uniforms: { uCol: { value: new THREE.Color(0xfff0c8) } },
+      vertexShader: 'varying float vL; varying vec3 vN; varying vec3 vV;\n' +
+        'void main() { vL = clamp(-position.z / 34.0, 0.0, 1.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uCol; varying float vL; varying vec3 vN; varying vec3 vV;\n' +
+        'void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); float a = 0.085 * pow(1.0 - vL, 1.7) * edge * smoothstep(0.0, 0.04, vL); gl_FragColor = vec4(uCol * a, a); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    var mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.userData.keepGeo = false;
+    return mesh;
+  }
+  function buildSwampGeos() {
+    // mangrove roots: a short trunk standing on arching stilt roots
+    var bark = new THREE.Color(0x4a3c2c);
+    var parts = [{ geo: lumpy(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 8, 3), 0.05, 2), m: placeM(0, 2.2, 0), col: bark }];
+    for (var r = 0; r < 8; r++) {
+      var a = r / 8 * 6.28 + rand(-0.3, 0.3), reach = rand(1.1, 2.0), top = rand(1.2, 2.2);
+      var curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(Math.cos(a) * 0.12, top, Math.sin(a) * 0.12), new THREE.Vector3(Math.cos(a) * reach * 0.75, top + 0.5, Math.sin(a) * reach * 0.75), new THREE.Vector3(Math.cos(a) * reach, -0.6, Math.sin(a) * reach));
+      parts.push({ geo: new THREE.TubeGeometry(curve, 7, rand(0.045, 0.07), 5, false), m: placeM(0, 0, 0), col: bark.clone().multiplyScalar(rand(0.75, 1.1)) });
+    }
+    GEO.mangrove = merge(parts);
+    // a beard of hanging moss
+    GEO.moss = merge((function () {
+      var p = [];
+      for (var k = 0; k < 6; k++) {
+        var pg = new THREE.PlaneGeometry(rand(0.35, 0.6), 1, 1, 3); pg.translate(0, -0.5, 0);
+        p.push({ geo: pg, m: placeM(rand(-0.4, 0.4), rand(-0.1, 0.1), rand(-0.4, 0.4), 0, rand(0, 3.14), 0, 1, rand(0.6, 1), 1), col: new THREE.Color([0x6f7d5c, 0x5d6b4c, 0x7a8664][k % 3]) });
+      }
+      return p;
+    })());
+    // lily pads (some with a pale flower), and fallen leaves floating on the water
+    GEO.lily = [false, true].map(function (flower) {
+      var p = [{ geo: new THREE.CircleGeometry(0.5, 14, 0.3, Math.PI * 2 - 0.6).rotateX(-Math.PI / 2), m: placeM(0, 0, 0), col: function (q) { return new THREE.Color(0x2f5a22).lerp(new THREE.Color(0x4f7a30), clamp(Math.hypot(q.x, q.z) * 1.6, 0, 1)); } }];
+      if (flower) for (var f = 0; f < 6; f++) { var fa = f / 6 * 6.28; p.push({ geo: new THREE.ConeGeometry(0.06, 0.22, 4), m: placeM(Math.cos(fa) * 0.06, 0.08, Math.sin(fa) * 0.06, Math.sin(fa) * 0.6, 0, -Math.cos(fa) * 0.6), col: new THREE.Color(0xe8dce8) }); }
+      return merge(p);
+    });
+    GEO.floatLeaf = merge([{ geo: new THREE.CircleGeometry(0.16, 8).rotateX(-Math.PI / 2).scale(0.55, 1, 1), m: placeM(0, 0, 0), col: function () { return new THREE.Color(pick([0xc27a1c, 0xd8a02a, 0x9a5a18, 0x7a8a2a])); } }]);
+  }
+  function buildBoat() {
+    // a small aluminium fishing boat with an outboard motor. You stand in the middle; the bow points along -z.
+    var g = new THREE.Group(), alu = new THREE.MeshPhongMaterial({ color: 0x8e979a, shininess: 50, specular: 0x555a5c }), inside = new THREE.MeshLambertMaterial({ color: 0x9da59f }),
+      dark = new THREE.MeshPhongMaterial({ color: 0x24282b, shininess: 60 }), wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2c }), red = new THREE.MeshLambertMaterial({ color: 0x8a1f1a });
+    function add(geo, m, x, y, z, rx, ry, rz) { var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; }
+    add(new THREE.BoxGeometry(1.36, 0.06, 3.2), inside, 0, -0.18, 0.25);                                 // the floor
+    [-1, 1].forEach(function (sd) {
+      add(new THREE.BoxGeometry(0.05, 0.62, 3.7), alu, sd * 0.74, 0.08, 0.1, 0, 0, sd * 0.12);            // the sides, flaring out
+      add(new THREE.CylinderGeometry(0.035, 0.035, 3.7, 6), alu, sd * 0.79, 0.39, 0.1, Math.PI / 2);       // gunwale
+      add(new THREE.BoxGeometry(0.05, 0.42, 1.05), alu, sd * 0.5, 0.17, -2.05, 0, sd * 0.42, sd * 0.1);    // the bow narrowing
+      for (var rb = 0; rb < 5; rb++) add(new THREE.BoxGeometry(0.03, 0.5, 0.05), alu, sd * 0.7, 0.08, -1.3 + rb * 0.75, 0, 0, sd * 0.12);   // ribs
+    });
+    add(new THREE.BoxGeometry(1.0, 0.05, 1.0), alu, 0, 0.3, -2.15, -0.32);                               // the bow deck
+    add(new THREE.BoxGeometry(1.55, 0.62, 0.06), alu, 0, 0.08, 1.95);                                    // the transom
+    [-1.15, 0.2, 1.45].forEach(function (z) { add(new THREE.BoxGeometry(1.42, 0.06, 0.32), wood, 0, 0.12, z); });   // bench seats
+    // the outboard motor, tilted down into the water, with its tiller
+    var mo = new THREE.Group(); mo.position.set(0.15, 0.35, 2.12); g.add(mo);
+    function madd(geo, m, x, y, z, rx) { var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx || 0; mo.add(o); return o; }
+    madd(new THREE.BoxGeometry(0.34, 0.38, 0.48), dark, 0, 0.12, 0.18); madd(new THREE.BoxGeometry(0.36, 0.08, 0.5), red, 0, 0.33, 0.18);
+    madd(new THREE.BoxGeometry(0.1, 0.9, 0.14), dark, 0, -0.42, 0.22); madd(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), dark, 0, 0.06, -0.3, Math.PI / 2 + 0.25);
+    g.userData.motor = mo;
+    // a coil of rope and a fuel can
+    var rope = add(new THREE.TorusGeometry(0.16, 0.04, 6, 14), new THREE.MeshLambertMaterial({ color: 0xa89670 }), -0.4, -0.12, -1.7, Math.PI / 2);
+    add(new THREE.BoxGeometry(0.28, 0.3, 0.2), red, 0.45, -0.0, 1.6);
+    return g;
+  }
+  function buildDock(c) {
+    // the trip ends at a rickety wooden dock on the right bank, lit by a lantern, with the jeep parked beyond it
+    var d = c.len + 6, hw = swampHW(d), g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x5e4630 }), post = new THREE.MeshLambertMaterial({ color: 0x3e2e20 });
+    var x0 = toWorldX(2.4, d), x1 = toWorldX(hw + 3, d), yaw = Math.atan2(-trailDX(d), 1);
+    g.position.set(x0, 0, -d); g.rotation.y = yaw; courseGroup.add(g);
+    var L = x1 - x0;
+    for (var i = 0; i < Math.ceil(L / 0.32); i++) { var pk = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 2.4), wood); pk.position.set(i * 0.32, 0.55 + rand(-0.02, 0.02), rand(-0.05, 0.05)); pk.rotation.y = rand(-0.03, 0.03); g.add(pk); }
+    for (var q = 0; q <= L; q += 2.4) [-1.1, 1.1].forEach(function (z) { var p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 7), post); p.position.set(q, -0.9, z); g.add(p); });
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.2, 6), post); pole.position.set(0.3, 1.6, 1.0); g.add(pole);
+    var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), new THREE.MeshBasicMaterial({ color: 0xffd27a })); lamp.position.set(0.3, 2.55, 1.0); g.add(lamp);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xffc860, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    glow.scale.setScalar(5); glow.position.copy(lamp.position); g.add(glow); dockGlow.push(glow);
+    var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff9a40, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.35 }));
+    halo.scale.setScalar(16); halo.position.copy(lamp.position); g.add(halo); dockGlow.push(halo);
+    var light = new THREE.PointLight(0xffc070, 1.8, 22, 1.6); light.position.set(0.3, 2.4, 1.0); g.add(light);
+    // the jeep, on the bank behind the dock
+    buildJeepModel(c, toWorldX(hw + 7.5, d + 1), Math.max(0.5, groundSwamp(hw + 7.5, d + 1)) - 0.05, -(d + 1), yaw + Math.PI / 2 + 0.3);
+  }
+  function buildSwamp(c) {
+    if (!GEO.giant) buildJungleGeos();
+    if (!GEO.mangrove) buildSwampGeos();
+    var trees = [[], [], []]; c.trees.forEach(function (t) { trees[Math.floor(Math.random() * 3)].push(t); });
+    trees.forEach(function (list, i) {
+      instance(GEO.tree[i].trunk, MAT.veg, list, function (it) { return pl(it, 1.2, 0.05); });
+      instance(GEO.tree[i].crown, MAT.leaf, list, function (it) { return pl(it, 1.2, 0.05); });
+    });
+    instance(GEO.giant, MAT.veg, c.giants, function (it) { return placeM(toWorldX(it.u, it.d), it.y, -it.d, 0, rand(0, 6.28), -it.lean, it.s, it.s, it.s); });
+    instance(GEO.canopy, MAT.leaf, c.canopy, function (it) { return placeM(toWorldX(it.u, it.d), it.y, -it.d, 0, rand(0, 6.28), 0, it.s, it.s, it.s); });
+    instance(GEO.moss, MAT.frond, c.moss, function (it) { return placeM(toWorldX(it.u, it.d), it.top, -it.d, 0, rand(0, 6.28), 0, rand(0.8, 1.3), it.len, rand(0.8, 1.3)); });
+    instance(GEO.mangrove, MAT.veg, c.roots, function (it) { return placeM(toWorldX(it.u, it.d), Math.max(it.y, -0.3), -it.d, 0, it.rot, 0, it.s, it.s, it.s); });
+    instance(GEO.lily[0], MAT.leaf, c.lilies.filter(function (l, i) { return i % 6; }), function (it) { return placeM(toWorldX(it.u, it.d), 0.03, -it.d, 0, it.rot, 0, it.s, 1, it.s); });
+    instance(GEO.lily[1], MAT.leaf, c.lilies.filter(function (l, i) { return !(i % 6); }), function (it) { return placeM(toWorldX(it.u, it.d), 0.03, -it.d, 0, it.rot, 0, it.s, 1, it.s); });
+    instance(GEO.floatLeaf, MAT.leaf, c.leaves, function (it) { return placeM(toWorldX(it.u, it.d), 0.025, -it.d, 0, it.rot, 0, it.s, 1, it.s); });
+    instance(GEO.log, MAT.veg, c.logs, function (it) { return placeM(toWorldX(it.u, it.d), Math.max(it.y, -0.25) - 0.05, -it.d, 0, it.rot, 0, it.s, it.s, it.s); });
+    instance(GEO.palmTrunk, MAT.veg, c.palms, function (it) { return pl(it); });
+    instance(GEO.palmCrown, MAT.frond, c.palms, function (it) { return pl(it); });
+    instance(GEO.cycadTrunk, MAT.veg, c.cycads, function (it) { return pl(it); });
+    instance(GEO.cycadCrown, MAT.frond, c.cycads, function (it) { return pl(it); });
+    instance(GEO.fern, MAT.frond, c.ferns, function (it) { return pl(it); });
+    instance(GEO.tuft, MAT.frond, c.tufts, function (it) { return pl(it); });
+    var bushes = [[], []]; c.bushes.forEach(function (b) { bushes[Math.random() < 0.5 ? 0 : 1].push(b); });
+    bushes.forEach(function (list, i) { instance(GEO.bush[i], MAT.leaf, list, function (it) { return pl(it, 0.9); }); });
+    var rocks = [[], []]; c.boulders.forEach(function (b) { rocks[Math.random() < 0.5 ? 0 : 1].push(b); });
+    rocks.forEach(function (list, i) { instance(GEO.mossRock[i], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.15, -it.d, 0, rand(0, 6.28), 0, it.s, it.s * rand(0.7, 1.0), it.s * rand(0.8, 1.2)); }, true); });
+    // the water: dark, still and murky (nothing below the surface shows), one sheet over the whole river
+    var xs = [], d;
+    for (d = -100; d <= c.len + 200; d += 10) xs.push(trailX(d));
+    var minX = Math.min.apply(null, xs) - 200, maxX = Math.max.apply(null, xs) + 200, zl = c.len + 400;
+    var wmat = new THREE.MeshPhongMaterial({ color: 0x1d2b24, map: TEX.water, shininess: 70, specular: 0x34443c });
+    wmat.map = TEX.water.clone(); wmat.map.needsUpdate = true; wmat.map.wrapS = wmat.map.wrapT = THREE.RepeatWrapping; wmat.map.repeat.set((maxX - minX) / 9, zl / 9);
+    swampWater = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, zl), wmat); swampWater.rotation.x = -Math.PI / 2;
+    swampWater.position.set((minX + maxX) / 2, WATER_Y, -(c.len / 2 + 50)); swampWater.userData.noPaint = true; courseGroup.add(swampWater);
+    // low mist lying on the water, drifting past
+    for (var k = 0; k < 30; k++) {
+      var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: 0x4a5c52, transparent: true, opacity: rand(0.18, 0.34), depthWrite: false }));
+      sm.scale.set(rand(10, 18), rand(1.6, 2.8), 1); sm.userData = { u: rand(-12, 12), d: rand(-30, 60), ph: rand(0, 6), op: sm.material.opacity };
+      courseGroup.add(sm); swampMist.push(sm);
+    }
+    // fireflies along the banks
+    var N = 110, fp = new Float32Array(N * 3), fc = new Float32Array(N * 3), fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('color', new THREE.BufferAttribute(fc, 3));
+    flies = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.16, map: TEX.dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    flies.frustumCulled = false; flies.userData.f = [];
+    for (var q = 0; q < N; q++) flies.userData.f.push({ s: Math.random() < 0.5 ? -1 : 1, o: rand(-2, 14), d: rand(-30, 70), y: rand(0.4, 4), ph: rand(0, 6.28), sp: rand(0.6, 1.6) });
+    courseGroup.add(flies);
+    swampBoat = buildBoat(); courseGroup.add(swampBoat);
+    flashBeam = makeBeam(); courseGroup.add(flashBeam);
+  }
+  var _flO = new THREE.Vector3();
+  function animateSwamp(dt, pd) {
+    // the flashlight follows the gun
+    camera.getWorldDirection(FLASH.dir.value);
+    FLASH.pos.value.copy(camera.localToWorld(_flO.set(0.1, -0.22, -0.25)));
+    if (flashBeam) { flashBeam.position.copy(FLASH.pos.value); flashBeam.quaternion.copy(camera.quaternion); }
+    if (swampWater) swampWater.material.map.offset.y += dt * 0.004;
+    swampMist.forEach(function (s) {
+      var u = s.userData; u.ph += dt * 0.25;
+      if (u.d < pd - 30) { u.d = pd + rand(40, 70); u.u = rand(-12, 12); }
+      if (u.d > pd + 80) { u.d = pd - rand(10, 25); u.u = rand(-12, 12); }
+      s.position.set(toWorldX(u.u + Math.sin(u.ph) * 1.5, u.d), WATER_Y + 0.6 + Math.sin(u.ph * 1.3) * 0.2, -u.d);
+      s.material.opacity = u.op * (0.75 + 0.25 * Math.sin(u.ph * 2));
+    });
+    if (flies) {
+      var f = flies.userData.f, P = flies.geometry.attributes.position, C = flies.geometry.attributes.color;
+      for (var i = 0; i < f.length; i++) {
+        var q = f[i]; q.ph += dt * q.sp;
+        if (q.d < pd - 30) q.d = pd + rand(40, 70); else if (q.d > pd + 80) q.d = pd - rand(10, 25);
+        var uu = q.s * (swampHW(q.d) + q.o);
+        P.setXYZ(i, toWorldX(uu + Math.sin(q.ph * 0.7) * 0.8, q.d), Math.max(WATER_Y, groundSwamp(uu, q.d)) + q.y + Math.sin(q.ph) * 0.4, -q.d - Math.cos(q.ph * 0.5) * 0.8);
+        var b = Math.max(0, Math.sin(q.ph * 2.3)); b = b * b * b;
+        C.setXYZ(i, 0.75 * b, 1.0 * b, 0.35 * b);
+      }
+      P.needsUpdate = true; C.needsUpdate = true;
+    }
+    dockGlow.forEach(function (g, i) { g.material.opacity = (i ? 0.3 : 0.9) + Math.sin(now * 7 + i) * 0.05 + Math.sin(now * 2.3) * 0.04; });
+    // a wake of foam from the motor
+    if (swampBoat && state === 'playing') {
+      wakeT -= dt;
+      if (wakeT <= 0) { wakeT = 0.09; var w = swampBoat.localToWorld(_flO.set(rand(-0.3, 0.6), 0, 2.4)); burst(w.x, WATER_Y + 0.05, w.z, 2, 0x9fb0a4, 0.9, 0.4, 0.35); }
+    }
+  }
+
+  // =====================================================================
   // Dinosaurs: smooth "lofted" bodies (an elliptical cross-section swept along a spine)
   // =====================================================================
   function cat(p0, p1, p2, p3, t) { var t2 = t * t, t3 = t2 * t; return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); }
@@ -4701,17 +5007,18 @@ window.RubenLB = (function () {
   // ---- level 3: a giant dragonfly, wings about 1.6 m across ----
   BUILD.dragonfly = function () {
     var root = grp(), body = grp('body'); root.add(body);
-    var green = { back: 0x1f7a6a, belly: 0x2a9a7a, flat: 0.6, spots: 0.1 }, blue = { back: 0x1d4fa0, belly: 0x3d7ad0, stripes: 0.65, freq: 22, flat: 0.5 };
-    var shiny = new THREE.MeshPhongMaterial({ vertexColors: true, map: TEX.skin, shininess: 90, specular: 0x88aaaa });
+    // a giant swamp dragonfly: black and blood-red armour, glowing red eyes, hooked jaws and smoky wings
+    var green = { back: 0x2a0e0c, belly: 0x5a1610, flat: 0.6, spots: 0.25 }, blue = { back: 0x140808, belly: 0x8a2410, stripes: 0.7, freq: 22, flat: 0.5 };
+    var shiny = new THREE.MeshPhongMaterial({ vertexColors: true, map: TEX.skin, shininess: 110, specular: 0xaa6655 });
     body.add(mesh(loft([[0, 0, -0.12, 0.08, 0.09], [0, 0.01, 0.0, 0.11, 0.12], [0, 0, 0.14, 0.09, 0.1], [0, -0.01, 0.2, 0.06, 0.06]], green), shiny));         // thorax
     body.add(mesh(loft([[0, 0, -0.1, 0.05, 0.05], [0, 0.01, -0.35, 0.04, 0.04], [0, 0.03, -0.7, 0.035, 0.035], [0, 0.05, -0.95, 0.03, 0.03], [0, 0.04, -1.05, 0.012, 0.012]], blue), shiny));  // the long abdomen
     var head = grp('head', 0, 0.01, 0.24); body.add(head);
-    var eyeM = new THREE.MeshPhongMaterial({ color: 0x2b8a3a, shininess: 140, specular: 0xccffcc, emissive: 0x0a2a10 });
+    var eyeM = new THREE.MeshPhongMaterial({ color: 0xd01a10, shininess: 140, specular: 0xffcccc, emissive: 0x6a0400 });
     [-1, 1].forEach(function (sd) { var e = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), eyeM); e.position.set(sd * 0.055, 0.03, 0.03); e.scale.set(1, 1.1, 1); head.add(e); });
     var jaw = grp('jaw', 0, -0.05, 0.06); head.add(jaw);
     [-1, 1].forEach(function (sd) { var m = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.07, 5), toothMat); m.position.set(sd * 0.022, -0.02, 0.02); m.rotation.set(Math.PI * 0.75, 0, sd * 0.4); jaw.add(m); });
-    var wingM = new THREE.MeshPhongMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, shininess: 120, specular: 0xffffff, depthWrite: false });
-    var veinM = new THREE.LineBasicMaterial({ color: 0x3a4a5a, transparent: true, opacity: 0.6 });
+    var wingM = new THREE.MeshPhongMaterial({ color: 0x7a6248, transparent: true, opacity: 0.55, side: THREE.DoubleSide, shininess: 120, specular: 0xffe0b0, depthWrite: false });
+    var veinM = new THREE.LineBasicMaterial({ color: 0x2a1a10, transparent: true, opacity: 0.8 });
     [[0.07, 0.9, 'wf'], [-0.06, 0.82, 'wb']].forEach(function (w) {
       [-1, 1].forEach(function (sd) {
         var g = grp(w[2] + (sd < 0 ? 'L' : 'R'), sd * 0.05, 0.08, w[0]); body.add(g);
@@ -4723,7 +5030,10 @@ window.RubenLB = (function () {
       });
     });
     [-1, 1].forEach(function (sd) { for (var l = 0; l < 3; l++) { var lg = new THREE.Mesh(limb(0.12, 0.008, 0.005, 0.6, green), shiny); lg.position.set(sd * 0.04, -0.06, 0.08 - l * 0.06); lg.rotation.z = sd * 0.5; body.add(lg); } });
-    return { root: root, h: 0.3, speed: 9.5, attackR: 1.6, attackT: 0.35, roar: 'buzz', bug: true,
+    [-1, 1].forEach(function (sd) {                                   // big hooked mandibles
+      var mm = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.15, 5), toothMat); mm.position.set(sd * 0.04, -0.035, 0.07); mm.rotation.set(Math.PI * 0.62, 0, -sd * 0.55); jaw.add(mm);
+    });
+    return { root: root, h: 0.3, speed: 12.5, attackR: 2.4, attackT: 0.35, roar: 'buzz', bug: true,
       spheres: [['body', 0, 0, 0.05, 0.3], ['body', 0, 0.02, -0.55, 0.25], ['head', 0, 0.02, 0.04, 0.18], ['body', 0.55, 0.08, 0.02, 0.38], ['body', -0.55, 0.08, 0.02, 0.38]],
       mouth: ['head', 0, -0.04, 0.12] };
   };
@@ -4931,6 +5241,7 @@ window.RubenLB = (function () {
     if (type === 'ptero') root.scale.setScalar(1.25);
     if (type === 'spider') d.sleg = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var g = d.parts['sleg' + i]; return { g: g, base: g.userData.base, side: i % 2 ? 1 : -1, ph: (i % 2) === (Math.floor(i / 2) % 2) ? 0 : Math.PI }; });
     if (type === 'snake') d.segs = []; for (var si = 0; si < SNAKE_N && type === 'snake'; si++) d.segs.push(d.parts['seg' + si]);
+    if (THEME === 'swamp') flashOver(root);             // the night river: lit by your flashlight like everything else
     world.add(root);
     return d;
   }
@@ -5061,7 +5372,91 @@ window.RubenLB = (function () {
     d.grp = ++groupN; dinos.push(d); stats.seen++;
     roar(d);
   }
+  // ---- level 8: crocs and plesiosaurs come through the water from any side. Some glide in under the surface (you
+  // might see their bubbles) and only come up close to the boat; some charge out of a side channel; some surface
+  // further off. Dragonflies come out of the dark over the banks, from any direction. ----
+  function inWaterAt(x, z, deep) { var d = -z; return groundSwamp(uOf(x, d), d) < -(deep || 1.0); }
+  function spawnRiver(force) {
+    var type = force || pickType(), cam = camera.position;
+    if (!force && P.d + 25 > C.len) return;
+    var x, z, y, mode = 'surface', tries = 0;
+    if (type === 'dragonfly') {
+      var a = rand(0, 6.283), R = rand(26, 40); x = cam.x + Math.sin(a) * R; z = cam.z + Math.cos(a) * R;
+      y = Math.max(WATER_Y, groundW(x, z)) + rand(3, 6.5);
+    } else {
+      var r = Math.random(), br = null;
+      if (r > 0.42 && r < 0.72) {                                   // out of a side channel, if one opens nearby
+        BRANCHES.some(function (b) { if (b.d0 > P.d - 15 && b.d0 < P.d + 65) { br = b; return true; } return false; });
+        if (br) {
+          var bd = br.d0 + rand(26, 48), bb = branchAt(br, bd);
+          if (bb && bb.hw > 2.5) { x = toWorldX(bb.c, bd); z = -bd; mode = 'branch'; }
+        }
+      }
+      while (mode === 'surface' && tries++ < 40) {
+        var lurk = r <= 0.42, a2 = rand(0, 6.283), R2 = lurk ? rand(24, 34) : rand(26, 38);
+        var tx = cam.x + Math.sin(a2) * R2, tz = cam.z + Math.cos(a2) * R2;
+        if (inWaterAt(tx, tz, 1.3)) { x = tx; z = tz; if (lurk) mode = 'lurk'; break; }
+      }
+      if (x === undefined) return;
+      y = mode === 'lurk' ? -3.4 : -2.4;
+    }
+    var d = makeDino(type);
+    d.spot = null; d.x = x; d.z = z; d.y = y;
+    d.yaw = Math.atan2(cam.x - d.x, cam.z - d.z) + rand(-0.3, 0.3);
+    if (type === 'dragonfly') { d.hov = 0; d.dash = 0; d.root.scale.setScalar(rand(1.7, 2.05)); }
+    else {
+      d.river = true; d.riseAt = rand(8, 13);
+      d.root.scale.setScalar(type === 'plesio' ? rand(1.5, 1.75) : rand(1.2, 1.45));
+      if (mode === 'lurk') { d.state = 'lurk'; d.bubT = 0; }
+    }
+    d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
+    d.grp = ++groupN; dinos.push(d); stats.seen++;
+    if (mode !== 'lurk') { roar(d); if (type !== 'dragonfly') splash(d.x, WATER_Y + 0.1, d.z, 30); }
+  }
+  function updateRiver(d, dt) {
+    d.t += dt;
+    var cam = camera.position, dx = cam.x - d.x, dz = cam.z - d.z, dist = Math.hypot(dx, dz), spd = 0, sc = d.root.scale.x;
+    var surfY = d.type === 'plesio' ? -0.4 * sc : -0.36 * sc, deepY = -3.4;
+    if (d.state === 'lurk') {
+      // gliding in under the murky water; a trail of bubbles is the only sign
+      turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * 0.8 + L.walk; d.y = deepY;          // (fast enough to catch the boat)
+      d.bubT -= dt; if (d.bubT <= 0) { d.bubT = rand(0.35, 0.8); burst(d.x + rand(-0.6, 0.6), WATER_Y + 0.03, d.z + rand(-0.6, 0.6), 3, 0xb8c8bc, 0.5, 1.2, 0.12); if (dist < 22) sfxBubbles(d); }
+      if (dist < d.riseAt || d.t > 14) { d.state = 'emerge'; d.t = 0; roar(d); splash(d.x, WATER_Y + 0.1, d.z, 45); }
+    } else if (d.state === 'emerge') {
+      var em = 1.0;
+      d.y = lerp(d.y, surfY, Math.min(1, dt * 4)); turnToward(d, cam.x, cam.z, 2.2, dt); spd = d.speed * 0.5;
+      if (Math.random() < dt * 12) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
+      if (d.t > em) { d.state = 'charge'; d.t = 0; }
+    } else if (d.state === 'charge' || d.state === 'attack') {
+      var at8 = d.state === 'charge' ? arcTarget(d, cam.x, cam.z, dist) : _arcT.set(cam.x, 0, cam.z);
+      turnToward(d, at8.x, at8.z, d.state === 'attack' ? 3.2 : 1.9, dt);
+      d.y = lerp(d.y, d.state === 'attack' && d.type === 'croc' ? 0.15 : surfY, Math.min(1, dt * 4));
+      spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.62 : 1);   // a plesiosaur comes on slowly, swaying
+      if (dist < 2.2) spd = 0;
+      if (d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
+      if (d.state === 'charge') {
+        if (dist < (d.type === 'plesio' ? 4.2 : 4.6)) { d.state = 'attack'; d.atk = 0; roar(d, true); }      // close enough to strike at the boat
+      } else { d.atk += dt; if (d.atk > (d.type === 'croc' ? 1.0 : 1.35)) { eaten(d); return; } }      // its slow jaws give you a moment
+    } else if (d.state === 'flee') {
+      // painted! it dives and swims off
+      d.y -= dt * 1.4; turnToward(d, d.x - dx, d.z - dz, 2, dt); spd = d.speed * 0.7;
+      if (d.t > 4) d.state = 'gone';
+    } else if (d.state === 'eat') {
+      spd = 0;
+      var mp2 = mouthPos(d), k2 = Math.min(1, dt * 5);
+      d.x += (cam.x - mp2.x) * k2 * 0.8; d.z += (cam.z - mp2.z) * k2 * 0.8; d.y += (cam.y - 0.3 - mp2.y) * k2 * 0.8;
+    }
+    spd = chaseSpeed(d, spd);
+    d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 3));
+    var nx = d.x + Math.sin(d.yaw) * d.curSpeed * dt, nz = d.z + Math.cos(d.yaw) * d.curSpeed * dt;
+    if (d.state === 'eat' || inWaterAt(nx, nz, 0.6) || Math.hypot(cam.x - nx, cam.z - nz) < 8) { d.x = nx; d.z = nz; }      // it keeps to the water
+    else d.yaw += (Math.random() < 0.5 ? 1 : -1) * dt * 2;
+    d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
+    if (d.type === 'plesio') { d.root.rotation.x = 0; d.root.rotation.z = 0; }
+    animateDino(d, dt);
+  }
   function spawnDino(force) {
+    if (THEME === 'swamp') return spawnRiver(force);
     if (L.swim || L.plane) return spawnSwimmer(force);
     var tries = 0, type, spot = null, behind;
     while (tries++ < 6 && !spot) {
@@ -5106,7 +5501,7 @@ window.RubenLB = (function () {
     if (type === 'icelizard') d.root.scale.setScalar(rand(0.92, 1.08));
     if (type === 'mammoth') d.root.scale.setScalar(rand(0.95, 1.1));
     if (type === 'wolf') d.root.scale.setScalar(rand(1.0, 1.15));
-    if (type === 'dragonfly') d.root.scale.setScalar(rand(1.0, 1.2));
+    if (type === 'dragonfly') d.root.scale.setScalar(rand(1.7, 2.05));
     if (d.drop) {                                                   // the silk line it comes down on
       d.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xd8dccc, transparent: true, opacity: 0.6 }));
       d.root.add(d.thread);
@@ -5148,6 +5543,19 @@ window.RubenLB = (function () {
   }
   function splash(x, y, z, n) { burst(x, y, z, n, 0xe6f4f4, 3.4, 9.8, 0.6); }
 
+  // ---- a sweeping attack (levels 6 and 8): most hunters don't come straight at you. They hold a heading a little
+  // off to one side, so they curve in on a wide arc around you, then straighten out over the last few metres for the
+  // strike. You have to lead them, by more the further off they are. (Some still come straight in.) ----
+  var _arcT = new THREE.Vector3();
+  function arcTarget(d, tx, tz, dist) {
+    if (d.arc === undefined) {
+      var r = Math.random(), lo = THEME === 'lake' ? 0.16 : 0.28, hi = THEME === 'lake' ? 0.28 : 0.42;
+      d.arc = r < 0.25 ? 0 : (Math.random() < 0.5 ? -1 : 1) * (r < 0.8 ? rand(lo, hi) : rand(hi, hi + 0.16));   // a quarter come straight; a few swing wide
+    }
+    if (!d.arc || dist < 0.5) return _arcT.set(tx, 0, tz);
+    var k = d.arc * smooth((dist - 5) / 12), c = Math.cos(k), sn = Math.sin(k), ux = (tx - d.x) / dist, uz = (tz - d.z) / dist;
+    return _arcT.set(d.x + (ux * c - uz * sn) * dist, 0, d.z + (ux * sn + uz * c) * dist);
+  }
   var _tv = new THREE.Vector3();
   function turnToward(d, tx, tz, rate, dt) {
     var want = Math.atan2(tx - d.x, tz - d.z), diff = wrapAngle(want - d.yaw);
@@ -5205,7 +5613,8 @@ window.RubenLB = (function () {
       pitchT = clamp(Math.atan2(d.cruiseY - d.y, 18), -0.35, 0.35);
       if (dist < 24 || d.t > d.cruiseT) { d.state = 'charge'; d.t = 0; roar(d, false); }
     } else if (d.state === 'charge' || d.state === 'attack') {
-      turnToward(d, tx, tz, d.turn, dt);
+      var at6 = d.state === 'charge' ? arcTarget(d, tx, tz, hd) : _arcT.set(tx, 0, tz);
+      turnToward(d, at6.x, at6.z, d.turn * 1.1, dt);
       pitchT = clamp(Math.atan2(dy, Math.max(hd, 0.5)), -0.9, 0.9);
       spd = d.speed * (d.state === 'attack' ? 1.15 : 1);
       if (d.state === 'charge') { if (mouthPos(d).distanceTo(cam) < d.attackR) { d.state = 'attack'; d.atk = 0; roar(d, true); } }
@@ -5239,6 +5648,7 @@ window.RubenLB = (function () {
     animateDino(d, dt);
   }
   function updateDino(d, dt) {
+    if (d.river) return updateRiver(d, dt);
     if (d.swim) return updateSwim(d, dt);
     if (d.snake) return updateSnake(d, dt);
     d.t += dt;
@@ -5336,7 +5746,7 @@ window.RubenLB = (function () {
       var lu = uOf(d.x, -d.z), ln = lavaNear(-d.z) + 0.9;
       if (lu < ln && lu > lavaFar(-d.z) - 3) d.x = toWorldX(ln, -d.z);
     }
-    if (d.bug) d.y = Math.max(d.y, groundW(d.x, d.z) + 0.5);
+    if (d.bug) d.y = Math.max(d.y, Math.max(groundW(d.x, d.z), THEME === 'swamp' ? WATER_Y : -99) + 0.5);
     if (THEME === 'canyon' && d.type !== 'ptero' && d.state !== 'flee') {              // never onto the cliff
       var uu = uOf(d.x, -d.z), lim2 = cliffU(-d.z) - 0.4;
       if (uu > lim2) d.x = toWorldX(lim2, -d.z);
@@ -5494,6 +5904,14 @@ window.RubenLB = (function () {
       var lp = d.root.worldToLocal(_tv.copy(cam)), look = d.state === 'flee' ? 0 : clamp(Math.atan2(lp.x, lp.z), -1, 1), tilt = d.state === 'flee' ? 0 : clamp(Math.atan2(lp.y, Math.hypot(lp.x, lp.z)), -0.8, 0.8);
       ['neck', 'neck2', 'neck3', 'neck4'].forEach(function (n, i) { p[n].rotation.set(-tilt * 0.12 + Math.sin(ph * 0.5 + i * 0.9) * 0.05, look * 0.12 + Math.sin(ph * 0.5 + i * 0.8) * 0.09, 0); });
       p.head.rotation.set(-tilt * 0.3, look * 0.3, 0);
+      if (d.river) {
+        var sw2 = Math.sin(ph * 0.35);
+        // a swan-like S: up out of the water, arching forward, the head hanging out over the boat
+        p.neck.rotation.set(-0.72 + sw2 * 0.04, look * 0.12, 0); p.neck2.rotation.set(-0.38, look * 0.14 + sw2 * 0.05, 0);
+        p.neck3.rotation.set(0.42, look * 0.16, 0); p.neck4.rotation.set(0.48, look * 0.18, 0);
+        p.head.rotation.set(0.18 - tilt * 0.35, look * 0.3, 0);
+        if (!p.head.userData.big) { p.head.userData.big = true; p.head.scale.setScalar(2.0); }
+      }
     }
     if (k === 'mosa') {                                          // the long body flexes and the tail sweeps the fluke from side to side
       var sw = Math.sin(ph);
@@ -5513,6 +5931,7 @@ window.RubenLB = (function () {
     // jaws gape as it closes in, and snap when it strikes
     var open = d.state === 'charge' ? (k === 'plesio' ? 0.3 : 0.55) + 0.15 * Math.sin(d.t * 2.4) : d.state === 'emerge' ? 0.12 : 0;
     if (d.state === 'attack' || d.state === 'eat') open = 0.55 + 0.45 * Math.abs(Math.sin(d.t * 9));
+    if (d.river && k === 'plesio' && (d.state === 'charge' || d.state === 'emerge')) open = 0.5 + 0.5 * Math.sin(d.t * 1.25 + d.phase * 0.1);      // slowly working its jaws
     if (p.jaw) p.jaw.rotation.x = open * (k === 'mosa' ? 0.55 : k === 'spino' ? 0.6 : 0.65);
     if (d.state === 'flee' && d.t < 0.5) d.root.rotation.z += Math.sin(d.t * 30) * 0.12;
   }
@@ -5628,9 +6047,16 @@ window.RubenLB = (function () {
   function buildGun() {
     gunScene = new THREE.Scene();
     gunCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
-    gunScene.add(new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.9));
-    var dl = new THREE.DirectionalLight(0xfff0d2, 0.9); dl.position.set(-1, 2, 1); gunScene.add(dl);
+    gunHemi = new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.9); gunScene.add(gunHemi);
+    gunSun = new THREE.DirectionalLight(0xfff0d2, 0.9); gunSun.position.set(-1, 2, 1); gunScene.add(gunSun);
     setGun('marker');
+  }
+  var gunHemi = null, gunSun = null, gunTorch = null;
+  function gunForTheme() {
+    // at night the gun is only dimly lit, and a flashlight is clamped under the barrel
+    var night = THEME === 'swamp';
+    if (gunHemi) { gunHemi.intensity = night ? 0.32 : 0.9; gunSun.intensity = night ? 0.3 : 0.9; }
+    if (gunTorch) gunTorch.visible = night;
   }
   // the gun for this level: the paintball marker, or (from level 5) the paint shotgun
   function levelGun() { return L.gun || (L.n >= 5 ? 'shotgun' : 'marker'); }
@@ -5660,7 +6086,16 @@ window.RubenLB = (function () {
     for (var i = 0; i < 8; i++) { var b = add(new THREE.SphereGeometry(0.019, 10, 8), ballMat, rand(-0.03, 0.03), 0.125 + rand(0, 0.045), rand(-0.06, 0.04)); hopperBalls.push(b); }
     var hand1 = add(lumpy(new THREE.SphereGeometry(0.045, 12, 9), 0.12, 1), glove, 0.012, -0.11, 0.07); hand1.scale.set(1, 1.25, 1.2);
     var hand2 = add(lumpy(new THREE.SphereGeometry(0.04, 12, 9), 0.12, 2), glove, -0.006, -0.035, -0.26); hand2.scale.set(1.15, 0.85, 1.7);
+    // the flashlight, clamped under the barrel (shown on the night level)
+    gunTorch = new THREE.Group(); gun.add(gunTorch);
+    var tb = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.17, 12), dark); tb.rotation.x = Math.PI / 2; tb.position.set(0, -0.035, -0.43); gunTorch.add(tb);
+    var th = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.022, 0.05, 14), dark); th.rotation.x = Math.PI / 2; th.position.set(0, -0.035, -0.53); gunTorch.add(th);
+    var lens = new THREE.Mesh(new THREE.CircleGeometry(0.026, 16), new THREE.MeshBasicMaterial({ color: 0xfff4d6 })); lens.position.set(0, -0.035, -0.556); gunTorch.add(lens);
+    var cl = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.03), metal); cl.position.set(0, -0.012, -0.43); gunTorch.add(cl);
+    var lg = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff0c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
+    lg.scale.setScalar(0.16); lg.position.set(0, -0.035, -0.565); gunTorch.add(lg);
     gun.position.set(0.165, -0.15, -0.37); gun.rotation.set(0.04, 0.1, 0);
+    gunForTheme();
   }
   function shotgunModel() {
     // a chunky pump-action paint shotgun: a wide double barrel, a pump grip, and a big hopper full of paint
@@ -5897,7 +6332,7 @@ window.RubenLB = (function () {
   // fair number of shots for each, by how hard it is to hit: big beasts one shot (1.5 on the first two levels and
   // for the tough level 5 T-rex), underwater hunters 1.5, flyers 3, the rest 3 early on, then 2.5, 2 and 1.5.
   // Run out with a predator still coming, and the run is over.
-  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98 };
+  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
   function useAmmo() {
@@ -6023,6 +6458,12 @@ window.RubenLB = (function () {
     var d = P ? P.d : 30;
     var fx = trailDX(d), fz = -1, n = Math.hypot(fx, fz), baseYaw = Math.atan2(-fx / n, -fz / n);
     var bob = P && state === 'playing' ? (L.swim ? Math.sin(P.walkT * Math.PI * 2 * 0.8) * 0.06 : Math.sin(P.walkT * Math.PI * 2 * 1.7) * 0.035) : 0;
+    if (THEME === 'swamp') {
+      // standing in the middle of the boat, which rocks gently on the water as it motors along
+      var rock = Math.sin(now * 0.9) * 0.025, heave = Math.sin(now * 1.3) * 0.04 + Math.sin(now * 0.47) * 0.03;
+      if (swampBoat) { swampBoat.position.set(toWorldX(0, d), WATER_Y + 0.05 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock, 'YXZ'); }
+      camera.position.set(toWorldX(0, d) + Math.sin(baseYaw) * 0.25, WATER_Y + 1.62 + heave, -d + Math.cos(baseYaw) * 0.25);
+    } else
     camera.position.set(toWorldX(0.4, d), groundAt(0.4, d) + EYE + bob, -d);
     if (state === 'menu' || !P) {
       camera.rotation.set(0.05 + Math.sin(now * 0.07) * 0.04, baseYaw + 1.25 + Math.sin(now * 0.11) * 0.85, 0);
@@ -6037,7 +6478,7 @@ window.RubenLB = (function () {
       P.lyaw += wrapAngle(P.yaw - P.lyaw) * lk; P.lpitch += (P.pitch - P.lpitch) * lk;
       camera.rotation.set(P.lpitch + Math.sin(now * 0.5) * 0.008, baseYaw + P.lyaw + Math.sin(now * 0.37) * 0.01, state === 'playing' ? Math.sin(now * 0.6) * 0.014 : 0);
     } else {
-      camera.rotation.set(P.pitch, baseYaw + P.yaw, state === 'playing' ? Math.sin(P.walkT * Math.PI * 1.7) * 0.004 : 0);
+      camera.rotation.set(P.pitch, baseYaw + P.yaw, state === 'playing' ? (THEME === 'swamp' ? Math.sin(now * 0.9) * 0.02 : Math.sin(P.walkT * Math.PI * 1.7) * 0.004) : 0);
     }
     camera.updateMatrixWorld();
   }
@@ -6051,7 +6492,7 @@ window.RubenLB = (function () {
       P.fireCool = Math.max(0, P.fireCool - dt);
       var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), tilt = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
       P.yaw = clamp(P.yaw + turn * 1.9 * dt, YAW_MIN, YAW_MAX); if (!L.yaw) P.yaw = wrapAngle(P.yaw); P.pitch = clamp(P.pitch + tilt * 1.3 * dt, PITCH_MIN, PITCH_MAX);
-      if (!L.plane) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); } }
+      if (!L.plane && !L.boat) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); } }
       if (P.burst > 0) {                       // the tail gun: a burst of 20, then 2 seconds to cool
         P.burstT -= dt;
         while (P.burst > 0 && P.burstT <= 0) { P.burstT += 0.065; P.burst--; tailShot(); if (P.burst === 0) { P.fireCool = 2.0; sfxReload(); } }
@@ -6135,7 +6576,7 @@ window.RubenLB = (function () {
     buildPaintIndex();                       // so the first paintball doesn't stall while it is made
     P = newPlayer(); P.ammo = P.ammoMax = levelPaint(level);
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
-    setGun(levelGun()); $('cross').classList.remove('off');
+    setGun(levelGun()); gunForTheme(); $('cross').classList.remove('off');
     stats = { shots: 0, hits: 0, seen: 0, byType: {} };
     balls.forEach(function (b) { b.on = false; b.mesh.visible = false; });
     $('lvlPill').textContent = 'Level ' + level + (devMode ? ' 🧪' : ''); $('acc').textContent = '🎯 0 / 0';
@@ -6151,7 +6592,8 @@ window.RubenLB = (function () {
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
-    hint(THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
+    hint(THEME === 'swamp' ? 'Danger from every side! Some hunters glide in under the water: watch for their bubbles.' :
+      THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
       THEME === 'desert' ? 'Raptors come in packs and a T. rex takes a whole blast. One shotgun blast can stop a whole pack!' :
@@ -6173,7 +6615,7 @@ window.RubenLB = (function () {
     if (outcome === 'jeep') {
       if (!devMode) bestLevel = Math.max(bestLevel, played);
       var next = played + 1;
-      lines.push((THEME === 'sky' ? '🛩️ You landed safely at the jungle village! ' : THEME === 'lake' ? '🤿 You made it to the submersible! ' : THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
+      lines.push((THEME === 'swamp' ? '🚤 You made it up the river to the dock! ' : THEME === 'sky' ? '🛩️ You landed safely at the jungle village! ' : THEME === 'lake' ? '🤿 You made it to the submersible! ' : THEME === 'arctic' ? '❄️ You made it to the snowcat! ' : '🚙 You made it to the safari jeep! ') + '<b>Level ' + played + ' complete!</b>' + (devMode ? ' (test run, not saved)' : ''));
       if (next > LEVEL_COUNT) lines.push('🏆 You beat every level of Jurassic Paint!');
       else if (LEVELS[next]) { lines.push('🔓 Level ' + next + ' unlocked: <b>' + LEVELS[next].title + '</b>'); setLevel(next); }
       else lines.push('Level ' + next + ' is coming soon. You\'re at the front of the pack!');
@@ -6303,7 +6745,7 @@ window.RubenLB = (function () {
     }
     // creatures
     dinos.forEach(function (d) {
-      if (d.state === 'gone') return;
+      if (d.state === 'gone' || d.state === 'lurk') return;         // (what's under the water doesn't show)
       var q = at(d.x, d.z), dx = q[0] - c, dy = q[1] - c, dist = Math.hypot(dx, dy), edge = dist > R - 4 * dpr;
       if (edge) { q[0] = c + dx / dist * (R - 4 * dpr); q[1] = c + dy / dist * (R - 4 * dpr); }
       var hot = d.state === 'charge' || d.state === 'attack', fleeing = d.state === 'flee' || d.state === 'eat';
@@ -6346,6 +6788,7 @@ window.RubenLB = (function () {
     if (THEME === 'desert') animateDesert(dt, P ? P.d : 30);
     if (THEME === 'lake') animateLake(dt, P ? P.d : 30);
     if (THEME === 'sky') animateSky(dt, P ? P.d : 30);
+    if (THEME === 'swamp') animateSwamp(dt, P ? P.d : 30);
     if (crossT > 0) { crossT -= dt; if (crossT <= 0) $('cross').classList.remove('hit'); }
     if (P) {
       P.recoil = Math.max(0, P.recoil - dt * (gunKind === 'shotgun' ? 4.5 : gunKind === 'torpedo' ? 3 : 9));
@@ -6513,6 +6956,41 @@ window.RubenLB = (function () {
     var n = noise(), f = a.createBiquadFilter(), g = out(0.8 * sp.v, sp.pan); f.type = 'lowpass'; f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.7); n.connect(f); f.connect(g); env(g, t, 0.006, 0.8 * sp.v, 0.75); n.start(t); n.stop(t + 0.85);
     var o = a.createOscillator(), og = out(0.7 * sp.v, sp.pan); o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.55); o.connect(og); env(og, t, 0.005, 0.7 * sp.v, 0.6); o.start(t); o.stop(t + 0.7);
   }
+  function swampSounds() {                   // the night river: frogs croaking, an owl, something splashing out in the dark
+    var a = actx, t = a.currentTime, pan = rand(-0.95, 0.95), r = Math.random();
+    amb.birdT = rand(0.7, 2.4);
+    if (r < 0.45) {                            // a bullfrog, or a few tree frogs
+      var deep = Math.random() < 0.5, n = deep ? 2 + Math.floor(Math.random() * 3) : 4 + Math.floor(Math.random() * 5), f0 = deep ? rand(95, 140) : rand(1400, 2200);
+      for (var i = 0; i < n; i++) {
+        var st = t + i * (deep ? rand(0.32, 0.45) : rand(0.07, 0.12)), o = a.createOscillator(), og = out(0.0001, pan), bp = a.createBiquadFilter();
+        o.type = deep ? 'sawtooth' : 'square'; o.frequency.setValueAtTime(f0, st); o.frequency.linearRampToValueAtTime(f0 * (deep ? 0.8 : 1.15), st + (deep ? 0.22 : 0.05));
+        bp.type = 'bandpass'; bp.frequency.value = deep ? 300 : f0 * 1.5; bp.Q.value = deep ? 2 : 5; o.connect(bp); bp.connect(og);
+        og.gain.setValueAtTime(0.0001, st); og.gain.exponentialRampToValueAtTime(deep ? 0.07 : 0.018, st + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, st + (deep ? 0.26 : 0.06));
+        o.start(st); o.stop(st + 0.3);
+      }
+    } else if (r < 0.62) {                     // an owl, far off
+      [0, 0.45, 0.62].forEach(function (dt0) {
+        var o = a.createOscillator(), g = out(0.0001, pan); o.type = 'sine'; o.frequency.setValueAtTime(390, t + dt0); o.frequency.linearRampToValueAtTime(360, t + dt0 + 0.3);
+        o.connect(g); g.gain.setValueAtTime(0.0001, t + dt0); g.gain.exponentialRampToValueAtTime(0.03, t + dt0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dt0 + 0.32); o.start(t + dt0); o.stop(t + dt0 + 0.35);
+      });
+      amb.birdT = rand(3, 6);
+    } else if (r < 0.85) {                     // a splash out in the dark
+      var nz = noise(), f = a.createBiquadFilter(), g2 = out(0.0001, pan); f.type = 'bandpass'; f.frequency.setValueAtTime(rand(900, 1500), t); f.frequency.exponentialRampToValueAtTime(300, t + 0.5); f.Q.value = 0.9;
+      nz.connect(f); f.connect(g2); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(rand(0.03, 0.07), t + 0.02); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); nz.start(t); nz.stop(t + 0.65);
+    } else {                                   // a low, unsettling call from somewhere upriver
+      voice('sawtooth', [[70, 92, 58]], 1.6, 0.04, ['lowpass', 380, 200], null, 1);
+      amb.birdT = rand(3, 7);
+    }
+  }
+  function sfxBubbles(d) {                   // something big breathing out under the water, close by
+    var a = actx; if (!a || !soundOn) return;
+    var t = a.currentTime, sp = spatial(new THREE.Vector3(d.x, WATER_Y, d.z));
+    for (var i = 0; i < 4; i++) {
+      var st = t + i * rand(0.05, 0.12), o = a.createOscillator(), g = out(0.0001, sp.pan); o.type = 'sine';
+      o.frequency.setValueAtTime(rand(180, 320), st); o.frequency.exponentialRampToValueAtTime(rand(500, 800), st + 0.06);
+      o.connect(g); g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(0.05 * sp.v, st + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, st + 0.08); o.start(st); o.stop(st + 0.1);
+    }
+  }
   function lakeSounds() {                    // the deep: distant calls of something huge, knocks and creaks, a low swell
     var a = actx, t = a.currentTime, pan = rand(-0.9, 0.9), r = Math.random();
     amb.birdT = rand(3.5, 8);
@@ -6598,7 +7076,7 @@ window.RubenLB = (function () {
       case 'plesio': voice('triangle', [[150, 190, 110], [225, 260, 170]], 1.8, 0.4 * k, ['lowpass', 800, 300], pos); break;
       case 'mosa': voice('sawtooth', [[58, 74, 44], [88, 104, 68]], 1.7, 0.36 * k, ['lowpass', 600, 240], pos); growl(pos, 1.5, 0.35 * k, 170); break;
       case 'spino': voice('sawtooth', [[82, 108, 58], [124, 150, 92]], 1.5, 0.32 * k, ['lowpass', 850, 280], pos); growl(pos, 1.3, 0.32 * k, 230); break;
-      case 'buzz': voice('sawtooth', [[118, 126, 112], [236, 250, 224]], 0.9, 0.07 * k, ['bandpass', 700, 500], pos, 6); break;
+      case 'buzz': voice('sawtooth', [[86, 96, 80], [172, 190, 160], [61, 66, 58]], 1.1, 0.12 * k, ['bandpass', 520, 380], pos, 7); break;
     }
   }
   function yelp(d) {
@@ -6661,7 +7139,17 @@ window.RubenLB = (function () {
       e1.connect(ef); e2.connect(ef); ef.connect(eg); eg.connect(master); e1.start(); e2.start(); lfo.start();
       nodes.push(e1, e2, lfo);
     }
-    amb = { master: master, nodes: nodes, birdT: 1, jungle: jungle || sk, volc: volc, arc: arc, des: des, lake: lk, sky: sk };
+    var sw = THEME === 'swamp';
+    if (sw) {
+      // a putt-putting outboard motor, water lapping at the hull, and the night chorus of frogs and insects
+      rf.frequency.value = 260; rg.gain.value = 0.06; bf.frequency.value = 3600; bf.Q.value = 10; bg.gain.value = 0.016; trem.frequency.value = 38;
+      var m1 = a.createOscillator(), m2 = a.createOscillator(), mf = a.createBiquadFilter(), mg = a.createGain(), pl = a.createOscillator(), pg = a.createGain();
+      m1.type = 'sawtooth'; m1.frequency.value = 52; m2.type = 'square'; m2.frequency.value = 104.5; mf.type = 'lowpass'; mf.frequency.value = 340; mg.gain.value = 0.045;
+      pl.type = 'square'; pl.frequency.value = 9.5; pg.gain.value = 0.03; pl.connect(pg); pg.connect(mg.gain);
+      m1.connect(mf); m2.connect(mf); mf.connect(mg); mg.connect(master); m1.start(); m2.start(); pl.start();
+      nodes.push(m1, m2, pl);
+    }
+    amb = { master: master, nodes: nodes, birdT: 1, jungle: jungle || sk, volc: volc, arc: arc, des: des, lake: lk, sky: sk, swamp: sw };
   }
   function ambienceStop() { if (!amb) return; amb.nodes.forEach(function (n) { try { n.stop(); } catch (e) {} }); amb.master.disconnect(); amb = null; }
   function birds(dt) {
@@ -6669,6 +7157,7 @@ window.RubenLB = (function () {
     amb.birdT -= dt;
     if (amb.birdT > 0) return;
     amb.birdT = rand(1.2, 4);
+    if (amb.swamp) { swampSounds(); return; }
     if (amb.jungle) { creepy(); return; }
     if (amb.volc) { lavaSounds(); return; }
     if (amb.arc) { arcticSounds(); return; }
