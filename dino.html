@@ -4401,14 +4401,19 @@ window.RubenLB = (function () {
     var g = new THREE.Group(), alu = new THREE.MeshPhongMaterial({ color: 0x8e979a, shininess: 50, specular: 0x555a5c }), inside = new THREE.MeshLambertMaterial({ color: 0x9da59f }),
       dark = new THREE.MeshPhongMaterial({ color: 0x24282b, shininess: 60 }), wood = new THREE.MeshLambertMaterial({ color: 0x6b4a2c }), red = new THREE.MeshLambertMaterial({ color: 0x8a1f1a });
     function add(geo, m, x, y, z, rx, ry, rz) { var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; }
-    add(new THREE.BoxGeometry(1.36, 0.06, 3.2), inside, 0, -0.18, 0.25);                                 // the floor
+    // the floor, following the hull right up into the bow, and the hull's underside below it
+    var hull = new THREE.Shape(); hull.moveTo(-0.72, -1.94); hull.lineTo(0.72, -1.94); hull.lineTo(0.72, 1.6); hull.lineTo(0.3, 2.52); hull.lineTo(-0.3, 2.52); hull.lineTo(-0.72, 1.6); hull.closePath();
+    var fl = new THREE.Mesh(new THREE.ShapeGeometry(hull), inside); fl.rotation.x = -Math.PI / 2; fl.position.y = -0.17; g.add(fl);     // (shape y becomes -z: the bow is at -z)
+    var ub = new THREE.Mesh(new THREE.ShapeGeometry(hull), new THREE.MeshLambertMaterial({ color: 0x6f777a, side: THREE.DoubleSide })); ub.rotation.x = -Math.PI / 2; ub.position.y = -0.24; g.add(ub);
+    for (var fr = -1.6; fr < 1.8; fr += 0.4) add(new THREE.BoxGeometry(1.3, 0.025, 0.05), alu, 0, -0.15, fr);   // ribs across the floor
     [-1, 1].forEach(function (sd) {
       add(new THREE.BoxGeometry(0.05, 0.62, 3.7), alu, sd * 0.74, 0.08, 0.1, 0, 0, sd * 0.12);            // the sides, flaring out
       add(new THREE.CylinderGeometry(0.035, 0.035, 3.7, 6), alu, sd * 0.79, 0.39, 0.1, Math.PI / 2);       // gunwale
-      add(new THREE.BoxGeometry(0.05, 0.42, 1.05), alu, sd * 0.5, 0.17, -2.05, 0, sd * 0.42, sd * 0.1);    // the bow narrowing
+      add(new THREE.BoxGeometry(0.05, 0.62, 1.04), alu, sd * 0.5, 0.08, -2.06, 0, sd * 0.43, sd * 0.1);    // the bow narrowing (down to the floor: no gaps)
       for (var rb = 0; rb < 5; rb++) add(new THREE.BoxGeometry(0.03, 0.5, 0.05), alu, sd * 0.7, 0.08, -1.3 + rb * 0.75, 0, 0, sd * 0.12);   // ribs
     });
     add(new THREE.BoxGeometry(1.0, 0.05, 1.0), alu, 0, 0.3, -2.15, -0.32);                               // the bow deck
+    add(new THREE.BoxGeometry(0.66, 0.6, 0.05), alu, 0, 0.08, -2.53);                                    // the bow's front plate
     add(new THREE.BoxGeometry(1.55, 0.62, 0.06), alu, 0, 0.08, 1.95);                                    // the transom
     [-1.15, 0.2, 1.45].forEach(function (z) { add(new THREE.BoxGeometry(1.42, 0.06, 0.32), wood, 0, 0.12, z); });   // bench seats
     // the outboard motor, tilted down into the water, with its tiller
@@ -4420,6 +4425,23 @@ window.RubenLB = (function () {
     // a coil of rope and a fuel can
     var rope = add(new THREE.TorusGeometry(0.16, 0.04, 6, 14), new THREE.MeshLambertMaterial({ color: 0xa89670 }), -0.4, -0.12, -1.7, Math.PI / 2);
     add(new THREE.BoxGeometry(0.28, 0.3, 0.2), red, 0.45, -0.0, 1.6);
+    // a cooler (blue, white lid)
+    var blue = new THREE.MeshLambertMaterial({ color: 0x2f6fb5 }), white = new THREE.MeshLambertMaterial({ color: 0xeef0ec }), blk = new THREE.MeshPhongMaterial({ color: 0x15171a, shininess: 70 });
+    add(new THREE.BoxGeometry(0.56, 0.34, 0.36), blue, -0.32, 0.0, 0.95); add(new THREE.BoxGeometry(0.6, 0.06, 0.4), white, -0.32, 0.2, 0.95);
+    add(new THREE.BoxGeometry(0.2, 0.03, 0.05), white, -0.32, 0.24, 0.95);
+    // an open box of yellow paintballs
+    var card = new THREE.MeshLambertMaterial({ color: 0xb48a52 }), ballM = new THREE.MeshPhongMaterial({ color: 0xffd60a, emissive: 0x3a2e00, shininess: 80 });
+    add(new THREE.BoxGeometry(0.4, 0.02, 0.3), card, 0.3, -0.15, -0.55);
+    [[0.2, 0, 0.15, 0], [-0.2, 0, 0.15, 0], [0, 0.15, 0, 1], [0, -0.15, 0, 1]].forEach(function (w) { add(new THREE.BoxGeometry(w[3] ? 0.4 : 0.02, 0.2, w[3] ? 0.02 : 0.3), card, 0.3 + w[0], -0.06, -0.55 + w[1]); });
+    var flap = add(new THREE.BoxGeometry(0.4, 0.015, 0.16), card, 0.3, 0.06, -0.78); flap.rotation.x = -0.9;
+    var bg = new THREE.SphereGeometry(0.036, 8, 6);
+    for (var bi = 0; bi < 26; bi++) { var bl = new THREE.Mesh(bg, ballM); bl.position.set(0.3 + rand(-0.16, 0.16), 0.0 + rand(0, 0.05), -0.55 + rand(-0.11, 0.11)); g.add(bl); }
+    // a pair of binoculars on the front bench, with their strap
+    var bino = new THREE.Group(); bino.position.set(-0.38, 0.19, -1.15); bino.rotation.y = 0.6; g.add(bino);
+    [-0.045, 0.045].forEach(function (x) { var t = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.15, 12), blk); t.rotation.x = Math.PI / 2; t.rotation.z = 0; t.position.set(x, 0.03, 0); bino.add(t);
+      var lens = new THREE.Mesh(new THREE.CircleGeometry(0.026, 12), new THREE.MeshPhongMaterial({ color: 0x2a4a6a, shininess: 140, specular: 0xffffff })); lens.position.set(x, 0.03, -0.076); lens.rotation.y = Math.PI; bino.add(lens); });
+    var brg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.06), blk); brg.position.set(0, 0.05, 0); bino.add(brg);
+    var strap = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.008, 4, 16, Math.PI), new THREE.MeshLambertMaterial({ color: 0x3a2a1a })); strap.rotation.x = -Math.PI / 2; strap.position.set(0, 0.01, 0.06); bino.add(strap);
     return g;
   }
   function buildDock(c) {
@@ -4503,7 +4525,8 @@ window.RubenLB = (function () {
       if (u.d > pd + 85) { u.d = pd - rand(10, 25); u.u = rand(-16, 16); }
       if (Math.abs(u.d - pd) < 4 && Math.abs(u.u - boatU(pd)) < 3) u.u += u.u > boatU(pd) ? 3 : -3;      // not right on top of you
       s.position.set(toWorldX(u.u + Math.sin(u.ph) * 1.5, u.d), WATER_Y + u.h + Math.sin(u.ph * 1.3) * 0.2, -u.d);
-      s.material.opacity = u.op * (0.75 + 0.25 * Math.sin(u.ph * 2));
+      var md = Math.hypot(s.position.x - camera.position.x, s.position.z - camera.position.z), near = u.h > 1.1 ? 9 : 6;
+      s.material.opacity = u.op * (0.75 + 0.25 * Math.sin(u.ph * 2)) * smooth((md - near) / 8);
     });
     if (flies) {
       var f = flies.userData.f, P = flies.geometry.attributes.position, C = flies.geometry.attributes.color;
@@ -5450,7 +5473,7 @@ window.RubenLB = (function () {
     }
     if (type !== 'snake') { d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw; }      // (a snake places its own pieces)
     d.grp = ++groupN; dinos.push(d); stats.seen++;
-    if (mode !== 'lurk') { roar(d); if (type !== 'dragonfly' && type !== 'snake') splash(d.x, WATER_Y + 0.1, d.z, 30); }
+    if (mode !== 'lurk' && type !== 'croc') { roar(d); if (type !== 'dragonfly' && type !== 'snake') splash(d.x, WATER_Y + 0.1, d.z, 30); }
   }
   function riverSpeed(d, spd) {
     if (spd <= 0 || !P) return spd;
@@ -5470,7 +5493,13 @@ window.RubenLB = (function () {
       // gliding in under the murky water; a trail of bubbles is the only sign
       turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * (dist < d.riseAt + 8 ? 0.5 : 0.85); d.y = Math.max(deepY, groundSwamp(uOf(d.x, -d.z), -d.z) + 0.5);
       d.bubT -= dt; if (d.bubT <= 0) { d.bubT = rand(0.35, 0.8); burst(d.x + rand(-0.6, 0.6), WATER_Y + 0.03, d.z + rand(-0.6, 0.6), 3, 0xb8c8bc, 0.5, 1.2, 0.12); if (dist < 22) sfxBubbles(d); }
-      if (dist < d.riseAt || d.t > 14) { d.state = 'emerge'; d.t = 0; roar(d); splash(d.x, WATER_Y + 0.1, d.z, 45); }
+      if (dist < d.riseAt || d.t > 14) { d.state = 'emerge'; d.t = 0; if (d.type === 'croc') sfxBubbles(d); else { roar(d); splash(d.x, WATER_Y + 0.1, d.z, 45); } }
+    } else if (d.state === 'emerge' && d.type === 'croc') {
+      if (d.t < 1.0) { d.y = Math.min(d.y, surfY - 0.9 * sc); if (Math.random() < dt * 9) burst(d.x + rand(-0.8, 0.8), WATER_Y + 0.03, d.z + rand(-0.8, 0.8), 3, 0x9fb0a4, 0.35, 0.1, 0.3); }
+      else if (d.t < 2.2) d.y = lerp(d.y, surfY - 0.3 * sc, Math.min(1, dt * 1.6));          // just the top of the head and the eyes
+      else d.y = lerp(d.y, surfY, Math.min(1, dt * 1.2));                                     // then the back and snout
+      turnToward(d, cam.x, cam.z, 0.8, dt); spd = d.speed * 0.12;
+      if (d.t > 3.4) { d.state = 'charge'; d.t = 0; }
     } else if (d.state === 'emerge') {
       var em = 1.0;
       d.y = lerp(d.y, surfY, Math.min(1, dt * 4)); turnToward(d, cam.x, cam.z, 2.2, dt); spd = d.speed * 0.2;
@@ -5483,6 +5512,8 @@ window.RubenLB = (function () {
       spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.72 : 1);   // a plesiosaur comes on slowly, swaying
       if (dist < keepOff) spd = 0;                         // it strikes from where it is; it never swims into the boat
       if (d.type === 'plesio' && d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
+      var mp8 = mouthPos(d);
+      if (d.type === 'plesio' && Math.hypot(mp8.x - cam.x, mp8.z - cam.z) < 1.5 && mp8.y < cam.y + 1.2) { eaten(d); return; }      // its jaws are in the boat: caught
       if (d.state === 'charge') {
         if (dist < (d.type === 'plesio' ? 5.4 * sc / 1.6 : 4.6)) { d.state = 'attack'; d.atk = 0; roar(d, true); }      // close enough to strike at the boat
       } else { d.atk += dt; if (d.atk > (d.type === 'croc' ? 1.0 : 1.35)) { eaten(d); return; } }      // its slow jaws give you a moment
@@ -5515,6 +5546,10 @@ window.RubenLB = (function () {
     if (!d.vis || d.state === 'eat') d.vis = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
     var vk = Math.min(1, dt * 9), vy = Math.min(1, dt * 5), dyaw = Math.atan2(Math.sin(d.yaw - d.vis.yaw), Math.cos(d.yaw - d.vis.yaw));
     d.vis.x += (d.x - d.vis.x) * vk; d.vis.y += (d.y - d.vis.y) * vk; d.vis.z += (d.z - d.vis.z) * vk; d.vis.yaw += dyaw * vy;
+    if (d.state !== 'eat') {                               // the smoothed (drawn) position keeps out of the boat too
+      var vx = d.vis.x - cam.x, vz = d.vis.z - cam.z, vd = Math.hypot(vx, vz);
+      if (vd < keepOff * 0.92 && vd > 1e-3) { d.vis.x = cam.x + vx / vd * keepOff * 0.92; d.vis.z = cam.z + vz / vd * keepOff * 0.92; }
+    }
     d.root.position.set(d.vis.x, d.vis.y, d.vis.z); d.root.rotation.y = d.vis.yaw;
     if (d.type === 'plesio') { d.root.rotation.x = 0; d.root.rotation.z = 0; }
     animateDino(d, dt);
@@ -5969,7 +6004,7 @@ window.RubenLB = (function () {
     }
     // jaws: open when roaring and when attacking
     var open = 0;
-    if (d.state === 'emerge') open = smooth(d.t * 3) * 0.6;
+    if (d.state === 'emerge' && k !== 'croc') open = smooth(d.t * 3) * 0.6;
     if (d.state === 'attack' || d.state === 'eat') open = 0.55 + 0.45 * Math.abs(Math.sin(d.t * 9));
     if (d.state === 'charge' && (d.type === 'raptor' || d.type === 'icelizard')) open = 0.2 + 0.2 * Math.sin(d.t * 2);
     if (d.type === 'trex' && (d.state === 'charge' || d.state === 'emerge')) open = Math.max(open, 0.72 + 0.14 * Math.sin(d.t * 2.2));   // jaws gaping, teeth showing
@@ -6963,7 +6998,7 @@ window.RubenLB = (function () {
   function frame(ts) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, Math.max(0, (ts - last) / 1000 || 0.016)); last = ts;
-    if (state === 'paused') dt = 0;
+    if (state === 'paused') { dt = 0; if ($('pause').hidden && lookMode === 'lock' && !(window.RubenPause && window.RubenPause.paused)) $('pause').hidden = false; }
     now += dt;
     try {
       var steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps;
@@ -7411,7 +7446,7 @@ window.RubenLB = (function () {
     locked = document.pointerLockElement === canvas;
     document.body.classList.toggle('locked', locked);
     if (locked) { $('pause').hidden = true; $('pause').innerHTML = '⏸ Paused<small>Click to keep hiking · Esc to quit to the menu</small>'; if (state === 'paused') state = 'playing'; }
-    else if (state === 'playing' && lookMode === 'lock') { state = 'paused'; $('pause').hidden = false; keys.fire = false; }
+    else if (state === 'playing' && lookMode === 'lock') { state = 'paused'; $('pause').hidden = !!(window.RubenPause && window.RubenPause.paused); keys.fire = false; }
   });
   document.addEventListener('pointerlockerror', lockFailed);
   $('pause').addEventListener('click', function () { if (state === 'paused') { if (lookMode === 'lock') requestLock(); else { state = 'playing'; $('pause').hidden = true; } } });
