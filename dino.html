@@ -1646,6 +1646,28 @@ window.RubenLB = (function () {
     }
     return { o: o, e: e };
   }
+  // the boat's course: the middle of the river, except where something stands in the way. Then it eases over and
+  // passes it on the side with more room, well clear of the roots.
+  var BOAT_U = null;
+  function planBoat(c, len) {
+    var obs = c.roots.filter(function (r) { return groundSwamp(r.u, r.d) < -0.4; }), raw = [];
+    for (var d = -80; d <= len + 80; d++) {
+      var best = 0, hw = swampHW(d);
+      obs.forEach(function (o) {
+        var dd = d - o.d; if (Math.abs(dd) > 45) return;
+        var need = 3.6 + 2.0 * o.s; if (Math.abs(o.u) >= need) return;
+        var want = o.u < 0 ? o.u + need : o.u - need, w = Math.exp(-(dd / 16) * (dd / 16));
+        if (Math.abs(want * w) > Math.abs(best)) best = want * w;
+      });
+      raw.push(clamp(best, -(hw - 2.6), hw - 2.6));
+    }
+    BOAT_U = raw.map(function (v, i) { var t = 0, n = 0; for (var k = -6; k <= 6; k++) { var j = clamp(i + k, 0, raw.length - 1); t += raw[j]; n++; } return t / n; });
+  }
+  function boatU(d) {
+    if (!BOAT_U) return 0;
+    var f = clamp(d + 80, 0, BOAT_U.length - 1.001), i = Math.floor(f);
+    return lerp(BOAT_U[i], BOAT_U[i + 1], f - i);
+  }
   function groundSwamp(u, d) {
     var s = swampEdge(u, d);
     if (s.o < 0) return -0.3 - 2.3 * Math.pow(Math.max(0, 1 - s.e * s.e), 0.5) + (vnoise(u * 0.3, d * 0.3) - 0.5) * 0.3;     // the river bed
@@ -2026,7 +2048,7 @@ window.RubenLB = (function () {
     // every channel's banks, as (u, d, which way the water is) samples
     function bankAt(d, sd, out) {
       var hw = swampHW(d); out.push({ u: sd * hw, d: d, w: -sd });
-      BRANCHES.forEach(function (b) { var br = branchAt(b, d); if (br && br.hw > 1.5) { out.push({ u: br.c + sd * br.hw, d: d, w: -sd }); } });
+      BRANCHES.forEach(function (b) { var br = branchAt(b, d); if (br && br.hw > 1.5 && Math.abs(br.c + sd * br.hw) > swampHW(d) + 1) { out.push({ u: br.c + sd * br.hw, d: d, w: -sd }); } });
     }
     for (var gd = d0; gd < d1; gd += rand(3.2, 5.5)) {
       var banks = []; bankAt(gd, side(), banks);
@@ -2039,6 +2061,9 @@ window.RubenLB = (function () {
         if (Math.random() < 0.6) { var fu = b.u + b.w * rand(1, 7); if (!dry(fu, gd, -0.15)) on(c.leaves, fu, gd + rand(-2, 2), rand(0.7, 1.2), { rot: rand(0, 6.28) }); }
       });
     }
+    // now and then a mangrove stands out in the river on its own, and the boat has to steer round it
+    for (var id = 70; id < len - 40; id += rand(65, 120)) { if (swampHW(id) > 11) on(c.roots, rand(-3.5, 3.5), id, rand(1.05, 1.4), { rot: rand(0, 6.28), island: true }); }
+    planBoat(c, len);
     // ordinary trees packed in behind, thinning out far back; palms, cycads, ferns, bushes and logs in the gaps
     for (var i = 0; i < (d1 - d0) * 2.2; i++) {
       var dd = rand(d0, d1), uu = side() * (swampHW(dd) + 1.5 + Math.pow(Math.random(), 1.5) * 110);
@@ -4759,7 +4784,7 @@ window.RubenLB = (function () {
         kn.add(mesh(limb(0.32, 0.1, 0.08, 0.2, skin)));
       });
       return { root: root, h: 0.9, speed: 4.6, attackR: 7.5, attackT: 0.8, roar: 'hiss', lunge: 11,
-        spheres: [['body', 0, 0.5, 0, 0.75], ['body', 0, 0.5, 1.2, 0.55], ['head', 0, 0.05, 0.7, 0.4], ['tail', 0, 0, -1.2, 0.4]],
+        spheres: [['body', 0, 0.5, 0, 0.75], ['body', 0, 0.5, 1.2, 0.55], ['body', 0, 0.55, 0.6, 0.62], ['body', 0, 0.55, -0.7, 0.6], ['body', 0, 0.5, -1.4, 0.5], ['head', 0, 0.05, 0.7, 0.4], ['head', 0, 0.08, 0.15, 0.36], ['tail', 0, 0, -0.5, 0.42], ['tail', 0, 0, -1.2, 0.4]],
         mouth: ['head', 0, 0, 1.5] };
     },
     ptero: function () {
@@ -5107,10 +5132,14 @@ window.RubenLB = (function () {
     var up = [], lo = [];
     for (var i = 0; i < 9; i++) { var z = 0.1 + i * 0.045, w = 0.1 - i * 0.008; [-1, 1].forEach(function (sd) { up.push([sd * w, -0.05, z, Math.PI + sd * 0.35]); lo.push([sd * w * 0.9, 0.03, z - 0.02, -sd * 0.35]); }); }
     head.add(teeth(up, 0.08)); jaw.add(teeth(lo, 0.07));
-    eyes(head, 0.1, 0.06, 0.1, 0.028);
+    eyes(head, 0.1, 0.06, 0.1, 0.036);
+    // a dark gullet at the back of the mouth, seen when the jaws gape
+    var gul = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 9), new THREE.MeshBasicMaterial({ color: 0x050202 })); gul.scale.set(1.05, 0.62, 1.35); gul.position.set(0, -0.035, 0.03); head.add(gul);
+    var gum = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.34), new THREE.MeshLambertMaterial({ color: 0x5a1414, side: THREE.DoubleSide })); gum.rotation.x = -Math.PI / 2; gum.position.set(0, -0.03, 0.22); jaw.add(gum);
     fins4(body, o, [0.62, -0.18, 0.6, 1.7, 0.36], [0.58, -0.18, -0.75, 1.4, 0.3]);
     return { root: root, h: 1.2, speed: 6.6, attackR: 1.9, attackT: 0.42, roar: 'plesio', swim: true, turn: 1.35, pturn: 0.9, rad: 0.7, cy: 0,
-      spheres: [['body', 0, 0, 0.1, 0.95], ['body', 0, 0, -0.9, 0.62], ['body', 0, 0, 1.1, 0.6], ['neck2', 0, 0, 0.45, 0.3], ['neck4', 0, 0, 0.45, 0.26], ['head', 0, 0, 0.2, 0.26]],
+      spheres: [['body', 0, 0, 0.1, 0.95], ['body', 0, 0, -0.9, 0.62], ['body', 0, 0, 1.1, 0.6], ['neck', 0, 0, 0.2, 0.3], ['neck', 0, 0, 0.68, 0.28], ['neck2', 0, 0, 0.2, 0.26], ['neck2', 0, 0, 0.68, 0.25],
+        ['neck3', 0, 0, 0.2, 0.23], ['neck3', 0, 0, 0.68, 0.22], ['neck4', 0, 0, 0.2, 0.21], ['neck4', 0, 0, 0.68, 0.2], ['head', 0, 0.01, 0.12, 0.23], ['head', 0, 0, 0.36, 0.15]],      // (the head's spheres are sized for its 1.45 scale)
       mouth: ['head', 0, -0.04, 0.5] };
   };
   // the mosasaurus: a huge, sleek marine lizard; a long toothy crocodile head, four flippers and a shark-like tail fluke
@@ -5395,7 +5424,7 @@ window.RubenLB = (function () {
       while (mode === 'surface' && tries++ < 40) {
         var lurk = r <= 0.42, a2 = rand(0, 6.283), R2 = lurk ? rand(24, 34) : rand(26, 38);
         var tx = cam.x + Math.sin(a2) * R2, tz = cam.z + Math.cos(a2) * R2;
-        if (inWaterAt(tx, tz, 1.3)) { x = tx; z = tz; if (lurk) mode = 'lurk'; break; }
+        if (inWaterAt(tx, tz, lurk ? 1.8 : 1.5) && inWaterAt(tx + 3, tz, 1.0) && inWaterAt(tx - 3, tz, 1.0) && inWaterAt(tx, tz + 3, 1.0) && inWaterAt(tx, tz - 3, 1.0)) { x = tx; z = tz; if (lurk) mode = 'lurk'; break; }
       }
       if (x === undefined) return;
       y = mode === 'lurk' ? -3.4 : -2.4;
@@ -5413,13 +5442,23 @@ window.RubenLB = (function () {
     d.grp = ++groupN; dinos.push(d); stats.seen++;
     if (mode !== 'lurk') { roar(d); if (type !== 'dragonfly') splash(d.x, WATER_Y + 0.1, d.z, 30); }
   }
+  function riverSpeed(d, spd) {
+    if (spd <= 0 || !P) return spd;
+    var fx = trailDX(P.d), dot = (Math.sin(d.yaw) * fx - Math.cos(d.yaw)) / Math.hypot(fx, 1);   // +1: going the way the boat goes
+    return Math.max(spd * 0.3, spd * (1 + 0.15 * dot) + dot * L.walk * (dot > 0 ? 1.15 : 0.85));
+  }
+  // room in the water for the whole animal: under its middle, and at its nose and tail
+  function riverRoom(d, x, z, yaw) {
+    var sc = d.root.scale.x, half = (d.type === 'plesio' ? 2.2 : 1.4) * sc, deep = d.type === 'plesio' ? 1.25 : 0.85;
+    return inWaterAt(x, z, deep) && inWaterAt(x + Math.sin(yaw) * half, z + Math.cos(yaw) * half, deep * 0.7) && inWaterAt(x - Math.sin(yaw) * half, z - Math.cos(yaw) * half, deep * 0.7);
+  }
   function updateRiver(d, dt) {
     d.t += dt;
     var cam = camera.position, dx = cam.x - d.x, dz = cam.z - d.z, dist = Math.hypot(dx, dz), spd = 0, sc = d.root.scale.x;
     var surfY = d.type === 'plesio' ? -0.4 * sc : -0.36 * sc, deepY = -3.4;
     if (d.state === 'lurk') {
       // gliding in under the murky water; a trail of bubbles is the only sign
-      turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * 0.8 + L.walk; d.y = deepY;          // (fast enough to catch the boat)
+      turnToward(d, cam.x, cam.z, 1.6, dt); spd = d.speed * 0.85; d.y = Math.max(deepY, groundSwamp(uOf(d.x, -d.z), -d.z) + 0.5);
       d.bubT -= dt; if (d.bubT <= 0) { d.bubT = rand(0.35, 0.8); burst(d.x + rand(-0.6, 0.6), WATER_Y + 0.03, d.z + rand(-0.6, 0.6), 3, 0xb8c8bc, 0.5, 1.2, 0.12); if (dist < 22) sfxBubbles(d); }
       if (dist < d.riseAt || d.t > 14) { d.state = 'emerge'; d.t = 0; roar(d); splash(d.x, WATER_Y + 0.1, d.z, 45); }
     } else if (d.state === 'emerge') {
@@ -5439,18 +5478,25 @@ window.RubenLB = (function () {
       } else { d.atk += dt; if (d.atk > (d.type === 'croc' ? 1.0 : 1.35)) { eaten(d); return; } }      // its slow jaws give you a moment
     } else if (d.state === 'flee') {
       // painted! it dives and swims off
-      d.y -= dt * 1.4; turnToward(d, d.x - dx, d.z - dz, 2, dt); spd = d.speed * 0.7;
+      d.y = Math.max(d.y - dt * 1.4, groundSwamp(uOf(d.x, -d.z), -d.z) + 0.3); turnToward(d, d.x - dx, d.z - dz, 2, dt); spd = d.speed * 0.7;
       if (d.t > 4) d.state = 'gone';
     } else if (d.state === 'eat') {
       spd = 0;
       var mp2 = mouthPos(d), k2 = Math.min(1, dt * 5);
       d.x += (cam.x - mp2.x) * k2 * 0.8; d.z += (cam.z - mp2.z) * k2 * 0.8; d.y += (cam.y - 0.3 - mp2.y) * k2 * 0.8;
     }
-    spd = chaseSpeed(d, spd);
+    if (d.state !== 'flee' && d.state !== 'eat') spd = riverSpeed(d, spd);
     d.curSpeed = lerp(d.curSpeed, spd, Math.min(1, dt * 3));
     var nx = d.x + Math.sin(d.yaw) * d.curSpeed * dt, nz = d.z + Math.cos(d.yaw) * d.curSpeed * dt;
-    if (d.state === 'eat' || inWaterAt(nx, nz, 0.6) || Math.hypot(cam.x - nx, cam.z - nz) < 8) { d.x = nx; d.z = nz; }      // it keeps to the water
-    else d.yaw += (Math.random() < 0.5 ? 1 : -1) * dt * 2;
+    if (d.state === 'eat' || riverRoom(d, nx, nz, d.yaw)) { d.x = nx; d.z = nz; d.stuck = 0; }      // it keeps to the water
+    else {
+      // too shallow ahead: swing back toward the middle of the river, and slide along the shore meanwhile
+      var md = -d.z + (d.state === 'flee' ? -6 : 6) * Math.sign(-dz || 1), cx = toWorldX(0, -d.z - 8 * Math.sign(dz || -1));
+      turnToward(d, cx, d.z - 8 * Math.sign(dz || -1), 3.5, dt); d.stuck = (d.stuck || 0) + dt;
+      var sx = d.x + Math.sin(d.yaw) * d.curSpeed * dt * 0.6, sz = d.z + Math.cos(d.yaw) * d.curSpeed * dt * 0.6;
+      if (riverRoom(d, sx, sz, d.yaw)) { d.x = sx; d.z = sz; }
+      if (d.stuck > 6 && d.state !== 'attack') { d.state = 'flee'; d.t = 0; }      // hopelessly stranded: it gives up and sinks away
+    }
     d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     if (d.type === 'plesio') { d.root.rotation.x = 0; d.root.rotation.z = 0; }
     animateDino(d, dt);
@@ -5910,7 +5956,17 @@ window.RubenLB = (function () {
         p.neck.rotation.set(-0.72 + sw2 * 0.04, look * 0.12, 0); p.neck2.rotation.set(-0.38, look * 0.14 + sw2 * 0.05, 0);
         p.neck3.rotation.set(0.42, look * 0.16, 0); p.neck4.rotation.set(0.48, look * 0.18, 0);
         p.head.rotation.set(0.18 - tilt * 0.35, look * 0.3, 0);
-        if (!p.head.userData.big) { p.head.userData.big = true; p.head.scale.setScalar(2.0); }
+        if (!p.head.userData.big) {
+          p.head.userData.big = true; p.head.scale.setScalar(2.0);
+          d.spheres.forEach(function (sp) { if (sp.o === p.head) sp.r *= 2.0 / 1.45; });     // a bigger head is a bigger target
+          // eyes that throw back the light, with slit pupils
+          [-1, 1].forEach(function (sd) {
+            var es = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 9), new THREE.MeshBasicMaterial({ color: 0xd6e85a })); es.position.set(sd * 0.112, 0.064, 0.104); p.head.add(es);
+            var pu = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.05, 0.022), new THREE.MeshBasicMaterial({ color: 0x050505 })); pu.position.set(sd * 0.142, 0.064, 0.104); p.head.add(pu);
+            var gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xc8e040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+            gl.scale.setScalar(0.16); gl.position.set(sd * 0.13, 0.064, 0.104); p.head.add(gl);
+          });
+        }
       }
     }
     if (k === 'mosa') {                                          // the long body flexes and the tail sweeps the fluke from side to side
@@ -6307,18 +6363,21 @@ window.RubenLB = (function () {
   var _dir = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _mz = new THREE.Vector3();
   function aimDistance() {                  // how far away is whatever sits under the crosshair (so the ball lands right there)
     camera.getWorldDirection(_dir);
-    var best = 60;
+    // range to the nearest creature the crosshair is actually on (where the line of sight passes into it); failing
+    // that, the nearest one it only just misses
+    var best = 60, near = 60;
     dinos.forEach(function (d) {
       if (d.state === 'gone') return;
       var sc = d.root.scale.x;
       d.spheres.forEach(function (s) {
-        var c = s.o.localToWorld(_c.copy(s.off)), t = _a.copy(c).sub(camera.position).dot(_dir);
+        var c = s.o.localToWorld(_c.copy(s.off)), t = _a.copy(c).sub(camera.position).dot(_dir), r = s.r * sc;
         if (t < 2 || t > 90) return;
         var off = _b.copy(camera.position).addScaledVector(_dir, t).distanceTo(c);
-        if (off < s.r * sc * 2 && t < best) best = t;
+        if (off < r) { var tin = t - Math.sqrt(r * r - off * off) * 0.5; if (tin < best) best = tin; }
+        else if (off < r * 2 && t < near) near = t;
       });
     });
-    return best;
+    return best < 60 ? best : near;
   }
   function freeBall() {
     for (var i = 0; i < balls.length; i++) if (!balls[i].on) return balls[i];
@@ -6459,10 +6518,12 @@ window.RubenLB = (function () {
     var fx = trailDX(d), fz = -1, n = Math.hypot(fx, fz), baseYaw = Math.atan2(-fx / n, -fz / n);
     var bob = P && state === 'playing' ? (L.swim ? Math.sin(P.walkT * Math.PI * 2 * 0.8) * 0.06 : Math.sin(P.walkT * Math.PI * 2 * 1.7) * 0.035) : 0;
     if (THEME === 'swamp') {
-      // standing in the middle of the boat, which rocks gently on the water as it motors along
-      var rock = Math.sin(now * 0.9) * 0.025, heave = Math.sin(now * 1.3) * 0.04 + Math.sin(now * 0.47) * 0.03;
-      if (swampBoat) { swampBoat.position.set(toWorldX(0, d), WATER_Y + 0.05 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock, 'YXZ'); }
-      camera.position.set(toWorldX(0, d) + Math.sin(baseYaw) * 0.25, WATER_Y + 1.62 + heave, -d + Math.cos(baseYaw) * 0.25);
+      // standing in the middle of the boat, which rocks gently on the water as it motors along (and steers itself round
+      // anything standing in the river)
+      var rock = Math.sin(now * 0.9) * 0.025, heave = Math.sin(now * 1.3) * 0.04 + Math.sin(now * 0.47) * 0.03, bu = boatU(d);
+      fx = trailDX(d) + (boatU(d + 1) - boatU(d - 1)) / 2; n = Math.hypot(fx, fz); baseYaw = Math.atan2(-fx / n, -fz / n);
+      if (swampBoat) { swampBoat.position.set(toWorldX(bu, d), WATER_Y + 0.05 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock - (boatU(d + 3) - boatU(d - 3)) * 0.03, 'YXZ'); }
+      camera.position.set(toWorldX(bu, d) + Math.sin(baseYaw) * 0.25, WATER_Y + 1.62 + heave, -d + Math.cos(baseYaw) * 0.25);
     } else
     camera.position.set(toWorldX(0.4, d), groundAt(0.4, d) + EYE + bob, -d);
     if (state === 'menu' || !P) {
