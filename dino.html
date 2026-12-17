@@ -1495,9 +1495,9 @@ window.RubenLB = (function () {
     // surfacing close to the boat, others out of side channels; big swamp dragonflies come out of the dark.
     8: { n: 8, theme: 'swamp', title: 'Night River', walk: 3.2, length: 760, yaw: null, gun: 'marker', boat: true,
          ramp: { lateAt: 0.55,
-           from: { gap: [5.5, 7.5], maxActive: 2, pack: 0, speedMul: 0.9, hitMul: 1.25, behind: 0, weights: { croc: 2.2, plesio: 1.8, dragonfly: 1.6 } },
-           to:   { gap: [4.2, 5.8], maxActive: 3, pack: 0, speedMul: 1.05, hitMul: 1.15, behind: 0, weights: { croc: 2.4, plesio: 2.2, dragonfly: 2.0 } } },
-         note: 'A night boat ride up a foggy jungle river. Your little motor boat steers itself; you can only see what your flashlight lights up. Crocs and plesiosaurs hunt in the water, some surfacing right beside you, and giant dragonflies come out of the dark. Watch every side!' }
+           from: { gap: [5.5, 7.5], maxActive: 2, pack: 0, speedMul: 0.9, hitMul: 1.25, behind: 0, weights: { croc: 2.0, plesio: 1.7, dragonfly: 1.5, snake: 1.5 } },
+           to:   { gap: [4.2, 5.8], maxActive: 3, pack: 0, speedMul: 1.05, hitMul: 1.15, behind: 0, weights: { croc: 2.2, plesio: 2.0, dragonfly: 1.8, snake: 1.9 } } },
+         note: 'A night boat ride up a foggy jungle river. Your little motor boat steers itself; you can only see what your flashlight lights up. Crocs and plesiosaurs hunt in the water, snakes slither off the banks and swim out to you, and giant dragonflies come out of the dark. Watch every side!' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -4475,9 +4475,9 @@ window.RubenLB = (function () {
     swampWater = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX, zl), wmat); swampWater.rotation.x = -Math.PI / 2;
     swampWater.position.set((minX + maxX) / 2, WATER_Y, -(c.len / 2 + 50)); swampWater.userData.noPaint = true; courseGroup.add(swampWater);
     // low mist lying on the water, drifting past
-    for (var k = 0; k < 30; k++) {
-      var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: 0x4a5c52, transparent: true, opacity: rand(0.18, 0.34), depthWrite: false }));
-      sm.scale.set(rand(10, 18), rand(1.6, 2.8), 1); sm.userData = { u: rand(-12, 12), d: rand(-30, 60), ph: rand(0, 6), op: sm.material.opacity };
+    for (var k = 0; k < 64; k++) {
+      var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: 0x4d5f55, transparent: true, opacity: rand(0.2, 0.4), depthWrite: false }));
+      sm.scale.set(rand(10, 20), rand(1.8, 3.4), 1); sm.userData = { u: rand(-16, 16), d: rand(-30, 70), ph: rand(0, 6), op: sm.material.opacity, h: Math.random() < 0.35 ? rand(1.2, 2.4) : rand(0.4, 1.0) };
       courseGroup.add(sm); swampMist.push(sm);
     }
     // fireflies along the banks
@@ -4499,9 +4499,10 @@ window.RubenLB = (function () {
     if (swampWater) swampWater.material.map.offset.y += dt * 0.004;
     swampMist.forEach(function (s) {
       var u = s.userData; u.ph += dt * 0.25;
-      if (u.d < pd - 30) { u.d = pd + rand(40, 70); u.u = rand(-12, 12); }
-      if (u.d > pd + 80) { u.d = pd - rand(10, 25); u.u = rand(-12, 12); }
-      s.position.set(toWorldX(u.u + Math.sin(u.ph) * 1.5, u.d), WATER_Y + 0.6 + Math.sin(u.ph * 1.3) * 0.2, -u.d);
+      if (u.d < pd - 30) { u.d = pd + rand(40, 75); u.u = rand(-16, 16); }
+      if (u.d > pd + 85) { u.d = pd - rand(10, 25); u.u = rand(-16, 16); }
+      if (Math.abs(u.d - pd) < 4 && Math.abs(u.u - boatU(pd)) < 3) u.u += u.u > boatU(pd) ? 3 : -3;      // not right on top of you
+      s.position.set(toWorldX(u.u + Math.sin(u.ph) * 1.5, u.d), WATER_Y + u.h + Math.sin(u.ph * 1.3) * 0.2, -u.d);
       s.material.opacity = u.op * (0.75 + 0.25 * Math.sin(u.ph * 2));
     });
     if (flies) {
@@ -5313,7 +5314,7 @@ window.RubenLB = (function () {
   // Dinosaur behaviour
   // =====================================================================
   var dinos = [], spawnT = 0, _w = new THREE.Vector3(), _w2 = new THREE.Vector3();
-  function groundW(x, z) { var d = -z; return groundAt(uOf(x, d), d); }
+  function groundW(x, z) { var d = -z, g = groundAt(uOf(x, d), d); return THEME === 'swamp' ? Math.max(g, WATER_Y) : g; }
   function mouthPos(d) { return d.mouth.o.localToWorld(_w.copy(d.mouth.off)); }
 
   function pickType() {
@@ -5412,6 +5413,14 @@ window.RubenLB = (function () {
     if (type === 'dragonfly') {
       var a = rand(0, 6.283), R = rand(26, 40); x = cam.x + Math.sin(a) * R; z = cam.z + Math.cos(a) * R;
       y = Math.max(WATER_Y, groundW(x, z)) + rand(3, 6.5);
+    } else if (type === 'snake') {
+      // out of the undergrowth at the water's edge, on either bank, ahead or behind
+      for (var st = 0; st < 30 && x === undefined; st++) {
+        var sd2 = P.d + rand(-14, 34), su = (Math.random() < 0.5 ? -1 : 1) * (swampHW(sd2) + rand(0.8, 5)), sx = toWorldX(su, sd2), sz = -sd2;
+        if (groundSwamp(su, sd2) > 0.15 && Math.hypot(sx - cam.x, sz - cam.z) > 20) { x = sx; z = sz; }
+      }
+      if (x === undefined) return;
+      y = groundW(x, z);
     } else {
       var r = Math.random(), br = null;
       if (r > 0.42 && r < 0.72) {                                   // out of a side channel, if one opens nearby
@@ -5433,14 +5442,15 @@ window.RubenLB = (function () {
     d.spot = null; d.x = x; d.z = z; d.y = y;
     d.yaw = Math.atan2(cam.x - d.x, cam.z - d.z) + rand(-0.3, 0.3);
     if (type === 'dragonfly') { d.hov = 0; d.dash = 0; d.root.scale.setScalar(rand(1.7, 2.05)); }
+    else if (type === 'snake') { initSnake(d); }
     else {
       d.river = true; d.riseAt = type === 'plesio' ? rand(13, 21) : rand(11, 18);     // how close it comes before it shows itself
       d.root.scale.setScalar(type === 'plesio' ? rand(1.5, 1.75) : rand(1.2, 1.45));
       if (mode === 'lurk') { d.state = 'lurk'; d.bubT = 0; }
     }
-    d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
+    if (type !== 'snake') { d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw; }      // (a snake places its own pieces)
     d.grp = ++groupN; dinos.push(d); stats.seen++;
-    if (mode !== 'lurk') { roar(d); if (type !== 'dragonfly') splash(d.x, WATER_Y + 0.1, d.z, 30); }
+    if (mode !== 'lurk') { roar(d); if (type !== 'dragonfly' && type !== 'snake') splash(d.x, WATER_Y + 0.1, d.z, 30); }
   }
   function riverSpeed(d, spd) {
     if (spd <= 0 || !P) return spd;
@@ -5470,7 +5480,7 @@ window.RubenLB = (function () {
       var at8 = d.state === 'charge' ? arcTarget(d, cam.x, cam.z, dist) : _arcT.set(cam.x, 0, cam.z);
       turnToward(d, at8.x, at8.z, d.state === 'attack' ? 3.2 : 1.9, dt);
       d.y = lerp(d.y, d.state === 'attack' && d.type === 'croc' ? 0.15 : surfY, Math.min(1, dt * 4));
-      spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.62 : 1);   // a plesiosaur comes on slowly, swaying
+      spd = d.state === 'attack' ? d.speed * (d.type === 'croc' ? 1.5 : 0.9) : d.speed * (d.type === 'plesio' ? 0.72 : 1);   // a plesiosaur comes on slowly, swaying
       if (dist < keepOff) spd = 0;                         // it strikes from where it is; it never swims into the boat
       if (d.type === 'plesio' && d.curSpeed > 1 && Math.random() < dt * 8) splash(d.x + rand(-1, 1), WATER_Y + 0.05, d.z + rand(-1, 1), 3);
       if (d.state === 'charge') {
@@ -6094,6 +6104,7 @@ window.RubenLB = (function () {
     var my = d.yaw + wig;
     d.x += Math.sin(my) * d.curSpeed * dt; d.z += Math.cos(my) * d.curSpeed * dt;
     blockStone(d, dt);
+    if (THEME === 'swamp' && d.curSpeed > 1 && inRiver(uOf(d.x, -d.z), -d.z) && Math.random() < dt * 10) burst(d.x, WATER_Y + 0.04, d.z, 2, 0xaebfb2, 0.6, 0.3, 0.22);
     d.phase += dt * 3;
     placeSnake(d, my);
   }
@@ -6593,7 +6604,7 @@ window.RubenLB = (function () {
       // anything standing in the river)
       var rock = Math.sin(now * 0.9) * 0.025, heave = Math.sin(now * 1.3) * 0.04 + Math.sin(now * 0.47) * 0.03, bu = boatU(d);
       fx = trailDX(d) + (boatU(d + 1) - boatU(d - 1)) / 2; n = Math.hypot(fx, fz); baseYaw = Math.atan2(-fx / n, -fz / n);
-      if (swampBoat) { swampBoat.position.set(toWorldX(bu, d), WATER_Y + 0.05 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock - (boatU(d + 3) - boatU(d - 3)) * 0.03, 'YXZ'); }
+      if (swampBoat) { swampBoat.position.set(toWorldX(bu, d), WATER_Y + 0.26 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock - (boatU(d + 3) - boatU(d - 3)) * 0.03, 'YXZ'); }
       camera.position.set(toWorldX(bu, d) + Math.sin(baseYaw) * 0.25, WATER_Y + 1.62 + heave, -d + Math.cos(baseYaw) * 0.25);
     } else
     camera.position.set(toWorldX(0.4, d), groundAt(0.4, d) + EYE + bob, -d);
@@ -6724,7 +6735,7 @@ window.RubenLB = (function () {
     if (lookMode === 'lock') requestLock();
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
-    hint(THEME === 'swamp' ? 'Danger from every side! Some hunters glide in under the water: watch the radar, and for their bubbles.' :
+    hint(THEME === 'swamp' ? 'Danger from every side! Watch the radar, the bubbles, and the banks for snakes.' :
       THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
       THEME === 'arctic' ? 'Dire wolves hunt in packs of 3 or 4. Keep the trigger busy when you see them on the radar!' :
