@@ -89,6 +89,12 @@
   table.res tr.me td { background: #fff2b0; font-weight: 700; }
   table.res td:last-child { font-variant-numeric: tabular-nums; }
   .breakdown { display: block; margin-top: 4px; font-size: 16px; color: #5b4a37; }
+  #construction { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 12px; padding: 8px 22px 9px; max-width: 560px;
+    border-radius: 12px; color: #1d1d1d; border: 3px solid #1d1d1d; box-sizing: border-box;
+    background: repeating-linear-gradient(-45deg, #ffd319 0 18px, #ffe36a 18px 36px); box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+  @media (max-width: 1000px) { #construction { max-width: calc(100vw - 350px); min-width: 280px; } }
+  #construction b { font-family: 'Russo One', 'Arial Black', sans-serif; font-weight: 400; font-size: 24px; letter-spacing: 1px; }
+  #construction span { font-size: 15px; line-height: 1.3; }
   #home { margin-top: 20px; color: #5b4a37; font-size: 18px; text-decoration: none; }
   #home:hover { color: #1d5fbf; }
   #sndBtn { font-size: 15px; padding: 5px 16px; margin: -4px 0 14px; background: rgba(255,255,255,0.85); color: #5b4a37; border: 2px solid #ddd0bb; box-shadow: none; }
@@ -123,6 +129,7 @@
     #codeBig { font-size: 46px; }
   }
   @media (max-height: 560px) {
+    #construction { padding: 4px 14px; margin-bottom: 6px; } #construction b { font-size: 18px; } #construction span { font-size: 13px; }
     h1 { font-size: 40px; margin-bottom: 4px; }
     #msg { font-size: 15px; margin-bottom: 8px; line-height: 1.35; }
     button { font-size: 19px; padding: 8px 26px; }
@@ -1320,17 +1327,18 @@ window.RubenLB = (function () {
 <button id="leftBtn" class="steer" type="button" aria-label="Steer left">◀</button>
 <button id="rightBtn" class="steer" type="button" aria-label="Steer right">▶</button>
 <button id="upBtn" class="steer small" type="button" aria-label="Lean forward">▲</button>
-<button id="downBtn" class="steer small" type="button" aria-label="Lean back">▼</button>
+<button id="downBtn" class="steer small" type="button" aria-label="Brake (with gas: wheelie)">▼</button>
 <button id="gasBtn" class="steer" type="button" aria-label="Throttle">GAS</button>
 <div id="overlay">
   <div class="panel" id="menuPanel">
+    <div id="construction" role="note"><b>🚧 UNDER CONSTRUCTION 🚧</b><span>The Wick is still being built. Expect changes, rough spots and the odd bug while we work on it!</span></div>
     <h1>The Wick</h1>
     <p id="msg">Race motocross on Southwick's famous deep-sand track: six sectors of sand whoops, tabletops, doubles and
       <b>huge berms</b>. Carry speed, rail the berms and don't let the sand wash your front wheel out!<br>
       Your score is your time. Style knocks time off: <b>−5 s</b> for a backflip or a 360, <b>−10 s</b> for a combo, <b>−5 s</b> for a 10-second wheelie.
       Crashes and leaving the track cost you seconds.<br>
       <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp;
-      <span class="keys">↓</span> lean back (wheelie) &nbsp;·&nbsp; <span class="keys">↑</span> lean forward<br>
+      <span class="keys">↓</span> brake (with gas: wheelie) &nbsp;·&nbsp; <span class="keys">↑</span> lean forward<br>
       in the air: <span class="keys">↑</span> <span class="keys">↓</span> rotate the bike, <span class="keys">←</span> <span class="keys">→</span> twist &nbsp;·&nbsp; land on both wheels!</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button><button id="hostBtn" class="alt" type="button">👥 Start a group race</button></div>
@@ -1495,7 +1503,7 @@ window.RubenLB = (function () {
   function straightRuns(t, minLen) {
     var runs = [], a = -1;
     for (var i = t.startN; i < t.n; i++) {
-      var str = Math.abs(t.k[i]) < 1 / 45;
+      var str = Math.abs(t.k[i]) < 1 / 55;                // straight enough that a jump lands on the track
       if (str && a < 0) a = i;
       if ((!str || i === t.n - 1) && a >= 0) { if ((i - a) * STEP >= minLen) runs.push([t.s[a], t.s[i]]); a = -1; }
     }
@@ -1504,7 +1512,7 @@ window.RubenLB = (function () {
   function jumpShape(kind, x) {             // height along a jump, x metres from its start
     if (kind === 'table') {                  // up a steep face, across a flat top, down a long landing
       if (x < 0 || x > 27) return 0;
-      if (x < 6) return 2.3 * smooth(x / 6) * (x / 6 < 0.85 ? 1 : 1);
+      if (x < 6) return 2.3 * Math.pow(x / 6, 1.5);           // a kicker: steepest right at the lip
       if (x < 15) return 2.3;
       return 2.3 * (1 - smooth((x - 15) / 12));
     }
@@ -1526,10 +1534,10 @@ window.RubenLB = (function () {
       return 0.3 * (1 - Math.cos(x / 30 * Math.PI * 2 * 5));        // five whoops, 6 m apart, 0.6 m high
     }
     if (kind === 'big') {                    // the big one: a long, fast tabletop with a huge landing
-      if (x < 0 || x > 40) return 0;
-      if (x < 8) return 3.4 * Math.pow(smooth(x / 8), 1.2);
-      if (x < 20) return 3.4;
-      return 3.4 * (1 - smooth((x - 20) / 20));
+      if (x < 0 || x > 46) return 0;
+      if (x < 10) return 3.0 * Math.pow(x / 10, 1.5);
+      if (x < 22) return 3.0;
+      return 3.0 * (1 - smooth((x - 22) / 24));
     }
     return 0;
   }
@@ -1543,8 +1551,8 @@ window.RubenLB = (function () {
         // the longest straight (sector 5's) opens with the big one; elsewhere, a mix (the same for everyone)
         var kind = len > 120 ? (s === r[0] + 8 ? 'big' : 'roller') : kinds[ki++ % kinds.length];      // (then whoops: wheelie them!)
         if (kind === 'big' && len < 60) kind = 'table';
-        var L = kind === 'big' ? 40 : kind === 'double' ? 31 : kind === 'step' ? 12 : kind === 'roller' ? 30 : 27;
-        if (s + L > r[1] - 4) break;
+        var L = kind === 'big' ? 46 : kind === 'double' ? 31 : kind === 'step' ? 12 : kind === 'roller' ? 30 : 27;
+        if (s + L > r[1] - (kind === 'roller' ? 4 : 24)) break;      // (land with room to brake before the next corner)
         JUMPS.push({ kind: kind, s0: s, s1: s + L });
         s += L + 10 + 6 * hash2(ki, JUMPS.length);
       }
@@ -1685,6 +1693,16 @@ window.RubenLB = (function () {
     nb.addEventListener('click', function () { location.reload(); });
   }
 
+  var SUN_OFF = new THREE.Vector3(-40, 70, 25), _sf = new THREE.Vector3(), _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _sc = new THREE.Vector3();
+  function aimSun(x, y, z) {
+    _sf.copy(SUN_OFF).normalize(); _sr.set(0, 1, 0).cross(_sf).normalize(); _su.copy(_sf).cross(_sr);
+    var texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+    _sc.set(x, y, z);
+    var a = _sc.dot(_sr), b = _sc.dot(_su);
+    _sc.addScaledVector(_sr, Math.round(a / texel) * texel - a).addScaledVector(_su, Math.round(b / texel) * texel - b);
+    sun.target.position.copy(_sc); sun.position.copy(_sc).add(SUN_OFF);
+    sun.target.updateMatrixWorld();
+  }
   function init3D() {
     renderer = makeRenderer(THREE, canvas);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
@@ -1700,7 +1718,7 @@ window.RubenLB = (function () {
     scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x8f7a52, 0.78));
     sun = new THREE.DirectionalLight(0xfff1d6, 0.82); sun.position.set(-40, 70, 25);
     sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
-    var sc = sun.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 10; sc.far = 200; sun.shadow.bias = -0.0006;
+    var sc = sun.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 32; sc.bottom = -32; sc.near = 10; sc.far = 200; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.035;     // (no shadow acne crawling over the riders)
     scene.add(sun); scene.add(sun.target);
     world = new THREE.Group(); scene.add(world);
   }
@@ -1796,7 +1814,7 @@ window.RubenLB = (function () {
   // the track: a ribbon of sand following the line, with tracks, ruts, berms and jumps; cut into pieces
   function buildTrackMesh() {
     var tex = sandTexture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    trackMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true });
+    trackMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   // always on top of the grass beneath
     var COLS = 16, per = 120, c = new THREE.Color();
     for (var a = 0; a < T.n - 1; a += per) {
       var b = Math.min(T.n - 1, a + per), pos = [], col = [], uv = [], idx = [], rows = 0;
@@ -1906,7 +1924,7 @@ window.RubenLB = (function () {
     var grp = new THREE.Group(); grp.position.set(cx, y0, cz); grp.rotation.y = yaw; world.add(grp);
     var metal = new THREE.MeshPhongMaterial({ color: 0xc9cfd6, shininess: 80, specular: 0x777777 });
     var pad = new THREE.Mesh(new THREE.BoxGeometry(START_HW * 2 + 1, 0.2, 5), new THREE.MeshLambertMaterial({ color: 0x9b9384 }));
-    pad.position.set(0, -0.02, 3); pad.receiveShadow = true; grp.add(pad);
+    pad.position.set(0, 0.02, 3); pad.receiveShadow = true; grp.add(pad);
     var lane = (START_HW * 2) / GATE_N;
     for (var k = 0; k < GATE_N; k++) {
       var lx = -START_HW + lane * (k + 0.5);
@@ -1937,7 +1955,7 @@ window.RubenLB = (function () {
     var i = T.n - 6, x = T.x[i], z = T.z[i], yaw = Math.atan2(-T.tx[i], -T.tz[i]), y = T.hc[i];
     var grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = yaw; world.add(grp);
     var chk = colorTex(256, 32, function (c, w, h) { for (var a = 0; a < 16; a++) for (var b = 0; b < 2; b++) { c.fillStyle = (a + b) % 2 ? '#111' : '#fff'; c.fillRect(a * 16, b * 16, 16, 16); } });
-    var line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HW * 2 + 1, 0.9), new THREE.MeshLambertMaterial({ map: chk })); line.rotation.x = -Math.PI / 2; line.position.y = 0.06; grp.add(line);
+    var line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HW * 2 + 1, 0.9), new THREE.MeshLambertMaterial({ map: chk, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); line.rotation.x = -Math.PI / 2; line.position.y = 0.12; grp.add(line);
     var metal = new THREE.MeshPhongMaterial({ color: 0x9aa3ad, shininess: 60 });
     // the flagger's tower beside the line
     var tw = new THREE.Group(); tw.position.set(TRACK_HW + 3, 0, 0); grp.add(tw);
@@ -2273,7 +2291,7 @@ window.RubenLB = (function () {
     part(new THREE.CylinderGeometry(0.045, 0.05, 0.62, 8), 0x9aa0a6, 0.15, 0.74, 0.42, Math.PI / 2 - 0.35, 0, 0);   // silencer
     part(new THREE.TorusGeometry(0.14, 0.03, 5, 10, Math.PI), 0x9aa0a6, 0.13, 0.5, -0.2, 0, Math.PI / 2, 0);    // header pipe
     body.add(glue(B, VM));
-    var numM = new THREE.MeshLambertMaterial({ map: numberTex(num, '#f6f6f2', '#111') });
+    var numM = new THREE.MeshLambertMaterial({ map: numberTex(num, '#f6f6f2', '#111'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.24), numM); plate.position.set(0, 0.92, -0.6); plate.rotation.set(-0.35, Math.PI, 0); body.add(plate);
     [-1, 1].forEach(function (s) {
       var sp = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.2), numM); sp.position.set(s * 0.14, 0.8, 0.42); sp.rotation.set(0, s * Math.PI / 2, 0.25 * -s); body.add(sp);
@@ -2292,12 +2310,12 @@ window.RubenLB = (function () {
     var torso = new THREE.Group(); body.add(torso); J.torso = torso;
     var tg = new THREE.CylinderGeometry(0.2, 0.17, 0.56, 12); tg.translate(0, 0.28, 0); tg.scale(1, 1, 0.72);
     var hg = new THREE.SphereGeometry(0.17, 10, 8); hg.scale(1.05, 0.8, 0.8);
-    var sg = new THREE.CylinderGeometry(0.202, 0.202, 0.07, 12, 1, true); sg.scale(1, 1, 0.73);
-    var yoke = new THREE.CylinderGeometry(0.205, 0.2, 0.12, 12, 1, true); yoke.scale(1, 1, 0.73);
+    var sg = new THREE.CylinderGeometry(0.205, 0.205, 0.07, 12, 1, true); sg.scale(1, 1, 0.73);
+    var yoke = new THREE.CylinderGeometry(0.212, 0.207, 0.12, 12, 1, true); yoke.scale(1, 1, 0.73);
     torso.add(glue([{ g: tg, c: col.shirt }, { g: hg, c: col.pants }, S(sg, WHITE, 0, 0.36, 0), S(yoke, dk(col.shirt, 0.7), 0, 0.5, 0),
       S(new THREE.CylinderGeometry(0.175, 0.172, 0.06, 12), dk(col.pants, 0.75), 0, 0.02, 0)], VM));
-    var back = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.2), new THREE.MeshLambertMaterial({ map: numberTex(num, '#ffffff', '#' + ('00000' + teamC.toString(16)).slice(-6)) }));
-    back.position.set(0, 0.36, 0.152); torso.add(back);
+    var back = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.2), new THREE.MeshLambertMaterial({ map: numberTex(num, '#ffffff', '#' + ('00000' + teamC.toString(16)).slice(-6)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    back.position.set(0, 0.36, 0.165); back.rotation.x = -0.05; torso.add(back);
     var head = new THREE.Group(); head.position.set(0, 0.72, -0.04); torso.add(head); J.head = head;
     var hp = [];
     var hel = new THREE.SphereGeometry(0.17, 14, 10); hel.scale(0.95, 1, 1.12); hp.push({ g: hel, c: helmC });
@@ -2368,7 +2386,8 @@ window.RubenLB = (function () {
   var MU = 0.9;              // grip of loose sand on flat ground (the berms give a lot more)
   var V_TOP = 30;            // the engine stops pulling at this speed (m/s); drag stops you well before
   var DRIVE = 12;            // full-throttle push from a standstill (m/s²)
-  var TURN_MAX = 2.7;        // the tightest turn at a crawl (rad/s)
+  var TURN_MAX = 2.9;        // the tightest turn at a crawl (rad/s)
+  var BRAKE = 7.5;           // the hardest the brakes can slow you (m/s²), if the sand allows it
   var FLIP_RATE = 5;         // arrows in the air: how fast you can rotate the bike end over end (rad/s)
   var SPIN_RATE = 7.5;       // and twist it round (rad/s)
   var CRASH_PEN = 3, OFF_PEN = 5;          // seconds added for laying it down, and for leaving the track
@@ -2394,15 +2413,17 @@ window.RubenLB = (function () {
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     p.throttle += ((k.gas ? 1 : 0) - p.throttle) * Math.min(1, dt * 9);
     var sIn = (k.left ? 1 : 0) - (k.right ? 1 : 0);
-    p.steer += (sIn - p.steer) * Math.min(1, dt * (sIn ? 5 : 8));
+    p.steer += (sIn - p.steer) * Math.min(1, dt * (sIn ? 9 : 11));
     if (p.air) return airStep(p, k, dt);
-    var nr = nearestNear(p.x, p.z, p.i, 40); p.i = nr.i; p.l = nr.l;
+    var nr = nearestNear(p.x, p.z, p.i, 40); p.i = nr.i; p.l = nr.l; p.landT = (p.landT === undefined ? 9 : p.landT) + dt;
     var gi = groundInfo(p.x, p.z, p.i);
     var vl = p.vx * fx + p.vz * fz, vt = p.vx * rx + p.vz * rz, v = Math.max(0, vl);
     // how the ground leans: along the bike (uphill slows you) and across it (a berm to lean into)
     var slopeF = gi.sx * fx + gi.sz * fz, slopeR = gi.sx * rx + gi.sz * rz;
     // grip: loose sand on the flat; a berm banked against the slide holds you like a wall
-    var side = vt > 0.05 ? 1 : vt < -0.05 ? -1 : -p.steer || 1;              // which way the bike wants to slide
+    // which way the bike would slide: the way it's already sliding, or else out of the turn you're steering into
+    // (steering left, +, the bike wants to slide out to the right, also +)
+    var side = vt > 0.05 ? 1 : vt < -0.05 ? -1 : p.steer > 0.05 ? 1 : p.steer < -0.05 ? -1 : 0;
     var bank = Math.atan(slopeR * side);                                      // + : the ground rises on the outside
     var mu = MU * (0.9 + 0.2 * vnoise(p.x * 0.3, p.z * 0.3));
     var tb = Math.tan(clamp(bank, -0.5, 0.95)), muEff = clamp((mu + tb) / Math.max(0.25, 1 - mu * tb), 0.3, 2.4);
@@ -2411,20 +2432,27 @@ window.RubenLB = (function () {
     var drive = p.throttle * DRIVE * Math.max(0, 1 - v / V_TOP);
     drive = Math.min(drive, aGrip * 0.95);
     if (p.wheelie > 0.25) drive = Math.min(drive, (12.5 - v) * 1.5);         // on the back wheel you feather the gas to hold the balance
-    var drag = 0.45 + 0.0035 * v * v + (1 - p.throttle) * 2.4 + Math.abs(p.slip) * 4;
-    var acc = drive - drag * (v > 0.05 ? 1 : 0) - G * slopeF;
-    // steering: the rider turns as hard as the grip allows (and a little more, so you can feel it slide)
-    var turnCap = Math.min(TURN_MAX, 1.22 * aGrip / Math.max(v, 2.2));
+    // the brake: ↓ on the ground without the gas (↓ with the gas is a wheelie). Sand gives the tyres only so much bite
+    var braking = k.down && !k.gas && v > 0.2;
+    p.brake = braking;
+    var brake = braking ? Math.min(BRAKE, aGrip * 0.85) : 0;
+    var drag = 0.45 + 0.005 * v * v + (1 - p.throttle) * 2.4 + Math.abs(p.slip) * 3;
+    var acc = drive - brake - drag * (v > 0.05 ? 1 : 0) - G * slopeF;
+    // the tyres grip sideways with whatever the gas and brake leave them (a soft friction circle: sand is forgiving)
+    var lon = Math.max(drive, brake) / aGrip;
+    var aLat = aGrip * Math.sqrt(Math.max(0.15, 1 - 0.45 * lon * lon)) * (p.wheelie > 0.25 ? 0.6 : 1);
+    // steering: the rider turns about as hard as that grip allows, a touch more so you can feel it start to slide
+    var turnCap = Math.min(TURN_MAX, 1.1 * aLat / Math.max(v, 2.2));
     if (p.wheelie > 0.25) turnCap *= 0.6;                                     // on the back wheel you can hardly steer
     var w = p.steer * turnCap;
+    // once the bike is sliding out, the front plows and the turn eases off (it slides a little, then bites again)
+    if (w * p.slip > 0) w *= 1 - clamp((Math.abs(p.slip) - 0.1) / 0.45, 0, 0.7);
     // throttle in a slide kicks the back end out (the bike pivots round faster): power-sliding the sand
-    if (Math.abs(p.slip) > 0.08 && p.throttle > 0.5) w += Math.sign(p.steer || -p.slip) * p.throttle * 0.35;
+    if (Math.abs(p.slip) > 0.1 && p.throttle > 0.5) w += Math.sign(p.steer || -p.slip) * p.throttle * 0.18;
     p.yaw = wrapAngle(p.yaw + w * dt);
     fx = -Math.sin(p.yaw); fz = -Math.cos(p.yaw); rx = Math.cos(p.yaw); rz = -Math.sin(p.yaw);
     vl = p.vx * fx + p.vz * fz; vt = p.vx * rx + p.vz * rz;
     vl = Math.max(0, vl + acc * dt);
-    // the tyres grip sideways only so much: what's left over after the throttle (the friction circle)
-    var aLat = Math.sqrt(Math.max(0, aGrip * aGrip - drive * drive)) * (p.wheelie > 0.25 ? 0.6 : 1);
     var dv = Math.min(Math.abs(vt), aLat * dt); vt -= Math.sign(vt) * dv;
     // scrubbing sideways through the sand costs speed
     vl = Math.max(0, vl - Math.abs(vt) * 1.2 * dt);
@@ -2432,11 +2460,11 @@ window.RubenLB = (function () {
     p.slip = Math.atan2(vt, Math.max(0.5, vl));
     var spd = Math.hypot(vl, vt);
     // slid too far round: the front washes out
-    if (Math.abs(p.slip) > 0.42 && spd > 4) p.slipT += dt; else p.slipT = Math.max(0, p.slipT - dt * 2);
-    if ((Math.abs(p.slip) > 0.78 && spd > 5) || p.slipT > 0.7) { crash(p, 'Washed out in the sand!'); return; }
+    if (Math.abs(p.slip) > 0.55 && spd > 4) p.slipT += dt; else p.slipT = Math.max(0, p.slipT - dt * 2);
+    if ((Math.abs(p.slip) > 1.0 && spd > 5) || p.slipT > 1.1) { crash(p, 'Washed out in the sand!'); return; }
     // wheelies: weight back (↓) with the gas on lifts the front to its balance point; the bumps rock it about,
     // ↑ brings it down, and too much on a rough bit loops you right over
-    var wT = k.down ? (p.throttle > 0.6 ? 0.62 - 0.25 * Math.max(0, -p.gslope) : 0.18) : 0;
+    var wT = k.down && p.throttle > 0.6 ? 0.62 - 0.25 * Math.max(0, -p.gslope) : 0;
     if (k.up) wT = -0.3;
     var rough = (T.bump[p.i] || 0.05) * 30 * Math.min(1, spd / 12);
     var kick = (vnoise(p.x * 0.9 + 3, p.z * 0.9) - 0.5) * rough * (p.wheelie > 0.05 ? 1 : 0);
@@ -2454,7 +2482,11 @@ window.RubenLB = (function () {
     var vyG = spd * slopeV, hN = groundAt(nx, nz, p.i), yBall = gi.h + vyG * dt - 0.5 * G * dt * dt;
     p.x = nx; p.z = nz;
     // (the suspension soaks up whoops and little bumps: only a real kicker, or a big pop, launches you)
-    if (hN < yBall - 0.025 && vyG > 2 && spd > 6 && (T.jump[p.i] > 1.3 || vyG > 7)) { takeoff(p, vyG); p.y = yBall; return; }
+    if (hN < yBall - 0.025 && vyG > 2 && spd > 6 && (T.jump[p.i] > 1.3 || vyG > 7)) {
+      // only where the ground really drops away ahead (a lip), not over a ripple halfway up a face
+      var look = 1.2, hA = groundAt(nx + p.vx * vDir * look, nz + p.vz * vDir * look, p.i), tA = look / spd;
+      if (hA < gi.h + vyG * tA - 0.5 * G * tA * tA - 0.12) { takeoff(p, vyG); p.y = yBall; return; }
+    }
     p.vy = (hN - p.y) / dt; p.y = hN;
     p.gslope = Math.atan(slopeF);
     // stalled on the steep face of a jump: the rider paddles the bike up and over it
@@ -2511,8 +2543,8 @@ window.RubenLB = (function () {
     var pitchErr = wrapAngle(p.pitch - gA), yawNow = wrapAngle(p.yaw + p.spin), velYaw = Math.atan2(-dirx, -dirz), yawErr = wrapAngle(yawNow - velYaw);
     var flips = Math.round(p.flipTot / (Math.PI * 2)), spins = Math.round(p.spinTot / (Math.PI * 2));
     var impact = Math.max(0, -(p.vy - spd * slopeV)) / Math.sqrt(1 + slopeV * slopeV);   // how hard you hit, into the ground
-    p.yaw = yawNow; p.spin = 0;
-    if (Math.abs(pitchErr) > 0.8 || Math.abs(yawErr) > 0.62 || impact > 15) {
+    p.yaw = yawNow; p.spin = 0; p.landT = 0; p.lastLand = { pitchErr: pitchErr, yawErr: yawErr, impact: impact, slope: gA, pitch: p.pitch };
+    if (Math.abs(pitchErr) > 0.8 || Math.abs(yawErr) > 0.62 || impact > 18) {
       crash(p, Math.abs(yawErr) > 0.62 ? 'Landed sideways!' : pitchErr > 0 ? 'Looped out on the landing!' : 'Endoed on the landing!'); return;
     }
     // the speed you keep: all of it on a smooth landing down the backside, much less casing it onto the flat
@@ -2533,7 +2565,8 @@ window.RubenLB = (function () {
   // left the track: on the grass, in the trees, or cutting across the infield
   function keepOnTrack(p) {
     var i = p.i, nr = nearestNear(p.x, p.z, i, 4), hw = T.hw[i], l = nr.l;
-    var lim = hw + (T.berm[i] * l > 0 ? 3.6 : 2.6);
+    var lim = hw + (T.berm[i] * l > 0 ? 4.5 : 3.4);          // (the grass right by the track is rideable: you can steer back on)
+    if (p.landT < 2.5) lim += 5;                              // (and just after a jump, a landing a bit wide isn't held against you)
     if (Math.abs(l) > lim) offTrack(p);
   }
 
@@ -2584,7 +2617,7 @@ window.RubenLB = (function () {
       var R = 1 / Math.max(Math.abs(T.k[i]), 1e-4);
       var tb = Math.min(0.95, Math.abs(T.berm[i]) / T.hw[i] * 1.25), mu = MU;
       var me = (mu + tb) / Math.max(0.25, 1 - mu * tb);
-      v[i] = Math.min(25, Math.sqrt(me * G * R * 0.95));
+      v[i] = Math.min(22, Math.sqrt(me * G * R * 0.95));
     }
     // brake in time for every corner (≈6.5 m/s² in sand), and you can only speed up so fast out of them
     for (i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * 6.5 * STEP));
@@ -2607,7 +2640,7 @@ window.RubenLB = (function () {
     var names = BOT_NAMES.slice().sort(function () { return Math.random() - 0.5; });
     for (var b = 0; b < count; b++) {
       // a spread of abilities: one or two quick ones, most mid-pack, a couple who'll take three minutes
-      var skill = b === 0 ? rand(0.87, 0.9) : b < 3 ? rand(0.8, 0.86) : b < 5 ? rand(0.71, 0.79) : rand(0.58, 0.67);
+      var skill = b === 0 ? rand(0.79, 0.82) : b < 3 ? rand(0.74, 0.79) : b < 5 ? rand(0.66, 0.72) : rand(0.55, 0.6);
       var team = BOT_TEAMS[b % BOT_TEAMS.length];
       var av = { hairColor: 'brunette', hairLength: pick(HAIRL), hairStyle: pick(['straight', 'wavy', 'curly']), hat: 'none', skin: 'light', shirt: 'green', pants: 'blue',
         _col: { shirt: team, shirt2: team, pants: pick(BOT_PANTS), hair: pick(BOT_HAIR), skin: pick(BOT_SKIN) }, _helmet: pick([team, team, 0xf2f2ee, 0x111111]) };
@@ -2668,7 +2701,7 @@ window.RubenLB = (function () {
     // speed: what the track allows here and just ahead, scaled by ability, with a little wobble
     var target = VMAX[Math.min(T.n - 1, i + 6)] * r.skill * (0.97 + 0.03 * Math.sin(now * 0.5 + b.wobble));
     if (b.air) target = b.v;
-    var a = target > b.v ? r.skill * (Math.min(DRIVE * (1 - b.v / V_TOP), MU * G * 0.95) - 0.45 - 0.0035 * b.v * b.v) : -7;     // the same engine as yours
+    var a = target > b.v ? r.skill * (Math.min(DRIVE * (1 - b.v / V_TOP), MU * G * 0.95) - 0.45 - 0.005 * b.v * b.v) : -7;     // the same engine as yours
     b.v = Math.max(0, b.v + clamp(a, -7, 9) * dt);
     if (target < b.v && !b.air) b.v = Math.max(target, b.v - 7 * dt);
     // traffic: don't ride into the back of anyone; go round them
@@ -2744,7 +2777,7 @@ window.RubenLB = (function () {
   var raceMode = 'solo', gateAt = 0, gateT = -1, raceT = 0, finishS = 0, doneAt = 0, resultsShown = false;
   var PLAYER_NUM = 7, N_BOTS = 7;
   var overlay = $('overlay'), msg = $('msg');
-  var auto = false, autoSkill = 0.97, autoWheelie = false;     // the computer riding your bike (testing, and after the line)
+  var auto = false, autoSkill = 0.97, autoWheelie = false, autoNaive = false;     // the computer riding your bike (testing, and after the line)
 
   function fmtTime(sec) {
     sec = Math.max(0, sec);
@@ -2955,11 +2988,12 @@ window.RubenLB = (function () {
     var want = idealLine(i), tx = T.x[look] - T.tz[look] * want, tz = T.z[look] + T.tx[look] * want;
     var dirV = v > 2 ? Math.atan2(-p.vx, -p.vz) : p.yaw;
     var err = wrapAngle(Math.atan2(-(tx - p.x), -(tz - p.z)) - (dirV * 0.5 + p.yaw * 0.5));
-    _ak.left = err > 0.04 && p.slip < 0.3; _ak.right = err < -0.04 && p.slip > -0.3;     // ease off the steering in a slide
+    _ak.left = err > 0.04 && (autoNaive || p.slip < 0.3); _ak.right = err < -0.04 && (autoNaive || p.slip > -0.3);     // ease off the steering in a slide
     if (p.air) _ak.left = _ak.right = false;                                            // (in the air the arrows twist the bike)
     var vt = VMAX[Math.min(T.n - 1, i + Math.round(v * 0.5 / STEP) + 4)] * autoSkill;
-    _ak.gas = v < vt && Math.abs(p.slip) < 0.3;
+    _ak.gas = autoNaive ? v < vt * 1.12 : v < vt && Math.abs(p.slip) < 0.3;
     _ak.up = false; _ak.down = autoWheelie; if (_ak.down) _ak.gas = true;
+    else if (!p.air && v > vt * (autoNaive ? 1.25 : 1) + 1.5) { _ak.down = true; _ak.gas = false; }       // brake for the corner
     return _ak;
   }
 
@@ -3355,7 +3389,7 @@ window.RubenLB = (function () {
       if (camSnap) { camera.position.copy(_cp); camLook.copy(_cl); camSnap = false; }
       camera.position.lerp(_cp, Math.min(1, dt * 1.5)); camLook.lerp(_cl, Math.min(1, dt * 1.5));
       camera.lookAt(camLook);
-      sun.position.set(camera.position.x - 40, camera.position.y + 70, camera.position.z + 25); sun.target.position.copy(camLook);
+      aimSun(camLook.x, camLook.y, camLook.z);
       return;
     }
     var v = speedOf(P), dir = v > 3 && P.state !== 'crash' ? Math.atan2(-P.vx, -P.vz) : P.yaw;
@@ -3371,7 +3405,7 @@ window.RubenLB = (function () {
     camera.position.lerp(_cp, k); camera.position.y += (_cp.y - camera.position.y) * Math.min(1, dt * 4);
     camLook.lerp(_cl, Math.min(1, dt * 10));
     camera.lookAt(camLook);
-    sun.position.set(P.x - 40, P.y + 70, P.z + 25); sun.target.position.set(P.x, P.y, P.z);
+    aimSun(P.x, P.y, P.z);
   }
 
   // =====================================================================
@@ -3430,7 +3464,9 @@ window.RubenLB = (function () {
     riders.forEach(function (r) {
       if (!r.bot) return;
       drawRider(r.R, r.st, dt);
-      r.R.root.visible = camera.position.distanceToSquared(r.R.root.position) > 3.3 * 3.3;     // (don't fill the screen with a rider riding through the camera)
+      // (don't fill the screen with a rider riding through the camera; a gap between hide and show stops them blinking)
+      var cd = camera.position.distanceToSquared(r.R.root.position);
+      if (cd < 2.8 * 2.8) r.R.root.visible = false; else if (cd > 3.8 * 3.8) r.R.root.visible = true;
       var near = P && Math.hypot(r.st.x - P.x, r.st.z - P.z) < 45;
       if (near && r.st.state === 'ride') roostFrom(r.st, r.st.yaw, r.st.v, 0.8, 0, dt, false);
     });
@@ -3481,7 +3517,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">GAS</span> · <span class="keys">◀</span> <span class="keys">▶</span> steer · <span class="keys">▼</span> lean back (wheelie) · <span class="keys">▲</span> lean forward<br>' +
+    $('howto').innerHTML = 'Hold <span class="keys">GAS</span> · <span class="keys">◀</span> <span class="keys">▶</span> steer · <span class="keys">▼</span> brake (with GAS: wheelie) · <span class="keys">▲</span> lean forward<br>' +
       'In the air: <span class="keys">▲</span> <span class="keys">▼</span> rotate the bike, <span class="keys">◀</span> <span class="keys">▶</span> twist';
   }
 
