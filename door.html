@@ -1247,6 +1247,11 @@ window.RubenLB = (function () {
           if (finalScore) submit();                         // game ended before the ticket arrived
         }, function () { if (gen === runGen) runPending = false; });
       },
+      /** Call when a free-play (Fun) session starts: it counts as a game played (and completed), with no score. */
+      funPlay: function () {
+        if (!hasServer) return;
+        var t = tok(); if (t) server('lbFunPlay', [t, game]);
+      },
       /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
       cancelRun: function () {
         if (!hasServer) return;
