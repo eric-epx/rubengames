@@ -402,16 +402,29 @@ window.RubenAuth = (function () {
       b.addEventListener('click', function () { close(); it[2](); });
       menu.appendChild(b);
     });
-    function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    function close() {
+      menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      // hand the keyboard back to the game: a player chip left with the focus would keep the game's keys to itself
+      if (wrap.contains(document.activeElement)) { try { document.activeElement.blur(); } catch (e) {} }
+    }
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
       var open = menu.hidden;
       closeAllMenus();
       if (open) { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
     });
-    // Clicks and keys inside the menu must never reach the game underneath
+    // Clicks and keys inside the open menu must never reach the game underneath. But with the menu shut, a key
+    // pressed while the player chip merely has the focus (it was clicked or tapped mid-game) belongs to the game:
+    // let go of the focus and let the key through (Space and Enter must not 'press' the chip either).
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup', 'keypress'].forEach(function (t) {
-      wrap.addEventListener(t, function (e) { e.stopPropagation(); });
+      wrap.addEventListener(t, function (e) {
+        if (t.indexOf('key') === 0 && menu.hidden) {
+          if (e.key === ' ' || e.key === 'Enter') e.preventDefault();
+          if (wrap.contains(document.activeElement)) { try { document.activeElement.blur(); } catch (er) {} }
+          return;
+        }
+        e.stopPropagation();
+      });
     });
     wrap.appendChild(btn); wrap.appendChild(menu);
     parent.appendChild(wrap);
@@ -1217,6 +1230,11 @@ window.RubenLB = (function () {
           runId = id; runPending = false;
           if (finalScore) submit();                         // game ended before the ticket arrived
         }, function () { if (gen === runGen) runPending = false; });
+      },
+      /** Call when a free-play (Fun) session starts: it counts as a game played (and completed), with no score. */
+      funPlay: function () {
+        if (!hasServer) return;
+        var t = tok(); if (t) server('lbFunPlay', [t, game]);
       },
       /** Call when the player quits a game early (Esc): no score is saved and the play isn't counted. */
       cancelRun: function () {
