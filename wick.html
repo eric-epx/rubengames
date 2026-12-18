@@ -1448,15 +1448,27 @@ window.RubenLB = (function () {
   function buildTrack() {
     // the start straight runs into the lap where the lap begins (and ends): the race is start straight + one lap
     var loop = resample(curvePts(LOOP_PX, true), STEP);
-    var st = resample(curvePts(START_PX.concat([LOOP_PX[0]]), false), STEP);
-    st.pop();
+    // (the start curve is drawn on through the lap's first point to its second, then cut at the first: it meets the lap
+    // heading the same way the lap goes)
+    var dense = curvePts(START_PX.concat([LOOP_PX[0], LOOP_PX[1]]), false), j0 = 0, best = 1e9;
+    dense.forEach(function (q, k) { var d = Math.hypot(q[0] - loop[0][0], q[1] - loop[0][1]); if (d < best) { best = d; j0 = k; } });
+    var st = resample(dense.slice(0, j0 + 1), STEP);
+    while (st.length && Math.hypot(st[st.length - 1][0] - loop[0][0], st[st.length - 1][1] - loop[0][1]) < 0.3) st.pop();   // (even spacing across the join)
     var all = st.concat(loop), n = all.length, startN = st.length;
+    // round off the corner where the start straight meets the lap (riders shouldn't snap round it)
+    for (var pass = 0; pass < 4; pass++) {
+      var sm = all.map(function (q) { return q.slice(); });
+      for (var q = Math.max(2, startN - 16); q < Math.min(n - 2, startN + 16); q++)
+        for (var c = 0; c < 2; c++) sm[q][c] = (all[q - 2][c] + all[q - 1][c] + all[q][c] + all[q + 1][c] + all[q + 2][c]) / 5;
+      all = sm;
+    }
     var t = { n: n, startN: startN, x: new Float32Array(n), z: new Float32Array(n), tx: new Float32Array(n), tz: new Float32Array(n), k: new Float32Array(n),
       s: new Float32Array(n), hw: new Float32Array(n), hc: new Float32Array(n), berm: new Float32Array(n), jump: new Float32Array(n), bump: new Float32Array(n) };
     for (var i = 0; i < n; i++) { t.x[i] = all[i][0]; t.z[i] = all[i][1]; t.s[i] = i * STEP; }
     t.len = (n - 1) * STEP; t.startLen = startN * STEP;
     for (i = 0; i < n; i++) {
-      var a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2), dx = t.x[b] - t.x[a], dz = t.z[b] - t.z[a], l = Math.hypot(dx, dz) || 1;
+      var wdw = Math.abs(i - startN) < 14 ? 10 : 2;          // (wider where the start straight joins the lap: no kink there)
+      var a = Math.max(0, i - wdw), b = Math.min(n - 1, i + wdw), dx = t.x[b] - t.x[a], dz = t.z[b] - t.z[a], l = Math.hypot(dx, dz) || 1;
       t.tx[i] = dx / l; t.tz[i] = dz / l;
     }
     // curvature (negative turning left, positive right), smoothed
@@ -1509,6 +1521,11 @@ window.RubenLB = (function () {
     }
     return runs;
   }
+  function straightFor(t, s0, s1) {
+    var off = 0, head = 0;
+    for (var q = Math.round(s0 / STEP); q <= Math.min(t.n - 1, Math.round(s1 / STEP)); q++) { head += t.k[q] * STEP; if (Math.abs(head) > 0.16) return false; }
+    return true;
+  }
   function jumpShape(kind, x) {             // height along a jump, x metres from its start
     if (kind === 'table') {                  // up a steep face, across a flat top, down a long landing
       if (x < 0 || x > 27) return 0;
@@ -1553,8 +1570,9 @@ window.RubenLB = (function () {
         if (kind === 'big' && len < 60) kind = 'table';
         var L = kind === 'big' ? 46 : kind === 'double' ? 31 : kind === 'step' ? 12 : kind === 'roller' ? 30 : 27;
         if (s + L > r[1] - (kind === 'roller' ? 4 : 24)) break;      // (land with room to brake before the next corner)
+        if (kind !== 'roller' && !straightFor(t, s, s + L + 25)) { s += 6; continue; }   // a jump needs a truly straight run-out: you can't steer in the air
         JUMPS.push({ kind: kind, s0: s, s1: s + L });
-        s += L + 10 + 6 * hash2(ki, JUMPS.length);
+        s += L + 18 + 8 * hash2(ki, JUMPS.length);         // (room to land and set up for the next one)
       }
     });
     for (var i = 0; i < t.n; i++) {
@@ -2393,7 +2411,7 @@ window.RubenLB = (function () {
   var MU = 0.9;              // grip of loose sand on flat ground (the berms give a lot more)
   var V_TOP = 30;            // the engine stops pulling at this speed (m/s); drag stops you well before
   var DRIVE = 12;            // full-throttle push from a standstill (m/s²)
-  var TURN_MAX = 2.9;        // the tightest turn at a crawl (rad/s)
+  var TURN_MAX = 3.3;        // the tightest turn at a crawl (rad/s)
   var G_AIR = G * 1.25;      // gravity in the air, a touch stronger than real: the big jumps don't throw you off the course
   var SUSP_K = 70, SUSP_K3 = 2000, SUSP_C = 10, SUSP_TRAVEL = 0.35, SUSP_EXT = 0.28;   // the suspension (with the rider's legs): soft spring, stiffening
                              // near the bottom, damping, travel, and how far the wheels drop before they leave the ground
@@ -2407,7 +2425,7 @@ window.RubenLB = (function () {
   function newPlayer() {
     return { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, i: 0, air: false, state: 'wait', st: 0, throttle: 0, steer: 0,
       lean: 0, pitch: 0, pitchV: 0, spin: 0, spinV: 0, flipTot: 0, spinTot: 0, airT: 0, wheelie: 0, wheelieV: 0, wheelieT: 0, wheelieBest: 0,
-      slip: 0, slipT: 0, crashes: 0, offs: 0, penalty: 0, bonus: 0, tricks: [], finished: false, finishT: 0, bump: 0, foot: 0, prevY: 0, gslope: 0 };
+      slip: 0, slipT: 0, crashes: 0, offs: 0, penalty: 0, bonus: 0, tricks: [], finished: false, finishT: 0, bump: 0, foot: 0, prevY: 0, gslope: 0, stand: 0.55, shift: 0 };
   }
   var _g = { h: 0, sx: 0, sz: 0 };
   function groundInfo(x, z, hint) {          // the height here, and which way the ground slopes
@@ -2424,7 +2442,7 @@ window.RubenLB = (function () {
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     p.throttle += ((k.gas ? 1 : 0) - p.throttle) * Math.min(1, dt * 9);
     var sIn = (k.left ? 1 : 0) - (k.right ? 1 : 0);
-    p.steer += (sIn - p.steer) * Math.min(1, dt * (sIn ? 9 : 11));
+    p.steer += (sIn - p.steer) * Math.min(1, dt * (sIn ? 13 : 13));
     if (p.air) return airStep(p, k, dt);
     var nr = nearestNear(p.x, p.z, p.i, 40); p.i = nr.i; p.l = nr.l; p.landT = (p.landT === undefined ? 9 : p.landT) + dt;
     var gi = groundInfo(p.x, p.z, p.i);
@@ -2453,11 +2471,11 @@ window.RubenLB = (function () {
     var lon = Math.max(drive, brake) / aGrip;
     var aLat = aGrip * Math.sqrt(Math.max(0.15, 1 - 0.45 * lon * lon)) * (p.wheelie > 0.25 ? 0.6 : 1);
     // steering: the rider turns about as hard as that grip allows, a touch more so you can feel it start to slide
-    var turnCap = Math.min(TURN_MAX, 1.1 * aLat / Math.max(v, 2.2));
+    var turnCap = Math.min(TURN_MAX, 1.25 * aLat / Math.max(v, 2.2));
     if (p.wheelie > 0.25) turnCap *= 0.6;                                     // on the back wheel you can hardly steer
     var w = p.steer * turnCap;
     // once the bike is sliding out, the front plows and the turn eases off (it slides a little, then bites again)
-    if (w * p.slip > 0) w *= 1 - clamp((Math.abs(p.slip) - 0.1) / 0.45, 0, 0.7);
+    if (w * p.slip > 0) w *= 1 - clamp((Math.abs(p.slip) - 0.14) / 0.5, 0, 0.6);
     // throttle in a slide kicks the back end out (the bike pivots round faster): power-sliding the sand
     if (Math.abs(p.slip) > 0.1 && p.throttle > 0.5) w += Math.sign(p.steer || -p.slip) * p.throttle * 0.18;
     p.yaw = wrapAngle(p.yaw + w * dt);
@@ -2566,7 +2584,7 @@ window.RubenLB = (function () {
     var impact = Math.max(0, -(p.vy - spd * slopeV)) / Math.sqrt(1 + slopeV * slopeV);   // how hard you hit, into the ground
     p.yaw = yawNow; p.spin = 0; p.landT = 0; p.lastLand = { pitchErr: pitchErr, yawErr: yawErr, impact: impact, slope: gA, pitch: p.pitch };
     var short = p.airT < 0.45, pLim = short ? 1.3 : 0.8, yLim = short ? 0.9 : 0.62;    // (a hop off a whoop is forgiving)
-    if (Math.abs(pitchErr) > pLim || Math.abs(yawErr) > yLim || impact > 18) {
+    if (Math.abs(pitchErr) > pLim || Math.abs(yawErr) > yLim || impact > 20) {
       crash(p, Math.abs(yawErr) > yLim ? 'Landed sideways!' : pitchErr > 0 ? 'Looped out on the landing!' : 'Endoed on the landing!'); return;
     }
     // the speed you keep: all of it on a smooth landing down the backside, much less casing it onto the flat
@@ -2694,12 +2712,30 @@ window.RubenLB = (function () {
     return gateSlot(me, total);
   }
   var _tp = { x: 0, z: 0 };
+  // a point on the track at distance s and offset l, blended smoothly between the half-metre samples (riders
+  // placed on the samples themselves hop forward in little steps, which looks jittery)
+  var _ta = { x: 0, z: 0, y: 0, tx: 0, tz: 1, i: 0 };
+  function trackAt(s, l, out) {
+    out = out || _ta;
+    var f = clamp(s / STEP, 0, T.n - 1.001), i0 = Math.floor(f), t = f - i0, i1 = Math.min(T.n - 1, i0 + 1);
+    var tx = lerp(T.tx[i0], T.tx[i1], t), tz = lerp(T.tz[i0], T.tz[i1], t), k = Math.hypot(tx, tz) || 1; tx /= k; tz /= k;
+    out.tx = tx; out.tz = tz; out.i = t < 0.5 ? i0 : i1;
+    out.x = lerp(T.x[i0], T.x[i1], t) - tz * l; out.z = lerp(T.z[i0], T.z[i1], t) + tx * l;
+    out.y = lerp(trackProfile(i0, l), trackProfile(i1, l), t);
+    return out;
+  }
+  var _tf = {}, _tr = {};
   function placeBot(r, dt) {
-    var b = r.st, i = sampleAt(b.s);
-    b.i = i; trackPoint(i, b.l, _tp); b.x = _tp.x; b.z = _tp.z;
-    b.yaw = Math.atan2(-T.tx[i], -T.tz[i]);
-    var g = trackProfile(i, b.l);
-    if (!b.air) b.y = g;
+    var b = r.st, p = trackAt(b.s, b.l);
+    b.i = p.i; b.x = p.x; b.z = p.z;
+    b.yaw = Math.atan2(-p.tx, -p.tz);
+    var g = p.y;
+    if (!b.air) {
+      // drawn just like you: the bike lies along the ground under its two wheels
+      var hF = trackAt(b.s + 0.74, b.l, _tf).y, hR = trackAt(b.s - 0.74, b.l, _tr).y;
+      b.y = (hF + hR) / 2;
+      b.pitchG = Math.atan2(hF - hR, 1.48);
+    }
     return g;
   }
   // the racing line: swing wide into a berm and rail round it; hug the inside of flat turns
@@ -2746,10 +2782,10 @@ window.RubenLB = (function () {
       b.pitch += (flight * 0.85 - b.pitch) * Math.min(1, dt * 3);
       if (b.y <= g) { b.y = g; b.air = false; b.v *= b.vy < -9 ? 0.86 : 0.97; b.vy = 0; }
     } else {
-      var i2 = sampleAt(b.s + b.v * 0.05), gA = trackProfile(i2, b.l), slope = (gA - g) / Math.max(0.05, b.v * 0.05);
+      var gA = trackAt(b.s + Math.max(0.3, b.v * 0.05), b.l, _tf).y, slope = (gA - g) / Math.max(0.3, b.v * 0.05);
       var prevSlope = b.slope || 0; b.slope = slope;
       if (prevSlope - slope > 0.35 && b.v > 7 && prevSlope * b.v > 2 && (T.jump[i] > 1.3 || prevSlope * b.v > 7)) { b.air = true; b.vy = prevSlope * b.v; }
-      b.pitch += (Math.atan(slope) - b.pitch) * Math.min(1, dt * 12);
+      b.pitch += ((b.pitchG || 0) - b.pitch) * Math.min(1, dt * 20);
     }
     // the occasional mistake (the less able riders more often): a tip-over in a turn
     b.mistakeT -= dt;
@@ -2972,6 +3008,7 @@ window.RubenLB = (function () {
     var k = auto ? autoKeys(P) : KEYS;
     if (P.state === 'wait') {
       P.throttle += ((k.gas ? 1 : 0) - P.throttle) * Math.min(1, dt * 9);
+      playerPose(P); P.yDraw = P.y;          // (sitting on the bike at the gate, ready)
       return;
     }
     if (P.state === 'ride') rideStep(P, k, dt);
