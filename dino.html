@@ -1517,11 +1517,11 @@ window.RubenLB = (function () {
     // tunnels, nooks and cracks, and stalk you on a weaving line, faster and faster as they close in. A cave bear shrugs
     // off paint (20 paintballs), so you also carry a paint grenade launcher: a can of paint that sticks where it lands
     // and bursts 3 seconds later. Space switches between the two.
-    9: { n: 9, theme: 'cave', title: 'Ice Cave', walk: 2.7, length: 640, yaw: null, gun: 'marker', grenades: true, tough: { cavebear: 20 },
+    9: { n: 9, theme: 'cave', title: 'Ice Cave', walk: 2.7, length: 640, yaw: null, gun: 'marker', grenades: true, tough: { cavebear: 10 },
          ramp: { lateAt: 0.5,
            from: { gap: [6.5, 8.5], maxActive: 2, pack: 0, speedMul: 0.42, hitMul: 1.3, behind: 0.1, weights: { cavelion: 2.2, sabertooth: 2.2, cavebear: 0.75 } },
            to:   { gap: [5.0, 6.6], maxActive: 3, pack: 0, speedMul: 0.5, hitMul: 1.2, behind: 0.2, weights: { cavelion: 2.5, sabertooth: 2.6, cavebear: 0.95 } } },
-         note: 'Through the glowing blue ice cave of a glacier, full of dark side tunnels, nooks and cracks. Cave lions, sabercats and huge cave bears hunt in here. A cave bear shrugs off paintballs, so you also carry a paint grenade launcher: Space switches weapons!' }
+         note: 'Deep inside a glacier: a vast, dark cavern of ice, with boulders, giant ice stalagmites and snow heaps to hide behind. Cave lions, sabercats and huge cave bears hunt in here. It is pitch dark but for your headlamp. A cave bear takes 10 paintballs, or one paint grenade: Space switches weapons!' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -2250,13 +2250,13 @@ window.RubenLB = (function () {
 
   // ---- level 9: the ice cave. A winding tunnel of blue ice over a rocky floor, with a frozen stream, big chambers,
   // and side passages (long tunnels, shallow nooks and tall narrow cracks) going off into the dark ----
-  var TUNNELS = [], SKYLIGHTS = [], CAVE_LEN = 640;
-  function caveChamber(d) { return Math.exp(-Math.pow((d - 150) / 34, 2)) + Math.exp(-Math.pow((d - 345) / 30, 2)) + Math.exp(-Math.pow((d - 530) / 36, 2)); }
-  function caveHW(d, side) {                       // how far the wall is from the trail on each side
-    return (side > 0 ? 9.2 : 8.4) + 2.6 * Math.sin(d / 53 + side * 1.3) + 1.6 * Math.sin(d / 19 + side) + caveChamber(d) * 6.5 + smooth((d - CAVE_LEN - 8) / 30) * 4;
+  var TUNNELS = [], SKYLIGHTS = [], CAVE_HILLS = [], CAVE_LEN = 640;
+  function caveChamber(d) { return Math.exp(-Math.pow((d - 150) / 40, 2)) + Math.exp(-Math.pow((d - 345) / 36, 2)) + Math.exp(-Math.pow((d - 530) / 42, 2)); }
+  function caveHW(d, side) {                       // how far the wall is from the trail on each side: a huge, wide cavern
+    return (side > 0 ? 23 : 21) + 4.5 * Math.sin(d / 61 + side * 1.3) + 2.5 * Math.sin(d / 23 + side) + caveChamber(d) * 9 + smooth((d - CAVE_LEN - 8) / 30) * 4;
   }
-  function caveH(d) { return 8.2 + 1.8 * Math.sin(d / 41) + 1.1 * Math.sin(d / 17 + 2) + caveChamber(d) * 5; }    // the height of the roof
-  function streamU(d) { return 5.5 * Math.sin(d / 47 + 1) - 1.5 + 2 * Math.sin(d / 23); }                      // where the frozen stream runs
+  function caveH(d) { return 21 + 4 * Math.sin(d / 47) + 2 * Math.sin(d / 19 + 2) + caveChamber(d) * 7; }    // the height of the roof
+  function streamU(d) { return 9 * Math.sin(d / 47 + 1) - 3 + 3 * Math.sin(d / 23); }                        // where the frozen stream runs
   // which side passage (if any) a point is in: t along it from the mouth, l across it, w its half-width there
   function tunnelAt(u, d, margin) {
     margin = margin || 0;
@@ -2270,56 +2270,77 @@ window.RubenLB = (function () {
     return null;
   }
   function tunnelW(tn, t) { return tn.rw * (t <= 0 ? 1 : lerp(1, tn.end, smooth(t / tn.len))); }
+  function caveHills(u, d) {                       // mounds of snow and ice heaped on the floor
+    var h = 0;
+    for (var i = 0; i < CAVE_HILLS.length; i++) {
+      var m = CAVE_HILLS[i], dd = d - m.d; if (dd > m.r || dd < -m.r) continue;
+      var q = (dd * dd + (u - m.u) * (u - m.u) * m.sq) / (m.r * m.r); if (q < 1) h += m.h * (1 - q) * (1 - q);
+    }
+    return h;
+  }
   function groundCave(u, d) {
-    var a = Math.abs(u), side = u < 0 ? -1 : 1, hw = caveHW(d, side);
-    var n = fbm(u * 0.35 + 7, d * 0.35), base = TRAIL_Y;
+    var a = Math.abs(u), side = u < 0 ? -1 : 1, hw = caveHW(d, side), base = TRAIL_Y;
+    var n = fbm(u * 0.4 + 7, d * 0.4);
     if (a > hw - 0.4) {                                  // beyond the wall: only a side passage has a floor
       var tn = tunnelAt(u, d, 0);
-      if (tn && tn.t > -1) return base - 0.05 + (n - 0.45) * 0.25;
-      return base - 1.8;
+      if (tn && tn.t > -1) return base - 0.05 + (n - 0.45) * 0.3;
+      return base - 2.5;
     }
-    var y = base + (a < 1.9 ? 0.03 * vnoise(u * 3, d * 3) : (n - 0.45) * 0.9 * smooth((a - 2.2) / 3));       // the beaten path, then rubble
+    // an uneven, natural floor: long swells, rubble everywhere (less right underfoot), heaps of snow and ice
+    var y = base + (fbm(u * 0.045 + 3, d * 0.045) - 0.45) * 2.6 + (n - 0.45) * 0.7 * (a < 2.5 ? 0.3 : 1) + caveHills(u, d);
     var sd = Math.abs(u - streamU(d)); y -= 0.32 * smooth(1 - sd / 1.6);                                     // the frozen stream's bed
-    var near = tunnelAt(u, d, 2.2), tal = smooth((a - hw + 3.4) / 3.4) * 0.75;                               // rubble piled against the walls
-    if (near && near.t > -6) tal *= 1 - smooth((near.w + 2.2 - Math.abs(near.l)) / 2.2);                      // (but clear in front of a passage)
+    var near = tunnelAt(u, d, 2.5), tal = smooth((a - hw + 5) / 5) * 1.6;                                    // rubble piled against the walls
+    if (near && near.t > -6) tal *= 1 - smooth((near.w + 2.5 - Math.abs(near.l)) / 2.5);
     return y + tal;
   }
   function makeCave(cfg) {
     var len = cfg.length; CAVE_LEN = len;
-    var c = { cfg: cfg, len: len, spots: [], boulders: [], icecols: [], falls: [], trees: [], bushes: [], tufts: [] };
-    TUNNELS = []; SKYLIGHTS = [];
-    function addTunnel(d0, side, kind) {
-      var hw = caveHW(d0, side), ang = rand(-0.6, 0.6);
-      var tn = kind === 'tunnel' ? { len: rand(14, 20), rw: rand(2.5, 3.3), ht: rand(3.6, 4.8), end: 0.5 }
-        : kind === 'nook' ? { len: rand(4.5, 6.5), rw: rand(2.4, 3.2), ht: rand(3.0, 3.8), end: 0.45 }
-        : { len: rand(8, 12), rw: rand(1.15, 1.45), ht: rand(5.5, 7.5), end: 0.4 };               // a crack: narrow and tall
-      if (kind === 'crack') ang *= 0.5;
-      tn.kind = kind; tn.side = side; tn.d0 = d0; tn.mu = side * (hw - 0.2); tn.du = side * Math.cos(ang); tn.dd = Math.sin(ang); tn.pu = -tn.dd; tn.pd = tn.du;
-      for (var i = 0; i < TUNNELS.length; i++) { var o = TUNNELS[i]; if (o.side === side && Math.abs(o.d0 - d0) < o.rw + tn.rw + 3) return null; }
+    var c = { cfg: cfg, len: len, spots: [], boulders: [], icecols: [], chunks: [], covers: [], falls: [], trees: [], bushes: [], tufts: [] };
+    TUNNELS = []; SKYLIGHTS = []; CAVE_HILLS = [];
+    function side() { return Math.random() < 0.5 ? -1 : 1; }
+    // a few dark side passages and recesses in the walls
+    for (var td = 20; td < len + 10; td += rand(35, 65)) {
+      var sd0 = side(), hw0 = caveHW(td, sd0), ang = rand(-0.5, 0.5), kind = Math.random() < 0.6 ? 'tunnel' : 'nook';
+      var tn = kind === 'tunnel' ? { len: rand(12, 16), rw: rand(3.2, 4.4), ht: rand(4.5, 6.5), end: 0.45 } : { len: rand(5, 7), rw: rand(3.5, 5), ht: rand(4, 6), end: 0.5 };
+      tn.kind = kind; tn.side = sd0; tn.d0 = td; tn.mu = sd0 * (hw0 - 0.2); tn.du = sd0 * Math.cos(ang); tn.dd = Math.sin(ang); tn.pu = -tn.dd; tn.pd = tn.du;
       TUNNELS.push(tn);
-      var fits = kind === 'crack' ? ['sabertooth'] : ['cavelion', 'sabertooth', 'cavebear'];
-      var deep = kind === 'nook' ? tn.len * 0.6 : tn.len * 0.72, pt = function (t) { return { u: tn.mu + tn.du * t, d: tn.d0 + tn.dd * t }; };
-      var sp = pt(deep); sp.kind = 'tunnel'; sp.fits = fits; sp.path = [pt(deep * 0.5), pt(0), pt(-3)]; sp.tn = tn;
-      if (d0 > 12) c.spots.push(sp);
-      return tn;
     }
-    for (var d = 18; d < len + 10; d += rand(11, 19)) addTunnel(d, Math.random() < 0.5 ? -1 : 1, Math.random() < 0.55 ? 'tunnel' : 'crack');
-    for (var dn = 10; dn < len + 10; dn += rand(9, 15)) addTunnel(dn, Math.random() < 0.5 ? -1 : 1, Math.random() < 0.7 ? 'nook' : 'crack');
-    // daylight: a few holes in the roof, where the light pours down
-    for (var sd2 = 60; sd2 < len - 20; sd2 += rand(90, 140)) SKYLIGHTS.push({ d: sd2, u: rand(-3, 3), r: rand(2.2, 3.4) });
-    // boulders and fallen blocks on the floor, and ice columns
-    for (var bd = -20; bd < len + 40; bd += rand(4, 8)) {
-      var bs = Math.random() < 0.5 ? -1 : 1, hw = caveHW(bd, bs), bu = bs * rand(3.2, hw - 1.5);
-      if (tunnelAt(bu, bd, 2)) continue;
-      var big = Math.random() < 0.3 ? rand(1.1, 2.2) : rand(0.3, 0.9);
-      c.boulders.push({ u: bu, d: bd, s: big, y: groundAt(bu, bd) });
-      if (big > 1.3 && bd > 12 && bd < len) c.spots.push({ kind: 'rock', u: bu + bs * (big + 1.4), d: bd, fits: ['sabertooth', 'cavelion'] });
+    function clear(u, d, r) {                          // room here: not in front of a passage, not on top of something big
+      if (tunnelAt(u, d, r + 3)) return false;
+      for (var i = 0; i < c.covers.length; i++) { var o = c.covers[i]; if (Math.abs(o.d - d) < o.r + r + 1.5 && Math.hypot(o.u - u, o.d - d) < o.r + r + 1.5) return false; }
+      return true;
     }
-    for (var cd = 30; cd < len; cd += rand(28, 46)) {
-      var cs = Math.random() < 0.5 ? -1 : 1, cu = cs * rand(4.5, caveHW(cd, cs) - 2);
-      if (tunnelAt(cu, cd, 2)) continue;
-      c.icecols.push({ u: cu, d: cd, s: rand(0.8, 1.5), y: groundAt(cu, cd), full: Math.random() < 0.45 });
+    // heaps of snow and ice
+    for (var hd = 8; hd < len + 30; hd += rand(12, 22)) {
+      var hs = side(), hw1 = caveHW(hd, hs), r1 = rand(4.5, 8.5), hu = hs * rand(Math.max(6.5, r1 * 0.8 + 3), hw1 - 3);
+      if (!clear(hu, hd, r1 * 0.7)) continue;
+      CAVE_HILLS.push({ u: hu, d: hd, r: r1, h: rand(1.8, 4.2), sq: rand(0.6, 1.4) });
+      c.covers.push({ u: hu, d: hd, r: r1 * 0.55, kind: 'hill' });
     }
+    // giant ice stalagmites (a few run right up to the roof)
+    for (var cd = 12; cd < len + 20; cd += rand(10, 20)) {
+      var cs = side(), cu = cs * rand(4.5, caveHW(cd, cs) - 4), sz = rand(1.4, 2.8);
+      if (!clear(cu, cd, sz)) continue;
+      var full = Math.random() < 0.2;
+      c.icecols.push({ u: cu, d: cd, s: sz, full: full, tall: rand(2.6, 5) });
+      c.covers.push({ u: cu, d: cd, r: sz * (full ? 0.75 : 0.65), kind: 'ice' });
+    }
+    // boulders: big ones to hide behind, and fallen blocks
+    for (var bd = -20; bd < len + 40; bd += rand(5, 9)) {
+      var bs = side(), bu = bs * rand(3.6, caveHW(bd, bs) - 2.5), big = Math.random() < 0.55 ? rand(1.4, 3.2) : rand(0.6, 1.3);
+      if (!clear(bu, bd, big)) continue;
+      c.boulders.push({ u: bu, d: bd, s: big });
+      if (big > 1.3) c.covers.push({ u: bu, d: bd, r: big * 1.1, kind: 'rock' });
+    }
+    // chunks of rock, ice and snow lying everywhere (including right across your path)
+    for (var ld = -30; ld < len + 44; ld += 0.4) {
+      var lu = rand(-1, 1) * (caveHW(ld, 1) - 2);
+      if (Math.random() < 0.55 && Math.abs(lu) < 2.2) continue;
+      c.chunks.push({ u: lu, d: ld, s: Math.abs(lu) < 2.2 ? rand(0.08, 0.22) : rand(0.1, 0.5), k: Math.floor(Math.random() * 3) });
+    }
+    c.boulders.concat(c.icecols, c.chunks).forEach(function (it) { it.y = groundAt(it.u, it.d); });
+    // hiding places: behind anything big enough
+    c.covers.forEach(function (o) { if (o.d > 14 && o.d < len - 4) c.spots.push({ kind: 'cover', u: o.u, d: o.d, r: o.r, fits: o.r >= 1.5 ? ['cavelion', 'sabertooth', 'cavebear'] : ['cavelion', 'sabertooth'] }); });
     c.spots.sort(function (a, b) { return a.d - b.d; });
     return c;
   }
@@ -2459,7 +2480,7 @@ window.RubenLB = (function () {
     lake: { fog: [0x2c544a, 1, 42], hemi: [0x8cb8a0, 0x16281f, 0.6], sun: [0xcfe6b8, 0.32], exposure: 1.0, sky: [0x4a7a62, 0x1a3830], open: false, view: [55, 80], chunk: 40 },
     arctic: { fog: [0xc9d3dc, 8, 125], hemi: [0xeef4ff, 0x8a94a0, 1.0], sun: [0xf4f6ff, 0.55], exposure: 1.0, sky: [0x9fadbb, 0xd4dce4], open: false, view: [90, 150], chunk: 40 },
     volcano: { fog: [0x6b5953, 1, 52], hemi: [0xffc0a0, 0x2a1810, 0.72], sun: [0xffa36e, 0.75], exposure: 1.06, sky: [0x5e4d48, 0x6e5a53], open: false, view: [56, 80], chunk: 60 },
-    cave: { fog: [0x0b2238, 3, 82], hemi: [0xa8dcff, 0x1a2836, 0.62], sun: [0xe6f4ff, 0.8], exposure: 1.08, sky: [0x0b2238, 0x0b2238], open: false, view: [80, 100], chunk: 20 },
+    cave: { fog: [0x020509, 2, 60], hemi: [0x6f93bf, 0x0a0f16, 0.13], sun: [0x9fb8d8, 0.04], exposure: 1.05, sky: [0x020509, 0x020509], open: false, view: [70, 82], chunk: 20 },
     swamp: { fog: [0x101c17, 2, 46], hemi: [0x6a82a0, 0x0e150c, 0.72], sun: [0x9fb4d8, 0.16], exposure: 1.0, sky: [0x04080b, 0x0d1713], open: false, view: [55, 75], chunk: 30 },
     jungle: { fog: [0x1b2a20, 4, 70], hemi: [0x9fbfa4, 0x1d2616, 0.72], sun: [0xcfe3b0, 0.5], exposure: 1.02, sky: [0x111b14, 0x1f3024], open: false, view: [60, 95], chunk: 30 }
   };
@@ -2483,7 +2504,7 @@ window.RubenLB = (function () {
     document.body.classList.toggle('cave', THEME === 'cave');
     CAUSTIC.uCaus.value = THEME === 'lake' ? 1 : 0;
     var fl = $('progFlag'), ic = $('progIcon'); if (fl) fl.textContent = THEME === 'sky' ? '🛖' : THEME === 'lake' ? '⚓' : THEME === 'arctic' || THEME === 'cave' ? '❄️' : '🚙'; if (ic) ic.textContent = THEME === 'sky' ? '🛩️' : THEME === 'lake' ? '🤿' : THEME === 'swamp' ? '🚤' : '🥾';
-    FLASH.on.value = THEME === 'swamp' ? 1 : 0;
+    FLASH.on.value = THEME === 'swamp' || THEME === 'cave' ? 1 : 0;
   }
 
   // ---- merge simple pieces into one geometry with per-piece colours ----
@@ -2698,9 +2719,9 @@ window.RubenLB = (function () {
   })();
   var U_CAVE = (function () {                // level 9: the cave floor, and its side passages out past the walls
     var a = [], u;
-    for (u = -60; u < -40; u += 5) a.push(u);
-    for (u = -40; u < 40; u += 0.7) a.push(u);
-    for (u = 40; u <= 60; u += 5) a.push(u);
+    for (u = -75; u < -52; u += 5) a.push(u);
+    for (u = -52; u < 52; u += 0.9) a.push(u);
+    for (u = 52; u <= 75; u += 5) a.push(u);
     return a;
   })();
   var U_SAMPLES = (function () {
@@ -3205,7 +3226,7 @@ window.RubenLB = (function () {
     if (THEME === 'lake') { buildLake(C); return; }
     if (THEME === 'sky') { buildSkyLevel(C); return; }
     if (THEME === 'swamp') { buildSwamp(C); flashOver(courseGroup); return; }
-    if (THEME === 'cave') { buildCave(C); return; }
+    if (THEME === 'cave') { buildCave(C); flashOver(courseGroup); flashOver(new THREE.Mesh(new THREE.BufferGeometry(), MAT.splat)); return; }
     buildFalls(C);
     buildDistant(C);
     var trees = [[], [], []]; C.trees.forEach(function (t) { trees[Math.floor(Math.random() * 3)].push(t); });
@@ -3454,7 +3475,7 @@ window.RubenLB = (function () {
     var c = new THREE.Color(), n = fbm(u * 0.2 + 3, d * 0.2), a = Math.abs(u), hw = caveHW(d, u < 0 ? -1 : 1);
     c.set(0x4a5059).multiplyScalar(0.7 + n * 0.55);                                         // grey rock
     c.lerp(new THREE.Color(0xcfe2f0), smooth((vnoise(u * 0.5, d * 0.5) - 0.55) * 5) * 0.5);   // frost
-    if (a < 1.9) c.set(0x6c6f75).multiplyScalar(0.85 + n * 0.25);                           // the beaten path
+    c.lerp(new THREE.Color(0xe2eef6), smooth((caveHills(u, d) - 0.2) * 1.4) * 0.85);       // heaps of snow
     c.lerp(new THREE.Color(0x8fc4e0), smooth(1 - Math.abs(u - streamU(d)) / 1.8) * 0.6);   // the stream's icy edges
     if (a > hw - 1) {                                                                        // down a side passage it gets dark
       var tn = tunnelAt(u, d, 0);
@@ -3476,7 +3497,7 @@ window.RubenLB = (function () {
     // ice: shiny, and glowing with the light that comes through it (darker where the colour is darker, so the deep
     // passages stay dark)
     var m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 75, specular: 0x6f9fc0, side: THREE.DoubleSide });
-    m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor * 0.42;'); };
+    m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor * 0.035;'); };
     return m;
   }
   var _cs = { u: 0, y: 0, nu: 0, ny: 0, e: 0, th: 0 };
@@ -3508,10 +3529,21 @@ window.RubenLB = (function () {
     GEO.iceCol = merge([{ geo: lumpy(new THREE.CylinderGeometry(0.55, 0.85, 1, 10, 8), 0.12, 7), m: placeM(0, 0.5, 0), col: function (p) { return new THREE.Color(0x7cc4ee).lerp(new THREE.Color(0xd6f2ff), vnoise(p.x * 6, p.y * 9)); } }]);
     GEO.iceMite = merge([{ geo: lumpy(new THREE.ConeGeometry(0.6, 1, 9, 5), 0.14, 3), m: placeM(0, 0.5, 0), col: function (p) { return new THREE.Color(0x8fcff2).lerp(new THREE.Color(0xe2f6ff), vnoise(p.x * 7, p.y * 7)); } }]);
     if (!GEO.snowRock) buildArcticGeos();
+    GEO.caveRock = [0x5a5f66, 0x4a4e55].map(function (c0, vi) {         // dark rock, frosted on top
+      return merge([{ geo: lumpy(new THREE.DodecahedronGeometry(1, 1), 0.28, vi * 7 + 3), m: placeM(0, 0.35, 0), col: function (p, n) {
+        var cc = new THREE.Color(c0).multiplyScalar(0.7 + vnoise(p.x * 3, p.z * 3 + p.y) * 0.6);
+        if (n.y > 0.55) cc.lerp(new THREE.Color(0xdfeaf2), smooth((n.y - 0.55) * 3) * 0.8);
+        return cc; } }]);
+    });
+    GEO.chunk = [
+      merge([{ geo: lumpy(new THREE.DodecahedronGeometry(1, 0), 0.25, 5), m: placeM(0, 0, 0), col: function (p) { return new THREE.Color(0x585d64).multiplyScalar(0.7 + vnoise(p.x * 4, p.z * 4) * 0.6); } }]),
+      merge([{ geo: new THREE.IcosahedronGeometry(1, 0), m: placeM(0, 0, 0), col: function (p) { return new THREE.Color(0x8fcdf0).lerp(new THREE.Color(0xe0f4ff), vnoise(p.x * 5, p.y * 5)); } }]),
+      merge([{ geo: lumpy(new THREE.SphereGeometry(1, 8, 6), 0.2, 9), m: placeM(0, 0, 0, 0, 0, 0, 1, 0.55, 1), col: function () { return new THREE.Color(0xeef4f8); } }])
+    ];
   }
   function buildCave(c) {
     if (!GEO.icicle) buildCaveGeos();
-    var len = c.len, D0 = -34, D1 = len + 44, DS = 0.5, NT = 76, T0 = -0.28, T1 = Math.PI + 0.28;
+    var len = c.len, D0 = -34, D1 = len + 44, DS = 0.6, NT = 110, T0 = -0.22, T1 = Math.PI + 0.22;
     var NS = Math.round((D1 - D0) / DS) + 1, np = NT + 1;
     var P = new Float32Array(NS * np * 3), COL = new Float32Array(NS * np * 3), KEEP = new Uint8Array(NS * np), col = new THREE.Color();
     // the walls and roof: one big scalloped tube along the trail
@@ -3630,59 +3662,38 @@ window.RubenLB = (function () {
     }
     var sg2 = new THREE.BufferGeometry(); sg2.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); sg2.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); sg2.setIndex(ri); sg2.computeVertexNormals();
     var stream = new THREE.Mesh(sg2, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0xffffff, side: THREE.DoubleSide })); stream.receiveShadow = true; courseGroup.add(stream);
-    // icicles hanging from the roof, thickest near the skylights
+    // big icicles hanging from the roof, few and far between
     var icl = [];
-    for (var id = D0 + 4; id < D1 - 4; id += 0.7) {
-      var cnt = 1 + Math.floor(Math.random() * 3);
+    for (var id = D0 + 4; id < D1 - 4; id += rand(2.5, 5)) {
+      var cnt = Math.floor(Math.random() * 3);
       for (var q2 = 0; q2 < cnt; q2++) {
-        var th2 = rand(0.45, Math.PI - 0.45), s2 = caveSurf(th2, id);
-        if (tunnelAt(s2.u, id, 1.5)) continue;
-        if (SKYLIGHTS.some(function (sk) { return Math.hypot(s2.u - sk.u, id - sk.d) < sk.r + 0.5; })) continue;
-        icl.push({ u: s2.u, d: id, y: s2.y - 0.05, s: rand(0.5, 1.3), l: rand(0.3, 1.7) * (Math.random() < 0.15 ? 1.8 : 1) });
+        var th2 = rand(0.5, Math.PI - 0.5), s2 = caveSurf(th2, id);
+        if (tunnelAt(s2.u, id, 2)) continue;
+        icl.push({ u: s2.u, d: id, y: s2.y + 0.1, s: rand(1.6, 3.6), l: rand(2, 6) * (Math.random() < 0.2 ? 1.6 : 1) });
       }
     }
-    instance(GEO.icicle, ICE, icl, function (it) { return placeM(toWorldX(it.u, it.d), it.y, -it.d, rand(-0.08, 0.08), rand(0, 6.28), rand(-0.08, 0.08), it.s, it.l, it.s); });
-    // ice columns, floor to roof, and stubby ice stalagmites
+    instance(GEO.icicle, ICE, icl, function (it) { return placeM(toWorldX(it.u, it.d), it.y, -it.d, rand(-0.06, 0.06), rand(0, 6.28), rand(-0.06, 0.06), it.s, it.l, it.s); });
+    // giant ice stalagmites, a few of them columns right up to the roof
     var cols = c.icecols.filter(function (it) { return it.full; }), mites = c.icecols.filter(function (it) { return !it.full; });
-    instance(GEO.iceCol, ICE, cols, function (it) { var top2 = caveSurf(Math.acos(clamp(it.u / caveHW(it.d, it.u < 0 ? -1 : 1), -1, 1)), it.d).y; return placeM(toWorldX(it.u, it.d), it.y - 0.3, -it.d, 0, rand(0, 6.28), 0, it.s, top2 - it.y + 1.2, it.s); }, true);
-    instance(GEO.iceMite, ICE, mites, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.2, -it.d, rand(-0.06, 0.06), rand(0, 6.28), 0, it.s, it.s * rand(2.2, 3.4), it.s); }, true);
+    instance(GEO.iceCol, ICE, cols, function (it) { var top2 = caveSurf(Math.acos(clamp(it.u / caveHW(it.d, it.u < 0 ? -1 : 1), -1, 1)), it.d).y; return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, 0, rand(0, 6.28), 0, it.s, top2 - it.y + 1.5, it.s); }, true);
+    instance(GEO.iceMite, ICE, mites, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.4, -it.d, rand(-0.07, 0.07), rand(0, 6.28), rand(-0.07, 0.07), it.s, it.s * it.tall, it.s * rand(0.8, 1.2)); }, true);
     var rocks = [[], []]; c.boulders.forEach(function (bb) { rocks[Math.random() < 0.5 ? 0 : 1].push(bb); });
     rocks.forEach(function (list, ix) {
-      instance(GEO.snowRock[ix], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.2, -it.d, rand(-0.2, 0.2), rand(0, 6.28), 0, it.s * rand(0.9, 1.3), it.s * rand(0.6, 1.0), it.s); }, true);
+      instance(GEO.caveRock[ix], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.25, -it.d, rand(-0.25, 0.25), rand(0, 6.28), rand(-0.2, 0.2), it.s * rand(0.9, 1.4), it.s * rand(0.7, 1.1), it.s * rand(0.85, 1.2)); }, true);
     });
-    // cold mist drifting low over the floor
-    for (var k = 0; k < 16; k++) {
-      var mm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: 0xbfe0f4, transparent: true, opacity: rand(0.12, 0.22), depthWrite: false }));
-      mm.scale.set(rand(9, 15), rand(1.6, 2.6), 1); mm.userData = { u: rand(-7, 7), d: rand(-10, 80), ph: rand(0, 6), op: mm.material.opacity };
-      courseGroup.add(mm); puffs.push(mm);
-    }
-    // snow drifting down through the skylights
-    var NF = SKYLIGHTS.length * 70, fp = new Float32Array(NF * 3), fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
-    caveFlakes = new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.12, map: TEX.flake, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.9 }));
-    caveFlakes.frustumCulled = false; caveFlakes.userData.f = [];
-    SKYLIGHTS.forEach(function (sk) {
-      var top3 = caveSurf(Math.PI / 2, sk.d).y, fl2 = groundAt(sk.u, sk.d);
-      for (var f = 0; f < 70; f++) caveFlakes.userData.f.push({ sk: sk, x: rand(-1, 1) * sk.r, z: rand(-1, 1) * sk.r, y: rand(fl2, top3), top: top3, fl: fl2, sp: rand(0.5, 1.1), ph: rand(0, 6.28) });
+    // chunks of rock, ice and snow littering the floor
+    [0, 1, 2].forEach(function (k) {
+      instance(GEO.chunk[k], k === 1 ? ICE : MAT.rock, c.chunks.filter(function (it) { return it.k === k; }), function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.3, -it.d, rand(0, 6.28), rand(0, 6.28), rand(0, 6.28), it.s * rand(0.8, 1.5), it.s * rand(0.5, 1), it.s); });
     });
-    courseGroup.add(caveFlakes);
+    flashBeam = makeBeam(); flashBeam.material.uniforms.uCol.value.setHex(0xe8f0ff); courseGroup.add(flashBeam);
   }
+  var _hlO = new THREE.Vector3();
   function animateCave(dt, pd) {
-    puffs.forEach(function (s) {
-      var u = s.userData; u.ph += dt * 0.2;
-      if (u.d < pd - 25) { u.d = pd + rand(45, 85); u.u = rand(-7, 7); }
-      s.position.set(toWorldX(u.u + Math.sin(u.ph) * 1.5, u.d), groundAt(u.u, u.d) + 0.6 + Math.sin(u.ph * 1.3) * 0.2, -u.d);
-      var cd = s.position.distanceTo(camera.position);
-      s.material.opacity = u.op * (0.75 + 0.25 * Math.sin(u.ph * 2)) * smooth((cd - 3) / 7);
-    });
-    caveLights.forEach(function (l) { l.ph += dt * 0.4; l.m.material.opacity = l.base * (0.8 + 0.2 * Math.sin(l.ph)); });
+    // the headlamp: on your forehead, shining wherever you look
+    camera.getWorldDirection(FLASH.dir.value);
+    FLASH.pos.value.copy(camera.localToWorld(_hlO.set(0, 0.12, -0.05)));
+    if (flashBeam) { flashBeam.position.copy(FLASH.pos.value); flashBeam.quaternion.copy(camera.quaternion); }
     caveEnds.forEach(function (e) { e.visible = Math.abs(e.userData.d - pd) < 90; });
-    if (!caveFlakes) return;
-    var f = caveFlakes.userData.f, Pz = caveFlakes.geometry.attributes.position;
-    for (var i = 0; i < f.length; i++) {
-      var q = f[i]; q.y -= q.sp * dt; q.ph += dt; if (q.y < q.fl) q.y = q.top;
-      Pz.setXYZ(i, toWorldX(q.sk.u + q.x + Math.sin(q.ph) * 0.3, q.sk.d), q.y, -q.sk.d + q.z);
-    }
-    Pz.needsUpdate = true;
   }
   // =====================================================================
   // Level 7: the jungle canyon flight
@@ -5322,6 +5333,21 @@ window.RubenLB = (function () {
 
   // ---- level 4: furry four-legged hunters, built from one body plan ----
   // o: size and look of the body, neck and head, legs and tail; returns the root and the named parts the animation uses
+  // fierce, forward-facing eyes: a coloured iris that catches the light (eyeshine in the dark), a black pupil, round or slit
+  function beastEyes(parent, x, y, z, r, st) {
+    var iris = new THREE.MeshPhongMaterial({ color: st.iris, emissive: new THREE.Color(st.iris).multiplyScalar(st.glow || 0), shininess: 120, specular: 0xffffff });
+    var pup = new THREE.MeshPhongMaterial({ color: 0x020202, shininess: 140, specular: 0x888888 }), hl = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    [-1, 1].forEach(function (sd) {
+      var e = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), iris); e.position.set(sd * x, y, z); parent.add(e);
+      if (st.pupil !== 'none') {
+        var pp = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), pup);
+        if (st.pupil === 'slit') pp.scale.set(0.2, 0.78, 0.3); else pp.scale.set(0.52, 0.52, 0.3);
+        pp.position.set(sd * (x + r * 0.28), y, z + r * 0.78); pp.rotation.y = sd * 0.3; parent.add(pp);
+      }
+      var h = new THREE.Mesh(new THREE.SphereGeometry(r * 0.16, 6, 4), hl); h.position.set(sd * (x + r * 0.1), y + r * 0.42, z + r * 0.84); parent.add(h);   // a glint
+      var brow = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, r * 0.5, r * 1.6), new THREE.MeshLambertMaterial({ color: st.brow || 0x3a2a1c })); brow.position.set(sd * x, y + r * 0.95, z + r * 0.2); brow.rotation.z = -sd * 0.38; parent.add(brow);   // a heavy, angry brow
+    });
+  }
   function mammal(o) {
     var root = grp(), body = grp('body'); root.add(body);
     var fur = { back: o.back, belly: o.belly, spots: o.spots || 0.2, stripes: o.stripes || 0, freq: o.freq || 8, flat: 0.8, sub: 6 };
@@ -5333,7 +5359,7 @@ window.RubenLB = (function () {
     head.add(mesh(loft(o.skull, { back: o.headBack || o.back, belly: o.belly, flat: 0.75, spots: 0.15 })));
     var jaw = grp('jaw', 0, o.jawAt[0], o.jawAt[1]); head.add(jaw);
     jaw.add(mesh(loft(o.jaw, { back: o.belly, belly: o.belly })));
-    eyes(head, o.eye[0], o.eye[1], o.eye[2], o.eye[3]);
+    if (o.eyeStyle) beastEyes(head, o.eye[0], o.eye[1], o.eye[2], o.eye[3], o.eyeStyle); else eyes(head, o.eye[0], o.eye[1], o.eye[2], o.eye[3]);
     if (o.ears) o.ears.forEach(function (e) {
       [-1, 1].forEach(function (sd) { var c = new THREE.Mesh(new THREE.ConeGeometry(e[3], e[4], 6), skinMat); c.geometry = c.geometry.clone(); c.position.set(sd * e[0], e[1], e[2]); c.rotation.set(-0.25, 0, -sd * 0.25); c.castShadow = true; head.add(c); });
     });
@@ -5355,13 +5381,15 @@ window.RubenLB = (function () {
       tailAt: [1.0, -0.82], tail: [[0, 0, 0.05, 0.08, 0.08], [0, -0.06, -0.22, 0.06, 0.06], [0, -0.12, -0.36, 0.02, 0.02]],
       headAt: [1.32, 1.12], skull: [[0, 0.02, -0.16, 0.24, 0.23], [0, 0.04, 0.03, 0.27, 0.24], [0, 0.0, 0.2, 0.2, 0.17], [0, -0.04, 0.31, 0.14, 0.12], [0, -0.05, 0.35, 0.05, 0.05]],
       jawAt: [-0.1, 0.02], jaw: [[0, 0, -0.05, 0.13, 0.05], [0, -0.02, 0.15, 0.1, 0.04], [0, -0.01, 0.27, 0.04, 0.02]],
-      eye: [0.12, 0.1, 0.2, 0.034], ears: [[0.16, 0.22, -0.08, 0.06, 0.1]],
+      eye: [0.1, 0.14, 0.22, 0.038], eyeStyle: { iris: 0xbfe6ff, glow: 0.45, pupil: 'slit', brow: 0x8a6438 }, ears: [[0.16, 0.22, -0.08, 0.06, 0.1]],
       legs: [[-0.24, 0.92, 0.62], [0.24, 0.92, 0.62], [-0.24, 0.9, -0.62], [0.24, 0.9, -0.62]], leg: [0.5, 0.19, 0.14, 0.1], shin: [0.42, 0.13, 0.11, 0.1] });
     var fang = new THREE.MeshPhongMaterial({ color: 0xf2ecd6, shininess: 60 });
     [-1, 1].forEach(function (sd) {                                     // the famous sabers
       var f = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.3, 8), fang); f.position.set(sd * 0.075, -0.22, 0.26); f.rotation.set(Math.PI + 0.25, 0, 0); f.castShadow = true; m.head.add(f);
     });
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshPhongMaterial({ color: 0x3a2a22 })); nose.position.set(0, 0.0, 0.35); m.head.add(nose);
+    m.head.add(teeth([[0.03, -0.06, 0.33, Math.PI], [-0.03, -0.06, 0.33, Math.PI], [0.01, -0.06, 0.34, Math.PI], [-0.01, -0.06, 0.34, Math.PI], [0.08, -0.07, 0.22, Math.PI], [-0.08, -0.07, 0.22, Math.PI], [0.085, -0.07, 0.17, Math.PI], [-0.085, -0.07, 0.17, Math.PI]], 0.04));
+    m.jaw.add(teeth([[0.035, 0.02, 0.24, 0], [-0.035, 0.02, 0.24, 0], [0.07, 0.015, 0.14, 0], [-0.07, 0.015, 0.14, 0], [0.012, 0.02, 0.26, 0], [-0.012, 0.02, 0.26, 0]], 0.045));
     return { root: m.root, h: 1.3, speed: 9.2, attackR: 3.0, attackT: 0.45, roar: 'snarl',
       spheres: [['body', 0, 1.04, -0.35, 0.48], ['body', 0, 1.08, 0.45, 0.5], ['head', 0, 0, 0.1, 0.32], ['legFL', 0, -0.5, 0, 0.25], ['legFR', 0, -0.5, 0, 0.25]],
       mouth: ['head', 0, -0.12, 0.32] };
@@ -5406,19 +5434,22 @@ window.RubenLB = (function () {
   // ---- level 9: the cave lion, bigger than any lion today (no mane), and the huge, shaggy cave bear ----
   BUILD.cavelion = function () {
     var S = 1.22, k = function (a) { return a.map(function (q) { return [q[0] * S, q[1] * S, q[2] * S, q[3] * S, q[4] * S]; }); };
-    var m = mammal({ back: 0xc59a5c, belly: 0xf0dfc0, headBack: 0xb88d55, spots: 0.18, stripes: 0.16, freq: 5, hip: 1.3 * S, paw: [0.17 * S, 0.09 * S, 0.21 * S], pawc: 0xd8bc90,
+    var m = mammal({ back: 0xa8763c, belly: 0xd8bd92, headBack: 0x9c6c36, spots: 0.18, stripes: 0.16, freq: 5, hip: 1.3 * S, paw: [0.17 * S, 0.09 * S, 0.21 * S], pawc: 0xd8bc90,
       torso: k([[0, 1.18, -1.05, 0.3, 0.33], [0, 1.24, -0.55, 0.43, 0.48], [0, 1.27, 0.05, 0.48, 0.55], [0, 1.34, 0.6, 0.5, 0.6], [0, 1.45, 1.02, 0.38, 0.42], [0, 1.53, 1.22, 0.27, 0.27]]),
       tailAt: [1.2 * S, -1.0 * S], tail: k([[0, 0, 0.05, 0.09, 0.09], [0, -0.18, -0.35, 0.07, 0.07], [0, -0.52, -0.62, 0.055, 0.055], [0, -0.78, -0.84, 0.048, 0.048], [0, -0.86, -1.0, 0.03, 0.03]]),
       headAt: [1.6 * S, 1.38 * S], skull: k([[0, 0.02, -0.22, 0.3, 0.3], [0, 0.05, 0.02, 0.33, 0.3], [0, 0.0, 0.25, 0.25, 0.22], [0, -0.05, 0.4, 0.17, 0.15], [0, -0.06, 0.46, 0.08, 0.07]]),
       jawAt: [-0.13 * S, 0.05 * S], jaw: k([[0, 0, -0.06, 0.17, 0.06], [0, -0.02, 0.19, 0.14, 0.05], [0, -0.01, 0.35, 0.06, 0.03]]),
-      eye: [0.15 * S, 0.13 * S, 0.27 * S, 0.036 * S], ears: [[0.2 * S, 0.27 * S, -0.1 * S, 0.08 * S, 0.09 * S]],
+      eye: [0.11 * S, 0.135 * S, 0.33 * S, 0.044 * S], eyeStyle: { iris: 0xe0140c, glow: 0.55, pupil: 'round', brow: 0x8f6c40 }, ears: [[0.2 * S, 0.27 * S, -0.1 * S, 0.08 * S, 0.09 * S]],
       legs: k([[-0.32, 1.12, 0.75], [0.32, 1.12, 0.75], [-0.3, 1.1, -0.75], [0.3, 1.1, -0.75]]), leg: [0.6 * S, 0.27 * S, 0.2 * S, 0.1], shin: [0.52 * S, 0.18 * S, 0.15 * S, 0.1] });
     var dark = new THREE.MeshLambertMaterial({ color: 0x3a2a1c }), ruff = new THREE.MeshLambertMaterial({ color: 0xa47e4c });
     var tuftM = new THREE.Mesh(new THREE.SphereGeometry(0.1 * S, 10, 8), dark); tuftM.scale.set(1, 1, 1.6); tuftM.position.set(0, -0.88 * S, -1.05 * S); m.tail.add(tuftM);   // the dark tuft on its tail
-    var nk = new THREE.Mesh(new THREE.SphereGeometry(0.3 * S, 14, 10), ruff); nk.scale.set(1.0, 1.05, 0.7); nk.position.set(0, -0.05 * S, -0.15 * S); m.head.add(nk);   // a short, shaggy ruff behind the cheeks
+    
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.05 * S, 8, 6), new THREE.MeshPhongMaterial({ color: 0x3a2a22 })); nose.position.set(0, -0.01 * S, 0.47 * S); m.head.add(nose);
-    m.head.add(teeth([[0.075 * S, -0.11 * S, 0.38 * S, Math.PI], [-0.075 * S, -0.11 * S, 0.38 * S, Math.PI]], 0.1 * S));
-    m.jaw.add(teeth([[0.065 * S, 0.03 * S, 0.3 * S, 0], [-0.065 * S, 0.03 * S, 0.3 * S, 0]], 0.08 * S));
+    m.head.add(teeth([[0.075 * S, -0.11 * S, 0.38 * S, Math.PI], [-0.075 * S, -0.11 * S, 0.38 * S, Math.PI]], 0.13 * S));          // long fangs
+    m.head.add(teeth([[0.035 * S, -0.1 * S, 0.43 * S, Math.PI], [-0.035 * S, -0.1 * S, 0.43 * S, Math.PI], [0.012 * S, -0.1 * S, 0.44 * S, Math.PI], [-0.012 * S, -0.1 * S, 0.44 * S, Math.PI],
+      [0.1 * S, -0.11 * S, 0.3 * S, Math.PI], [-0.1 * S, -0.11 * S, 0.3 * S, Math.PI], [0.11 * S, -0.11 * S, 0.24 * S, Math.PI], [-0.11 * S, -0.11 * S, 0.24 * S, Math.PI]], 0.05 * S));
+    m.jaw.add(teeth([[0.065 * S, 0.03 * S, 0.3 * S, 0], [-0.065 * S, 0.03 * S, 0.3 * S, 0]], 0.1 * S));
+    m.jaw.add(teeth([[0.03 * S, 0.025 * S, 0.34 * S, 0], [-0.03 * S, 0.025 * S, 0.34 * S, 0], [0.09 * S, 0.025 * S, 0.22 * S, 0], [-0.09 * S, 0.025 * S, 0.22 * S, 0], [0.1 * S, 0.025 * S, 0.15 * S, 0], [-0.1 * S, 0.025 * S, 0.15 * S, 0]], 0.05 * S));
     return { root: m.root, h: 1.75 * S, speed: 8.8, attackR: 3.6, attackT: 0.45, roar: 'lion',
       spheres: [['body', 0, 1.25 * S, -0.45 * S, 0.6 * S], ['body', 0, 1.32 * S, 0.55 * S, 0.64 * S], ['head', 0, 0, 0.12 * S, 0.4 * S], ['legFL', 0, -0.6 * S, 0, 0.32 * S], ['legFR', 0, -0.6 * S, 0, 0.32 * S]],
       mouth: ['head', 0, -0.14 * S, 0.45 * S] };
@@ -5429,7 +5460,7 @@ window.RubenLB = (function () {
       torso: torso, tailAt: [1.3, -1.3], tail: [[0, 0, 0.05, 0.1, 0.1], [0, -0.1, -0.15, 0.06, 0.06]],
       headAt: [1.42, 1.5], skull: [[0, 0.05, -0.25, 0.36, 0.36], [0, 0.08, 0.05, 0.4, 0.37], [0, 0.0, 0.3, 0.3, 0.26], [0, -0.06, 0.5, 0.2, 0.18], [0, -0.08, 0.6, 0.12, 0.11]],
       jawAt: [-0.16, 0.1], jaw: [[0, 0, -0.08, 0.2, 0.08], [0, -0.03, 0.22, 0.16, 0.06], [0, -0.02, 0.42, 0.08, 0.04]],
-      eye: [0.17, 0.15, 0.3, 0.034],
+      eye: [0.15, 0.21, 0.32, 0.042], eyeStyle: { iris: 0x050505, glow: 0, pupil: 'none', brow: 0x3e2a1c },
       legs: [[-0.5, 1.15, 0.78], [0.5, 1.15, 0.78], [-0.48, 1.1, -0.85], [0.48, 1.1, -0.85]], leg: [0.55, 0.3, 0.26, 0.05], shin: [0.5, 0.25, 0.22, 0.05] });
     var furMat = new THREE.MeshLambertMaterial({ vertexColors: true }), cone = new THREE.ConeGeometry(0.09, 0.26, 5, 1), parts = [];
     var Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), v = new THREE.Vector3();
@@ -5448,8 +5479,10 @@ window.RubenLB = (function () {
       var e = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), earM); e.scale.set(1, 1, 0.55); e.position.set(sd * 0.27, 0.34, -0.12); head.add(e);
     });
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshPhongMaterial({ color: 0x15100c, shininess: 60 })); nose.scale.set(1.2, 0.8, 1); nose.position.set(0, -0.04, 0.66); head.add(nose);
-    head.add(teeth([[0.09, -0.13, 0.52, Math.PI], [-0.09, -0.13, 0.52, Math.PI], [0.05, -0.12, 0.58, Math.PI], [-0.05, -0.12, 0.58, Math.PI]], 0.1));
-    m.jaw.add(teeth([[0.08, 0.03, 0.36, 0], [-0.08, 0.03, 0.36, 0]], 0.08));
+    head.add(teeth([[0.09, -0.13, 0.52, Math.PI], [-0.09, -0.13, 0.52, Math.PI]], 0.15));
+    head.add(teeth([[0.05, -0.12, 0.58, Math.PI], [-0.05, -0.12, 0.58, Math.PI], [0.017, -0.12, 0.6, Math.PI], [-0.017, -0.12, 0.6, Math.PI], [0.13, -0.14, 0.42, Math.PI], [-0.13, -0.14, 0.42, Math.PI], [0.14, -0.14, 0.34, Math.PI], [-0.14, -0.14, 0.34, Math.PI]], 0.06));
+    m.jaw.add(teeth([[0.08, 0.03, 0.36, 0], [-0.08, 0.03, 0.36, 0]], 0.12));
+    m.jaw.add(teeth([[0.035, 0.03, 0.4, 0], [-0.035, 0.03, 0.4, 0], [0.12, 0.03, 0.26, 0], [-0.12, 0.03, 0.26, 0], [0.13, 0.03, 0.18, 0], [-0.13, 0.03, 0.18, 0]], 0.06));
     var clawM = new THREE.MeshPhongMaterial({ color: 0xe8e0c8, shininess: 50 });
     ['legFL', 'legFR', 'legBL', 'legBR'].forEach(function (n) {
       var kn = m.root.getObjectByName(n).getObjectByName('knee');
@@ -5700,7 +5733,7 @@ window.RubenLB = (function () {
     if (type === 'ptero') root.scale.setScalar(1.25);
     if (type === 'spider') d.sleg = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var g = d.parts['sleg' + i]; return { g: g, base: g.userData.base, side: i % 2 ? 1 : -1, ph: (i % 2) === (Math.floor(i / 2) % 2) ? 0 : Math.PI }; });
     if (type === 'snake') d.segs = []; for (var si = 0; si < SNAKE_N && type === 'snake'; si++) d.segs.push(d.parts['seg' + si]);
-    if (THEME === 'swamp') flashOver(root);             // the night river: lit by your flashlight like everything else
+    if (THEME === 'swamp' || THEME === 'cave') flashOver(root);   // the night river and the dark cave: lit by your light like everything else
     world.add(root);
     return d;
   }
@@ -6028,10 +6061,23 @@ window.RubenLB = (function () {
     if (type === 'cavelion') d.root.scale.setScalar(rand(0.95, 1.1));
     if (type === 'cavebear') d.root.scale.setScalar(rand(1.0, 1.12));
     if (THEME === 'cave') {
-      // in the ice cave they come out of a side passage (along it, out of the dark) and then stalk you
-      d.stalk = true;
+      // in the ice cave they lie in wait, crouched behind a boulder, a heap of snow or a great stalagmite, on the far side
+      // from you; then they burst out, stop to look about, spot you, and come for you
+      d.stalk = true; d.sub = 'hide'; d.subT = rand(0.3, 1.6); d.agT = rand(0, 9); d.bob = Math.random() < 0.5 ? 'nod' : 'sway';
       if (type === 'sabertooth') d.speed *= 1.18;                   // the smallest and quickest of the three
-      if (spot.path) { d.route = spot.path.map(function (q) { return { u: q.u, d: q.d }; }); d.yaw = Math.atan2(toWorldX(d.route[0].u, d.route[0].d) - d.x, -d.route[0].d - d.z); }
+      if (spot.kind === 'cover') {
+        var cam0 = camera.position, cx = toWorldX(spot.u, spot.d), cz = -spot.d, ax = cx - cam0.x, az = cz - cam0.z, al = Math.hypot(ax, az) || 1, sc0 = d.root.scale.x;
+        var brc = (BODY_R[type] || 0.8) * sc0, rr = spot.r + brc + 0.5, S0 = stoneIndex(), a0 = Math.atan2(ax / al, az / al);
+        [0, 0.5, -0.5, 1, -1, 1.5, -1.5].some(function (da) {
+          var hx = cx + Math.sin(a0 + da) * rr, hz = cz + Math.cos(a0 + da) * rr;
+          if (!caveRoom(hx, hz, brc) || insideStone(S0, hx, hz, brc * 0.8)) return false;
+          d.x = hx; d.z = hz; return true;
+        });
+        d.cover = { x: cx, z: cz, r: spot.r };
+        d.y = groundW(d.x, d.z);
+      }
+      d.yaw = Math.atan2(camera.position.x - d.x, camera.position.z - d.z);
+      d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
     }
     if (d.drop) {                                                   // the silk line it comes down on
       d.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 4), new THREE.MeshBasicMaterial({ color: 0xd8dccc, transparent: true, opacity: 0.6 }));
@@ -6185,12 +6231,27 @@ window.RubenLB = (function () {
     if (d.snake) return updateSnake(d, dt);
     d.t += dt;
     var cam = camera.position, px = cam.x, pz = cam.z, dist = Math.hypot(px - d.x, pz - d.z), spd = 0, inWater = !d.fly && inRiver(uOf(d.x, -d.z), -d.z);
-    if (d.state === 'emerge' && d.route) {
-      // creeping out of its passage to the cave
-      var rp = d.route[0], rx = toWorldX(rp.u, rp.d), rz = -rp.d;
-      turnToward(d, rx, rz, 3, dt); spd = d.speed * 0.45; d.y = groundW(d.x, d.z);
-      if (Math.hypot(rx - d.x, rz - d.z) < 1.3) d.route.shift();
-      if (!d.route.length || d.t > 9) { d.state = 'charge'; d.t = 0; d.route = null; roar(d); }
+    if (d.state === 'emerge' && d.stalk) {
+      d.y = groundW(d.x, d.z);
+      if (d.sub === 'hide') {                          // crouched out of sight, waiting
+        if (d.t > d.subT) {
+          // out it bursts, round the side of its cover and a few strides into the open
+          var cv = d.cover || { x: d.x, z: d.z, r: 0.5 }, tx0 = px - cv.x, tz0 = pz - cv.z, tl = Math.hypot(tx0, tz0) || 1, sd = Math.random() < 0.5 ? -1 : 1, brd = (BODY_R[d.type] || 0.8) * d.root.scale.x, go = null;
+          [sd, -sd].some(function (s2) {
+            var out = cv.r + brd + rand(2.5, 5.5), fw = rand(1.5, 4);
+            var gx = cv.x + (tz0 / tl) * s2 * out + tx0 / tl * fw, gz = cv.z - (tx0 / tl) * s2 * out + tz0 / tl * fw;
+            if (caveRoom(gx, gz, brd)) { go = { x: gx, z: gz }; return true; } return false;
+          });
+          d.dash = go || { x: d.x + tx0 / tl * 4, z: d.z + tz0 / tl * 4 }; d.sub = 'dash'; d.t = 0;
+        }
+      } else if (d.sub === 'dash') {                   // a quick, low rush out from cover
+        turnToward(d, d.dash.x, d.dash.z, 8, dt); spd = d.speed * 1.9;
+        if (Math.hypot(d.dash.x - d.x, d.dash.z - d.z) < 1.2 || d.t > 1.5) { d.sub = 'look'; d.t = 0; d.lookT = rand(0.45, 1.2); }
+      } else {                                         // stops dead, head up, looking about... then it sees you
+        spd = 0;
+        if (d.t > d.lookT * 0.6) turnToward(d, px, pz, 5, dt);
+        if (d.t > d.lookT) { d.state = 'charge'; d.t = 0; d.sub = null; roar(d); }
+      }
     } else if (d.state === 'emerge') {
       var em = d.drop ? 1.9 : d.type === 'spider' ? 0.6 : d.type === 'dragonfly' ? 0.8 : d.type === 'bronto' ? (THEME !== 'canyon' ? 1.6 : 3.2) : d.type === 'croc' ? 1.4 : d.type === 'ptero' ? 0.6 : 1.1;
       turnToward(d, px, pz, 2, dt);
@@ -6245,20 +6306,35 @@ window.RubenLB = (function () {
         if (d.state === 'charge') d.yaw += Math.sin(d.t * 4.5 + d.phase) * 1.5 * dt;
         d.y = groundW(d.x, d.z) + (d.state === 'attack' ? Math.sin(Math.PI * clamp(d.atk / d.attackT, 0, 1)) * 0.9 : 0);
       } else if (d.stalk) {
-        // stalking: a weaving, unpredictable line at a walk to begin with, faster and faster as it closes in, then the rush
+        // the hunt: one of several ways in (straight with sudden jinks, weaving, a sweeping arc, out wide to the flank,
+        // or a feint: a stop, a snarl and a sidestep), in surges of speed, quick on its feet
         var kc = smooth(1 - (dist - 5) / 30);
         if (d.state === 'charge') {
-          if (d.wf === undefined) { d.wf = rand(0.7, 1.25) * (Math.random() < 0.5 ? -1 : 1); d.jT = 0; d.jo = 0; d.jk = 0; d.wv = rand(0, 6); }
-          d.wv += dt * d.wf * (1 + kc * 0.6); d.jT -= dt;
-          if (d.jT <= 0) { d.jT = rand(1.0, 2.6); d.jk = rand(-1, 1); }                  // now and then it changes its line
-          d.jo = lerp(d.jo, d.jk, Math.min(1, dt * 1.6));
-          // it heads off to one side of you and then the other, by less as it gets close (and never into a wall)
-          var W = (0.75 - 0.45 * kc) * smooth((dist - 4) / 6), ang = W * (Math.sin(d.wv) * 0.75 + d.jo * 0.65), brg = Math.atan2(px - d.x, pz - d.z) + ang;
-          var wx = d.x + Math.sin(brg) * 6, wz = d.z + Math.cos(brg) * 6, wdd = -wz, wu = uOf(wx, wdd);
-          if (Math.abs(wu) > caveHW(wdd, wu < 0 ? -1 : 1) - 2.2) { d.wf = Math.abs(d.wf) * (ang > 0 ? -1 : 1); d.jk = -d.jk; d.jo *= 0.5; wx = px; wz = pz; }
-          turnToward(d, wx, wz, 2.4 + kc * 2.2, dt);
-        } else turnToward(d, px, pz, 4, dt);
-        spd = d.speed * (d.state === 'attack' ? 1.3 : 0.55 + 0.8 * kc);
+          if (!d.pat) {
+            d.pat = pick(['direct', 'weave', 'arc', 'flank', 'feint']); d.side = Math.random() < 0.5 ? -1 : 1; d.pw = rand(2.4, 4.2); d.ph = rand(0, 6);
+            d.flT = rand(1.2, 2.4); d.fAt = rand(11, 17); d.jT = 0; d.jo = 0; d.jk = 0; d.surT = 0; d.surK = 1; d.surge = 1; d.pauseT = 0; d.stepT = 0;
+          }
+          d.surT -= dt; if (d.surT <= 0) { d.surT = rand(0.5, 1.3); d.surK = rand(0.7, 1.45); }
+          d.surge = lerp(d.surge, d.surK, Math.min(1, dt * 3));
+          var ang = 0, stop = false;
+          d.jT -= dt; if (d.jT <= 0) { d.jT = rand(0.6, 1.5); d.jk = rand(-0.6, 0.6); }
+          d.jo = lerp(d.jo, d.jk, Math.min(1, dt * 5));
+          if (d.pat === 'direct') ang = d.jo;
+          else if (d.pat === 'weave') ang = 0.8 * Math.sin(d.t * d.pw + d.ph) + d.jo * 0.3;
+          else if (d.pat === 'arc') ang = d.side * 0.75 * smooth((dist - 6) / 12) + d.jo * 0.3;
+          else if (d.pat === 'flank') ang = d.t < d.flT ? d.side * 1.3 : d.side * 0.3 * Math.sin(d.t * 2.2) + d.jo * 0.4;
+          else {                                         // feint
+            if (!d.fdone && dist < d.fAt) { d.fdone = true; d.pauseT = rand(0.45, 0.9); d.side = -d.side; }
+            if (d.pauseT > 0) { d.pauseT -= dt; stop = true; if (d.pauseT <= 0) d.stepT = rand(0.4, 0.7); }
+            else if (d.stepT > 0) { d.stepT -= dt; ang = d.side * 1.2; }
+            else ang = d.jo * 0.6;
+          }
+          ang *= smooth((dist - 3.5) / 5);
+          var brg = Math.atan2(px - d.x, pz - d.z) + ang, wx = d.x + Math.sin(brg) * 6, wz = d.z + Math.cos(brg) * 6, wdd = -wz, wu = uOf(wx, wdd);
+          if (Math.abs(wu) > caveHW(wdd, wu < 0 ? -1 : 1) - 3) { d.side = -d.side; d.jk = -d.jk; d.ph += Math.PI; wx = px; wz = pz; }   // (never into a wall)
+          turnToward(d, wx, wz, 5.5, dt);
+          spd = stop ? 0 : d.speed * (0.85 + 0.55 * kc) * d.surge;
+        } else { turnToward(d, px, pz, 6, dt); spd = d.speed * 1.4; }
         d.y = groundW(d.x, d.z);
       } else {
         turnToward(d, px, pz, d.type === 'raptor' ? 4.5 : 2.2, dt);
@@ -6286,8 +6362,8 @@ window.RubenLB = (function () {
       else if (d.type === 'croc' || (d.type === 'bronto' && THEME === 'canyon')) {
         d.y -= dt * (d.type === 'bronto' ? 2.4 : 1.6);
         turnToward(d, toWorldX(riverFar(-d.z), -d.z), d.z, 1.6, dt); spd = d.speed * 0.6;
-      } else if (THEME === 'cave' && d.spot && d.spot.tn) {               // back into its passage
-        turnToward(d, toWorldX(d.spot.u, d.spot.d), -d.spot.d, 3.5, dt); spd = d.speed * 1.15; d.y = groundW(d.x, d.z);
+      } else if (THEME === 'cave') {                                       // away from you, into the dark
+        turnToward(d, d.x + (d.x - px) * 3, d.z + (d.z - pz) * 3, 4, dt); spd = d.speed * 1.15; d.y = groundW(d.x, d.z);
       } else {
         var fx = d.spot ? toWorldX(d.spot.u + (d.spot.u < 0 ? -25 : 25), d.spot.d) : d.x - 50, fz = d.spot ? -d.spot.d : d.z;
         if (THEME === 'volcano' && d.spot && d.spot.u < 0) { var fd2 = d.spot.d + (d.spot.d > P.d ? 30 : -30); fx = toWorldX(d.spot.u, fd2); fz = -fd2; }   // along the bank, not into the lava
@@ -6322,7 +6398,28 @@ window.RubenLB = (function () {
       d.root.position.set(d.vis.x, d.vis.y, d.vis.z); d.root.rotation.y = d.vis.yaw;
     } else { d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw; }
     animateDino(d, dt);
+    if (d.stalk) caveAggro(d, dt);
     if (d.type === 'cavebear') bearRear(d, dt);
+  }
+  // menace: crouched low in hiding; head up and scanning when it stops to look; on the attack it tosses its head (nodding
+  // or swinging side to side) and its jaws snap open and shut, wider the closer it gets
+  function caveAggro(d, dt) {
+    var p = d.parts, sc = d.root.scale.x; d.agT = (d.agT || 0) + dt;
+    var cam = camera.position, near = smooth(1 - (Math.hypot(cam.x - d.x, cam.z - d.z) - 4) / 25);
+    if (d.state === 'emerge') {
+      if (d.sub === 'hide') { d.root.position.y -= 0.35 * sc * d.h / 1.7; if (p.head) p.head.rotation.x = 0.35; if (p.jaw) p.jaw.rotation.x = 0.05; }
+      else if (d.sub === 'look') { if (p.head) { p.head.rotation.y = Math.sin(d.t * 5.5) * 0.75; p.head.rotation.x = -0.2; } if (p.jaw) p.jaw.rotation.x = 0.1 + 0.1 * Math.sin(d.t * 9); }
+      else if (p.head) p.head.rotation.x = 0.25;
+      return;
+    }
+    if (d.state !== 'charge' && d.state !== 'attack') return;
+    var t = d.agT, snarl = d.pauseT > 0;
+    if (p.head) {
+      if (d.bob === 'nod') p.head.rotation.x += 0.2 * Math.sin(t * 7.5) * (0.6 + 0.4 * near);
+      else p.head.rotation.y += 0.28 * Math.sin(t * 4.2) * (0.6 + 0.4 * near);
+      if (snarl) { p.head.rotation.x += 0.25; p.head.rotation.y += Math.sin(t * 12) * 0.12; }
+    }
+    if (p.jaw && d.state === 'charge') p.jaw.rotation.x = snarl ? 0.55 : (0.1 + 0.45 * near) * Math.pow(Math.max(0, Math.sin(t * 4.6)), 0.6) + 0.05;
   }
   // a cave bear rears up on its hind legs for the attack (turning about its hips)
   function bearRear(d, dt) {
@@ -6763,13 +6860,22 @@ window.RubenLB = (function () {
     gunHemi = new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.9); gunScene.add(gunHemi);
     gunSun = new THREE.DirectionalLight(0xfff0d2, 0.9); gunSun.position.set(-1, 2, 1); gunScene.add(gunSun);
     setGun('marker');
+    // the headlamp on your forehead: just the bottom of it shows at the top of the screen (level 9)
+    headlamp = new THREE.Group(); gunScene.add(headlamp);
+    var hb = new THREE.MeshPhongMaterial({ color: 0x1e2226, shininess: 60, specular: 0x556070 }), hr = new THREE.MeshPhongMaterial({ color: 0xc8202a, shininess: 40 });
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.11, 24), hb); body.rotation.x = Math.PI / 2; headlamp.add(body);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.012, 8, 28), hr); rim.position.z = -0.056; headlamp.add(rim);
+    var strap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.02), new THREE.MeshLambertMaterial({ color: 0x2a2f36 })); strap.position.set(0, 0.03, 0.05); headlamp.add(strap);
+    headlamp.scale.setScalar(0.62); headlamp.position.set(0, 0.33, -0.5); headlamp.rotation.x = -0.12; headlamp.visible = false;
   }
+  var headlamp = null;
   var gunHemi = null, gunSun = null, gunTorch = null;
   function gunForTheme() {
     // at night the gun is only dimly lit, and a flashlight is clamped under the barrel
     var night = THEME === 'swamp', cave = THEME === 'cave';
-    if (gunHemi) { gunHemi.intensity = night ? 0.32 : cave ? 0.7 : 0.9; gunSun.intensity = night ? 0.3 : cave ? 0.55 : 0.9; gunHemi.color.setHex(cave ? 0xbfe4ff : 0xe8f4ff); }
+    if (gunHemi) { gunHemi.intensity = night ? 0.32 : cave ? 0.28 : 0.9; gunSun.intensity = night ? 0.3 : cave ? 0.5 : 0.9; gunHemi.color.setHex(cave ? 0xbfe4ff : 0xe8f4ff); }
     if (gunTorch) gunTorch.visible = night;
+    if (headlamp) headlamp.visible = cave;
   }
   // the gun for this level: the paintball marker, or (from level 5) the paint shotgun
   function levelGun() { return L.gun || (L.n >= 5 ? 'shotgun' : 'marker'); }
@@ -6992,6 +7098,8 @@ window.RubenLB = (function () {
     torps.forEach(function (t) { if (t.snd) { torpSoundStop(t.snd); t.snd = null; } t.on = false; if (t.mesh) t.mesh.visible = false; });
     paintClouds.forEach(function (pc) { pc.life = 0; if (pc.s) pc.s.visible = false; });
     balls.forEach(function (b) { b.on = false; if (b.mesh) b.mesh.visible = false; });
+    gobs.forEach(function (gb) { gb.life = 0; gb.s.visible = false; });
+    grens.forEach(function (g) { if (g.state) { if (g.mesh.parent !== scene) scene.add(g.mesh); g.mesh.visible = false; g.state = null; } });
   }
   function torpBurst(at, nrm) {
     // a muffled boom, a billowing milky cloud of yellow paint, and paint on anything within reach of the cloud
@@ -7023,7 +7131,7 @@ window.RubenLB = (function () {
   // faster and faster, and after 3 seconds it bursts, spattering paint over everything around. A direct hit stops a
   // creature dead (it shakes its head, pawing at the can) until the can goes off. Any paint at all sends a lion or a
   // sabercat running; a cave bear needs a direct hit, or two or three near ones (or 20 paintballs). ----
-  var grens = [], GREN_SPEED = 34, GREN_G = 15, GREN_FUSE = 3, GREN_R = 4.2, GREN_GAP = 0.75;
+  var gobs = [], grens = [], GREN_SPEED = 34, GREN_G = 15, GREN_FUSE = 2, GREN_R = 4.2, GREN_GAP = 0.75;
   function initGrens() {
     if (!torps.length) initTorps();                         // (the paint clouds)
     var tin = new THREE.MeshPhongMaterial({ color: 0xb8c0c8, shininess: 110, specular: 0xffffff }), lab = new THREE.MeshPhongMaterial({ color: 0xffd000, emissive: 0x3a2c00, shininess: 40 }),
@@ -7037,6 +7145,10 @@ window.RubenLB = (function () {
       var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff3020, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
       glow.scale.setScalar(0.5); glow.position.copy(led.position); glow.name = 'glow'; g.add(glow);
       g.visible = false; scene.add(g); grens.push({ mesh: g, state: null });
+    }
+    for (var k = 0; k < 40; k++) {                           // gobs of wet paint thrown out by a burst
+      var gb = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.splat, color: 0xffd20a, alphaTest: 0.45, transparent: false }));
+      gb.visible = false; scene.add(gb); gobs.push({ s: gb, life: 0 });
     }
   }
   function switchWeapon() {
@@ -7071,7 +7183,6 @@ window.RubenLB = (function () {
     g.mesh.getObjectByName('glow').material.opacity = 0; g.mesh.getObjectByName('led').material.color.setHex(0x551010);
     var ld = gun.getObjectByName('loaded'); if (ld) ld.visible = false;
     sfxLaunch();
-    burst(start.x, start.y, start.z, 6, 0xdfe6ee, 0.8, 0, 0.4);
   }
   // how far along the line of sight is the floor, a wall or the roof (so a lobbed can comes down right where you're looking)
   var _vh0 = new THREE.Vector3(), _vh1 = new THREE.Vector3();
@@ -7093,6 +7204,12 @@ window.RubenLB = (function () {
     sfxClank(point);
   }
   function updateGrens(dt) {
+    for (var gi = 0; gi < gobs.length; gi++) {
+      var gb = gobs[gi]; if (gb.life <= 0) continue;
+      gb.life -= dt; gb.v.y -= 14 * dt; gb.s.position.addScaledVector(gb.v, dt);
+      var f = 1 - gb.life / gb.max; gb.s.scale.setScalar(gb.r * (0.4 + 1.2 * Math.min(1, f * 4)) * (1 - f * 0.5));
+      if (gb.life <= 0) gb.s.visible = false;
+    }
     for (var i = 0; i < grens.length; i++) {
       var g = grens[i]; if (!g.state) continue;
       if (g.state === 'fly') {
@@ -7107,8 +7224,7 @@ window.RubenLB = (function () {
             var sp = d.spheres[sI], c = sp.o.localToWorld(_c.copy(sp.off)), q = segSphere(p0, g.pos, c, sp.r * sc * L.hitMul);
             if (q) {
               var nrm = q.clone().sub(c).normalize(), onSkin = c.clone().addScaledVector(nrm, sp.r * sc * 0.9);
-              stickGren(g, onSkin, nrm, sp.o); g.victim = d; hit = true;
-              if (d.state === 'charge' || d.state === 'attack' || d.state === 'emerge') { d.state = 'stun'; d.t = 0; d.route = null; yelp(d); }
+              stickGren(g, onSkin, nrm, sp.o); g.victim = d; hit = true;           // (it keeps coming: the can goes off on it 2 seconds later)
               pop(NAMES[d.type] + ': grenade stuck on!', 'gold small');
               break;
             }
@@ -7141,24 +7257,26 @@ window.RubenLB = (function () {
     if (g.mesh.parent !== scene) scene.add(g.mesh);
     g.mesh.visible = false; g.state = null;
     sfxPaintBoom(at);
-    // a burst of yellow paint: a cloud, flying droplets, and splats on everything close by
-    var n = 0;
-    for (var j = 0; j < paintClouds.length && n < 8; j++) {
-      var pc = paintClouds[j]; if (pc.life > 0) continue;
-      pc.max = pc.life = rand(1.2, 1.9); pc.r0 = rand(0.5, 0.9); pc.r1 = rand(3.5, 5) * (n ? 0.7 : 1);
-      pc.v = new THREE.Vector3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).multiplyScalar(n ? 2.2 : 0);
-      pc.s.position.copy(at); pc.s.material.color.setHex([0xffd000, 0xffe866, 0xffc400][n % 3]); pc.s.visible = true; pc.s.material.opacity = 0; n++;
+    // a big, wet splatter of yellow paint: a flash of spray, gobs flying out and raining down, and splats on everything close by
+    var ng = 0;
+    for (var gi = 0; gi < gobs.length && ng < 26; gi++) {
+      var gb = gobs[gi]; if (gb.life > 0) continue; ng++;
+      gb.life = gb.max = rand(0.55, 1.0); gb.s.position.copy(at); gb.s.visible = true;
+      var ga = rand(0, 6.28), gs = rand(3, 9); gb.v = new THREE.Vector3(Math.cos(ga) * gs, rand(1, 7), Math.sin(ga) * gs); gb.r = rand(0.35, 0.9);
+      gb.s.material.rotation = rand(0, 6.28); gb.s.material.color.setHex([0xffd20a, 0xffe14a, 0xffc400][gi % 3]);
     }
-    burst(at.x, at.y, at.z, 70, 0xffd60a, 5.5, 6, 1);
-    for (var r = 0; r < 22; r++) {
-      _rayD.set(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize(); _rayE.copy(at).addScaledVector(_rayD, GREN_R * 0.9);
+    burst(at.x, at.y, at.z, 90, 0xffd60a, 7, 9.8, 1);
+    burst(at.x, at.y, at.z, 60, 0xffe45a, 4, 9.8, 1);
+    burst(at.x, at.y, at.z, 40, 0xffc400, 6, 12, 0.8);
+    for (var r = 0; r < 40; r++) {
+      _rayD.set(rand(-1, 1), rand(-0.7, 1), rand(-1, 1)).normalize(); _rayE.copy(at).addScaledVector(_rayD, GREN_R * rand(0.6, 1.15));
       var ph = paintHit(at, _rayE);
-      if (ph) { addSplat(world, ph.point, ph.normal, rand(0.5, 1.1)); continue; }
+      if (ph) { addSplat(world, ph.point, ph.normal, rand(0.8, 1.9)); continue; }
       var dd = -_rayE.z, u = uOf(_rayE.x, dd), gy = groundAt(u, dd);
-      if (_rayE.y < gy + 0.4) addSplat(world, new THREE.Vector3(_rayE.x, gy + 0.01, _rayE.z), new THREE.Vector3(0, 1, 0), rand(0.6, 1.2));
+      if (_rayE.y < gy + 0.6) addSplat(world, new THREE.Vector3(_rayE.x, gy + 0.01, _rayE.z), new THREE.Vector3(0, 1, 0), rand(0.9, 1.8));
     }
     var dd0 = -at.z, u0 = uOf(at.x, dd0), gy0 = groundAt(u0, dd0);
-    if (at.y - gy0 < 2.5) addSplat(world, new THREE.Vector3(at.x, gy0 + 0.01, at.z), new THREE.Vector3(0, 1, 0), 1.6);
+    if (at.y - gy0 < 2.5) addSplat(world, new THREE.Vector3(at.x, gy0 + 0.01, at.z), new THREE.Vector3(0, 1, 0), 2.6);
     // and every creature within reach of the blast gets painted
     dinos.forEach(function (d) {
       if (d.state === 'gone' || d.state === 'eat') return;
@@ -7166,9 +7284,8 @@ window.RubenLB = (function () {
       d.spheres.forEach(function (sp) { var c = sp.o.localToWorld(new THREE.Vector3().copy(sp.off)), q = c.distanceTo(at) - sp.r * sc; if (q < bd) { bd = q; best = { sp: sp, c: c }; } });
       var direct = d === g.victim;
       if (!best || (!direct && bd > GREN_R)) return;
-      var w = direct ? 99 : d.type === 'cavebear' ? (bd < 1.6 ? 10 : 7) : 99;      // a bear: 2 near misses close by, or 3 further off
+      var w = direct ? 99 : d.type === 'cavebear' ? (bd < 1.6 ? 5 : 4) : 99;        // a bear (10 to turn it): 2 near misses close by, or 3 further off
       var pt = best.c.clone().add(at.clone().sub(best.c).setLength(best.sp.r * sc * 0.95));
-      if (d.state === 'stun') { d.state = 'charge'; d.t = 0; }
       _ballShot = g.shot; onHit(d, pt, best.sp, w); _ballShot = 0;
     });
   }
@@ -7243,7 +7360,7 @@ window.RubenLB = (function () {
   // fair number of shots for each, by how hard it is to hit: big beasts one shot (1.5 on the first two levels and
   // for the tough level 5 T-rex), underwater hunters 1.5, flyers 3, the rest 3 early on, then 2.5, 2 and 1.5.
   // Run out with a predator still coming, and the run is over.
-  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 90 };
+  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 100 };
   var LEVEL_GRENADES = { 9: 6 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
@@ -7329,7 +7446,7 @@ window.RubenLB = (function () {
     flashCross();
     if (!r) {
       var need = L.tough && L.tough[d.type];
-      if (need && d.state !== 'flee' && d.state !== 'stun' && THEME === 'cave') pop(NAMES[d.type] + ': ' + Math.min(d.splats, need) + ' / ' + need, 'small');
+      if (need && d.state !== 'flee' && THEME === 'cave') pop(NAMES[d.type] + ': ' + Math.min(d.splats, need) + ' / ' + need, 'small');
       else if (need && d.state !== 'flee' && !d.told) { d.told = true; pop(NAMES[d.type] + ' is tough. Keep shooting!', 'small'); }
       return;
     }
@@ -7514,7 +7631,7 @@ window.RubenLB = (function () {
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
     if (THEME === 'cave') setTimeout(function () { if (state === 'playing') pop('New: the paint grenade launcher!', 'gold'); }, 1900);
-    hint(THEME === 'cave' ? (isTouch ? 'Cave bears shrug off paintballs: tap SWAP for the paint grenade launcher. Watch the side tunnels!' : 'Cave bears shrug off paintballs! Space switches to the paint grenade launcher · click to fire') :
+    hint(THEME === 'cave' ? (isTouch ? 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade (tap SWAP)' : 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade · Space: switch weapon') :
       THEME === 'swamp' ? 'Danger from every side! Watch the radar, the bubbles, and the banks for snakes.' :
       THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
       THEME === 'volcano' ? 'Watch the radar: dragonflies dart in from the sky on every side!' :
@@ -7669,7 +7786,7 @@ window.RubenLB = (function () {
     }
     // creatures
     dinos.forEach(function (d) {
-      if (d.state === 'gone') return;
+      if (d.state === 'gone' || (d.sub === 'hide' && d.state === 'emerge')) return;   // (one lying in wait behind cover doesn't show)
       var q = at(d.x, d.z), dx = q[0] - c, dy = q[1] - c, dist = Math.hypot(dx, dy), edge = dist > R - 4 * dpr;
       if (edge) { q[0] = c + dx / dist * (R - 4 * dpr); q[1] = c + dy / dist * (R - 4 * dpr); }
       var hot = d.state === 'charge' || d.state === 'attack', fleeing = d.state === 'flee' || d.state === 'eat';
