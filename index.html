@@ -1300,8 +1300,8 @@ window.RubenAuth = (function () {
 
     var art = el('div', 'art');
     if (ART[g.id]) art.innerHTML = ART[g.id]();
-    if (UNDER_CONSTRUCTION[g.id]) art.appendChild(el('span', 'wip', '🚧 Under construction'));
     else art.appendChild(el('span', 'emoji', g.emoji));   // games without artwork yet fall back to their emoji
+    if (UNDER_CONSTRUCTION[g.id]) art.appendChild(el('span', 'wip', '🚧 Under construction'));
     var body = el('div', 'body');
     body.appendChild(el('div', 'title', g.title));
     body.appendChild(el('div', 'desc', g.description));
