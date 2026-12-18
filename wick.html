@@ -1612,7 +1612,7 @@ window.RubenLB = (function () {
     var bm = T.berm[i];
     if (bm && l * bm > 0) {                      // the outside of the turn: the berm
       var u = (a - hw * 0.1) / (hw * 0.95);
-      h += Math.abs(bm) * Math.pow(clamp(u, 0, 1.25), 1.7);
+      h += Math.abs(bm) * Math.pow(clamp(u, 0, 1.5), 1.7);       // (a tall wall at the outside: hard to ride over the top)
     } else if (a > hw - 0.6) h += 0.35 * smooth((a - hw + 0.6) / 1.2);      // a lip of thrown-up sand along the edges
     var jf = 1 - smooth((a - hw) / 1.6);
     h += T.jump[i] * jf;
@@ -1623,7 +1623,7 @@ window.RubenLB = (function () {
     var nr = hint !== undefined ? nearestNear(x, z, hint, 60) : nearestSample(x, z);
     if (nr.i < 0 || nr.d2 > 26 * 26) return landH(x, z);
     var i = nr.i, l = nr.l, a = Math.abs(l), hw = T.hw[i];
-    var tH = trackProfile(i, l), out = smooth((a - hw - 1.6) / 5);
+    var tH = trackProfile(i, l), out = smooth((a - hw - (T.berm[i] * l > 0 ? 2.8 : 1.6)) / 5);
     if (out <= 0) return tH;
     return lerp(tH, landH(x, z), out);
   }
@@ -1705,7 +1705,7 @@ window.RubenLB = (function () {
   }
   function init3D() {
     renderer = makeRenderer(THREE, canvas);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
     scene.background = colorTex(4, 256, function (x, w, h) {
@@ -1823,11 +1823,13 @@ window.RubenLB = (function () {
         var ext = hw + 1.6, berm = T.berm[i];
         for (var j = 0; j <= COLS; j++) {
           var f = j / COLS, l = lerp(-ext, ext, f);
-          if (berm && l * berm > 0) l *= 1.12;                              // the berm side reaches up and over its wall
+          var bside = berm && l * berm > 0;
+          if (bside) l *= (hw + 2.8) / ext;                                 // the berm side reaches up and over its wall
           if (l * inner > 0 && Math.abs(l) > R * 0.85) l = inner * R * 0.85; // (don't fold over on the inside of a tight hairpin)
           var x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l, y = trackProfile(i, l);
           var al = Math.abs(l);
-          if (al > hw + 1.6) y = lerp(y, groundAt(x, z), smooth((al - hw - 1.6) / 0.6));
+          var lip = bside ? hw + 2.8 : hw + 1.6;
+          if (al > lip) y = lerp(y, groundAt(x, z), smooth((al - lip) / 0.6));
           pos.push(x, y + 0.02, z);
           uv.push(f * 1.6, T.s[i] / 7);
           var sh = 1 - 0.1 * (vnoise(T.s[i] * 0.2, f * 6)) - 0.08 * T.jump[i] / 3;
@@ -1866,7 +1868,7 @@ window.RubenLB = (function () {
       var nr = nearestSample(x, z), near = nr.i >= 0 ? Math.sqrt(nr.d2) : 99;
       if (near < (nr.i >= 0 ? T.hw[nr.i] : 5) + 5) continue;
       if (PROPS.some(function (q) { return (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < q.r * q.r; })) continue;
-      lists[Math.random() < 0.62 ? 0 : 1].push([x, groundAt(x, z), z, rand(0.75, 1.35)]);
+      lists[Math.random() < 0.62 ? 0 : 1].push([x, groundAt(x, z), z, rand(0.75, 1.35), near < 22]);
       if (lists[0].length + lists[1].length > 2600) break;
     }
     // and a ring of forest out to the horizon
@@ -1875,10 +1877,15 @@ window.RubenLB = (function () {
       x = cx + Math.cos(a) * (b.maxx - b.minx) * 0.5 * r; z = cz + Math.sin(a) * (b.maxz - b.minz) * 0.5 * r;
       lists[0].push([x, landH(x, z) - 1, z, rand(1, 1.5)]);
     }
+    // (only the trees right beside the track cast shadows onto it: the rest would cost a lot to draw for nothing)
+    var treeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     [GEO.pine, GEO.leafy].forEach(function (geo, gi) {
-      var L = lists[gi], m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), L.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-      L.forEach(function (t, n) { e.set(0, rand(0, 6.28), 0); q.setFromEuler(e); M.compose(new THREE.Vector3(t[0], t[1], t[2]), q, new THREE.Vector3(t[3], t[3] * rand(0.9, 1.15), t[3])); m.setMatrixAt(n, M); });
-      m.castShadow = true; world.add(m);
+      [true, false].forEach(function (sh) {
+        var L = lists[gi].filter(function (t) { return !!t[4] === sh; }); if (!L.length) return;
+        var m = new THREE.InstancedMesh(geo, treeMat, L.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+        L.forEach(function (t, n) { e.set(0, rand(0, 6.28), 0); q.setFromEuler(e); M.compose(new THREE.Vector3(t[0], t[1], t[2]), q, new THREE.Vector3(t[3], t[3] * rand(0.9, 1.15), t[3])); m.setMatrixAt(n, M); });
+        m.castShadow = sh; world.add(m);
+      });
     });
   }
   // track markers: little stakes along both edges, with hay bales on the inside of some turns
@@ -2387,9 +2394,12 @@ window.RubenLB = (function () {
   var V_TOP = 30;            // the engine stops pulling at this speed (m/s); drag stops you well before
   var DRIVE = 12;            // full-throttle push from a standstill (m/s²)
   var TURN_MAX = 2.9;        // the tightest turn at a crawl (rad/s)
+  var G_AIR = G * 1.25;      // gravity in the air, a touch stronger than real: the big jumps don't throw you off the course
+  var SUSP_K = 70, SUSP_K3 = 2000, SUSP_C = 10, SUSP_TRAVEL = 0.35, SUSP_EXT = 0.28;   // the suspension (with the rider's legs): soft spring, stiffening
+                             // near the bottom, damping, travel, and how far the wheels drop before they leave the ground
   var BRAKE = 7.5;           // the hardest the brakes can slow you (m/s²), if the sand allows it
-  var FLIP_RATE = 5;         // arrows in the air: how fast you can rotate the bike end over end (rad/s)
-  var SPIN_RATE = 7.5;       // and twist it round (rad/s)
+  var FLIP_RATE = 7.5;         // arrows in the air: how fast you can rotate the bike end over end (rad/s)
+  var SPIN_RATE = 10;        // and twist it round (rad/s)
   var CRASH_PEN = 3, OFF_PEN = 5;          // seconds added for laying it down, and for leaving the track
   var BONUS = { flip: 5, spin: 5, combo: 10, wheelie: 5 };
   var BONUS_CAP = 60;
@@ -2410,6 +2420,7 @@ window.RubenLB = (function () {
   // one physics step for a rider (the player, or a friend's copy doesn't need this): keys k = { gas, left, right, up, down }
   function rideStep(p, k, dt) {
     if (p.state !== 'ride') return;
+    p.keys = k;
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     p.throttle += ((k.gas ? 1 : 0) - p.throttle) * Math.min(1, dt * 9);
     var sIn = (k.left ? 1 : 0) - (k.right ? 1 : 0);
@@ -2436,7 +2447,7 @@ window.RubenLB = (function () {
     var braking = k.down && !k.gas && v > 0.2;
     p.brake = braking;
     var brake = braking ? Math.min(BRAKE, aGrip * 0.85) : 0;
-    var drag = 0.45 + 0.005 * v * v + (1 - p.throttle) * 2.4 + Math.abs(p.slip) * 3;
+    var drag = 0.45 + 0.005 * v * v + (1 - p.throttle) * 3.4 + Math.abs(p.slip) * 3;     // off the gas, soft sand slows you quickly
     var acc = drive - brake - drag * (v > 0.05 ? 1 : 0) - G * slopeF;
     // the tyres grip sideways with whatever the gas and brake leave them (a soft friction circle: sand is forgiving)
     var lon = Math.max(drive, brake) / aGrip;
@@ -2476,40 +2487,50 @@ window.RubenLB = (function () {
       p.wheelieT += dt;
       if (p.wheelieT >= 10 && !p.wheelieDone) { p.wheelieDone = true; award(p, 'wheelie', '10-second wheelie!'); }
     } else { p.wheelieT = 0; p.wheelieDone = false; }
-    // move, following the ground, and leave it where it falls away faster than you would
+    // move. The bike rides its suspension over the ground under its two wheels: it soaks up what it can, bottoms
+    // out on what it can't, and leaves the ground wherever the ground drops away faster than the bike can follow
+    // (off a lip, or off the top of a whoop when you hit them fast).
     var nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
-    var vDir = spd > 0.1 ? 1 / spd : 0, slopeV = (gi.sx * p.vx + gi.sz * p.vz) * vDir;
-    var vyG = spd * slopeV, hN = groundAt(nx, nz, p.i), yBall = gi.h + vyG * dt - 0.5 * G * dt * dt;
     p.x = nx; p.z = nz;
-    // (the suspension soaks up whoops and little bumps: only a real kicker, or a big pop, launches you)
-    if (hN < yBall - 0.025 && vyG > 2 && spd > 6 && (T.jump[p.i] > 1.3 || vyG > 7)) {
-      // only where the ground really drops away ahead (a lip), not over a ripple halfway up a face
-      var look = 1.2, hA = groundAt(nx + p.vx * vDir * look, nz + p.vz * vDir * look, p.i), tA = look / spd;
-      if (hA < gi.h + vyG * tA - 0.5 * G * tA * tA - 0.12) { takeoff(p, vyG); p.y = yBall; return; }
+    var hF = groundAt(nx + fx * 0.74, nz + fz * 0.74, p.i), hR = groundAt(nx - fx * 0.74, nz - fz * 0.74, p.i), hg = (hF + hR) / 2;
+    var gvy = p.hgPrev === undefined ? 0 : (hg - p.hgPrev) / dt; p.hgPrev = hg;
+    gvy = clamp(gvy, -spd * 1.2 - 2, spd * 1.2 + 2);                // (a glitch in the ground can't fling you)
+    var ext = p.y - hg;                                            // + : body above its resting height (suspension extending)
+    if (ext > SUSP_EXT && spd > 3) { p.hgPrev = undefined; takeoff(p, Math.min(p.vy, spd * 0.9 + 1)); return; }
+    var push = Math.max(0, G - SUSP_K * ext - SUSP_K3 * ext * ext * ext + SUSP_C * (gvy - p.vy));
+    p.vy += (push - G) * dt; p.y += p.vy * dt;
+    if (hg - p.y > SUSP_TRAVEL) {                                  // bottomed out: the ground wins
+      var hit = Math.max(0, gvy - p.vy);
+      p.y = hg - SUSP_TRAVEL; p.vy = gvy;
+      if (hit > 2.5) {
+        var lose = clamp((hit - 2.5) / 30, 0, 0.18), f2 = 1 - lose; p.vx *= f2; p.vz *= f2;
+        p.wheelieV -= hit * 0.4;                                   // (it bucks the front)
+        if (p === P && hit > 6) { sfxLand(true); if (!p.buckT || now - p.buckT > 1.5) { pop('Bottomed out!', 'small'); p.buckT = now; } }
+      }
     }
-    p.vy = (hN - p.y) / dt; p.y = hN;
+    p.susp = clamp(hg - p.y, -SUSP_EXT, SUSP_TRAVEL); p.hgLast = hg;  // (how compressed, and the ground: for drawing)
     p.gslope = Math.atan(slopeF);
     // stalled on the steep face of a jump: the rider paddles the bike up and over it
     if (spd < 1.2 && slopeF > 0.45) p.stallT = (p.stallT || 0) + dt; else p.stallT = 0;
-    if (p.stallT > 1.5) { p.stallT = 0; var fi = flatFrom(p.i); p.i = fi; p.x = T.x[fi] - T.tz[fi] * clamp(p.l || 0, -3, 3); p.z = T.z[fi] + T.tx[fi] * clamp(p.l || 0, -3, 3); p.y = groundAt(p.x, p.z, fi); p.yaw = Math.atan2(-T.tx[fi], -T.tz[fi]); p.vx = p.vz = 0; return; }
+    if (p.stallT > 1.5) { p.stallT = 0; var fi = flatFrom(p.i); p.i = fi; p.x = T.x[fi] - T.tz[fi] * clamp(p.l || 0, -3, 3); p.z = T.z[fi] + T.tx[fi] * clamp(p.l || 0, -3, 3); p.y = groundAt(p.x, p.z, fi); p.yaw = Math.atan2(-T.tx[fi], -T.tz[fi]); p.vx = p.vz = p.vy = 0; p.hgPrev = undefined; return; }
     // the bike's lean: into the turn as the speed and the turn demand, plus the ground's own tilt
     var wv = Math.hypot(vl, vt) * w;
     var leanT = clamp(Math.atan(wv / G), -0.95, 0.95) + Math.atan(slopeR) * 0.6 + p.slip * 0.5;
     p.lean += (leanT - p.lean) * Math.min(1, dt * 7);
-    p.pitch = p.gslope;
+    p.pitch = Math.atan2(hF - hR, 1.48);                          // the bike lies along its two wheels
     p.foot = Math.abs(p.steer) > 0.55 && spd < 13 && spd > 3 ? (p.steer > 0 ? -1 : 1) : 0;    // the inside foot comes off the peg
     p.bump = (vnoise(p.x * 1.3, p.z * 1.3) - 0.5) * Math.min(1, spd / 12) * 0.05;
     keepOnTrack(p);
   }
   function takeoff(p, vy) {
     p.air = true; p.vy = vy; p.airT = 0; p.pitchV = 0; p.spinV = 0; p.spin = 0; p.flipTot = 0; p.spinTot = 0;
-    p.pitch = Math.atan2(vy, speedOf(p)); p.block = { up: KEYS.up, down: KEYS.down, left: KEYS.left, right: KEYS.right };
-    p.wheelie = 0; p.wheelieV = 0;
-    if (p === P) sfxTakeoff();
+    p.pitch = Math.atan2(vy, speedOf(p)); var hk = p.keys || KEYS; p.block = { up: hk.up, down: hk.down, left: hk.left, right: hk.right };
+    p.keepWheelie = p.wheelie; p.keepWheelieV = p.wheelieV; p.wheelie = 0; p.wheelieV = 0;
+    if (p === P && vy > 3) sfxTakeoff();
   }
   function airStep(p, k, dt) {
     p.airT += dt;
-    p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt - 0.5 * G * dt * dt; p.vy -= G * dt;
+    p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt - 0.5 * G_AIR * dt * dt; p.vy -= G_AIR * dt;
     if (k.up && p.block.up === false) p.block.up = null;
     // arrows only count once pressed after take-off (no flip by accident from holding a key over the lip)
     var up = k.up && !p.block.up, dn = k.down && !p.block.down, lf = k.left && !p.block.left, rt = k.right && !p.block.right;
@@ -2528,7 +2549,7 @@ window.RubenLB = (function () {
     // ← → twist the bike round (a 360); let go and it stops, squared up if it's nearly round
     var sT = (lf ? 1 : 0) - (rt ? 1 : 0), ws;
     if (sT) ws = sT * SPIN_RATE;
-    else { var tg = Math.PI * 2 * Math.round(p.spin / (Math.PI * 2)); ws = clamp((tg - p.spin) * 4, -4, 4); }
+    else { var tg = Math.PI * 2 * Math.round(p.spin / (Math.PI * 2)); ws = clamp((tg - p.spin) * 8, -6, 6); }
     p.spinV += clamp(ws - p.spinV, -45 * dt, 45 * dt);
     p.spin += p.spinV * dt; p.spinTot += p.spinV * dt;
     p.lean += (0 - p.lean) * Math.min(1, dt * 3);
@@ -2544,17 +2565,21 @@ window.RubenLB = (function () {
     var flips = Math.round(p.flipTot / (Math.PI * 2)), spins = Math.round(p.spinTot / (Math.PI * 2));
     var impact = Math.max(0, -(p.vy - spd * slopeV)) / Math.sqrt(1 + slopeV * slopeV);   // how hard you hit, into the ground
     p.yaw = yawNow; p.spin = 0; p.landT = 0; p.lastLand = { pitchErr: pitchErr, yawErr: yawErr, impact: impact, slope: gA, pitch: p.pitch };
-    if (Math.abs(pitchErr) > 0.8 || Math.abs(yawErr) > 0.62 || impact > 18) {
-      crash(p, Math.abs(yawErr) > 0.62 ? 'Landed sideways!' : pitchErr > 0 ? 'Looped out on the landing!' : 'Endoed on the landing!'); return;
+    var short = p.airT < 0.45, pLim = short ? 1.3 : 0.8, yLim = short ? 0.9 : 0.62;    // (a hop off a whoop is forgiving)
+    if (Math.abs(pitchErr) > pLim || Math.abs(yawErr) > yLim || impact > 18) {
+      crash(p, Math.abs(yawErr) > yLim ? 'Landed sideways!' : pitchErr > 0 ? 'Looped out on the landing!' : 'Endoed on the landing!'); return;
     }
     // the speed you keep: all of it on a smooth landing down the backside, much less casing it onto the flat
     var keep = 1 - clamp((impact - 5) / 25, 0, 0.35) - clamp((Math.abs(pitchErr) - 0.35) * 0.5, 0, 0.25);
     var vh = spd * keep;
-    p.vx = dirx * vh; p.vz = dirz * vh; p.vy = 0;
+    p.vx = dirx * vh; p.vz = dirz * vh; p.vy = vh * slopeV - Math.min(impact, 8) * 0.35;    // (the suspension takes the rest)
+    p.hgPrev = undefined;
+    var hop = p.airT < 0.45;
+    if (hop && p.keepWheelie > 0.17) { p.wheelie = p.keepWheelie; p.wheelieV = p.keepWheelieV; }
     if (p === P) {
-      sfxLand(impact > 8);
-      kickSand(p, 26 + impact * 3);
-      if (Math.abs(pitchErr) > 0.45 && !flips) pop('Sketchy landing!', 'small');
+      if (!hop || impact > 5) sfxLand(impact > 8);
+      kickSand(p, hop ? 8 : 26 + impact * 3);
+      if (Math.abs(pitchErr) > 0.45 && !flips && !hop) pop('Sketchy landing!', 'small');
       else if (impact < 4 && p.airT > 0.8) pop('Smooth!', 'small');
       var f = Math.abs(flips), s = Math.abs(spins);
       if (f && s) award(p, 'combo', (f > 1 ? f + 'x ' : '') + (flips < 0 ? 'Front flip' : 'Backflip') + ' + ' + s * 360 + '!');
@@ -2594,7 +2619,7 @@ window.RubenLB = (function () {
     var nr = nearestNear(p.x, p.z, i, 6), l = clamp(nr.l, -T.hw[i] * 0.6, T.hw[i] * 0.6);
     p.i = i; p.x = T.x[i] - T.tz[i] * l; p.z = T.z[i] + T.tx[i] * l; p.y = groundAt(p.x, p.z, i);
     p.yaw = Math.atan2(-T.tx[i], -T.tz[i]); p.vx = 0; p.vz = 0; p.vy = 0; p.air = false; p.lean = 0; p.pitch = 0; p.wheelie = 0; p.wheelieV = 0; p.slip = 0; p.slipT = 0; p.spin = 0;
-    p.state = 'ride'; p.penalty += pen;
+    p.state = 'ride'; p.penalty += pen; p.hgPrev = undefined;
     if (p === P) pop('+' + pen + ' s penalty', 'bad small');
   }
   // style: seconds off your time for tricks
@@ -2716,7 +2741,7 @@ window.RubenLB = (function () {
     var g = placeBot(r, dt);
     // jumps: leave the ground where it falls away under you; fly; land
     if (b.air) {
-      b.vy -= G * dt; b.y += b.vy * dt;
+      b.vy -= G_AIR * dt; b.y += b.vy * dt;
       var flight = Math.atan2(b.vy, Math.max(1, b.v));
       b.pitch += (flight * 0.85 - b.pitch) * Math.min(1, dt * 3);
       if (b.y <= g) { b.y = g; b.air = false; b.v *= b.vy < -9 ? 0.86 : 0.97; b.vy = 0; }
@@ -2753,7 +2778,7 @@ window.RubenLB = (function () {
   var _wheelRot = 0;
   function drawRider(R, o, dt) {
     var crashed = o.state === 'crash', recovering = crashed && o.st > 1.6;
-    R.root.position.set(o.x, o.y, o.z);
+    R.root.position.set(o.x, o.yDraw !== undefined ? o.yDraw : o.y, o.z);
     R.root.rotation.y = o.yaw + (o.spin || 0);
     var lay = 0;
     if (crashed) lay = (o.spinDir || o.crashSpin || 1) * (recovering ? 1.35 * (1 - smooth((o.st - 1.6) / 0.9)) : 1.35 * smooth(o.st / 0.35));
@@ -2978,6 +3003,8 @@ window.RubenLB = (function () {
       P.throttle = 0;
     }
     playerPose(P);
+    // draw the wheels on the ground even when the suspension is squashed (the body sits lower; the tyres don't sink)
+    P.yDraw = P.air || P.state !== 'ride' || P.hgLast === undefined ? P.y : Math.max(P.y, P.hgLast - 0.04);
     // the finish line
     if (P.state !== 'done' && P.state !== 'wait' && T.s[P.i] >= finishS) finishRace();
   }
@@ -2990,7 +3017,8 @@ window.RubenLB = (function () {
     var err = wrapAngle(Math.atan2(-(tx - p.x), -(tz - p.z)) - (dirV * 0.5 + p.yaw * 0.5));
     _ak.left = err > 0.04 && (autoNaive || p.slip < 0.3); _ak.right = err < -0.04 && (autoNaive || p.slip > -0.3);     // ease off the steering in a slide
     if (p.air) _ak.left = _ak.right = false;                                            // (in the air the arrows twist the bike)
-    var vt = VMAX[Math.min(T.n - 1, i + Math.round(v * 0.5 / STEP) + 4)] * autoSkill;
+    var vt = 99; for (var q = i; q <= Math.min(T.n - 1, i + Math.round(v * 0.5 / STEP) + 4); q++) vt = Math.min(vt, VMAX[q]);   // (the slowest bit just ahead)
+    vt = Math.max(5, vt * autoSkill);
     _ak.gas = autoNaive ? v < vt * 1.12 : v < vt && Math.abs(p.slip) < 0.3;
     _ak.up = false; _ak.down = autoWheelie; if (_ak.down) _ak.gas = true;
     else if (!p.air && v > vt * (autoNaive ? 1.25 : 1) + 1.5) { _ak.down = true; _ak.gas = false; }       // brake for the corner
@@ -3042,6 +3070,7 @@ window.RubenLB = (function () {
     $('count').textContent = ''; $('count').hidden = false;
     hint(isTouch ? 'Hold GAS to rev. Go when the gate drops!' : 'Hold Space to rev · go when the gate drops!', 30);
     try { window.focus(); } catch (e) {}
+    try { if (renderer) { riderShadows(1); placeCamera(0.016); renderer.compile(scene, camera); } } catch (e) {}
   }
   function dropTheGate() {
     gateT = 0; state = 'race'; raceT = 0;
@@ -3227,7 +3256,7 @@ window.RubenLB = (function () {
       if (NET.sendT <= 0) {
         NET.sendT = 0.1;
         var p = P, sc = { ride: 0, crash: 1, off: 2, done: 3, wait: 4 }[p.state] || 0;
-        netSend('s' + [1, p.x, p.y, p.z, p.yaw + (p.spin || 0), p.lean, p.pitch, p.wheelie, sc, p.st, p.stand, p.shift, p.foot, speedOf(p), T.s[p.i], p.crashSpin || 1, p.air ? 1 : 0].map(r3).join(','));
+        netSend('s' + [1, p.x, p.yDraw !== undefined ? p.yDraw : p.y, p.z, p.yaw + (p.spin || 0), p.lean, p.pitch, p.wheelie, sc, p.st, p.stand, p.shift, p.foot, speedOf(p), T.s[p.i], p.crashSpin || 1, p.air ? 1 : 0].map(r3).join(','));
       }
     }
   }
@@ -3413,7 +3442,8 @@ window.RubenLB = (function () {
   // =====================================================================
   function frame(ts) {
     requestAnimationFrame(frame);
-    var dt = Math.min(0.05, Math.max(0, (ts - last) / 1000 || 0.016)); last = ts;
+    var rawDt = Math.max(0, (ts - last) / 1000 || 0.016), dt = Math.min(0.05, rawDt); last = ts;
+    adaptQuality(rawDt);
     now += dt;
     try {
       step(dt);
@@ -3455,7 +3485,35 @@ window.RubenLB = (function () {
       var pv = speedOf(P); if (pv > b.v) { var f = Math.max(0.6, 1 - dt * 3); P.vx *= f; P.vz *= f; }
     });
   }
+  // performance: only you and the three nearest riders cast shadows (eight bikes' worth at the gate doubles the
+  // drawing work for shadows nobody can pick out), and if frames still come slowly, draw fewer pixels
+  var shadowT = 0;
+  function setShadows(R, on) {
+    if (R.sh === on) return;
+    R.sh = on; R.root.traverse(function (o) { if (o.isMesh) o.castShadow = on; });
+  }
+  function riderShadows(dt) {
+    shadowT -= dt; if (shadowT > 0 || !P) return; shadowT = 0.3;
+    var list = riders.filter(function (r) { return r.R && r.st; }).map(function (r) { return { r: r, d: Math.hypot(r.st.x - P.x, r.st.z - P.z) }; });
+    list.sort(function (a, b) { return a.d - b.d; });
+    list.forEach(function (e, n) { setShadows(e.r.R, n < 3 && e.d < 25); });
+  }
+  var perf = { acc: 0, n: 0, level: 0 }, PIXEL_STEPS = [1, 0.8, 0.65, 0.5];
+  var basePixels = 1;
+  function adaptQuality(rawDt) {
+    if (!renderer || state === 'menu' || state === 'lobby' || rawDt > 0.25) return;      // (ignore pauses and tab switches)
+    perf.acc += rawDt; perf.n++;
+    if (perf.acc < 2) return;
+    var avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+    if (avg > 1 / 42 && perf.level < PIXEL_STEPS.length - 1) {
+      perf.level++;
+      renderer.setPixelRatio(basePixels * PIXEL_STEPS[perf.level]);
+      if (perf.level >= 2) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+      resize();
+    }
+  }
   function draw(dt) {
+    riderShadows(dt);
     if (P && PR && state !== 'menu' && state !== 'lobby') {
       drawRider(PR, P, dt);
       PR.root.visible = true;
@@ -3563,6 +3621,7 @@ window.RubenLB = (function () {
     renderer = null;
     glFailed(e, 'The Wick', $('soloBtn'), msg);
   }
+  if (renderer) basePixels = renderer.getPixelRatio();
   resize();
   showPanel('menu');
   try { if (document.fonts && document.fonts.load) document.fonts.load('40px "Russo One"').then(function () { try { redrawBanners(); } catch (e) {} }); } catch (e) {}
