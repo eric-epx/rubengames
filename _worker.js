@@ -40,7 +40,7 @@ const GAMES = [
   },
   {
     "id": "duck",
-    "title": "Duck Dynasty",
+    "title": "Duck Dinner",
     "emoji": "🦆",
     "color": "#e0874a"
   },
@@ -67,9 +67,24 @@ const GAMES = [
     "title": "Southbank",
     "emoji": "🛹",
     "color": "#3a8f1c"
+  },
+  {
+    "id": "wick",
+    "title": "The Wick",
+    "emoji": "🏍️",
+    "color": "#d9822b"
   }
 ];
 const LB_GAMES = {
+  // The Wick: the score is the race time in hundredths (penalties added, style bonuses taken off, at most 60 s of them).
+  // A race takes well over a minute and a half of riding, whatever the final time says.
+  "wick": {
+    "lowerIsBetter": true,
+    "minScore": 6000,
+    "maxScore": 60000,
+    "minSeconds": 90,
+    "bonusMax": 60
+  },
   "south": {
     "maxPerSecond": 50,
     "maxScore": 6000
@@ -165,6 +180,8 @@ export default {
 // game's room (a Durable Object in the separate "rubengames-live" worker, bound to this site as LIVE)
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
+// group races in The Wick: one room per 5-digit code the organizer was given
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
@@ -172,7 +189,7 @@ async function liveConnect(request, env, url) {
   const origin = request.headers.get('Origin');
   if (origin && new URL(origin).host !== url.host) return new Response('Wrong site.', { status: 403 });
   const room = url.searchParams.get('room') || '';
-  if (!LIVE_ROOMS.includes(room)) return new Response('Unknown room.', { status: 404 });
+  if (!LIVE_ROOMS.includes(room) && !LIVE_ROOM_PATTERNS.some(re => re.test(room))) return new Response('Unknown room.', { status: 404 });
   let key, name, av;
   try {
     const c = new Ctx(env, request);
@@ -337,6 +354,10 @@ const API = {
     const ok = cfg.levels
       // completing a level saves that level's number, and only after a believable time on the trail
       ? score === runLevelNum(run.difficulty, cfg) && score > 0 && seconds >= cfg.minSeconds
+      : cfg.lowerIsBetter && cfg.bonusMax
+      // races with time bonuses: a real ride's length, and a time no further under it than the bonuses allow
+      // (pausing only makes the ride look longer); penalties can add a little over twice the time they cost
+      ? score >= cfg.minScore && score <= cfg.maxScore && seconds >= cfg.minSeconds && score / 100 <= seconds * 3.5 + 2
       : cfg.lowerIsBetter
       ? score >= cfg.minScore && score <= cfg.maxScore && score / 100 <= seconds + 2
       : score >= 0 && score <= cfg.maxScore && seconds >= LB_MIN_SECONDS && score <= Math.ceil(seconds * cfg.maxPerSecond) + 3;

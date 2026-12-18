@@ -159,7 +159,11 @@
       e.stopImmediatePropagation(); if (t === 'mousedown' || t === 'click') e.preventDefault();
     }, true);
   });
-  window.addEventListener('blur', function () { /* keep paused state as is */ });
+  // the game lost the keyboard (another window or tab, the address bar, a notification...): pause it, rather than let
+  // it run on with nobody able to steer. The banner says how to carry on; clicking it hands the keyboard back.
+  function away() { if (pausedAt === null && inGame()) pause(); }
+  window.addEventListener('blur', away);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) away(); });
   window.RubenPause = { get paused() { return pausedAt !== null; }, pause: pause, resume: resume };
 })();
 </script>
@@ -928,7 +932,7 @@ window.RubenAuth = (function () {
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
     var card = el('div', 'rga-card rga-avcard');
     var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
-    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank and Chimney')); card.appendChild(brand);
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Chimney and The Wick')); card.appendChild(brand);
     var body = el('div', 'rga-avbody'); card.appendChild(body);
     var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
     var opts = el('div', 'rga-avopts'); body.appendChild(opts);
@@ -1060,7 +1064,7 @@ window.RubenAuth = (function () {
     expired: expired,
     isAuthError: isAuthErr,
     signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword,
-    // avatars (Southbank, Chimney): avatar() is always a full set of choices (the defaults until the player picks)
+    // avatars (Southbank, Chimney, The Wick): avatar() is always a full set of choices (the defaults until the player picks)
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; }
   };

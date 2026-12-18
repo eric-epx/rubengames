@@ -203,7 +203,11 @@
       e.stopImmediatePropagation(); if (t === 'mousedown' || t === 'click') e.preventDefault();
     }, true);
   });
-  window.addEventListener('blur', function () { /* keep paused state as is */ });
+  // the game lost the keyboard (another window or tab, the address bar, a notification...): pause it, rather than let
+  // it run on with nobody able to steer. The banner says how to carry on; clicking it hands the keyboard back.
+  function away() { if (pausedAt === null && inGame()) pause(); }
+  window.addEventListener('blur', away);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) away(); });
   window.RubenPause = { get paused() { return pausedAt !== null; }, pause: pause, resume: resume };
 })();
 </script>
@@ -972,7 +976,7 @@ window.RubenAuth = (function () {
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
     var card = el('div', 'rga-card rga-avcard');
     var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
-    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank and Chimney')); card.appendChild(brand);
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Chimney and The Wick')); card.appendChild(brand);
     var body = el('div', 'rga-avbody'); card.appendChild(body);
     var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
     var opts = el('div', 'rga-avopts'); body.appendChild(opts);
@@ -1104,7 +1108,7 @@ window.RubenAuth = (function () {
     expired: expired,
     isAuthError: isAuthErr,
     signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword,
-    // avatars (Southbank, Chimney): avatar() is always a full set of choices (the defaults until the player picks)
+    // avatars (Southbank, Chimney, The Wick): avatar() is always a full set of choices (the defaults until the player picks)
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; }
   };
@@ -2361,7 +2365,7 @@ window.RubenLB = (function () {
   }
 
   // Canyon walls take colour from their steepness and height: snow on drifts, ledges and the bench;
-  // layered grey-brown rock bands on the cliffs (like Duck Dynasty's canyon, in snow).
+  // layered grey-brown rock bands on the cliffs (like Duck Dinner's canyon, in snow).
   var BANDS = [[0.46, 0.44, 0.46], [0.56, 0.52, 0.50], [0.40, 0.39, 0.42], [0.60, 0.56, 0.53], [0.50, 0.47, 0.47], [0.66, 0.62, 0.58]];
   function buildTerrain() {
     var d0 = -60, d1 = C.len + FINISH_RUNOUT + 140, stepD = 2.5;

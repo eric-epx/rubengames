@@ -5,8 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruben Games</title>
-<meta name="description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty, Door Dasher, Chimney, Jurassic Paint and Southbank. Play on any computer, tablet or phone.">
-<meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dynasty, Door Dasher, Chimney, Jurassic Paint and Southbank. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
+<meta name="description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank and The Wick. Play on any computer, tablet or phone.">
+<meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank and The Wick. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <script src="rg-api.js?v=4"></script>
@@ -835,7 +835,7 @@ window.RubenAuth = (function () {
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
     var card = el('div', 'rga-card rga-avcard');
     var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
-    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank and Chimney')); card.appendChild(brand);
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Chimney and The Wick')); card.appendChild(brand);
     var body = el('div', 'rga-avbody'); card.appendChild(body);
     var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
     var opts = el('div', 'rga-avopts'); body.appendChild(opts);
@@ -967,7 +967,7 @@ window.RubenAuth = (function () {
     expired: expired,
     isAuthError: isAuthErr,
     signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword,
-    // avatars (Southbank, Chimney): avatar() is always a full set of choices (the defaults until the player picks)
+    // avatars (Southbank, Chimney, The Wick): avatar() is always a full set of choices (the defaults until the player picks)
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; }
   };
@@ -978,7 +978,7 @@ window.RubenAuth = (function () {
 
 <script>
 (function () {
-  var games = [{"id":"balloon","title":"Blowin' in the Wind","description":"Poke a wind-blown jack-o'-lantern balloon 10 times. Fastest time wins.","emoji":"🎃","color":"#ff7a00","bests":[{"label":"Easy","key":"pumpkinBalloonBest_easy"},{"label":"Medium","key":"pumpkinBalloonBest_medium"},{"label":"Hard","key":"pumpkinBalloonBest_hard"}],"bestUnit":"s","bestDecimals":2,"href":"balloon"},{"id":"snowman","title":"Feisty Frosty","description":"Run and jump through a winter wonderland grabbing bouncing gifts. How many in 1 minute?","emoji":"⛄","color":"#6cb4ef","bests":[{"label":"Easy","key":"greedySnowmanBest_easy"},{"label":"Medium","key":"greedySnowmanBest_medium"},{"label":"Hard","key":"greedySnowmanBest_hard"}],"bestUnit":" gifts","bestDecimals":0,"href":"snowman"},{"id":"chocoholic","title":"Confessions of a Chocoholic","description":"Race a Valentine's obstacle course filling your basket with chocolate. Dodge Cupid's arrows!","emoji":"🍫","color":"#ef5f86","bests":[{"label":"Easy","key":"chocoholicBest_easy"},{"label":"Medium","key":"chocoholicBest_medium"},{"label":"Hard","key":"chocoholicBest_hard"}],"bestUnit":"","bestDecimals":0,"href":"chocoholic"},{"id":"forest","title":"Forest Quest","description":"Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold.","emoji":"🌲","color":"#e8b64a","bests":[{"label":"Easy","key":"forestQuestBest_easy"},{"label":"Medium","key":"forestQuestBest_medium"},{"label":"Hard","key":"forestQuestBest_hard"}],"bestUnit":" coins","bestDecimals":0,"href":"forest"},{"id":"duck","title":"Duck Dynasty","description":"Fly a glider through a red-rock canyon catching ducks for Thanksgiving dinner. Dodge the walls and the duck-stealing eagles!","emoji":"🦆","color":"#e0874a","bests":[{"label":"Easy","key":"duckDinnerBest_easy"},{"label":"Medium","key":"duckDinnerBest_medium"},{"label":"Hard","key":"duckDinnerBest_hard"}],"bestUnit":" ducks","bestDecimals":0,"href":"duck"},{"id":"door","title":"Door Dasher","description":"Race hot pizzas across town. Far-away homes pay more and fast drivers earn big tips, but every bump costs cash!","emoji":"🍕","color":"#d23a2a","bests":[{"label":"Easy","key":"doorDodgerBest_easy"},{"label":"Medium","key":"doorDodgerBest_medium"},{"label":"Hard","key":"doorDodgerBest_hard"}],"bestUnit":"","bestDecimals":0,"href":"door"},{"id":"snow","title":"Chimney","description":"Snowboard a deep, snowy canyon halfpipe. Carve the walls, fly natural kickers through gold rings, grind rails and stick your spins and flips!","emoji":"🏂","color":"#2f7fd8","bests":[],"bestUnit":"","bestDecimals":0,"href":"snow"},{"id":"dino","title":"Jurassic Paint","description":"Reach your safari jeep to beat each level, from a river canyon to a dark jungle, a lava field, a frozen tundra, a red rock desert, the bottom of a Jurassic lake, a flight down a misty jungle canyon, a night boat ride up a swampy river and a glowing blue ice cave. Hold off dinosaurs, sea monsters, flying reptiles, cave bears and other beasts with yellow paint!","emoji":"🦖","color":"#4d8a22","bests":[],"bestUnit":"","bestDecimals":0,"href":"dino"},{"id":"south","title":"Southbank","description":"Skate London's famous undercroft for 2 minutes. Kickflips, backflips, grinds and big combos!","emoji":"🛹","color":"#3a8f1c","bests":[],"bestUnit":"","bestDecimals":0,"href":"south"}];
+  var games = [{"id":"balloon","title":"Blowin' in the Wind","description":"Poke a wind-blown jack-o'-lantern balloon 10 times. Fastest time wins.","emoji":"🎃","color":"#ff7a00","bests":[{"label":"Easy","key":"pumpkinBalloonBest_easy"},{"label":"Medium","key":"pumpkinBalloonBest_medium"},{"label":"Hard","key":"pumpkinBalloonBest_hard"}],"bestUnit":"s","bestDecimals":2,"href":"balloon"},{"id":"snowman","title":"Feisty Frosty","description":"Run and jump through a winter wonderland grabbing bouncing gifts. How many in 1 minute?","emoji":"⛄","color":"#6cb4ef","bests":[{"label":"Easy","key":"greedySnowmanBest_easy"},{"label":"Medium","key":"greedySnowmanBest_medium"},{"label":"Hard","key":"greedySnowmanBest_hard"}],"bestUnit":" gifts","bestDecimals":0,"href":"snowman"},{"id":"chocoholic","title":"Confessions of a Chocoholic","description":"Race a Valentine's obstacle course filling your basket with chocolate. Dodge Cupid's arrows!","emoji":"🍫","color":"#ef5f86","bests":[{"label":"Easy","key":"chocoholicBest_easy"},{"label":"Medium","key":"chocoholicBest_medium"},{"label":"Hard","key":"chocoholicBest_hard"}],"bestUnit":"","bestDecimals":0,"href":"chocoholic"},{"id":"forest","title":"Forest Quest","description":"Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold.","emoji":"🌲","color":"#e8b64a","bests":[{"label":"Easy","key":"forestQuestBest_easy"},{"label":"Medium","key":"forestQuestBest_medium"},{"label":"Hard","key":"forestQuestBest_hard"}],"bestUnit":" coins","bestDecimals":0,"href":"forest"},{"id":"duck","title":"Duck Dinner","description":"Fly a glider through a red-rock canyon catching ducks for Thanksgiving dinner. Dodge the walls and the duck-stealing eagles!","emoji":"🦆","color":"#e0874a","bests":[{"label":"Easy","key":"duckDinnerBest_easy"},{"label":"Medium","key":"duckDinnerBest_medium"},{"label":"Hard","key":"duckDinnerBest_hard"}],"bestUnit":" ducks","bestDecimals":0,"href":"duck"},{"id":"door","title":"Door Dasher","description":"Race hot pizzas across town. Far-away homes pay more and fast drivers earn big tips, but every bump costs cash!","emoji":"🍕","color":"#d23a2a","bests":[{"label":"Easy","key":"doorDodgerBest_easy"},{"label":"Medium","key":"doorDodgerBest_medium"},{"label":"Hard","key":"doorDodgerBest_hard"}],"bestUnit":"","bestDecimals":0,"href":"door"},{"id":"snow","title":"Chimney","description":"Snowboard a deep, snowy canyon halfpipe. Carve the walls, fly natural kickers through gold rings, grind rails and stick your spins and flips!","emoji":"🏂","color":"#2f7fd8","bests":[],"bestUnit":"","bestDecimals":0,"href":"snow"},{"id":"dino","title":"Jurassic Paint","description":"Reach your safari jeep to beat each level, from a river canyon to a dark jungle, a lava field, a frozen tundra, a red rock desert, the bottom of a Jurassic lake, a flight down a misty jungle canyon, a night boat ride up a swampy river and a glowing blue ice cave. Hold off dinosaurs, sea monsters, flying reptiles, cave bears and other beasts with yellow paint!","emoji":"🦖","color":"#4d8a22","bests":[],"bestUnit":"","bestDecimals":0,"href":"dino"},{"id":"south","title":"Southbank","description":"Skate London's famous undercroft for 2 minutes. Kickflips, backflips, grinds and big combos!","emoji":"🛹","color":"#3a8f1c","bests":[],"bestUnit":"","bestDecimals":0,"href":"south"},{"id":"wick","title":"The Wick","description":"Race motocross in deep sand at Southwick: whoops, doubles, tabletops and huge berms. Race the pack or your friends, and knock time off with backflips, 360s and wheelies!","emoji":"🏍️","color":"#d9822b","bests":[],"bestUnit":"","bestDecimals":0,"href":"wick"}];
   var SHOW_BESTS = false;   // best-score badges on the tiles (high scores live inside each game now)
   var grid = document.getElementById('grid');
 
@@ -1106,7 +1106,7 @@ window.RubenAuth = (function () {
         '<rect width="400" height="160" fill="url(#fq-vig)"/></svg>';
     },
 
-    // Duck Dynasty — red-rock canyon with a waterfall, river, glider and a mallard ahead
+    // Duck Dinner — red-rock canyon with a waterfall, river, glider and a mallard ahead
     // Chimney — a rider flying off a kicker through a gold ring, alpine peaks, pines and the lodge below
     snow: function () {
       return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
@@ -1187,6 +1187,29 @@ window.RubenAuth = (function () {
         '<g fill="#2b2b30"><rect x="8" y="98" width="7" height="16" rx="3"/><circle cx="11.5" cy="94" r="4"/><rect x="384" y="98" width="7" height="16" rx="3"/><circle cx="387.5" cy="94" r="4"/></g>' +
         '<g stroke="#2a2c30" stroke-width="1.6"><path d="M0 116 H40 M0 104 H40"/><path d="M6 104 V116 M14 104 V116 M22 104 V116 M30 104 V116 M38 104 V116"/></g>' +
         '<g fill="#fff8e2"><rect x="120" y="36" width="22" height="3"/><rect x="258" y="36" width="22" height="3"/></g></svg>';
+    },
+    // The Wick — a deep-sand motocross track: woods, a big berm, a rider flying a tabletop
+    wick: function () {
+      return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
+        '<linearGradient id="wk-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f9bd8"/><stop offset="1" stop-color="#cfe2ef"/></linearGradient>' +
+        '<linearGradient id="wk-sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2c28a"/><stop offset="1" stop-color="#c9a26a"/></linearGradient></defs>' +
+        '<rect width="400" height="160" fill="url(#wk-sky)"/>' +
+        tree(18, 96, 70, '#2f5a2c') + tree(52, 92, 58, '#3a6b33') + tree(330, 94, 66, '#2f5a2c') + tree(372, 98, 76, '#3a6b33') + tree(300, 90, 44, '#467a3a') +
+        '<g fill="#5d8a3a"><circle cx="96" cy="84" r="16"/><circle cx="118" cy="80" r="13"/><circle cx="272" cy="82" r="14"/></g>' +
+        '<rect y="88" width="400" height="72" fill="#7a9a46"/>' +
+        '<path d="M0 160 L0 128 Q60 112 130 116 L190 100 L250 100 L300 120 Q350 132 400 118 L400 160Z" fill="url(#wk-sand)"/>' +
+        '<path d="M300 120 Q350 132 400 118 L400 100 Q356 92 330 104Z" fill="#d8b47a"/>' +
+        '<g stroke="#9b7444" stroke-opacity=".55" stroke-width="1.6" fill="none"><path d="M0 140 Q80 124 150 124 T 260 112"/><path d="M0 150 Q90 134 170 132 T 300 128 T 400 132"/><path d="M310 124 Q352 112 400 108"/></g>' +
+        '<g fill="#ffd319"><rect x="140" y="104" width="3" height="14"/><rect x="262" y="106" width="3" height="14"/></g>' +
+        '<path d="M150 116 Q200 44 262 84" stroke="#fff" stroke-width="2" stroke-dasharray="4 5" fill="none" opacity=".85"/>' +
+        '<g transform="translate(214 56) rotate(-12)">' +
+        '<circle cx="-15" cy="10" r="8" fill="none" stroke="#1b1b1d" stroke-width="3.5"/><circle cx="16" cy="10" r="8" fill="none" stroke="#1b1b1d" stroke-width="3.5"/>' +
+        '<path d="M-15 10 L-2 2 L10 2 L16 10" stroke="#b9c1ca" stroke-width="2" fill="none"/>' +
+        '<path d="M-10 0 L-4 -4 L14 -4 L18 2 L4 4 Z" fill="#e0322f"/><path d="M14 -6 L20 -2" stroke="#e0322f" stroke-width="3"/>' +
+        '<path d="M-2 -4 L2 -16 M2 -16 L12 -10" stroke="#1d5fbf" stroke-width="5" stroke-linecap="round" fill="none"/>' +
+        '<path d="M-2 -4 L-6 4" stroke="#33445e" stroke-width="4.5" stroke-linecap="round"/>' +
+        '<circle cx="4" cy="-21" r="5.5" fill="#e0322f"/><rect x="6" y="-23" width="5" height="3" fill="#ff9a18"/></g>' +
+        '<g fill="#c9a26a" opacity=".8"><circle cx="150" cy="112" r="3"/><circle cx="142" cy="108" r="2"/><circle cx="135" cy="112" r="2.4"/><circle cx="146" cy="104" r="1.6"/></g></svg>';
     },
     door: function () {
       var houses = '', cols = [['#f3d9b1', '#c0533d'], ['#cfe3f2', '#4f6d8f'], ['#f6e7a6', '#8a5a3c'], ['#e9c7d6', '#7c4a63'], ['#d5ead0', '#4d7a52']];
