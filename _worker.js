@@ -301,6 +301,18 @@ const API = {
     return runId;
   },
 
+  /** A free-play session (no timer, no score, e.g. a Southbank Fun Session): counted as a game played, and as complete
+      the moment it starts, however long the player stays. No ticket: it can't save a score. (At most one a minute.) */
+  async lbFunPlay(c, token, game) {
+    checkGame(game);
+    const s = await c.session(token), now = Date.now();
+    const recent = await c.first('SELECT play_id FROM plays WHERE player_id = ? AND game = ? AND difficulty = ? AND played_at > ?', s.id, game, 'fun', now - 60000);
+    if (recent) return true;
+    await c.run('INSERT INTO plays (play_id, player_id, game, difficulty, played_at, day, done) VALUES (?, ?, ?, ?, ?, ?, 1)',
+                crypto.randomUUID(), s.id, game, 'fun', now, denverDay(now));
+    return true;
+  },
+
   /** A game was quit early (Esc): forget its ticket, so it isn't counted as a play and can't save a score. */
   async lbCancelRun(c, token, game, runId) {
     checkGame(game);
