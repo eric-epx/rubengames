@@ -34,6 +34,7 @@
     background: rgba(70,96,52,0.55); border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
   #count { position: fixed; left: 50%; top: 30vh; transform: translateX(-50%); z-index: 4; pointer-events: none; font-weight: 700;
     font-size: clamp(34px, 6vw, 64px); color: #fff; text-shadow: 0 3px 0 #2b2118, 0 0 18px rgba(0,0,0,.5); white-space: nowrap; }
+  #trick.warn { background: #ffe1dc; color: #b3261e; }
   #trick { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 4; pointer-events: none; font-size: 22px; font-weight: 700; }
 
   #pops { position: fixed; left: 0; right: 0; top: 20vh; z-index: 4; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -1449,9 +1450,37 @@ window.RubenLB = (function () {
     }
     return out;
   }
+  // open out any hairpin tighter than the track can be drawn (a 10 m wide track can't turn round a 4 m radius without
+  // folding over itself): ease the bend until its centre line is at least rMin round
+  function easeTight(pts, closed, rMin) {
+    var n = pts.length, m = 6;
+    function P(arr, i) { return closed ? arr[(i + n) % n] : arr[clamp(i, 0, n - 1)]; }
+    function radius(arr, i) {
+      var a = P(arr, i - m), b = P(arr, i), c = P(arr, i + m);
+      var ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]);
+      var cross = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      return cross > 1e-9 ? ab * bc * ca / (2 * cross) : 1e9;
+    }
+    for (var pass = 0; pass < 600; pass++) {
+      var tight = new Uint8Array(n), any = false;
+      for (var i = closed ? 0 : m; i < (closed ? n : n - m); i++) if (radius(pts, i) < rMin) { tight[i] = 1; any = true; }
+      if (!any) break;
+      var nxt = pts.map(function (q) { return q.slice(); });
+      for (i = 0; i < n; i++) {
+        var near = false; for (var d = -m; d <= m && !near; d++) { var k = closed ? (i + d + n) % n : clamp(i + d, 0, n - 1); if (tight[k]) near = true; }
+        if (!near || (!closed && (i === 0 || i === n - 1))) continue;
+        var p0 = P(pts, i - 1), p1 = P(pts, i + 1);
+        nxt[i][0] += ((p0[0] + p1[0]) / 2 - pts[i][0]) * 0.5; nxt[i][1] += ((p0[1] + p1[1]) / 2 - pts[i][1]) * 0.5;
+      }
+      pts = nxt;
+      if (pass % 20 === 19) pts = resample(closed ? pts.concat([pts[0]]) : pts, STEP).slice(0, closed ? -1 : undefined), n = pts.length;
+    }
+    return pts;
+  }
+  var R_MIN = 8.5;
   function buildTrack() {
     // the start straight runs into the lap where the lap begins (and ends): the race is start straight + one lap
-    var loop = resample(curvePts(LOOP_PX, true), STEP);
+    var loop = resample(easeTight(resample(curvePts(LOOP_PX, true), STEP), true, R_MIN), STEP);
     // (the start curve is drawn on through the lap's first point to its second, then cut at the first: it meets the lap
     // heading the same way the lap goes)
     var dense = curvePts(START_PX.concat([LOOP_PX[0], LOOP_PX[1]]), false), j0 = 0, best = 1e9;
@@ -1496,11 +1525,25 @@ window.RubenLB = (function () {
     for (i = 0; i < n; i++) {
       var kk = 0; for (j = -10; j <= 10; j++) { q = clamp(i + j, 0, n - 1); if (Math.abs(t.k[q]) > Math.abs(kk)) kk = t.k[q]; }
       var R = 1 / Math.max(1e-4, Math.abs(kk)), bh = R < 60 ? clamp((60 - R) / 50, 0, 1) * 1.9 : 0;
-      if (i < startN) bh *= smooth((t.s[i] - (t.startLen - 25)) / 20);
+      if (i < startN) bh = 0;                       // (the start straight has no berms: it runs into the lap, which has its own)
       t.berm[i] = bh * (kk < 0 ? 1 : -1);          // + : the bank is on the right (a left turn), - : on the left
     }
     var bsm = new Float32Array(n);
     for (i = 0; i < n; i++) { sm = 0; w = 0; for (j = -8; j <= 8; j++) { q = clamp(i + j, 0, n - 1); sm += t.berm[q]; w++; } bsm[i] = sm / w; }
+    for (i = 0; i < startN; i++) bsm[i] = 0;
+    // no berm wall where the start straight runs into the lap from that side: ease it away there
+    var flat = new Float32Array(n);
+    for (i = startN; i < n; i++) {
+      if (!bsm[i]) continue;
+      for (j = 0; j < startN; j += 2) {
+        var ex = t.x[j] - t.x[i], ez = t.z[j] - t.z[i], dd = Math.hypot(ex, ez);
+        if (dd > 22) continue;
+        var ll = ex * -t.tz[i] + ez * t.tx[i];
+        if (ll * bsm[i] > 0) { flat[i] = 1; break; }
+      }
+    }
+    for (i = startN; i < n; i++) if (i > n - 1 - 50 || i < startN + 40) flat[i] = 1;     // (and none right where the lap meets itself at the line)
+    for (i = startN; i < n; i++) { var fm = 0; for (j = -20; j <= 20; j++) { q = clamp(i + j, startN, n - 1); fm = Math.max(fm, flat[q] * (1 - Math.abs(j) / 21)); } bsm[i] *= 1 - smooth(fm); }
     t.berm = bsm;
     // sections: the sector starts in race distance
     t.sectorS = SECTOR_AT.map(function (sa) { return { n: sa[0], s: t.startLen + nearestOnLoop(loop, LOOP_PX[sa[1]]) * STEP }; });
@@ -1634,26 +1677,61 @@ window.RubenLB = (function () {
     var bm = T.berm[i];
     if (bm && l * bm > 0) {                      // the outside of the turn: the berm
       var u = (a - hw * 0.1) / (hw * 0.95);
-      h += Math.abs(bm) * Math.pow(clamp(u, 0, 1.5), 1.7);       // (a tall wall at the outside: hard to ride over the top)
-    } else if (a > hw - 0.6) h += 0.35 * smooth((a - hw + 0.6) / 1.2);      // a lip of thrown-up sand along the edges
-    var jf = 1 - smooth((a - hw) / 1.6);
+      var uu = clamp(u, 0, 1.4);
+      h += Math.abs(bm) * (uu <= 1 ? Math.pow(uu, 1.7) : 1 + 0.6 * (uu - 1));   // (steep where you ride it, then a rounded top)
+    } else if (a > hw - 0.6 && !(i > T.n - 51 || (i < T.startN + 40 && i > T.startN - 140))) h += 0.35 * smooth((a - hw + 0.6) / 1.2);      // a lip of thrown-up sand along the edges (not where the start straight joins)
+    var jf = 1 - smooth((a - hw + 0.4) / 3.2);              // (the sides of a jump slope down, not a cliff)
     h += T.jump[i] * jf;
     return h;
   }
   // the ground height anywhere: the track (blended out into the land at its edges) or the land itself
+  // where the start straight runs into the lap, the two overlap: there the lap's surface is the ground, and just
+  // beyond the lap's edge the ground eases from the lap's surface to the start straight's (one smooth surface, the
+  // same for the riders and for the picture)
+  var _lp = { i: -1, l: 0, along: 0, d2: 0 }, _sp = { i: -1, l: 0, along: 0, d2: 0 };
+  function copyNr(a, b) { b.i = a.i; b.l = a.l; b.along = a.along; b.d2 = a.d2; return b; }
+  function lapReach(nr) { return T.hw[nr.i] + 1.6 + (T.berm[nr.i] * nr.l > 0 ? 1.2 * clamp(Math.abs(T.berm[nr.i]) / 1.2, 0, 1) : 0); }
+  function lapCovers(x, z, nr) {
+    if (nr.i < 0 || nr.i >= T.startN || nr.i < T.startN - 140) return false;
+    var lp = nearestSample(x, z, T.startN, T.n - 1);
+    return lp.i >= 0 && Math.abs(lp.l) < lapReach(lp) && lp.d2 < 30 * 30;
+  }
+  // the height at sample k for a point l metres across from it, faded into the land past the track's edge
+  function heightAt(k, l, x, z) {
+    var a = Math.abs(l), hw = T.hw[k], tH = trackProfile(k, l);
+    var bA = T.berm[k] * l > 0 ? clamp(Math.abs(T.berm[k]) / 1.2, 0, 1) : 0;
+    var out = smooth((a - hw - 1.6 - 1.2 * bA) / (4 + 3 * bA));      // (the back of a berm slopes away gently into the grass)
+    return out <= 0 ? tH : lerp(tH, landH(x, z), out);
+  }
+  function groundFrom(nr, x, z) {
+    if (nr.i < 0 || nr.d2 > 26 * 26) return landH(x, z);
+    // blend between the nearest sample and its neighbour on the side the point lies (each measured from itself), so the
+    // ground is one smooth surface however the samples fan out round a bend
+    var i = nr.i, j = nr.along >= 0 ? Math.min(T.n - 1, i + 1) : Math.max(0, i - 1);
+    var hi = heightAt(i, nr.l, x, z);
+    if (j === i) return hi;
+    var ex = x - T.x[j], ez = z - T.z[j], lj = ex * -T.tz[j] + ez * T.tx[j], aj = Math.abs(ex * T.tx[j] + ez * T.tz[j]), ai = Math.abs(nr.along);
+    var w = ai + aj > 1e-6 ? ai / (ai + aj) : 0;
+    return lerp(hi, heightAt(j, lj, x, z), clamp(w, 0, 1));
+  }
   function groundAt(x, z, hint) {
     var nr = hint !== undefined ? nearestNear(x, z, hint, 60) : nearestSample(x, z);
-    if (nr.i < 0 || nr.d2 > 26 * 26) return landH(x, z);
-    var i = nr.i, l = nr.l, a = Math.abs(l), hw = T.hw[i];
-    // blend with the next sample along the track (the samples are half a metre apart: without this the ground
-    // would rise in tiny stairs, and a bike riding up a jump face would feel every one)
-    var f = nr.along / STEP, j = f >= 0 ? Math.min(T.n - 1, i + 1) : Math.max(0, i - 1), w = Math.min(1, Math.abs(f));
-    var tH = trackProfile(i, l);
-    if (j !== i && w > 0) tH += (trackProfile(j, l) - tH) * w;
-    var out = smooth((a - hw - 1.6 - (T.berm[i] * l > 0 ? 1.2 * clamp(Math.abs(T.berm[i]) / 1.2, 0, 1) : 0)) / 4);
-    if (out <= 0) return tH;
-    return lerp(tH, landH(x, z), out);
+    if (nr.i >= 0 && nr.i < T.startN && nr.i >= T.startN - 140) {
+      copyNr(nr, _sp);
+      var lp = copyNr(nearestSample(x, z, T.startN, T.n - 1), _lp);
+      if (lp.i >= 0 && lp.d2 < 30 * 30) {
+        var over = Math.abs(lp.l) - lapReach(lp);
+        if (over < 3) {
+          var hl = groundFrom(lp, x, z);
+          if (over <= 0) return hl;
+          return lerp(hl, groundFrom(_sp, x, z), smooth(over / 3));
+        }
+      }
+      return groundFrom(_sp, x, z);
+    }
+    return groundFrom(nr, x, z);
   }
+
 
   // =====================================================================
   // The 3D world: the sand track with its tyre tracks and ruts, the berms and jumps, the woods, the start gate
@@ -1756,19 +1834,24 @@ window.RubenLB = (function () {
       x.fillStyle = '#c9a26a'; x.fillRect(0, 0, w, h);
       var img = x.getImageData(0, 0, w, h), d = img.data;
       for (var i = 0; i < d.length; i += 4) {                        // sand grain
-        var px = (i / 4) % w, py = Math.floor(i / 4 / w), n = (hash2(px, py) - 0.5) * 26 + (vnoise(px / 9, py / 9) - 0.5) * 30;
+        var px = (i / 4) % w, py = Math.floor(i / 4 / w), tx = px / w, ty = py / h;
+        // (noise that wraps round both ways, so the tiles join without a seam)
+        var vn = lerp(lerp(vnoise(px / 9, py / 9), vnoise((px - w) / 9, py / 9), tx), lerp(vnoise(px / 9, (py - h) / 9), vnoise((px - w) / 9, (py - h) / 9), tx), ty);
+        var n = (hash2(px, py) - 0.5) * 26 + (vn - 0.5) * 30;
         d[i] = clamp(d[i] + n, 0, 255); d[i + 1] = clamp(d[i + 1] + n * 0.92, 0, 255); d[i + 2] = clamp(d[i + 2] + n * 0.8, 0, 255);
       }
       x.putImageData(img, 0, 0);
       // tyre tracks: lots of wobbly grooves running along the track, deeper ruts where everyone takes the same line
       function track(cx, wob, width, depth) {
-        var p = rand(0, 6), f = rand(0.7, 1.6);
+        var p = rand(0, 6), f = 1 + Math.floor(rand(0, 2.99));
         for (var y = -10; y < h + 10; y += 3) {
           var xx = cx + Math.sin(y / h * Math.PI * 2 * f + p) * wob;      // a whole number of waves per tile, so tiles join up
-          x.fillStyle = 'rgba(92,64,34,' + depth + ')'; x.fillRect(xx - width / 2, y, width, 3.5);
-          x.fillStyle = 'rgba(240,214,170,' + depth * 0.7 + ')'; x.fillRect(xx + width / 2, y, 1.5, 3.5);
-          // the knobby tread pattern
-          if (width > 3 && (y % 9) < 3) { x.fillStyle = 'rgba(70,48,26,' + depth * 0.8 + ')'; x.fillRect(xx - width / 2, y, width, 1.5); }
+          for (var wx = -w; wx <= w; wx += w) {                          // (and wrapped round the sides)
+            x.fillStyle = 'rgba(92,64,34,' + depth + ')'; x.fillRect(xx + wx - width / 2, y, width, 3.5);
+            x.fillStyle = 'rgba(240,214,170,' + depth * 0.7 + ')'; x.fillRect(xx + wx + width / 2, y, 1.5, 3.5);
+            // the knobby tread pattern
+            if (width > 3 && (y % 9) < 3) { x.fillStyle = 'rgba(70,48,26,' + depth * 0.8 + ')'; x.fillRect(xx + wx - width / 2, y, width, 1.5); }
+          }
         }
       }
       for (var k = 0; k < 70; k++) track(rand(0, w), rand(2, 14), rand(2, 5), rand(0.12, 0.3));
@@ -1839,6 +1922,7 @@ window.RubenLB = (function () {
     return clamp(smooth((near - 14) / 18) * 0.85 + (fbm(x * 0.02 + 3, z * 0.02) - 0.45) * 1.4, 0, 1);
   }
   // the track: a ribbon of sand following the line, with tracks, ruts, berms and jumps; cut into pieces
+  var _mnr = { i: 0, l: 0, d2: 0 };
   function buildTrackMesh() {
     var tex = sandTexture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     trackMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });   // always on top of the grass beneath
@@ -1855,6 +1939,11 @@ window.RubenLB = (function () {
           if (bside) l *= 1 + ((hw + 2.8) / ext - 1) * bAmt;                // the berm side reaches up and over its wall
           if (l * inner > 0 && Math.abs(l) > R * 0.85) l = inner * R * 0.85; // (don't fold over on the inside of a tight hairpin)
           var x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l, y = trackProfile(i, l);
+          if (i < T.startN && i >= T.startN - 140) {                         // the start straight running into the lap:
+            _mnr.i = i; _mnr.l = l; _mnr.d2 = l * l;                         // follow the one shared surface, and tuck just
+            y = groundAt(x, z, i);                                           // under the lap's own sand where they overlap
+            if (lapCovers(x, z, _mnr)) y -= 0.08;
+          }
           var al = Math.abs(l);
           var lip = hw + 1.6 + 1.2 * bAmt;
           if (al > lip) y = lerp(y, groundAt(x, z), smooth((al - lip) / 0.6));
@@ -1990,10 +2079,28 @@ window.RubenLB = (function () {
     var i = T.n - 6, x = T.x[i], z = T.z[i], yaw = Math.atan2(-T.tx[i], -T.tz[i]), y = T.hc[i];
     var grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = yaw; world.add(grp);
     var chk = colorTex(256, 32, function (c, w, h) { for (var a = 0; a < 16; a++) for (var b = 0; b < 2; b++) { c.fillStyle = (a + b) % 2 ? '#111' : '#fff'; c.fillRect(a * 16, b * 16, 16, 16); } });
-    var line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_HW * 2 + 1, 0.9), new THREE.MeshLambertMaterial({ map: chk, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); line.rotation.x = -Math.PI / 2; line.position.y = 0.12; grp.add(line);
+    // the checkered line, laid over the sand itself (following its crown and ruts), not a flat board floating over it
+    var lp = [], luv = [], lix = [], SEG = 14, hw0 = T.hw[i] + 0.5;
+    for (var a2 = 0; a2 <= SEG; a2++) for (var b2 = 0; b2 <= 1; b2++) {
+      var ll = lerp(-hw0, hw0, a2 / SEG), al2 = (b2 - 0.5) * 0.9;
+      var wx = x - T.tz[i] * ll + T.tx[i] * al2, wz = z + T.tx[i] * ll + T.tz[i] * al2;
+      lp.push(wx, groundAt(wx, wz, i) + 0.05, wz); luv.push(a2 / SEG, b2);
+    }
+    for (a2 = 0; a2 < SEG; a2++) { var q0 = a2 * 2; lix.push(q0, q0 + 2, q0 + 1, q0 + 1, q0 + 2, q0 + 3); }
+    var lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(luv, 2));
+    lg.setIndex(lix); lg.computeVertexNormals();
+    var line = new THREE.Mesh(lg, new THREE.MeshLambertMaterial({ map: chk, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    line.receiveShadow = true; world.add(line);
     var metal = new THREE.MeshPhongMaterial({ color: 0x9aa3ad, shininess: 60 });
     // the flagger's tower beside the line
-    var tw = new THREE.Group(); tw.position.set(TRACK_HW + 3, 0, 0); grp.add(tw);
+    // the flagger's tower goes beside the line, on whichever side is clear grass (not on the start straight)
+    var side = 1, off = T.hw[i] + 4;
+    for (var tries = 0; tries < 30; tries++) {
+      var sd = tries % 2 ? -1 : 1, o2 = T.hw[i] + 4 + Math.floor(tries / 2) * 1.5;
+      var px = x - T.tz[i] * sd * o2, pz = z + T.tx[i] * sd * o2, nn = nearestSample(px, pz);
+      if (nn.i < 0 || Math.sqrt(nn.d2) > T.hw[nn.i] + 3.2) { side = sd; off = o2; break; }
+    }
+    var tw = new THREE.Group(); tw.position.set(side * off, groundAt(x - T.tz[i] * side * off, z + T.tx[i] * side * off) - y, 0); grp.add(tw);
     for (var k = 0; k < 4; k++) { var lg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3, 0.12), metal); lg.position.set((k % 2 ? 0.8 : -0.8), 1.5, (k < 2 ? 0.8 : -0.8)); tw.add(lg); }
     var deck = new THREE.Mesh(new THREE.BoxGeometry(2, 0.15, 2), metal); deck.position.y = 3; tw.add(deck);
     var flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshLambertMaterial({ map: chk, side: THREE.DoubleSide })); flag.position.set(0, 4.3, 0); tw.add(flag);
@@ -2454,7 +2561,7 @@ window.RubenLB = (function () {
     var sIn = (k.left ? 1 : 0) - (k.right ? 1 : 0);
     p.steer += (sIn - p.steer) * Math.min(1, dt * (sIn ? 13 : 13));
     if (p.air) return airStep(p, k, dt);
-    var nr = nearestNear(p.x, p.z, p.i, 40); p.i = nr.i; p.l = nr.l; p.landT = (p.landT === undefined ? 9 : p.landT) + dt;
+    var iPrev = p.i, nr = nearestNear(p.x, p.z, p.i, 40); p.i = nr.i; p.l = nr.l; p.landT = (p.landT === undefined ? 9 : p.landT) + dt;
     var gi = groundInfo(p.x, p.z, p.i);
     var vl = p.vx * fx + p.vz * fz, vt = p.vx * rx + p.vz * rz, v = Math.max(0, vl);
     // how the ground leans: along the bike (uphill slows you) and across it (a berm to lean into)
@@ -2550,7 +2657,7 @@ window.RubenLB = (function () {
     p.pitch = Math.atan2(hF - hR, 1.48);                          // the bike lies along its two wheels
     p.foot = Math.abs(p.steer) > 0.55 && spd < 13 && spd > 3 ? (p.steer > 0 ? -1 : 1) : 0;    // the inside foot comes off the peg
     p.bump = (vnoise(p.x * 1.3, p.z * 1.3) - 0.5) * Math.min(1, spd / 12) * 0.05;
-    keepOnTrack(p);
+    keepOnTrack(p, dt, iPrev, spd * dt);
   }
   function takeoff(p, vy) {
     p.air = true; p.vy = vy; p.airT = 0; p.pitchV = 0; p.spinV = 0; p.spin = 0; p.flipTot = 0; p.spinTot = 0;
@@ -2617,12 +2724,29 @@ window.RubenLB = (function () {
       else if (s) award(p, s > 1 ? 'combo' : 'spin', s * 360 + ' twist!');
     }
   }
-  // left the track: on the grass, in the trees, or cutting across the infield
-  function keepOnTrack(p) {
-    var i = p.i, nr = nearestNear(p.x, p.z, i, 4), hw = T.hw[i], l = nr.l;
-    var lim = hw + (T.berm[i] * l > 0 ? 4.5 : 3.4);          // (the grass right by the track is rideable: you can steer back on)
-    if (p.landT < 2.5) lim += 5;                              // (and just after a jump, a landing a bit wide isn't held against you)
-    if (Math.abs(l) > lim) offTrack(p);
+  // Leaving the track. The same rules everywhere on the course:
+  //  - the dirt reaches as far as the sand you can see (out to the top of the berm on the outside of a turn);
+  //  - you may put a wheel on the grass beside it: no penalty as long as you're back on the dirt within OFF_TIME seconds
+  //    and never more than OFF_DIST metres out;
+  //  - stray further, stay out longer, or cut across the infield to a later bit of track, and it's "Off the track!":
+  //    a time penalty, and the rider is put back where they left.
+  var OFF_TIME = 3, OFF_DIST = 5;
+  function dirtEdge(i, l) {
+    var bm = T.berm[i];
+    return T.hw[i] + 1.6 + (bm * l > 0 ? 1.2 * clamp(Math.abs(bm) / 1.2, 0, 1) : 0);
+  }
+  function keepOnTrack(p, dt, iPrev, travel) {
+    var i = p.i, l = p.l;                                          // (the nearest bit of track, as the riding just found it)
+    var out = Math.abs(l) - dirtEdge(i, l);                       // metres beyond the dirt (negative: on it)
+    p.offDirt = out > 0 ? out : 0;
+    if (out <= 0) { p.offDirtT = 0; p.cutGain = 0; p.offFromI = -1; return; }
+    if (!p.offDirtT) { p.cutGain = 0; p.offFromI = iPrev !== undefined ? iPrev : i; }
+    p.offDirtT = (p.offDirtT || 0) + dt;
+    // getting further round the track than you actually rode, while on the grass: that's a short cut
+    if (iPrev !== undefined) p.cutGain += (T.s[i] - T.s[iPrev]) - travel;
+    var cut = p.cutGain > 10;
+    if (cut) p.i = p.offFromI >= 0 ? p.offFromI : iPrev;
+    if (cut || out > OFF_DIST || p.offDirtT > OFF_TIME) offTrack(p, cut ? 'No short cuts!' : out > OFF_DIST ? 'Off the track!' : 'Too long off the track!');
   }
 
   // ---- crashing, and getting going again ----
@@ -2632,10 +2756,10 @@ window.RubenLB = (function () {
     p.crashSpin = (Math.random() < 0.5 ? -1 : 1);
     if (p === P) { sfxCrash(); pop(why, 'bad'); kickSand(p, 60); }
   }
-  function offTrack(p) {
+  function offTrack(p, why) {
     if (p.state !== 'ride') return;
-    p.state = 'off'; p.st = 0; p.offs++;
-    if (p === P) pop('Off the track!', 'bad');
+    p.state = 'off'; p.st = 0; p.offs++; p.offDirtT = 0; p.offDirt = 0;
+    if (p === P) pop(why || 'Off the track!', 'bad');
   }
   // the rider picks the bike up (or pushes it back from the grass) and climbs back on
   // the first bit of track from sample i on that isn't the steep face of a jump (somewhere you can get going again)
@@ -2733,7 +2857,7 @@ window.RubenLB = (function () {
     var tx = lerp(T.tx[i0], T.tx[i1], t), tz = lerp(T.tz[i0], T.tz[i1], t), k = Math.hypot(tx, tz) || 1; tx /= k; tz /= k;
     out.tx = tx; out.tz = tz; out.i = t < 0.5 ? i0 : i1;
     out.x = lerp(T.x[i0], T.x[i1], t) - tz * l; out.z = lerp(T.z[i0], T.z[i1], t) + tx * l;
-    out.y = lerp(trackProfile(i0, l), trackProfile(i1, l), t);
+    out.y = i0 < T.startN && i0 > T.startN - 140 ? groundAt(out.x, out.z, i0) : lerp(trackProfile(i0, l), trackProfile(i1, l), t);   // (the merge into the lap)
     return out;
   }
   var _tf = {}, _tr = {};
@@ -3443,7 +3567,9 @@ window.RubenLB = (function () {
     }
     $('speed').textContent = Math.round(speedOf(P) * 2.237) + ' mph';
     var tr = $('trick');
-    if (P.wheelieT > 1.5 && !P.wheelieDone) { tr.hidden = false; tr.textContent = 'Wheelie ' + P.wheelieT.toFixed(1) + ' s'; }
+    tr.classList.toggle('warn', P.offDirtT > 0.25 && P.state === 'ride');
+    if (P.offDirtT > 0.25 && P.state === 'ride') { tr.hidden = false; tr.textContent = '⚠ Back onto the dirt! ' + Math.max(0, OFF_TIME - P.offDirtT).toFixed(1) + ' s'; }
+    else if (P.wheelieT > 1.5 && !P.wheelieDone) { tr.hidden = false; tr.textContent = 'Wheelie ' + P.wheelieT.toFixed(1) + ' s'; }
     else if (P.air && (Math.abs(P.flipTot) > 1 || Math.abs(P.spinTot) > 1)) {
       tr.hidden = false; tr.textContent = (Math.abs(P.flipTot) > 1 ? Math.round(Math.abs(P.flipTot) * 57.3) + '° flip ' : '') + (Math.abs(P.spinTot) > 1 ? Math.round(Math.abs(P.spinTot) * 57.3) + '° twist' : '');
     } else tr.hidden = true;
