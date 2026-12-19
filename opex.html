@@ -2078,7 +2078,8 @@ window.RubenLB = (function () {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbcd3e2);
     scene.fog = new THREE.Fog(0xc4d6d8, 38, 175);
-    camera = new THREE.PerspectiveCamera(72, 1, 0.14, 360);     // (a near plane not too near: fine depth, so nothing far away flickers) camera.rotation.order = 'YXZ'; scene.add(camera);
+    // (a near plane not too near: fine depth, so nothing far away flickers)
+    camera = new THREE.PerspectiveCamera(72, 1, 0.14, 360); camera.rotation.order = 'YXZ'; scene.add(camera);
     hemi = new THREE.HemisphereLight(0xdcecff, 0x5a5236, 0.82); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.1); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
