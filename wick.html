@@ -1349,7 +1349,7 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1>The Wick</h1>
     <p id="msg">Motocross in deep sand. Tricks cut your time!<br>
-      <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">↓</span> wheelie &nbsp;·&nbsp; <span class="keys">↑</span> <span class="keys">↓</span> flip</span></p>
+      <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">↓</span> wheelie &nbsp;·&nbsp; <span class="keys">↑</span> <span class="keys">↓</span> tilt in the air</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button><button id="hostBtn" class="alt" type="button">👥 Start a group race</button></div>
     <div class="row" id="joinRow"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Group race code">
@@ -2594,6 +2594,7 @@ window.RubenLB = (function () {
   var G_AIR = G * 1.25;      // gravity in the air, a touch stronger than real: the big jumps don't throw you off the course
   var SUSP_K = 70, SUSP_K3 = 2000, SUSP_C = 10, SUSP_TRAVEL = 0.35, SUSP_EXT = 0.28;   // the suspension (with the rider's legs): soft spring, stiffening
                              // near the bottom, damping, travel, and how far the wheels drop before they leave the ground
+  var KICK = 0.38;           // how much of the jump face's rotation the bike takes into the air
   var BRAKE = 7.5;           // the hardest the brakes can slow you (m/s²), if the sand allows it
   var FLIP_RATE = 7.5;         // arrows in the air: how fast you can rotate the bike end over end (rad/s)
   var SPIN_RATE = 10;        // and twist it round (rad/s)
@@ -2742,14 +2743,22 @@ window.RubenLB = (function () {
     var wv = Math.hypot(vl, vt) * w;
     var leanT = clamp(Math.atan(wv / G), -0.95, 0.95) + Math.atan(slopeR) * 0.6 + p.slip * 0.5;
     p.lean += (leanT - p.lean) * Math.min(1, dt * 7);
-    p.pitch = Math.atan2(hF - hR, 1.48);                          // the bike lies along its two wheels
+    var pNew = Math.atan2(hF - hR, 1.48);                         // the bike lies along its two wheels
+    // how fast the ground is rotating the bike (nose up on the curved face of a jump): it carries that into the air
+    if (dt > 0) p.gpv = (p.gpv || 0) + ((pNew - p.pitch) / dt - (p.gpv || 0)) * Math.min(1, dt * 18);
+    p.gpvHi = Math.max(p.gpv || 0, (p.gpvHi || 0) - dt * 1.5);     // (the strongest nose-up the face gave lately: the lip's kick)
+    p.pitch = pNew;
     p.foot = Math.abs(p.steer) > 0.55 && spd < 13 && spd > 3 ? (p.steer > 0 ? -1 : 1) : 0;    // the inside foot comes off the peg
     p.bump = (vnoise(p.x * 1.3, p.z * 1.3) - 0.5) * Math.min(1, spd / 12) * 0.05;
     keepOnTrack(p, dt, iPrev, spd * dt);
   }
   function takeoff(p, vy) {
     p.air = true; p.vy = vy; p.airT = 0; p.pitchV = 0; p.spinV = 0; p.spin = 0; p.flipTot = 0; p.spinTot = 0;
-    p.pitch = Math.atan2(vy, speedOf(p)); var hk = p.keys || KEYS; p.block = { up: hk.up, down: hk.down, left: hk.left, right: hk.right };
+    p.pitch = Math.atan2(vy, speedOf(p));
+    // off a lip the bike keeps the rotation the ramp was giving it: a curved face sends it up rotating backward
+    // (nose up), and even a straight one leaves it pitched up at the launch angle. Nothing levels it out but the rider.
+    p.pitchV = vy > 1.5 ? clamp((p.gpvHi || 0) * KICK, 0, 1.3) + 0.06 : 0; p.holdT = 0; p.kick = p.pitchV;
+    var hk = p.keys || KEYS; p.block = { up: hk.up, down: hk.down, left: hk.left, right: hk.right };
     p.keepWheelie = p.wheelie; p.keepWheelieV = p.wheelieV; p.wheelie = 0; p.wheelieV = 0;
     if (p === P && vy > 3) sfxTakeoff();
   }
@@ -2761,15 +2770,23 @@ window.RubenLB = (function () {
     var up = k.up && !p.block.up, dn = k.down && !p.block.down, lf = k.left && !p.block.left, rt = k.right && !p.block.right;
     if (!k.up) p.block.up = false; if (!k.down) p.block.down = false; if (!k.left) p.block.left = false; if (!k.right) p.block.right = false;
     var spd = speedOf(p), flight = Math.atan2(p.vy, Math.max(1, spd));
-    // ↑ pushes the bars forward (nose down), ↓ pulls back (nose up: keep pulling for a backflip). Let go and the
-    // rider squares the bike up with the way it's flying (or with the nearest full turn, mid-trick).
-    var pT = (dn ? 1 : 0) - (up ? 1 : 0), want;
-    if (pT) want = pT * FLIP_RATE;
-    else {
-      var rel = p.pitch - (flight * 0.5 + 0.05), tgt = p.pitch - (rel - Math.PI * 2 * Math.round(rel / (Math.PI * 2)));
-      want = clamp((tgt - p.pitch) * 3.2, -4, 4);
+    // ↑ pushes the bars forward (nose down), ↓ pulls back (nose up). A tap nudges the bike's rotation a little (for
+    // squaring up a landing); keep holding and it winds up into a flip. Let go and the bike keeps rotating as it was,
+    // so a jump that sends you up nose-high has to be corrected or you land on the back wheel. (Only mid-flip does
+    // the rider finish the turn and square up with the way he's flying.)
+    var pT = (dn ? 1 : 0) - (up ? 1 : 0);
+    if (pT) {
+      p.holdT = pT === p.holdDir ? (p.holdT || 0) + dt : dt; p.holdDir = pT;
+      var acc = p.holdT < 0.22 ? 5.5 : 24;                      // (gentle at first, then the full flip)
+      var want = pT * FLIP_RATE;
+      p.pitchV += clamp(want - p.pitchV, -acc * dt, acc * dt);
+    } else {
+      p.holdT = 0; p.holdDir = 0;
+      if (Math.abs(p.flipTot) > 2.2) {                         // finishing a flip: round it off to the next full turn
+        var rel = p.pitch - (flight * 0.5 + 0.05), tgt = p.pitch - (rel - Math.PI * 2 * Math.round(rel / (Math.PI * 2)));
+        p.pitchV += clamp(clamp((tgt - p.pitch) * 3.2, -4, 4) - p.pitchV, -24 * dt, 24 * dt);
+      } else p.pitchV *= Math.exp(-0.15 * dt);                  // (the air hardly slows it)
     }
-    p.pitchV += clamp(want - p.pitchV, -24 * dt, 24 * dt);
     p.pitch += p.pitchV * dt; p.flipTot += p.pitchV * dt;
     // ← → twist the bike round (a 360); let go and it stops, squared up if it's nearly round
     var sT = (lf ? 1 : 0) - (rt ? 1 : 0), ws;
@@ -3143,7 +3160,7 @@ window.RubenLB = (function () {
   var raceMode = 'solo', gateAt = 0, gateT = -1, raceT = 0, finishS = 0, doneAt = 0, resultsShown = false;
   var PLAYER_NUM = 7, N_BOTS = 7;
   var overlay = $('overlay'), msg = $('msg');
-  var auto = false, autoSkill = 0.97, autoWheelie = false, autoNaive = false;     // the computer riding your bike (testing, and after the line)
+  var auto = false, autoSkill = 0.97, autoWheelie = false, autoNaive = false, autoPitch = true;     // the computer riding your bike (testing, and after the line)
 
   function fmtTime(sec) {
     sec = Math.max(0, sec);
@@ -3388,6 +3405,11 @@ window.RubenLB = (function () {
     _ak.gas = autoNaive ? v < vt * 1.12 : v < vt && Math.abs(p.slip) < 0.3;
     _ak.up = false; _ak.down = autoWheelie; if (_ak.down) _ak.gas = true;
     else if (!p.air && v > vt * (autoNaive ? 1.25 : 1)) { _ak.gas = false; }       // roll off the gas for the corner
+    if (p.air && autoPitch && !autoWheelie) {           // square the bike up for the landing with little taps
+      var fl = Math.atan2(p.vy, Math.max(1, v)), pe = p.pitch - (fl * 0.6 + 0.02);
+      _ak.up = pe > 0.06 && p.pitchV > -0.9 && p.pitchV > -pe * 3;
+      _ak.down = pe < -0.06 && p.pitchV < 0.9 && p.pitchV < -pe * 3;
+    }
     return _ak;
   }
 
@@ -3982,7 +4004,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = '<span class="keys">GAS</span> gas &nbsp;·&nbsp; <span class="keys">◀</span> <span class="keys">▶</span> steer &nbsp;·&nbsp; <span class="keys">▼</span> wheelie &nbsp;·&nbsp; <span class="keys">▲</span> <span class="keys">▼</span> flip';
+    $('howto').innerHTML = '<span class="keys">GAS</span> gas &nbsp;·&nbsp; <span class="keys">◀</span> <span class="keys">▶</span> steer &nbsp;·&nbsp; <span class="keys">▼</span> wheelie &nbsp;·&nbsp; <span class="keys">▲</span> <span class="keys">▼</span> tilt in the air';
   }
 
   function resize() {

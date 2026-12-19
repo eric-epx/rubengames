@@ -1291,9 +1291,6 @@ window.RubenLB = (function () {
   <p id="msg">Grab chocolate for <b>1 minute</b>. Dodge Cupid's arrows!<br>
     <span id="howto"><span class="keys">Space</span> jump &nbsp;·&nbsp; <span class="keys">↓</span> duck</span></p>
   <p id="turn">📱↻ Turn your phone sideways</p>
-  <div class="pick">
-    <canvas id="kidPrev" width="220" height="240" aria-label="Your runner"></canvas>
-  </div>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button>
     <button data-level="medium">Medium</button>
@@ -1988,7 +1985,8 @@ window.RubenLB = (function () {
     updateHud();
   }
   function refreshPicker() {
-    var pc = document.getElementById('kidPrev'), pg = pc.getContext('2d');
+    var pc = document.getElementById('kidPrev'); if (!pc) return;
+    var pg = pc.getContext('2d');
     pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, pc.width, pc.height);
     pg.setTransform(1.75, 0, 0, 1.75, pc.width / 2 - 14, pc.height - 18);
     drawKid(pg, { run: 0.8, count: 30 });
