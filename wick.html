@@ -2777,12 +2777,13 @@ window.RubenLB = (function () {
     var pT = (dn ? 1 : 0) - (up ? 1 : 0);
     if (pT) {
       p.holdT = pT === p.holdDir ? (p.holdT || 0) + dt : dt; p.holdDir = pT;
-      var acc = p.holdT < 0.22 ? 5.5 : 24;                      // (gentle at first, then the full flip)
-      var want = pT * FLIP_RATE;
+      // ↓ winds up into a backflip; ↑ is only a gentle forward press on the bars (no front flips in this game)
+      var acc = pT < 0 ? 2.6 : p.holdT < 0.22 ? 5.5 : 24;
+      var want = pT < 0 ? -1.3 : FLIP_RATE;
       p.pitchV += clamp(want - p.pitchV, -acc * dt, acc * dt);
     } else {
       p.holdT = 0; p.holdDir = 0;
-      if (Math.abs(p.flipTot) > 2.2) {                         // finishing a flip: round it off to the next full turn
+      if (p.flipTot > 2.2) {                         // finishing a flip: round it off to the next full turn
         var rel = p.pitch - (flight * 0.5 + 0.05), tgt = p.pitch - (rel - Math.PI * 2 * Math.round(rel / (Math.PI * 2)));
         p.pitchV += clamp(clamp((tgt - p.pitch) * 3.2, -4, 4) - p.pitchV, -24 * dt, 24 * dt);
       } else p.pitchV *= Math.exp(-0.15 * dt);                  // (the air hardly slows it)
