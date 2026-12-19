@@ -1684,9 +1684,11 @@ window.RubenLB = (function () {
     ctx.save(); ctx.scale(S, S);
     // Clouds
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    var cw = 520, off = (camX * 0.12) % cw;
+    // (each cloud and balloon keeps its own height and colour as it scrolls by: their numbers count from the
+    // start of the course, not from the screen's edge, or they'd all jump to new places every time the row wraps)
+    var cw = 520, off = (camX * 0.12) % cw, k0 = Math.floor(camX * 0.12 / cw);
     for (var x = -off - cw; x < WW + cw; x += cw) {
-      var k = Math.floor((x + off) / cw);
+      var k = Math.round((x + off) / cw) + k0;
       var cy = 90 + ((k * 53) % 70 + 70) % 70;
       ctx.beginPath(); ctx.arc(x + 100, cy, 28, 0, 6.283); ctx.arc(x + 132, cy - 14, 34, 0, 6.283);
       ctx.arc(x + 170, cy, 26, 0, 6.283); ctx.fill();
@@ -1702,9 +1704,9 @@ window.RubenLB = (function () {
     }
     hills(0.2, G - 150, 40, '#f7c3d6', 0.004);
     // Floating heart balloons (mid layer)
-    var hw = 380, hoff = (camX * 0.35) % hw;
+    var hw = 380, hoff = (camX * 0.35) % hw, n0 = Math.floor(camX * 0.35 / hw);
     for (var bx = -hoff - hw; bx < WW + hw; bx += hw) {
-      var n = Math.floor((bx + hoff) / hw);
+      var n = Math.round((bx + hoff) / hw) + n0;
       var by = 170 + ((n * 97) % 120 + 120) % 120 + Math.sin(t * 1.5 + n) * 8;
       ctx.strokeStyle = 'rgba(180,90,120,0.5)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(bx + 150, by + 16); ctx.quadraticCurveTo(bx + 145, by + 50, bx + 152, by + 80); ctx.stroke();
@@ -1716,7 +1718,7 @@ window.RubenLB = (function () {
     ctx.fillStyle = '#7bc882'; ctx.fillRect(0, G, WW, 8);
     var fw = 90, foff = camX % fw;
     for (var fx = -foff; fx < WW + fw; fx += fw) {
-      var fn = Math.floor((fx + foff + camX) / fw);
+      var fn = Math.round((fx + foff) / fw) + Math.floor(camX / fw);
       var fy = G + 26 + ((fn * 37) % 40 + 40) % 40;
       heart(ctx, fx + 30, fy, 12, ((fn % 2) + 2) % 2 ? '#ff6f9c' : '#ffffff');
     }

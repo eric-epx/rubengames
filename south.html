@@ -1603,31 +1603,50 @@ window.RubenLB = (function () {
   function tex(canvas, rx, ry) {
     var t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4; return t;
   }
+  // The heavy graffiti walls are painted after the start screen is up: each texture starts as plain concrete or brick
+  // (so the park can be built and shown at once), and a queue paints the real art in, one texture at a time.
+  var PAINT_Q = [];
+  function lazyTex(w, h, base, paint, rx, ry) {
+    var c = newCanvas(w, h), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, w, h);
+    var t = tex(c, rx, ry);
+    PAINT_Q.push(function () { t.image = paint(); t.needsUpdate = true; });
+    return t;
+  }
+  function paintLater(needFonts) {           // runs the queue in small slices, so the page never freezes
+    function next() {
+      var job = PAINT_Q.shift(); if (!job) return;
+      try { job(); } catch (e) {}
+      setTimeout(next, 0);
+    }
+    fontsReady(function () { setTimeout(next, 30); });
+  }
   function makeTextures() {
-    TEX.walls = []; for (var i = 0; i < 10; i++) TEX.walls.push(tex(graffiti('wall', 1536, 512)));
-    TEX.logoWall = tex(graffiti('logo', 1536, 512));
+    TEX.walls = []; for (var i = 0; i < 10; i++) TEX.walls.push(lazyTex(1536, 512, '#8e8c86', function () { return graffiti('wall', 1536, 512); }));
+    TEX.logoWall = lazyTex(1536, 512, '#8e8c86', function () { return graffiti('logo', 1536, 512); });
     // family murals: spray-paint stencil pieces painted over a tagged-up wall
     TEX.murals = {};
     Object.keys(muralImgs).forEach(function (n) {
       var im = muralImgs[n]; if (!im || !im.naturalWidth) return;
-      var c = graffiti('wall', 1536, 512), g = c.getContext('2d');
-      var s = Math.min(1440 / im.naturalWidth, 490 / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
-      // a buffed-over patch under the piece (rough-edged grey paint), so older tags don't show through it
-      if (n !== 'concert') {                        // (the concert piece is sprayed straight over the tags)
-      g.fillStyle = 'rgba(176,172,164,0.92)'; g.beginPath();
-      var px0 = (1536 - w) / 2 - 40, px1 = (1536 + w) / 2 + 40;
-      g.moveTo(px0, 0); for (var yy = 0; yy <= 512; yy += 32) g.lineTo(px0 + rand(-14, 14), yy);
-      g.lineTo(px1, 512); for (yy = 512; yy >= 0; yy -= 32) g.lineTo(px1 + rand(-14, 14), yy);
-      g.closePath(); g.fill();
-      }
-      g.drawImage(im, (1536 - w) / 2, (512 - h) / 2 + 4, w, h);
-      TEX.murals[n] = tex(c);
+      TEX.murals[n] = lazyTex(1536, 512, '#8e8c86', function () {
+        var c = graffiti('wall', 1536, 512), g = c.getContext('2d');
+        var s = Math.min(1440 / im.naturalWidth, 490 / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
+        // a buffed-over patch under the piece (rough-edged grey paint), so older tags don't show through it
+        if (n !== 'concert') {                        // (the concert piece is sprayed straight over the tags)
+        g.fillStyle = 'rgba(176,172,164,0.92)'; g.beginPath();
+        var px0 = (1536 - w) / 2 - 40, px1 = (1536 + w) / 2 + 40;
+        g.moveTo(px0, 0); for (var yy = 0; yy <= 512; yy += 32) g.lineTo(px0 + rand(-14, 14), yy);
+        g.lineTo(px1, 512); for (yy = 512; yy >= 0; yy -= 32) g.lineTo(px1 + rand(-14, 14), yy);
+        g.closePath(); g.fill();
+        }
+        g.drawImage(im, (1536 - w) / 2, (512 - h) / 2 + 4, w, h);
+        return c;
+      });
     });
-    TEX.logoBricks = [0, 1].map(function () { var c = graffiti('brick', 1536, 512); poster(c.getContext('2d'), rand(600, 940), 240, 700); return tex(c); });
-    TEX.pillars = []; for (var j = 0; j < 4; j++) TEX.pillars.push(tex(graffiti('pillar', 512, 768)));
-    TEX.ceiling = tex(graffiti('ceiling', 1024, 1024));
-    TEX.banks = []; for (var b = 0; b < 3; b++) TEX.banks.push(tex(graffiti('bank', 512, 512)));
-    TEX.bricks = []; for (var k = 0; k < 4; k++) TEX.bricks.push(tex(graffiti('brick', 1536, 512)));
+    TEX.logoBricks = [0, 1].map(function () { return lazyTex(1536, 512, '#7d6a58', function () { var c = graffiti('brick', 1536, 512); poster(c.getContext('2d'), rand(600, 940), 240, 700); return c; }); });
+    TEX.pillars = []; for (var j = 0; j < 4; j++) TEX.pillars.push(lazyTex(512, 768, '#8e8c86', function () { return graffiti('pillar', 512, 768); }));
+    TEX.ceiling = lazyTex(1024, 1024, '#7f7d78', function () { return graffiti('ceiling', 1024, 1024); });
+    TEX.banks = []; for (var b = 0; b < 3; b++) TEX.banks.push(lazyTex(512, 512, '#8e8c86', function () { return graffiti('bank', 512, 512); }));
+    TEX.bricks = []; for (var k = 0; k < 4; k++) TEX.bricks.push(lazyTex(1536, 512, '#7d6a58', function () { return graffiti('brick', 1536, 512); }));
     TEX.brickPlain = tex((function () { var c = newCanvas(512, 512); brickBase(c.getContext('2d'), 512, 512); return c; })());
     // floor: big square paving slabs, skid marks, chalk and paint
     TEX.floor = tex((function () {
@@ -1662,11 +1681,11 @@ window.RubenLB = (function () {
       for (var i = 0; i < 70; i++) { g.fillStyle = pick(['#c9c3a0', '#7d7a5c', '#b8b48f', '#6b6a52', '#d8d2b4']); g.beginPath(); g.ellipse(rand(0, 256), rand(0, 256), rand(10, 40), rand(8, 30), rand(0, 3), 0, Math.PI * 2); g.fill(); }
       return c;
     })());
-    TEX.leaf = tex((function () {
+    TEX.leaf = lazyTex(256, 256, '#b0b0b0', function () {
       var c = newCanvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, 256, 256);
       for (var i = 0; i < 2200; i++) { var v = Math.round(rand(110, 255)); g.save(); g.translate(rand(0, 256), rand(0, 256)); g.rotate(rand(0, 6.3)); g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.beginPath(); g.ellipse(0, 0, rand(5, 11), rand(3, 6), 0, 0, Math.PI * 2); g.fill(); g.restore(); }
       return c;
-    })(), 3, 2);
+    }, 3, 2);
     TEX.windows = tex((function () {                       // office blocks across the river
       var c = newCanvas(256, 512), g = c.getContext('2d'); g.fillStyle = '#c9c3b6'; g.fillRect(0, 0, 256, 512);
       for (var y = 8; y < 512; y += 28) for (var x = 8; x < 256; x += 22) { g.fillStyle = Math.random() < 0.15 ? '#e9e2c7' : '#5c6a78'; g.fillRect(x, y, 14, 18); }
@@ -4114,9 +4133,9 @@ window.RubenLB = (function () {
       safe(function () { placeCamera(dt); });
       safe(function () { updateCrowd(now, excite, P ? { x: P.x, z: P.z } : { x: -16, z: 0 }); if (waterTex) waterTex.offset.x = (now * 0.01) % 1; });
       safe(function () { updateParticles(dt); });
-      safe(netTick);
       if (draw) safe(function () { renderer.render(scene, camera); });
     }
+    safe(netTick);
     if (state === 'playing' || state === 'buzzer') safe(updateHud);
   }
   var errCount = 0, errStreak = 0, guardT = 0;
@@ -4338,6 +4357,7 @@ window.RubenLB = (function () {
       playerObj.position.set(START.x - 1, 0, START.z); playerObj.rotation.set(0, -0.9, 0);
       state = 'menu';
       btn.disabled = false; btnFun.disabled = false; netCountChanged();
+      paintLater();                                      // the graffiti gets painted in now the park is up
     } catch (e) {
       if (window.console) console.error('Southbank 3D:', e);
       renderer = null; state = 'menu'; btn.disabled = false;
@@ -4347,7 +4367,7 @@ window.RubenLB = (function () {
     resize();
   }
   logoImg = new Image();
-  var booted = false, waiting = 1, goBoot = function () { if (!booted) { booted = true; fontsReady(boot); } };
+  var booted = false, waiting = 1, goBoot = function () { if (!booted) { booted = true; boot(); } };     // (the fonts are only needed for the graffiti, painted later)
   function oneLoaded() { if (--waiting <= 0) goBoot(); }
   Object.keys(MURAL_URIS).forEach(function (n) {
     var im = new Image(); waiting++;
@@ -4355,7 +4375,7 @@ window.RubenLB = (function () {
   });
   logoImg.onload = oneLoaded; logoImg.onerror = function () { logoImg = null; oneLoaded(); };
   logoImg.src = LOGO_URI;
-  setTimeout(goBoot, 1500);
+  setTimeout(goBoot, 800);
 
   requestAnimationFrame(frame);
 })();

@@ -10,6 +10,8 @@
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <script src="rg-api.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #070a0e;
@@ -41,15 +43,6 @@
   #msg b { color: #e8b64a; }
   .keys { display: inline-block; min-width: 1.6em; padding: 0 6px; border-radius: 6px; background: #1d252c;
     border: 1px solid #4b5a66; box-shadow: 0 2px 0 #4b5a66; font-size: 0.85em; color: #eadfc8; }
-  .pick { display: flex; gap: 16px; justify-content: center; margin-bottom: 10px; }
-  .pick button { background: #151c22; color: #eadfc8; padding: 8px 10px 6px; border-radius: 18px;
-    border: 3px solid #2e3a44; font: inherit; font-size: 18px; cursor: pointer; }
-  .pick button.on { border-color: #e8b64a; }
-  .pick canvas { display: block; width: 110px; height: 120px; }
-  .skins { display: flex; gap: 10px; justify-content: center; margin-bottom: 18px; }
-  .skins span { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 3px solid #151c22;
-    box-shadow: 0 0 0 2px #2e3a44; }
-  .skins span.on { box-shadow: 0 0 0 3px #e8b64a; }
   #btn { font: inherit; font-size: 24px; font-weight: 600; padding: 12px 40px; border: 0; border-radius: 999px;
     background: #e8b64a; color: #241a06; cursor: pointer; box-shadow: 0 4px 0 #8f6a1c, 0 0 26px rgba(232,182,74,0.35); }
   #btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8f6a1c; }
@@ -80,9 +73,6 @@
   @media (max-height: 560px) {
     h1 { font-size: 34px; margin-bottom: 4px; }
     #msg { font-size: 14px; margin-bottom: 8px; line-height: 1.35; }
-    .pick canvas { width: 76px; height: 84px; }
-    .pick button { font-size: 15px; padding: 4px 8px 3px; }
-    .skins { margin-bottom: 10px; }
     #btn { font-size: 20px; padding: 9px 32px; }
     #home { margin-top: 10px; font-size: 15px; }
   }
@@ -1287,11 +1277,6 @@ window.RubenLB = (function () {
   <h1>Forest Quest</h1>
   <p id="msg">Reach the <b>treasure chest</b>. You have <b>3 lives</b>.<br>
     <span id="howto"><span class="keys">←</span> <span class="keys">→</span> move &nbsp;·&nbsp; <span class="keys">Space</span> jump</span></p>
-  <div class="pick">
-    <button data-av="girl"><canvas width="220" height="240"></canvas>Girl</button>
-    <button data-av="boy"><canvas width="220" height="240"></canvas>Boy</button>
-  </div>
-  <div class="skins" id="skins"></div>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
   </div>
@@ -1313,7 +1298,7 @@ window.RubenLB = (function () {
   var GRAV = 15, JUMP_V = 6.4;            // jump peaks at ~1.35 m
   var LIVES = 3;
   var VIEW = 75, CAM_H = 2.1, CAM_D = 4.2;
-  var AVATAR_KEY = 'forestQuestAvatar', LEVEL_KEY = 'forestQuestLevel';
+  var LEVEL_KEY = 'forestQuestLevel';
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   // All three levels play the same for now; each keeps its own best score and leaderboard.
   var level = loadLevel();
@@ -1338,7 +1323,7 @@ window.RubenLB = (function () {
   var trees = [], eyes = [], logs = [], streams = [], boulderTrig = [], boulders = [], strikes = [], fires = [], coinList = [];
   var parts = [], bolt = null, flash = 0, shake = 0, chest = { open: 0 };
   var keys = { left: false, right: false, jump: false }, jumpBuffer = 0;
-  var avatar = loadAvatar();
+  var avatar = { gender: 'girl', skin: 0 };            // (the flat explorer, only if 3D isn't available)
   var best = loadBest();
 
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -1352,14 +1337,6 @@ window.RubenLB = (function () {
       var l = localStorage.getItem(LEVEL_KEY); return LEVEL_NAMES[l] ? l : 'medium';
     } catch (e) { return 'medium'; }
   }
-  function loadAvatar() {
-    try {
-      var a = JSON.parse(localStorage.getItem(AVATAR_KEY));
-      if (a && (a.gender === 'girl' || a.gender === 'boy') && a.skin >= 0 && a.skin < SKINS.length) return a;
-    } catch (e) {}
-    return { gender: 'girl', skin: 0 };
-  }
-  function saveAvatar() { try { localStorage.setItem(AVATAR_KEY, JSON.stringify(avatar)); } catch (e) {} }
   function mix(rgb, t) {   // blend an [r,g,b] colour toward the fog
     return 'rgb(' + Math.round(rgb[0] + (FOG[0] - rgb[0]) * t) + ',' + Math.round(rgb[1] + (FOG[1] - rgb[1]) * t) + ',' +
            Math.round(rgb[2] + (FOG[2] - rgb[2]) * t) + ')';
@@ -1421,11 +1398,11 @@ window.RubenLB = (function () {
       var prog = z / COURSE_LEN, r = Math.random();
       var early = z < 90;
       if (r < 0.27) {
-        logs.push({ z: z, hit: false });
+        logs.push(makeLog(z));
         coinArc(z, lanes[Math.floor(Math.random() * 3)]);
       } else if (r < 0.48) {
         var len = rand(2.4, 3.2);
-        streams.push({ z: z, len: len, hit: false });
+        streams.push({ z: z, len: len, hit: false, ph: rand(0, 6.28), ph2: rand(0, 6.28), ph3: rand(0, 6.28), seed: Math.floor(rand(1, 1e6)) });
         coinArc(z, lanes[Math.floor(Math.random() * 3)]);
       } else if (r < 0.76 || early) {
         boulderTrig.push({ z: z, n: prog > 0.35 && Math.random() < 0.5 ? 2 : 1, done: false });
@@ -1437,13 +1414,24 @@ window.RubenLB = (function () {
       z += gap;
     }
     coinRun(COURSE_LEN - 36, 8, 0);
+    // nothing grows in the water: trees (and eyes) that landed in a stream step out onto the bank
+    for (var ti = 0; ti < trees.length; ti++) {
+      var tr = trees[ti];
+      for (var si = 0; si < streams.length; si++) {
+        var st = streams[si], zc = streamZ(st, tr.x), hw = streamHW(st, tr.x) + 0.9;
+        if (Math.abs(tr.z - zc) < hw) tr.z = tr.z < zc ? zc - hw : zc + hw;
+      }
+      for (var li = 0; li < logs.length; li++) { var lg = logs[li]; if (Math.abs(tr.z - lg.z) < 0.9 && tr.x * lg.root > 0 && Math.abs(tr.x) < Math.abs(lg.xr) + 1.6) tr.z = lg.z + (tr.z < lg.z ? -1.6 : 1.6); }
+    }
+    trees.sort(function (a, b) { return a.z - b.z; });
+    for (var ei = 0; ei < eyes.length; ei++) if (inStream(eyes[ei].x, eyes[ei].z, 0.6)) eyes[ei].z += 4;
+    buildDeco();
   }
 
   // ---- Game flow ----
   function startGame() {
     if (menuMsg === null) { menuMsg = msg.innerHTML; menuBtn = btn.textContent; }
     lb.beginRun();
-    saveAvatar();
     P = { x: 0, y: 0, vx: 0, vy: 0, z: 0, onGround: true, invuln: 0, slow: 0, sad: 0 };
     camZ = -CAM_D; camX = 0; coins = 0; lives = LIVES; runT = 0;
     parts = []; bolt = null; flash = 0; shake = 0; chest.open = 0;
@@ -1636,7 +1624,7 @@ window.RubenLB = (function () {
     P.slow = Math.max(0, P.slow - dt * 0.9);
     P.invuln = Math.max(0, P.invuln - dt);
     P.sad = Math.max(0, P.sad - dt);
-    P.z += speed * dt;
+    P.z += speed * dt; P.spd = speed;
 
     // Side-to-side
     var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -1696,7 +1684,8 @@ window.RubenLB = (function () {
       }
       for (i = 0; i < streams.length; i++) {
         o = streams[i];
-        if (!o.hit && P.z > o.z - o.len / 2 + 0.15 && P.z < o.z + o.len / 2 - 0.15 && P.y < 0.05) { o.hit = true; hurt('stream'); }
+        var szc = streamZ(o, P.x), shw = streamHW(o, P.x);
+        if (!o.hit && P.z > szc - shw + 0.15 && P.z < szc + shw - 0.15 && P.y < 0.05) { o.hit = true; hurt('stream'); }
       }
       for (i = boulders.length - 1; i >= 0; i--) {
         o = boulders[i];
@@ -1734,7 +1723,7 @@ window.RubenLB = (function () {
     if (Math.floor(runT * 10) !== Math.floor((runT - dt) * 10)) updateHud();
   }
 
-  function addBoulder(z, x) { boulders.push({ x: x, z: z, r: rand(0.42, 0.5), v: rand(4, 7), roll: 0 }); }
+  function addBoulder(z, x) { boulders.push({ x: x, z: z, r: rand(0.42, 0.5), v: rand(4, 7), roll: rand(0, 6), mesh: Math.floor(rand(0, 10)), yaw: rand(0, 6.28) }); }
 
   // ---- Drawing: scenery ----
   function drawSky(t) {
@@ -1759,59 +1748,386 @@ window.RubenLB = (function () {
     ctx.lineTo(W + 20, HY + 2); ctx.closePath(); ctx.fill();
   }
 
+  /*WORLD-BEGIN*/
+  // =====================================================================
+  // The forest floor and what's on it: a dirt trail that wears into the moss at ragged edges, streams that wind
+  // away through the trees on both sides, fallen trees (roots torn up on one side of the trail, the crown's
+  // branches on the other), lumpy faceted boulders, and sticks, stones, rocks and ferns scattered about.
+  // =====================================================================
+  function hash1(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function noise1(x) { var i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash1(i) * (1 - u) + hash1(i + 1) * u) * 2 - 1; }
+  function seeded(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; }
+  function lerpC(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+  // ---- the trail's edges wander a little, so it reads as a worn path rather than a strip ----
+  function edgeL(z) { return -PW * (1.02 + 0.1 * noise1(z * 0.37 + 3.1) + 0.05 * noise1(z * 1.3 + 7)); }
+  function edgeR(z) { return PW * (1.02 + 0.1 * noise1(z * 0.41 + 11.3) + 0.05 * noise1(z * 1.2 + 19)); }
+  function pathTone(z) { return 0.9 + 0.07 * noise1(z * 0.31) + 0.04 * noise1(z * 1.7 + 5); }
+  function polyAt(pts) {          // pts: [[x, z], ...] on the ground → a filled polygon
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) { var q = proj(pts[i][0], 0, pts[i][1]); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+    ctx.closePath(); ctx.fill();
+  }
+  // fog on the ground, as a gradient down the screen (the ground at distance dz always lands at the same height)
+  function groundGrad(rgb) {
+    var camY = CAM_H + P.y * 0.5, zs = [VIEW, 50, 35, 24, 16, 10, 6, 3.5, 2, 1.2, 0.6];
+    var y0 = HY + camY * F / VIEW, y1 = HY + camY * F / 0.6, g = ctx.createLinearGradient(0, y0, 0, y1);
+    for (var i = 0; i < zs.length; i++) { var y = HY + camY * F / zs[i]; g.addColorStop(clamp((y - y0) / (y1 - y0), 0, 1), mix(rgb, fogT(zs[i]))); }
+    return g;
+  }
+  function stripPoly(fl, fr) {          // one smooth band along the whole trail between two edge functions
+    var near = camZ + 0.6, far = camZ + VIEW, z, q, pts = [];
+    for (z = near; z < far; z += (z - camZ) > 25 ? 2 : (z - camZ) > 8 ? 1 : 0.4) pts.push(z);
+    pts.push(far);
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) { q = proj(fl(pts[i]), 0, pts[i]); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+    for (i = pts.length - 1; i >= 0; i--) { q = proj(fr(pts[i]), 0, pts[i]); ctx.lineTo(q.x, q.y); }
+    ctx.closePath(); ctx.fill();
+  }
   function drawGround() {
     var g = ctx.createLinearGradient(0, HY, 0, H);
-    g.addColorStop(0, 'rgb(' + FOG.join(',') + ')'); g.addColorStop(0.4, '#101a14'); g.addColorStop(1, '#16241b');
+    g.addColorStop(0, 'rgb(' + FOG.join(',') + ')'); g.addColorStop(0.4, '#0f1912'); g.addColorStop(1, '#15231a');
     ctx.fillStyle = g; ctx.fillRect(0, HY, W, H - HY);
+    // moss verge, a trodden margin of mixed dirt and moss, the dirt, and the packed middle where feet go
+    ctx.fillStyle = groundGrad([34, 42, 28]); stripPoly(function (z) { return edgeL(z) - 1.4 - 0.4 * noise1(z * 0.5 + 40); }, function (z) { return edgeR(z) + 1.4 + 0.4 * noise1(z * 0.5 + 50); });
+    ctx.fillStyle = groundGrad([54, 50, 33]); stripPoly(function (z) { return edgeL(z) - 0.38; }, function (z) { return edgeR(z) + 0.38; });
+    ctx.fillStyle = groundGrad([84, 65, 43]); stripPoly(edgeL, edgeR);
+    ctx.fillStyle = groundGrad([94, 74, 50]); stripPoly(function (z) { return edgeL(z) * 0.42 + 0.12 * noise1(z * 0.6 + 60); }, function (z) { return edgeR(z) * 0.42 + 0.12 * noise1(z * 0.6 + 70); });
+    // flat things lying on the ground: worn patches, leaf litter, sticks
+    var lo = 0, hi = deco.length;
+    while (lo < hi) { var md = (lo + hi) >> 1; if (deco[md].z < camZ + 0.5) lo = md + 1; else hi = md; }
+    var flat = [];
+    for (var i = lo; i < deco.length && deco[i].z < camZ + VIEW; i++) { var o = deco[i]; if (o.k === 'patch' || o.k === 'leaf' || o.k === 'stick') flat.push(o); }
+    for (i = flat.length - 1; i >= 0; i--) { var fo = flat[i], fp = proj(fo.x, 0, fo.z); ctx.globalAlpha = 1 - fogT(fp.dz) * 0.8; drawDeco(fo, fp); }
+    ctx.globalAlpha = 1;
+    for (i = 0; i < streams.length; i++) drawStream(streams[i]);
+    for (i = 0; i < logs.length; i++) drawPit(logs[i]);
+  }
 
-    // Path, drawn far to near in short slices
-    var SEG = 1.5;
-    var kFar = Math.floor((camZ + VIEW) / SEG), kNear = Math.floor((camZ + 0.6) / SEG);
-    for (var k = kFar; k >= kNear; k--) {
-      var za = Math.max(k * SEG, camZ + 0.6), zb = (k + 1) * SEG;
-      if (zb <= za) continue;
-      var a = proj(0, 0, za), b = proj(0, 0, zb);
-      var t = fogT(a.dz);
-      ctx.fillStyle = mix(k % 2 ? [38, 44, 30] : [33, 40, 27], t);   // mossy verge
-      quad(a.x, a.y, b.x, b.y, a.s * PW * 1.35, b.s * PW * 1.35);
-      ctx.fillStyle = mix(k % 2 ? [92, 70, 46] : [80, 61, 40], t);   // dirt path
-      quad(a.x, a.y, b.x, b.y, a.s * PW, b.s * PW);
-      if (k % 5 === 0) {   // wheel ruts
-        ctx.fillStyle = mix([66, 50, 33], t);
-        quadAt(a, b, -PW * 0.55, 0.12); quadAt(a, b, PW * 0.55, 0.12);
+  // ---- streams: a winding band of water that runs off into the forest on both sides ----
+  function streamZ(st, x) {            // the middle of the stream where it crosses x (gentle on the trail, meandering away from it)
+    var ax = Math.abs(x), amp = 0.3 + 0.4 * Math.min(Math.max(0, ax - PW), 24);
+    return st.z + amp * Math.sin(x * 0.21 + st.ph) + amp * 0.45 * Math.sin(x * 0.57 + st.ph2) - 0.3 * Math.sin(st.ph);
+  }
+  function streamHW(st, x) { return st.len / 2 * (1 + 0.22 * Math.sin(x * 0.33 + st.ph3) * Math.min(1, Math.abs(x) / 6)); }
+  function inStream(x, z, pad) {
+    for (var i = 0; i < streams.length; i++) { var st = streams[i]; if (Math.abs(z - st.z) > 16) continue; if (Math.abs(z - streamZ(st, x)) < streamHW(st, x) + (pad || 0)) return true; }
+    return false;
+  }
+  function drawStream(st) {
+    var dz = st.z - camZ;
+    if (dz < -14 || dz > VIEW + 12) return;
+    var s = F / Math.max(1, dz), span = Math.min(70, (W * 0.7) / s + 12 + Math.abs(camX)), x0 = camX - span, x1 = camX + span;
+    var stepX = clamp(span / 60, 0.25, 2.5), near = camZ + 0.55, xs = [];
+    for (var x = x0; x <= x1 + 0.01; x += stepX) xs.push(x);
+    var fade = fogT(Math.max(0.5, dz)), nb = [], fb = [], i, q, zz;
+    for (i = 0; i < xs.length; i++) {
+      zz = streamZ(st, xs[i]); var hw = streamHW(st, xs[i]);
+      nb.push([xs[i], Math.max(near, zz - hw)]); fb.push([xs[i], Math.max(near, zz + hw)]);
+    }
+    function band(lo, hi, off0, off1, col) {          // the ground between two lines (each line pushed toward the far side by off)
+      ctx.fillStyle = col; ctx.beginPath();
+      for (var j = 0; j < lo.length; j++) { q = proj(lo[j][0], 0, Math.max(near, lo[j][1] + off0)); if (j) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+      for (j = hi.length - 1; j >= 0; j--) { q = proj(hi[j][0], 0, Math.max(near, hi[j][1] + off1)); ctx.lineTo(q.x, q.y); }
+      ctx.closePath(); ctx.fill();
+    }
+    band(nb, nb, -0.45, 0.08, mix([52, 40, 27], fade));           // muddy near bank
+    band(fb, fb, -0.08, 0.5, mix([50, 42, 30], fade));            // far bank
+    band(nb, fb, 0, 0, mix([22, 52, 78], fade));                  // the water
+    band(nb, fb, 0.18, -0.25, mix([30, 66, 96], fade));           // deeper, lighter-catching middle
+    // moonlight glinting on the current, drifting downstream
+    ctx.strokeStyle = 'rgba(170,215,245,' + (0.28 * (1 - fade)) + ')'; ctx.lineWidth = Math.max(1, s * 0.025);
+    for (var r = 0; r < 3; r++) {
+      var f = (r + 0.5) / 3; ctx.beginPath(); var started = false;
+      for (i = 0; i < xs.length; i++) {
+        var seg = Math.sin(xs[i] * 0.8 + r * 2.1 - runT * 1.6 * (r % 2 ? 1 : 1.3));
+        zz = nb[i][1] + (fb[i][1] - nb[i][1]) * f;
+        if (seg < 0.35 || zz <= near) { started = false; continue; }
+        q = proj(xs[i], 0, zz);
+        if (started) ctx.lineTo(q.x, q.y); else { ctx.moveTo(q.x, q.y); started = true; }
+      }
+      ctx.stroke();
+    }
+    // pebbles along both banks
+    var rr = seeded(st.seed);
+    for (var px = Math.ceil(x0 / 0.7) * 0.7; px < x1; px += 0.7) {
+      var h = hash1(px * 3.7 + st.seed), side = h < 0.5 ? -1 : 1;
+      var pz = streamZ(st, px) + side * (streamHW(st, px) + 0.05 + 0.25 * hash1(px * 9.1 + st.seed));
+      if (pz <= near + 0.1) continue;
+      q = proj(px + 0.3 * hash1(px * 5.3), 0, pz);
+      var pr = (0.06 + 0.1 * hash1(px * 2.9 + 1)) * q.s; if (pr < 0.6) continue;
+      var gv = 90 + 50 * hash1(px * 7.7);
+      ctx.fillStyle = mix([gv, gv * 0.98, gv * 0.92], fogT(q.dz));
+      ctx.beginPath(); ctx.ellipse(q.x, q.y - pr * 0.3, pr, pr * 0.55, 0, 0, 6.283); ctx.fill();
+    }
+  }
+
+  // ---- fallen trees ----
+  function makeLog(z) {
+    var rnd = seeded(Math.floor(z * 1000) + 7), side = rnd() < 0.5 ? -1 : 1;
+    var o = { z: z, hit: false, root: side, xr: side * (PW + 1.3 + rnd() * 1.4), xc: -side * (PW + 2.8 + rnd() * 2.2), r0: 0.36, r1: 0.17, branches: [], roots: [], seed: Math.floor(rnd() * 1e6) };
+    // the crown: limbs forking up and out from the last part of the trunk, a few lying on the ground
+    var nb = 6 + Math.floor(rnd() * 4);
+    for (var i = 0; i < nb; i++) {
+      var along = 0.45 + 0.55 * (i / (nb - 1)) + rnd() * 0.05;
+      var up = rnd() < 0.75, ang = up ? (0.35 + rnd() * 1.0) : (0.05 + rnd() * 0.2);
+      var len = (1.1 + rnd() * 1.6) * (1.1 - along * 0.4);
+      var subs = [], ns = 1 + Math.floor(rnd() * 3);
+      for (var j = 0; j < ns; j++) subs.push({ at: 0.35 + rnd() * 0.5, ang: (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.6), len: len * (0.3 + rnd() * 0.35) });
+      o.branches.push({ along: Math.min(1, along), ang: ang, len: len, w: 0.07 + rnd() * 0.05, subs: subs, tuft: rnd() < 0.6 });
+    }
+    // the root plate: roots sticking out all round its rim
+    var nr = 14 + Math.floor(rnd() * 6);
+    for (i = 0; i < nr; i++) o.roots.push({ a: i / nr * 6.283 + rnd() * 0.3, len: 0.35 + rnd() * 0.75, w: 0.03 + rnd() * 0.05, bend: (rnd() - 0.5) * 0.8 });
+    o.plateR = 0.85 + rnd() * 0.35;
+    return o;
+  }
+  function drawPit(o) {               // the hole the roots tore out of the ground
+    if (o.z - camZ < 0.8 || o.z - camZ > VIEW) return;
+    var q = proj(o.xr + o.root * 0.25, 0, o.z - 0.35), t = fogT(q.dz);
+    ctx.fillStyle = mix([20, 15, 11], t);
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.9 * q.s, 0.32 * q.s, 0, 0, 6.283); ctx.fill();
+  }
+  function drawLog(o, p) {
+    var s = p.s, gy = p.y, t = fogT(p.dz);
+    var R = proj(o.xr, 0, o.z), C = proj(o.xc, 0, o.z);
+    var xR = R.x, xC = C.x, dir = xC > xR ? 1 : -1;
+    function rad(f) { return (o.r0 + (o.r1 - o.r0) * f) * s; }         // trunk radius along it (f: 0 at the roots, 1 at the crown)
+    function xAt(f) { return xR + (xC - xR) * f; }
+    var bark = mix([72, 50, 32], t), barkDark = mix([40, 27, 17], t), barkLit = mix([104, 78, 52], t);
+    // the crown first (behind the trunk): limbs reaching up and out, a few broken off, with clumps of dead needles
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var rnd = seeded(o.seed);
+    for (var i = 0; i < o.branches.length; i++) {
+      var br = o.branches[i], bx = xAt(br.along), by = gy - rad(br.along) * 1.4;
+      var ex = bx + dir * Math.cos(br.ang) * br.len * s, ey = by - Math.sin(br.ang) * br.len * s;
+      ctx.strokeStyle = bark; ctx.lineWidth = Math.max(1, br.w * s);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo((bx + ex) / 2, (by + ey) / 2 - br.len * s * 0.12, ex, ey); ctx.stroke();
+      for (var j = 0; j < br.subs.length; j++) {
+        var sb = br.subs[j], sx = bx + (ex - bx) * sb.at, sy = by + (ey - by) * sb.at, a2 = br.ang + sb.ang;
+        var sx2 = sx + dir * Math.cos(a2) * sb.len * s, sy2 = sy - Math.sin(a2) * sb.len * s;
+        ctx.lineWidth = Math.max(1, br.w * s * 0.5);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx2, sy2); ctx.stroke();
+        if (br.tuft) { ctx.fillStyle = mix([46, 44, 24], t); ctx.beginPath(); ctx.ellipse(sx2, sy2, 0.22 * s, 0.13 * s, rnd() * 3, 0, 6.283); ctx.fill(); }
+      }
+      if (br.tuft) { ctx.fillStyle = mix([54, 50, 26], t); ctx.beginPath(); ctx.ellipse(ex, ey, 0.3 * s, 0.17 * s, br.ang * dir, 0, 6.283); ctx.fill(); }
+    }
+    // the trunk lying across the trail, tapering toward the crown
+    var N = 14, top = [], botY = gy + 0.02 * s;
+    for (i = 0; i <= N; i++) { var f = i / N; top.push([xAt(f), gy - 2 * rad(f) * (1 + 0.04 * Math.sin(f * 17 + o.seed))]); }
+    var grd = ctx.createLinearGradient(0, gy - 2 * rad(0), 0, gy);
+    grd.addColorStop(0, barkLit); grd.addColorStop(0.45, bark); grd.addColorStop(1, barkDark);
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(top[0][0], botY);
+    for (i = 0; i <= N; i++) ctx.lineTo(top[i][0], top[i][1]);
+    ctx.lineTo(top[N][0], botY); ctx.closePath(); ctx.fill();
+    // bark: long furrows along the trunk, a couple of knots and a stub, moss on top
+    ctx.strokeStyle = mix([34, 22, 14], t); ctx.lineWidth = Math.max(1, s * 0.022);
+    for (var fl = 0; fl < 5; fl++) {
+      var hf = 0.25 + fl * 0.14; ctx.beginPath();
+      for (i = 0; i <= N; i++) { var ff = i / N, yy = gy - 2 * rad(ff) * hf + Math.sin(ff * 23 + fl * 3) * s * 0.012; if (i) ctx.lineTo(xAt(ff), yy); else ctx.moveTo(xAt(ff), yy); }
+      ctx.stroke();
+    }
+    ctx.fillStyle = barkDark;
+    for (var kn = 0; kn < 3; kn++) { var kf = 0.2 + kn * 0.27; ctx.beginPath(); ctx.ellipse(xAt(kf), gy - rad(kf) * 1.1, rad(kf) * 0.22, rad(kf) * 0.32, 0, 0, 6.283); ctx.fill(); }
+    ctx.fillStyle = mix([46, 74, 36], t);
+    for (var ms = 0; ms < 4; ms++) { var mf = 0.1 + ms * 0.2; ctx.beginPath(); ctx.ellipse(xAt(mf), gy - 2 * rad(mf) + rad(mf) * 0.12, Math.abs(xC - xR) * 0.07, rad(mf) * 0.22, 0, 0, 6.283); ctx.fill(); }
+    // the root plate standing up at the other end: a ragged disc of earth with roots sticking out of it
+    var pr = o.plateR * s, pcx = xR - dir * 0.06 * s, pcy = gy - pr * 0.62;
+    ctx.save(); ctx.beginPath(); ctx.rect(pcx - pr * 3, pcy - pr * 3, pr * 6, gy + 0.05 * s - (pcy - pr * 3)); ctx.clip();
+    ctx.strokeStyle = mix([58, 40, 26], t);
+    for (i = 0; i < o.roots.length; i++) {
+      var rt = o.roots[i], ca = Math.cos(rt.a), sa = Math.sin(rt.a);
+      var r0x = pcx + ca * pr * 0.42, r0y = pcy + sa * pr * 0.95, r1x = pcx + ca * (pr * 0.42 + rt.len * s * 0.55), r1y = pcy + sa * (pr * 0.95 + rt.len * s);
+      ctx.lineWidth = Math.max(1, rt.w * s);
+      ctx.beginPath(); ctx.moveTo(r0x, r0y); ctx.quadraticCurveTo((r0x + r1x) / 2 + rt.bend * s * 0.3, (r0y + r1y) / 2, r1x, r1y); ctx.stroke();
+    }
+    ctx.fillStyle = mix([62, 46, 32], t); ctx.beginPath();
+    for (i = 0; i <= 24; i++) {
+      var aa = i / 24 * 6.283, rj = 1 + 0.13 * Math.sin(aa * 5 + o.seed) + 0.08 * Math.sin(aa * 11 + o.seed * 0.3);
+      var px = pcx + Math.cos(aa) * pr * 0.45 * rj, py = pcy + Math.sin(aa) * pr * rj;
+      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = mix([80, 62, 42], t);                 // clods of earth and a stone caught in the roots
+    for (i = 0; i < 6; i++) { var ca2 = rnd() * 6.283, cr = rnd() * 0.7; ctx.beginPath(); ctx.ellipse(pcx + Math.cos(ca2) * pr * 0.32 * cr, pcy + Math.sin(ca2) * pr * 0.8 * cr, pr * 0.1, pr * 0.14, 0, 0, 6.283); ctx.fill(); }
+    ctx.fillStyle = mix([110, 110, 104], t); ctx.beginPath(); ctx.ellipse(pcx + pr * 0.1, pcy - pr * 0.3, pr * 0.12, pr * 0.09, 0.4, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  // ---- rocks: lumpy, faceted stones (a dented ball with a few flat faces sliced off) ----
+  var ROCKS = [];
+  function rockMesh(seed) {
+    var rnd = seeded(seed), t = (1 + Math.sqrt(5)) / 2, V = [], Fc = [], i, j;
+    [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
+      .forEach(function (v) { var l = Math.hypot(v[0], v[1], v[2]); V.push([v[0] / l, v[1] / l, v[2] / l]); });
+    var F0 = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+              [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    var mid = {};
+    function mp(a, b) { var k = a < b ? a + '_' + b : b + '_' + a; if (mid[k] !== undefined) return mid[k]; var p = V[a], q = V[b], m = [p[0] + q[0], p[1] + q[1], p[2] + q[2]], l = Math.hypot(m[0], m[1], m[2]); V.push([m[0] / l, m[1] / l, m[2] / l]); return (mid[k] = V.length - 1); }
+    F0.forEach(function (f) { var a = mp(f[0], f[1]), b = mp(f[1], f[2]), c = mp(f[2], f[0]); Fc.push([f[0], a, c], [f[1], b, a], [f[2], c, b], [a, b, c]); });
+    // lumps, then flat cuts
+    var waves = []; for (i = 0; i < 5; i++) { var d = [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1], l = Math.hypot(d[0], d[1], d[2]) || 1; waves.push([d[0] / l, d[1] / l, d[2] / l, 1.5 + rnd() * 3, rnd() * 6, 0.05 + rnd() * 0.07]); }
+    var cuts = []; for (i = 0; i < 4; i++) { var n = [rnd() * 2 - 1, rnd() * 1.6 - 0.3, rnd() * 2 - 1], ln = Math.hypot(n[0], n[1], n[2]) || 1; cuts.push([n[0] / ln, n[1] / ln, n[2] / ln, 0.72 + rnd() * 0.18]); }
+    var sx = 0.85 + rnd() * 0.35, sy = 0.62 + rnd() * 0.25, sz = 0.8 + rnd() * 0.3;
+    for (i = 0; i < V.length; i++) {
+      var v = V[i], r = 1;
+      for (j = 0; j < waves.length; j++) { var w = waves[j]; r += w[5] * Math.sin((v[0] * w[0] + v[1] * w[1] + v[2] * w[2]) * w[3] + w[4]); }
+      for (j = 0; j < cuts.length; j++) { var c = cuts[j], dd = v[0] * c[0] + v[1] * c[1] + v[2] * c[2]; if (dd > 0.05) r = Math.min(r, c[3] / dd); }
+      V[i] = [v[0] * r * sx, v[1] * r * sy, v[2] * r * sz];
+    }
+    var maxR = 0; V.forEach(function (v) { maxR = Math.max(maxR, Math.hypot(v[0], v[1], v[2])); });
+    V = V.map(function (v) { return [v[0] / maxR, v[1] / maxR, v[2] / maxR]; });
+    var tint = Fc.map(function () { return 0.88 + rnd() * 0.22; });
+    var col = [[112, 112, 106], [104, 100, 92], [120, 116, 108], [96, 98, 100]][Math.floor(rnd() * 4)];
+    return { V: V, F: Fc, tint: tint, col: col };
+  }
+  for (var rk = 0; rk < 10; rk++) ROCKS.push(rockMesh(1000 + rk * 77));
+  var _rv = [];
+  // draws a rock of the given screen radius standing on the ground at (gx, gy); roll tumbles it toward the viewer
+  function drawRock(m, gx, gy, rpx, roll, yaw, fogt, moss) {
+    var cr = Math.cos(-roll), sr = Math.sin(-roll), cy = Math.cos(yaw), sy = Math.sin(yaw), i, minY = 9, V = m.V;
+    for (i = 0; i < V.length; i++) {
+      var x = V[i][0] * cy + V[i][2] * sy, z = -V[i][0] * sy + V[i][2] * cy, y = V[i][1];
+      var y2 = y * cr - z * sr, z2 = y * sr + z * cr;
+      _rv[i] = [x, y2, z2]; if (y2 < minY) minY = y2;
+    }
+    var by = gy + minY * rpx, order = [], f, a, b, c;
+    for (i = 0; i < m.F.length; i++) {
+      f = m.F[i]; a = _rv[f[0]]; b = _rv[f[1]]; c = _rv[f[2]];
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      var cx = a[0] + b[0] + c[0], cyy = a[1] + b[1] + c[1], cz = a[2] + b[2] + c[2];
+      if (nx * cx + ny * cyy + nz * cz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      if (nz > 0.02) continue;                                   // facing away from the camera
+      order.push([cz, i, nx, ny, nz]);
+    }
+    order.sort(function (p, q) { return q[0] - p[0]; });
+    ctx.lineJoin = 'round';
+    for (var k = 0; k < order.length; k++) {
+      var o = order[k]; f = m.F[o[1]]; a = _rv[f[0]]; b = _rv[f[1]]; c = _rv[f[2]];
+      // moonlight from up and to the left, the lantern glow from behind the viewer, and a little sky light
+      var nx = o[2], ny = o[3], nz = o[4];
+      var lit = 0.28 + 0.55 * Math.max(0, -0.5 * nx + 0.78 * ny - 0.37 * nz) + 0.4 * Math.max(0, 0.2 * nx + 0.35 * ny - 0.91 * nz);
+      lit *= m.tint[o[1]];
+      var colr = m.col;
+      if (moss && ny > 0.55) colr = lerpC(colr, [62, 92, 48], Math.min(1, (ny - 0.55) * 3));
+      var col = mix([colr[0] * lit, colr[1] * lit, colr[2] * lit], fogt);
+      ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(gx + a[0] * rpx, by - a[1] * rpx); ctx.lineTo(gx + b[0] * rpx, by - b[1] * rpx); ctx.lineTo(gx + c[0] * rpx, by - c[1] * rpx); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+  }
+  // small rocks don't move: each variant is drawn once into a little picture and reused
+  var ROCK_SPR = [];
+  function rockSprite(i, moss) {
+    var key = i + (moss ? 'm' : '');
+    if (ROCK_SPR[key]) return ROCK_SPR[key];
+    var c = document.createElement('canvas'); c.width = 128; c.height = 112;
+    var save = ctx; ctx = c.getContext('2d');
+    try { drawRock(ROCKS[i], 64, 104, 58, 0, i * 0.7, 0, moss); } finally { ctx = save; }
+    return (ROCK_SPR[key] = c);
+  }
+  function drawBoulder(o, p) {
+    var r = o.r * p.s, t = fogT(p.dz);
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.05, r * 0.24, 0, 0, 6.283); ctx.fill();
+    drawRock(ROCKS[o.mesh], p.x, p.y, r * 1.08, o.roll, o.yaw, t, false);
+  }
+
+  // ---- bits on the ground: sticks, stones, rocks, ferns, leaf litter ----
+  var deco = [];
+  function buildDeco() {
+    deco = [];
+    var rnd = seeded(4242), z, x, i;
+    for (z = -8; z < COURSE_LEN + VIEW; z += 0.35 + rnd() * 0.5) {
+      var r = rnd(), onPath = rnd() < 0.3;
+      x = onPath ? (rnd() * 2 - 1) * (PW - 0.25) : (rnd() < 0.5 ? -1 : 1) * (PW + 0.3 + Math.pow(rnd(), 1.4) * 8);
+      if (inStream(x, z, 0.5)) continue;
+      var nearLog = false; for (i = 0; i < logs.length; i++) if (Math.abs(logs[i].z - z) < 1.2) { nearLog = true; break; }
+      if (nearLog && Math.abs(x) < PW + 3) continue;
+      if (onPath) {
+        if (r < 0.45) deco.push({ k: 'stick', x: x, z: z, len: 0.2 + rnd() * 0.45, a: rnd() * 3.14, w: 0.018 + rnd() * 0.02, fork: false });
+        else if (r < 0.9) deco.push({ k: 'pebble', x: x, z: z, r: 0.035 + rnd() * 0.06, v: Math.floor(rnd() * 10) });
+        else deco.push({ k: 'leaf', x: x, z: z, n: 3 + Math.floor(rnd() * 4), seed: rnd() * 100 });
+      } else {
+        var ax = Math.abs(x);
+        if (r < 0.26) deco.push({ k: 'stick', x: x, z: z, len: 0.5 + rnd() * 1.3, a: rnd() * 3.14, w: 0.03 + rnd() * 0.04, fork: rnd() < 0.5 });
+        else if (r < 0.44) deco.push({ k: 'rock', x: x, z: z, r: 0.12 + rnd() * 0.3, v: Math.floor(rnd() * 10), moss: rnd() < 0.5 });
+        else if (r < 0.5 && ax > PW + 1.4) deco.push({ k: 'rock', x: x, z: z, r: 0.55 + rnd() * 0.65, v: Math.floor(rnd() * 10), moss: rnd() < 0.7 });
+        else if (r < 0.76) deco.push({ k: 'fern', x: x, z: z, h: 0.25 + rnd() * 0.45, seed: rnd() * 100 });
+        else if (r < 0.9) deco.push({ k: 'leaf', x: x, z: z, n: 5 + Math.floor(rnd() * 6), seed: rnd() * 100 });
+        else deco.push({ k: 'pebble', x: x, z: z, r: 0.05 + rnd() * 0.08, v: Math.floor(rnd() * 10) });
       }
     }
-    // Streams (flat, so they go right on the ground)
-    for (var i = 0; i < streams.length; i++) {
-      var st = streams[i], z0 = st.z - st.len / 2, z1 = st.z + st.len / 2;
-      if (z1 < camZ + 0.6 || z0 > camZ + VIEW) continue;
-      var n = proj(0, 0, Math.max(z0, camZ + 0.6)), f = proj(0, 0, z1), ft = fogT(n.dz);
-      ctx.fillStyle = mix([28, 62, 92], ft);
-      quad(n.x, n.y, f.x, f.y, n.s * PW * 4, f.s * PW * 4);
-      ctx.strokeStyle = 'rgba(160,210,240,' + (0.35 * (1 - ft)) + ')'; ctx.lineWidth = Math.max(1, n.s * 0.03);
-      for (var r = 0; r < 4; r++) {
-        var rz = z0 + st.len * (r + 0.5) / 4;
-        if (rz < camZ + 0.7) continue;
-        var rp = proj(Math.sin(runT * 2 + r) * 0.8, 0, rz);
-        ctx.beginPath(); ctx.moveTo(rp.x - rp.s * 1.2, rp.y); ctx.lineTo(rp.x + rp.s * 1.2, rp.y); ctx.stroke();
+    // darker and lighter patches worn into the trail, and dirt spilling into the moss at its edges
+    for (z = -8; z < COURSE_LEN + VIEW; z += 0.8 + rnd() * 1.2) {
+      var edge = rnd() < 0.45, sd0 = rnd() < 0.5 ? -1 : 1;
+      x = edge ? (sd0 < 0 ? edgeL(z) : edgeR(z)) + sd0 * (rnd() * 0.5) : (rnd() * 2 - 1) * PW * 0.8;
+      if (inStream(x, z, 0.3)) continue;
+      deco.push({ k: 'patch', x: x, z: z, w: 0.3 + rnd() * (edge ? 0.6 : 0.9), d: 0.2 + rnd() * 0.5, dark: edge ? rnd() < 0.3 : rnd() < 0.55, a: rnd() * 3 });
+    }
+    // grass and ferns crowding the trail's edges
+    for (z = -8; z < COURSE_LEN + VIEW; z += 0.5 + rnd() * 0.9) {
+      var sd = rnd() < 0.5 ? -1 : 1; x = (sd < 0 ? edgeL(z) : edgeR(z)) + sd * (rnd() * 0.5 - 0.1);
+      if (inStream(x, z, 0.4)) continue;
+      deco.push({ k: rnd() < 0.6 ? 'grass' : 'fern', x: x, z: z, h: 0.18 + rnd() * 0.3, seed: rnd() * 100 });
+    }
+    deco.sort(function (a, b) { return a.z - b.z; });
+  }
+  function drawDeco(o, p) {
+    var s = p.s, t = fogT(p.dz);
+    if (o.k === 'stick') {
+      if (s * o.len < 3) return;
+      var dx = Math.cos(o.a) * o.len / 2, dz2 = Math.sin(o.a) * o.len / 2;
+      var a = proj(o.x - dx, 0, o.z - dz2), b = proj(o.x + dx, 0, o.z + dz2);
+      if (a.dz < 0.5 || b.dz < 0.5) return;
+      ctx.strokeStyle = mix([70, 50, 32], t); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, o.w * s);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y - o.w * s * 0.5); ctx.lineTo(b.x, b.y - o.w * s * 0.5); ctx.stroke();
+      if (o.fork) {
+        var m = proj(o.x + dx * 0.3, 0, o.z + dz2 * 0.3), e = proj(o.x + dx * 0.3 + Math.cos(o.a + 0.7) * o.len * 0.35, 0, o.z + dz2 * 0.3 + Math.sin(o.a + 0.7) * o.len * 0.35);
+        if (e.dz > 0.5) { ctx.lineWidth = Math.max(1, o.w * s * 0.6); ctx.beginPath(); ctx.moveTo(m.x, m.y - o.w * s * 0.5); ctx.lineTo(e.x, e.y - o.w * s * 0.4); ctx.stroke(); }
       }
-      // Muddy near bank and a row of pebbles on the far bank
-      ctx.fillStyle = mix([58, 44, 30], ft);
-      quad(n.x, n.y, n.x, n.y - Math.max(2, n.s * 0.08), n.s * PW * 4, n.s * PW * 4);
-      ctx.fillStyle = mix([96, 100, 104], ft);
-      for (var pb = -6; pb <= 6; pb++) {
-        var pp = proj(pb * 0.75 + ((pb * 37) % 5) * 0.08, 0, z1);
-        ctx.beginPath(); ctx.ellipse(pp.x, pp.y, pp.s * 0.22, pp.s * 0.09, 0, 0, 6.283); ctx.fill();
+    } else if (o.k === 'pebble') {
+      var pr = o.r * s; if (pr < 0.8 || p.dz > 35) return;
+      var gv = 84 + 10 * (o.v % 5);
+      ctx.fillStyle = mix([gv, gv * 0.96, gv * 0.9], t);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - pr * 0.35, pr, pr * 0.6, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = mix([gv + 30, gv + 28, gv + 22], t);
+      ctx.beginPath(); ctx.ellipse(p.x - pr * 0.25, p.y - pr * 0.55, pr * 0.45, pr * 0.25, 0, 0, 6.283); ctx.fill();
+    } else if (o.k === 'rock') {
+      var rr = o.r * s; if (rr < 1.5) return;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, rr * 1.05, rr * 0.22, 0, 0, 6.283); ctx.fill();
+      var spr = rockSprite(o.v, o.moss), k = rr / 58;
+      ctx.drawImage(spr, p.x - 64 * k, p.y - 104 * k + rr * 0.08, 128 * k, 112 * k);
+    } else if (o.k === 'fern' || o.k === 'grass') {
+      var hh = o.h * s; if (hh < 2) return;
+      ctx.strokeStyle = o.k === 'fern' ? mix([40, 74, 38], t) : mix([58, 80, 40], t); ctx.lineCap = 'round';
+      var n = o.k === 'fern' ? 7 : 9;
+      for (var i = 0; i < n; i++) {
+        var ang = -Math.PI / 2 + (i / (n - 1) - 0.5) * (o.k === 'fern' ? 2.4 : 1.4) + Math.sin(o.seed + i) * 0.12;
+        var L = hh * (o.k === 'fern' ? 0.75 + 0.25 * Math.cos((i / (n - 1) - 0.5) * 3) : 0.6 + 0.4 * hash1(o.seed + i));
+        var ex = p.x + Math.cos(ang) * L, ey = p.y + Math.sin(ang) * L;
+        ctx.lineWidth = Math.max(1, s * (o.k === 'fern' ? 0.025 : 0.012));
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(p.x + Math.cos(ang) * L * 0.5, p.y + Math.sin(ang) * L * 0.5 - L * 0.15, ex, ey + L * 0.2); ctx.stroke();
+      }
+    } else if (o.k === 'patch') {
+      var pw = o.w * s; if (pw < 2) return;
+      ctx.fillStyle = o.dark ? 'rgba(40,28,16,0.3)' : 'rgba(150,120,84,0.09)';
+      var pz = proj(o.x, 0, o.z + o.d), ph = Math.max(1, Math.abs(p.y - pz.y));
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - ph * 0.5, pw, ph, 0, 0, 6.283); ctx.fill();
+    } else if (o.k === 'leaf') {
+      if (s < 6 || p.dz > 40) return;
+      for (var j = 0; j < o.n; j++) {
+        var lx = o.x + (hash1(o.seed + j) - 0.5) * 0.7, lz = o.z + (hash1(o.seed + j * 3.1) - 0.5) * 0.7, q = proj(lx, 0, lz);
+        if (q.dz < 0.5) continue;
+        var hue = hash1(o.seed + j * 7.3);
+        ctx.fillStyle = mix(hue < 0.4 ? [96, 62, 30] : hue < 0.75 ? [118, 84, 34] : [74, 54, 30], fogT(q.dz));
+        ctx.beginPath(); ctx.ellipse(q.x, q.y, 0.07 * q.s, 0.03 * q.s, hue * 3, 0, 6.283); ctx.fill();
       }
     }
   }
-  function quad(ax, ay, bx, by, aw, bw) {
-    ctx.beginPath(); ctx.moveTo(ax - aw, ay); ctx.lineTo(ax + aw, ay); ctx.lineTo(bx + bw, by); ctx.lineTo(bx - bw, by); ctx.closePath(); ctx.fill();
-  }
-  function quadAt(a, b, off, w) {
-    ctx.beginPath(); ctx.moveTo(a.x + (off - w) * a.s, a.y); ctx.lineTo(a.x + (off + w) * a.s, a.y);
-    ctx.lineTo(b.x + (off + w) * b.s, b.y); ctx.lineTo(b.x + (off - w) * b.s, b.y); ctx.closePath(); ctx.fill();
-  }
+  /*WORLD-END*/
 
   // ---- Drawing: sprites (everything is drawn in meters after scaling) ----
   function drawTree(o, p) {
@@ -1839,42 +2155,6 @@ window.RubenLB = (function () {
         ctx.lineTo(dirB * (len + 0.4), y0 - 1.9);
         ctx.stroke();
       }
-    }
-    ctx.restore();
-  }
-
-  function drawLog(o, p) {
-    var L = proj(-PW - 0.7, 0, o.z), R = proj(PW + 0.7, 0, o.z);
-    var hgt = 0.7 * p.s, r = hgt / 2;
-    ctx.fillStyle = '#5b3a22';
-    rrect(ctx, L.x, p.y - hgt, R.x - L.x, hgt, r); ctx.fill();
-    ctx.fillStyle = '#6e4a2c'; ctx.fillRect(L.x + r, p.y - hgt * 0.85, R.x - L.x - 2 * r, hgt * 0.22);
-    ctx.strokeStyle = 'rgba(30,18,10,0.6)'; ctx.lineWidth = Math.max(1, p.s * 0.03);
-    for (var i = 1; i < 9; i++) {
-      var x = L.x + (R.x - L.x) * i / 9;
-      ctx.beginPath(); ctx.moveTo(x, p.y - hgt * 0.8); ctx.lineTo(x + hgt * 0.3, p.y - hgt * 0.2); ctx.stroke();
-    }
-    ctx.fillStyle = '#c49a6c';
-    ctx.beginPath(); ctx.ellipse(R.x - r * 0.4, p.y - r, r * 0.6, r, 0, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = '#8a6a44';
-    ctx.beginPath(); ctx.ellipse(R.x - r * 0.4, p.y - r, r * 0.3, r * 0.5, 0, 0, 6.283); ctx.stroke();
-    ctx.fillStyle = '#2e5a2a';   // moss
-    ctx.beginPath(); ctx.ellipse(L.x + (R.x - L.x) * 0.3, p.y - hgt, hgt * 0.6, hgt * 0.14, 0, 0, 6.283); ctx.fill();
-  }
-
-  function drawBoulder(o, p) {
-    var r = o.r * p.s;
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, r * 1.1, r * 0.25, 0, 0, 6.283); ctx.fill();
-    var cy = p.y - r;
-    var g = ctx.createRadialGradient(p.x - r * 0.35, cy - r * 0.4, r * 0.1, p.x, cy, r);
-    g.addColorStop(0, '#a4a6a8'); g.addColorStop(1, '#4a4c4f');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, cy, r, 0, 6.283); ctx.fill();
-    ctx.save(); ctx.translate(p.x, cy); ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.clip();
-    ctx.strokeStyle = 'rgba(40,40,42,0.7)'; ctx.lineWidth = Math.max(1, r * 0.08);
-    for (var i = 0; i < 3; i++) {   // cracks roll toward the viewer
-      var yy = ((o.roll * r * 0.6 + i * r * 0.7) % (r * 2.1)) - r;
-      ctx.beginPath(); ctx.moveTo(-r, yy); ctx.quadraticCurveTo(0, yy + r * 0.25, r, yy - r * 0.1); ctx.stroke();
     }
     ctx.restore();
   }
@@ -1941,7 +2221,320 @@ window.RubenLB = (function () {
     ctx.restore();
   }
 
-  // ---- The explorer ----
+  /*RUNNER3D-BEGIN*/
+  // =====================================================================
+  // Avatars: the player's chosen look (hair, hat, skin, shirt, pants), saved with their Ruben Games profile.
+  // Shared by Southbank and Chimney (the same code is copied into both games when they're built).
+  // =====================================================================
+  var AV_FALLBACK = {
+    hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
+    skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
+    shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
+    pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+  };
+  var AV_DEF = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  function myAvatar() {
+    try { if (window.RubenAuth && RubenAuth.avatar) return RubenAuth.avatar(); } catch (e) {}
+    return AV_DEF;
+  }
+  function avColors(av) {
+    av = av || AV_DEF;
+    var C = (window.RubenAuth && RubenAuth.avatarColors) || AV_FALLBACK;
+    function hx(s, d) { return parseInt(String(s || d).slice(1), 16); }
+    function dim(n, k) { var r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k); }
+    var o = {
+      hair: hx(C.hair[av.hairColor], '#5a3a22'), skin: hx(C.skin[av.skin], '#c8906a'),
+      shirt: hx(C.shirt[av.shirt], '#3d9e43'), pants: hx(C.pants[av.pants], '#3b5f96'), hat: hx(C.hat[av.hat], '#333333')
+    };
+    o.shirt2 = dim(o.shirt, 0.8); o.pants2 = dim(o.pants, 0.78); o.hat2 = dim(o.hat, 0.72); o.hairHi = dim(o.hair, 1.15);
+    return o;
+  }
+  // Puts hair and a hat on a head group. The head faces +x with +y up and is a sphere of radius R (roughly).
+  // Returns the hair material so a game can add its own moving strands.
+  function dressHead(headG, av, R, mkMat, opts) {
+    av = av || AV_DEF; opts = opts || {};
+    var col = avColors(av), hairM = mkMat(col.hair, 10), len = av.hairLength, style = av.hairStyle, hat = av.hat;
+    // the hair and hat follow the head's own egg shape, so nothing pokes through (no bald spot under a cap)
+    var parts = new THREE.Group(); headG.add(parts);
+    if (opts.scale) parts.scale.set(opts.scale[0] * 1.01, opts.scale[1] * 1.01, opts.scale[2] * 1.01);
+    function add(m) { parts.add(m); return m; }
+    // ---- hair: a cap over the top, sides and back down past the ears, and (long) a curtain down the back ----
+    if (style === 'curly' && len !== 'buzzed') {
+      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM)).rotation.z = 0.32;
+      var cb = new THREE.SphereGeometry(R * 1.08, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, hat === 'none' ? 0 : Math.PI * 0.34, Math.PI * (len === 'medium' ? 0.66 : 0.82) - (hat === 'none' ? 0 : Math.PI * 0.34));
+      add(new THREE.Mesh(cb, hairM)).material.side = THREE.DoubleSide;
+      // lots of small curls, half sunk into the hair so it reads as a springy curly mass rather than a cap of balls
+      var bumps = new THREE.SphereGeometry(R * 0.14, 7, 5), n = 0;
+      for (var th = 0.08; th < (len === 'medium' ? 0.95 : 1.12); th += 0.1) {
+        for (var ph = (th * 7) % 0.5; ph < Math.PI * 2; ph += 0.34 / Math.max(0.3, Math.sin(th * 1.6))) {
+          var x = Math.cos(ph) * Math.sin(th * 1.6), y = Math.cos(th * 1.6), z = Math.sin(ph) * Math.sin(th * 1.6);
+          if (x > 0.3 && y < 0.6) continue;                            // keep the face clear
+          if (hat !== 'none' && y > 0.2) continue;                       // under a hat only the curls below it show
+          var b = add(new THREE.Mesh(bumps, hairM)); b.position.set(x * R * 1.03 - R * 0.04, y * R * 1.03 + R * 0.04, z * R * 1.03);
+          b.scale.set(1, 0.8 + 0.4 * ((n * 7) % 5) / 5, 1); n++;
+        }
+      }
+    } else if (len === 'buzzed') {
+      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
+      else add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.015, 20, 12, -Math.PI * 0.62, Math.PI * 1.24, Math.PI * 0.36, Math.PI * 0.18), hairM));   // just a fringe of stubble under the hat
+    } else {
+      // under a hat there's no hair on top (it would poke through the crown): only the sides and back show
+      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
+      // the back and sides, down to the nape (phi = 0 is the back of the head)
+      var th0 = hat === 'none' ? 0 : Math.PI * 0.34, longH = len === 'long' || len === 'xlong';
+      var back = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, th0, Math.PI * (longH ? 0.86 : 0.8) - th0), hairM));
+      back.material.side = THREE.DoubleSide;
+      if (longH && opts.back) {
+        // the hair falls to the nape and down over the back and shoulders (built on the body, so it lies on it)
+      } else if (longH && !opts.noCurtain) {
+        var L = R * (len === 'long' ? 2.3 : 4.0);
+        var g = new THREE.CylinderGeometry(R * 1.02, R * 1.16, L, 18, 10, true, Math.PI * 0.62, Math.PI * 1.76);
+        g.translate(0, -L / 2, 0);
+        if (style === 'wavy') {                                          // ripple the curtain
+          var p = g.attributes.position;
+          for (var i = 0; i < p.count; i++) {
+            var vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i), k = 1 + 0.09 * Math.sin(vy / R * 4.2) * Math.min(1, -vy / R);
+            p.setXYZ(i, vx * k, vy, vz * k);
+          }
+          g.computeVertexNormals();
+        }
+        var curtain = add(new THREE.Mesh(g, hairM)); curtain.material.side = THREE.DoubleSide; curtain.scale.set(0.86, 1, 1); curtain.position.x = -R * 0.08;
+      } else if (style === 'wavy') {                                       // a wavy fringe of locks round the back
+        var lock = new THREE.SphereGeometry(R * 0.2, 8, 6);
+        for (var a3 = Math.PI * 0.6; a3 <= Math.PI * 1.4; a3 += 0.22) { var l = add(new THREE.Mesh(lock, hairM)); l.scale.set(1, 1.5, 1); l.position.set(Math.cos(a3) * R * 1.02, -R * 0.25, Math.sin(a3) * R * 1.02); }
+      }
+    }
+    // ---- hats ----
+    var hm = mkMat(col.hat, hat === 'helmet' ? 80 : 8), hm2 = mkMat(col.hat2, 8);
+    if (hat === 'capF' || hat === 'capB') {
+      var crown = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.11, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hm));
+      crown.scale.set(1, 0.86, 1); crown.position.y = R * 0.1;
+      var band = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.13, R * 1.13, R * 0.14, 20, 1, true), hm)); band.position.y = R * 0.07; band.material.side = THREE.DoubleSide;
+      var btn = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.11, 8, 6), hm2)); btn.position.y = R * 1.06;
+      var dir = hat === 'capF' ? 1 : -1;
+      var brim = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.85, R * 0.85, R * 0.07, 18, 1, false, 0, Math.PI), hm2));
+      brim.scale.set(1.0, 1, 1.15); brim.position.set(dir * R * 0.86, R * 0.12, 0); brim.rotation.set(0, dir > 0 ? 0 : Math.PI, dir * -0.12);
+    } else if (hat === 'beanie') {
+      var bn = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), hm)); bn.scale.set(1.0, 1.28, 1.0); bn.position.y = R * 0.08;
+      var cuff = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.15, R * 1.17, R * 0.42, 24, 1, true), hm2)); cuff.position.y = R * 0.18; cuff.material.side = THREE.DoubleSide;
+      var pom = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.32, 10, 8), mkMat(0xf3ede2, 2))); pom.position.set(-R * 0.1, R * 1.55, 0);
+    } else if (hat === 'cowboy') {
+      var cb = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 1.02, R * 0.85, 20), hm)); cb.position.y = R * 0.72; cb.scale.set(1.12, 1, 0.92);
+      var dent = add(new THREE.Mesh(new THREE.SphereGeometry(R * 0.86, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), hm)); dent.scale.set(1.12, 0.3, 0.92); dent.position.y = R * 1.14;
+      var cbBand = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 1.03, R * 1.03, R * 0.16, 20, 1, true), mkMat(0x3a2412, 4))); cbBand.position.y = R * 0.42; cbBand.scale.set(1.12, 1, 0.92);
+      var wide = new THREE.CylinderGeometry(R * 2.1, R * 2.1, R * 0.06, 28);
+      var p2 = wide.attributes.position;                                   // the brim curls up at the sides
+      for (var j = 0; j < p2.count; j++) { var zz = p2.getZ(j), rr = Math.abs(zz) / (R * 2.1); p2.setY(j, p2.getY(j) + rr * rr * R * 0.55); }
+      wide.computeVertexNormals();
+      var wb = add(new THREE.Mesh(wide, hm2)); wb.position.y = R * 0.32;
+    } else if (hat === 'helmet') {
+      var shell = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.2, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hm)); shell.scale.set(1.05, 1.0, 1.0); shell.position.y = R * 0.02;
+      var rim = add(new THREE.Mesh(new THREE.TorusGeometry(R * 1.2, R * 0.06, 6, 28), hm2)); rim.rotation.x = Math.PI / 2; rim.position.y = R * 0.02 - Math.cos(Math.PI * 0.56) * R * 0.02; rim.scale.set(1.05, 1, 1);
+      for (var v = -1; v <= 1; v++) { var vent = add(new THREE.Mesh(new THREE.BoxGeometry(R * 0.55, R * 0.06, R * 0.16), hm2)); vent.position.set(-R * 0.05, R * 1.2, v * R * 0.42); }
+      [-1, 1].forEach(function (s) { var st = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.1, 6), mkMat(0x2a2d33, 4))); st.position.set(R * 0.15, -R * 0.45, s * R * 0.92); st.rotation.x = s * 0.15; });
+    }
+    // long hair lying down the back: a soft sheet that follows the body's back and shoulders
+    if (opts.back && (len === 'long' || len === 'xlong')) opts.back.add(hairDrape(av, hairM, opts.surf));
+    parts.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    return hairM;
+  }
+
+  // surf: { top, neck, bottom: { long, xlong }, at(y) -> [half-depth, half-width] of the body's back at height y, headBack }
+  function hairDrape(av, hairM, surf) {
+    var len = av.hairLength, style = av.hairStyle, curly = style === 'curly', wavy = style === 'wavy';
+    var y0 = surf.top, y1 = surf.bottom[len], rows = 22, cols = 17, pos = [], idx = [], k, i, j;
+    var W0 = (surf.width || [0.85, 1.1])[0], W1 = (surf.width || [0.85, 1.1])[1] * (curly ? 1.12 : 1);                              // how far round the back it reaches (radians), top and widest
+    for (j = 0; j <= cols; j++) {
+      var u = j / cols * 2 - 1;                                         // -1 .. 1 across the back
+      var tip = 0.05 * Math.pow(Math.abs(u), 1.6) + (curly ? 0.016 : 0.006) * Math.sin(j * 1.9);   // ends: rounded, slightly uneven
+      for (i = 0; i <= rows; i++) {
+        var t = i / rows, y = hlerp(y0, y1 + tip, t);
+        var sw = Math.sin(Math.min(1, t * 1.6) * Math.PI / 2), w = hlerp(W0, W1, sw) * (1 - Math.pow(t, 3) * 0.25);
+        var a = u * w, rr = surf.at(y);
+        var near = smooth01((y0 - y) / (y0 - surf.neck));               // from behind the head, settling onto the back
+        var off = (curly ? 0.034 : 0.022) + (surf.pad || 0) + 0.004 * Math.abs(Math.sin(u * 26 + j));
+        if (wavy) off += 0.011 * Math.sin(y * 52 + u * 2) * t;
+        if (curly) off += 0.02 * Math.abs(Math.sin(y * 62 + u * 7)) * Math.abs(Math.sin(u * 19 + y * 23)) * Math.min(1, t * 3) + 0.01 * Math.sin(y * 140 + u * 40);
+        var dx = hlerp(surf.headBack, rr[0] + off, near), dz = rr[1] + off;
+        var x = -Math.cos(a) * dx, z = Math.sin(a) * dz * (0.75 + 0.25 * near);
+        if (wavy) z += 0.01 * Math.sin(y * 40 + j) * t;
+        pos.push(x, y, z);
+      }
+    }
+    for (j = 0; j < cols; j++) for (i = 0; i < rows; i++) {
+      var p0 = j * (rows + 1) + i, p1 = p0 + rows + 1;
+      idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1);
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    var m = new THREE.Mesh(g, hairM); m.castShadow = true; hairM.side = THREE.DoubleSide;
+    return m;
+  }
+  function hlerp(a, b, t) { return a + (b - a) * t; }
+  function smooth01(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+
+  // =====================================================================
+  // The explorer in 3D: the player's own avatar (the same body and look as in Southbank and Chimney), drawn by
+  // three.js into a small picture exactly where the runner stands, seen through the game's own camera, and laid
+  // over the forest. A proper running stride (arms pumping, knees driving) and a leap with arms and legs out.
+  // =====================================================================
+  var R3 = null, r3Fail = false, r3Key = '', runPh = 0, leapK = 0, runCad = 0;
+  var r3Renderer = null, r3Scene = null, r3Cam = null;
+  function r3Mat(c, shiny) { return shiny ? new THREE.MeshPhongMaterial({ color: c, shininess: shiny, specular: 0x222222 }) : new THREE.MeshLambertMaterial({ color: c }); }
+  function r3Seg(len, r0, r1, m) {          // a rounded limb hanging down from its joint
+    var grp = new THREE.Group();
+    var g = new THREE.CylinderGeometry(r0, r1, len, 12, 2); g.translate(0, -len / 2, 0);
+    grp.add(new THREE.Mesh(g, m));
+    grp.add(new THREE.Mesh(new THREE.SphereGeometry(r0 * 1.02, 12, 8), m));
+    return grp;
+  }
+  function buildRunner(av) {
+    var LEG = 0.44, UA = 0.29, FA = 0.27, col = avColors(av);
+    var M = { shirt: r3Mat(col.shirt, 4), shirt2: r3Mat(col.shirt2, 4), jeans: r3Mat(col.pants, 6), jeans2: r3Mat(col.pants2, 6), skin: r3Mat(col.skin),
+              shoe: r3Mat(0x26282d, 10), sole: r3Mat(0xeeeee8, 4), white: r3Mat(0xf4f4f0, 4), pack: r3Mat(0x5f4226, 6), pack2: r3Mat(0x3e2914, 6) };
+    var obj = new THREE.Group(), turn = new THREE.Group(); obj.add(turn);
+    turn.rotation.y = Math.PI / 2;                       // the body is built facing +x; the trail runs away from the camera
+    var body = new THREE.Group(); turn.add(body);         // (rolls into side steps)
+    var HIP = 2 * LEG + 0.118;
+    var hips = new THREE.Group(); hips.position.y = HIP; body.add(hips);
+    var legs = [];
+    for (var li = 0; li < 2; li++) {
+      var side = li === 0 ? -1 : 1;
+      var thigh = r3Seg(LEG, 0.075, 0.062, M.jeans); thigh.position.set(0, -0.08, side * 0.095); hips.add(thigh);
+      var knee = new THREE.Group(); knee.position.y = -LEG; thigh.add(knee);
+      var shin = r3Seg(LEG, 0.062, 0.055, M.jeans); knee.add(shin);
+      var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.07, 0.06, 12), M.jeans2); hem.position.y = -LEG + 0.05; shin.add(hem);
+      var boot = new THREE.Group(); boot.position.y = -LEG; shin.add(boot);
+      var upper = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.shoe); upper.scale.set(0.15, 0.058, 0.062); upper.position.set(0.045, -0.07, 0); boot.add(upper);
+      var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.07, 12), M.shoe); collar.position.y = -0.035; boot.add(collar);
+      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.024, 0.105), M.sole); sole.position.set(0.04, -0.106, 0); boot.add(sole);
+      legs.push({ thigh: thigh, knee: knee, boot: boot, s: side });
+    }
+    var torso = new THREE.Group(); hips.add(torso); torso.rotation.order = 'YZX';
+    var prof = [[0.01, -0.06], [0.16, -0.05], [0.19, 0.02], [0.2, 0.14], [0.205, 0.3], [0.21, 0.42], [0.2, 0.5], [0.15, 0.57], [0.08, 0.61], [0.05, 0.63]]
+      .map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+    var chest = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), M.shirt); chest.scale.set(0.62, 1, 0.95); torso.add(chest);
+    var hem2 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.018, 6, 20), M.shirt2); hem2.rotation.x = Math.PI / 2; hem2.scale.set(0.64, 0.97, 1); hem2.position.y = -0.04; torso.add(hem2);
+    var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.08, 16), M.jeans2); belt.scale.set(0.75, 1, 1); belt.position.y = -0.09; torso.add(belt);
+    var pelvis = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.jeans); pelvis.scale.set(0.12, 0.1, 0.17); pelvis.position.y = -0.1; torso.add(pelvis);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 10), M.skin); neck.position.y = 0.67; torso.add(neck);
+    // a small explorer's backpack
+    var pack = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.pack); pack.scale.set(0.09, 0.17, 0.14); pack.position.set(-0.17, 0.36, 0); torso.add(pack);
+    var flap = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), M.pack2); flap.scale.set(0.095, 0.08, 0.145); flap.position.set(-0.17, 0.43, 0); torso.add(flap);
+    [-1, 1].forEach(function (s) { var st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.34, 0.035), M.pack2); st.position.set(0.0, 0.38, s * 0.1); st.rotation.z = 0.05; torso.add(st); });
+    var HR = 0.126;
+    var headG = new THREE.Group(); headG.position.y = 0.815; torso.add(headG);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(HR, 22, 16), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
+    var jaw = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.72, 16, 10), M.skin); jaw.scale.set(1, 0.8, 1.05); jaw.position.set(HR * 0.12, -HR * 0.45, 0); headG.add(jaw);
+    [-1, 1].forEach(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.22, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -HR * 0.08, s3 * HR * 0.94); headG.add(e); });
+    var backSurf = { top: 0.79, neck: 0.62, bottom: { long: 0.36, xlong: 0.16 }, headBack: HR * 0.98, pad: 0.006,
+      at: function (y) {
+        if (y >= 0.63) return [0.06, 0.07];
+        for (var q = 1; q < prof.length; q++) if (prof[q].y >= y) { var a = prof[q - 1], b = prof[q], t = (y - a.y) / (b.y - a.y); var r = a.x + (b.x - a.x) * t; return [Math.max(0.06, r * 0.62), Math.max(0.07, r * 0.95)]; }
+        return [0.13, 0.2];
+      } };
+    dressHead(headG, av, HR, r3Mat, { scale: [1, 1.12, 0.94], back: torso, surf: backSurf });
+    var arms = [];
+    [-1, 1].forEach(function (s) {
+      var sh = new THREE.Group(); sh.position.set(-0.01, 0.53, s * 0.17); torso.add(sh);
+      var upper = r3Seg(UA, 0.058, 0.05, M.shirt); sh.add(upper);
+      var elbow = new THREE.Group(); elbow.position.y = -UA; upper.add(elbow);
+      var fore = r3Seg(FA, 0.05, 0.043, M.shirt); elbow.add(fore);
+      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.035, 10), M.shirt2); cuff.position.y = -FA + 0.02; fore.add(cuff);
+      var hand = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), M.skin); hand.scale.set(0.04, 0.06, 0.035); hand.position.y = -FA - 0.04; fore.add(hand);
+      arms.push({ sh: sh, upper: upper, elbow: elbow, s: s });
+    });
+    obj.scale.setScalar(0.66);                           // a kid, about 1.3 m tall
+    return { obj: obj, body: body, hips: hips, torso: torso, head: headG, legs: legs, arms: arms, HIP: HIP };
+  }
+  function r3Init() {
+    if (R3 || r3Fail) return !!R3;
+    try {
+      if (!window.THREE) throw new Error('no three');
+      var cvs = document.createElement('canvas');
+      r3Renderer = new THREE.WebGLRenderer({ canvas: cvs, alpha: true, antialias: true, premultipliedAlpha: true });
+      r3Renderer.setClearColor(0x000000, 0);
+      r3Scene = new THREE.Scene();
+      r3Scene.add(new THREE.HemisphereLight(0xa9bcd6, 0x2b241d, 0.85));
+      var key = new THREE.DirectionalLight(0xffd6a0, 0.85); key.position.set(0.6, 1.4, 3); r3Scene.add(key);     // the lantern glow, from behind the runner
+      var moon = new THREE.DirectionalLight(0xbfd2ff, 0.45); moon.position.set(-1.5, 3, -2); r3Scene.add(moon);
+      r3Cam = new THREE.PerspectiveCamera(50, 1, 0.3, 50);
+      r3Cam.matrixAutoUpdate = true;
+      r3Rebuild();
+      return true;
+    } catch (e) { r3Fail = true; R3 = null; return false; }
+  }
+  function r3Rebuild() {
+    var av = myAvatar(), k = JSON.stringify(av);
+    if (R3 && k === r3Key) return;
+    if (R3) { r3Scene.remove(R3.obj); R3.obj.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); }
+    R3 = buildRunner(av); r3Key = k; r3Scene.add(R3.obj);
+  }
+  if (window.RubenAuth && RubenAuth.onUser) RubenAuth.onUser(function () { try { if (R3) r3Rebuild(); } catch (e) {} });
+
+  // ---- the stride ----
+  function smooth01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  function stepRunner(dt, speed) {
+    // a kid's cadence: quicker steps as the trail speeds up (cycles a second)
+    var cad = speed < 0.5 ? 0 : 1.05 + 0.085 * speed;
+    runCad += (cad - runCad) * Math.min(1, dt * 6);
+    runPh += runCad * 2 * Math.PI * dt;
+    leapK += ((P.onGround ? 0 : 1) - leapK) * Math.min(1, dt * (P.onGround ? 16 : 11));
+  }
+  function poseRunner() {
+    var R = R3, ph = runPh, k = smooth01(leapK), walk = clamp(runCad / 2.2, 0.35, 1);
+    var desc = clamp(-P.vy / JUMP_V, 0, 1);              // coming down: reach for the ground
+    for (var i = 0; i < 2; i++) {
+      var L = R.legs[i], f = ph + i * Math.PI;
+      // running: the thigh drives forward and back, the knee folds high behind as the leg swings through
+      var th = 0.22 + 0.8 * Math.sin(f) * walk, kn = 0.28 + 1.95 * Math.pow(Math.max(0, Math.cos(f + 0.35)), 1.3) * walk;    // (heels kick right up behind)
+      // the leap: front leg out straight ahead, back leg trailing, bent
+      var lth = i === 0 ? 1.05 - 0.35 * desc : -0.6 + 0.2 * desc, lkn = i === 0 ? 0.25 + 0.5 * desc : 1.25 - 0.3 * desc;
+      var T = th + (lth - th) * k, K = kn + (lkn - kn) * k;
+      L.thigh.rotation.set(L.s * 0.03, 0, T);
+      L.knee.rotation.set(0, 0, -K);
+      L.boot.rotation.set(0, 0, clamp(-(T - K) * 0.75 + 0.15, -0.9, 0.9));      // the foot stays near level, toes up as it lands
+    }
+    for (var j = 0; j < 2; j++) {
+      var A = R.arms[j], g = ph + j * Math.PI;           // each arm swings with the opposite leg
+      var sh = -0.95 * Math.sin(g) * walk + 0.15, el = 1.5 + 0.35 * Math.sin(g) * walk;
+      // the leap: the arm on the trailing-leg side reaches forward and up, the other sweeps back, both out wide
+      var lsh = j === 1 ? 1.45 : -0.85, lel = j === 1 ? 0.35 : 0.45, lab = 0.45;
+      A.sh.rotation.set(-A.s * (0.24 + (lab - 0.24) * k), 0, sh + (lsh - sh) * k);
+      A.elbow.rotation.set(0, 0, el + (lel - el) * k);
+    }
+    // body: leaning into the run, twisting against the arms, bobbing twice a stride
+    var bob = 0.045 * Math.cos(2 * ph) * walk * (1 - k);
+    R.hips.position.y = R.HIP + bob - 0.03 * walk; R.hips.position.z = 0.035 * Math.sin(ph) * walk * (1 - k);     // (and swaying over each foot)
+    R.hips.rotation.set(0, -0.12 * Math.sin(ph) * walk * (1 - k), 0);
+    R.torso.rotation.set(-0.06 * Math.sin(ph) * walk * (1 - k), 0.3 * Math.sin(ph) * walk * (1 - k), -(0.16 + 0.1 * walk + 0.12 * k));
+    R.head.rotation.set(0, -0.16 * Math.sin(ph) * walk * (1 - k), 0.12 + 0.08 * k);
+    R.body.rotation.set(-clamp(P.vx / SIDE_SPEED, -1, 1) * 0.16, 0, 0);     // leaning into a side step
+  }
+  // Draws the runner; returns false if 3D isn't available (the flat explorer is drawn instead)
+  function drawRunner3D() {
+    if (!r3Init()) return false;
+    var p = proj(P.x, P.y, P.z), s = p.s;
+    var left = p.x - 0.95 * s, right = p.x + 0.95 * s, top = p.y - 1.62 * s, bot = p.y + 0.14 * s;
+    var dpr = Math.min(2, window.devicePixelRatio || 1), wpx = right - left, hpx = bot - top;
+    var res = Math.min(dpr, 640 / Math.max(1, hpx));
+    var cw = Math.max(16, Math.round(wpx * res)), chh = Math.max(16, Math.round(hpx * res));
+    var c = r3Renderer.domElement;
+    if (Math.abs(c.width - cw) > 1 || Math.abs(c.height - chh) > 1) r3Renderer.setSize(cw, chh, false);
+    // the game's own camera, cut down to just this rectangle of the screen
+    var n = 0.3, camY = CAM_H + P.y * 0.5;
+    r3Cam.position.set(camX, camY, -camZ); r3Cam.rotation.set(0, 0, 0); r3Cam.updateMatrixWorld(true);
+    r3Cam.projectionMatrix.makePerspective((left - W / 2) / F * n, (right - W / 2) / F * n, (HY - top) / F * n, (HY - bot) / F * n, n, 60);
+    r3Cam.projectionMatrixInverse.copy(r3Cam.projectionMatrix).invert();
+    R3.obj.position.set(P.x, P.y, -P.z);
+    poseRunner();
+    r3Renderer.render(r3Scene, r3Cam);
+    ctx.drawImage(c, left, top, wpx, hpx);
+    return true;
+  }
+  /*RUNNER3D-END*/
+
+  // ---- The explorer (flat, used only without 3D) ----
   function kidColors(o) {
     var girl = o.gender === 'girl';
     return { skin: SKINS[o.skin], hair: HAIR[o.skin], girl: girl, shirt: girl ? '#8e5bd6' : '#2f8f5b',
@@ -2004,47 +2597,12 @@ window.RubenLB = (function () {
     }
   }
 
-  // Side view for the avatar picker
-  function drawKidSide(g, o) {
-    var c = kidColors(o);
-    var legs = [[-9, 0.45], [9, -0.45]];
-    for (var i = 0; i < 2; i++) {
-      g.save(); g.translate(legs[i][0], -22); g.rotate(legs[i][1]);
-      g.fillStyle = c.legs; g.fillRect(-5, 0, 10, 18);
-      g.fillStyle = '#3a2a1e'; g.beginPath(); g.ellipse(4, 20, 9, 5, 0, 0, 6.283); g.fill();
-      g.restore();
-    }
-    g.fillStyle = '#8a5a2b'; rrect(g, -34, -66, 18, 30, 6); g.fill();     // backpack
-    if (c.girl) {
-      g.fillStyle = c.skirt;
-      g.beginPath(); g.moveTo(-20, -52); g.lineTo(20, -52); g.lineTo(31, -18); g.quadraticCurveTo(0, -12, -31, -18); g.closePath(); g.fill();
-    }
-    g.fillStyle = c.shirt; g.beginPath(); g.ellipse(0, -46, 25, 25, 0, 0, 6.283); g.fill();
-    g.fillStyle = c.hair;
-    if (c.girl) { g.beginPath(); g.arc(-22, -76, 9, 0, 6.283); g.fill(); }
-    g.fillStyle = c.skin; g.beginPath(); g.arc(4, -84, 21, 0, 6.283); g.fill();
-    g.fillStyle = c.hair;
-    g.beginPath(); g.arc(4, -86, 22, Math.PI * 0.92, Math.PI * 2.02);
-    g.quadraticCurveTo(10, -94, -2, -92); g.quadraticCurveTo(-12, -86, -17, -76); g.closePath(); g.fill();
-    if (c.girl) {
-      g.fillStyle = '#e24b7d';
-      g.beginPath(); g.moveTo(-18, -86); g.lineTo(-28, -92); g.lineTo(-28, -80); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(-18, -86); g.lineTo(-8, -93); g.lineTo(-10, -81); g.closePath(); g.fill();
-    } else { g.beginPath(); g.moveTo(2, -106); g.quadraticCurveTo(10, -114, 14, -104); g.fill(); }
-    g.fillStyle = '#2b1a22'; g.beginPath(); g.arc(15, -87, 2.7, 0, 6.283); g.fill();
-    g.fillStyle = 'rgba(255,105,140,0.45)'; g.beginPath(); g.arc(15, -78, 5, 0, 6.283); g.fill();
-    g.strokeStyle = '#2b1a22'; g.lineWidth = 2; g.lineCap = 'round';
-    g.beginPath(); g.arc(18, -78, 5, 0.3, 2.2); g.stroke();
-    g.strokeStyle = c.skin; g.lineWidth = 7;
-    g.beginPath(); g.moveTo(8, -58); g.lineTo(28, -52); g.stroke();
-    drawLantern(g, 30, -52, 0);
-  }
-
   function drawPlayer(t) {
     var p = proj(P.x, P.y, P.z), sh = proj(P.x, 0, P.z);
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 0.38 * sh.s * clamp(1 - P.y / 2, 0.5, 1), 0.1 * sh.s, 0, 0, 6.283); ctx.fill();
     if (P.invuln > 0 && Math.floor(P.invuln * 12) % 2) return;
+    if (drawRunner3D()) return;
     var k = 1.2 * p.s / 110;
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(k, k);
     ctx.rotate(clamp(P.vx / SIDE_SPEED, -1, 1) * 0.12);
@@ -2064,6 +2622,9 @@ window.RubenLB = (function () {
     function add(z, fn, obj) { dz = z - camZ; if (dz > 0.4 && dz < VIEW) list.push({ dz: dz, fn: fn, o: obj }); }
     for (i = 0; i < trees.length; i++) add(trees[i].z, 'tree', trees[i]);
     for (i = 0; i < eyes.length; i++) add(eyes[i].z, 'eyes', eyes[i]);
+    var lo = 0, hi = deco.length;                         // (deco is sorted by distance: find the first one in view)
+    while (lo < hi) { var md = (lo + hi) >> 1; if (deco[md].z < camZ + 0.4) lo = md + 1; else hi = md; }
+    for (i = lo; i < deco.length && deco[i].z < camZ + VIEW; i++) { var dk = deco[i].k; if (dk !== 'patch' && dk !== 'leaf' && dk !== 'stick') add(deco[i].z, 'deco', deco[i]); }
     for (i = 0; i < logs.length; i++) add(logs[i].z, 'log', logs[i]);
     for (i = 0; i < boulders.length; i++) add(boulders[i].z, 'boulder', boulders[i]);
     for (i = 0; i < fires.length; i++) add(fires[i].z, 'fire', fires[i]);
@@ -2079,6 +2640,7 @@ window.RubenLB = (function () {
       ctx.globalAlpha = it.fn === 'eyes' || it.fn === 'chest' ? 1 : Math.max(0, fade);
       if (it.fn === 'tree') drawTree(o, proj(o.x, 0, o.z));
       else if (it.fn === 'eyes') drawEyes(o, proj(o.x, o.y, o.z), t);
+      else if (it.fn === 'deco') drawDeco(o, proj(o.x, 0, o.z));
       else if (it.fn === 'log') drawLog(o, proj(0, 0, o.z));
       else if (it.fn === 'boulder') drawBoulder(o, proj(o.x, 0, o.z));
       else if (it.fn === 'fire') { ctx.globalAlpha = it.dz < CAM_D - 0.3 ? fade : Math.max(0.35, fade); drawFire(o, proj(o.x, 0, o.z), t); }
@@ -2130,40 +2692,17 @@ window.RubenLB = (function () {
     ctx.restore();
   }
 
-  // ---- Avatar picker ----
-  var avBtns = document.querySelectorAll('.pick button');
-  var skinBox = document.getElementById('skins');
-  SKINS.forEach(function (c, i) {
-    var sp = document.createElement('span'); sp.style.background = c;
-    sp.addEventListener('click', function () { avatar.skin = i; saveAvatar(); refreshPicker(); });
-    skinBox.appendChild(sp);
-  });
-  for (var ai = 0; ai < avBtns.length; ai++) {
-    avBtns[ai].addEventListener('click', function () { avatar.gender = this.getAttribute('data-av'); saveAvatar(); refreshPicker(); });
-  }
-  function refreshPicker() {
-    for (var i = 0; i < avBtns.length; i++) {
-      var b = avBtns[i], g = b.getAttribute('data-av');
-      b.className = g === avatar.gender ? 'on' : '';
-      var pc = b.querySelector('canvas'), pg = pc.getContext('2d');
-      pg.setTransform(1, 0, 0, 1, 0, 0); pg.clearRect(0, 0, pc.width, pc.height);
-      pg.setTransform(1.8, 0, 0, 1.8, pc.width / 2 - 10, pc.height - 14);
-      drawKidSide(pg, { gender: g, skin: avatar.skin });
-    }
-    var sw = skinBox.children;
-    for (var j = 0; j < sw.length; j++) sw[j].className = j === avatar.skin ? 'on' : '';
-  }
-
   // ---- Main loop ----
   var last = performance.now();
   function frame(now) {
     var dt = Math.min(0.033, (now - last) / 1000);
     last = now;
     if (state === 'title') {           // gentle stroll behind the title screen
-      P.z += dt * 3; camZ = P.z - CAM_D; runT += dt;
+      P.z += dt * 3; camZ = P.z - CAM_D; runT += dt; P.spd = 3;
     } else {
       update(dt);
     }
+    stepRunner(dt, state === 'playing' ? P.spd : state === 'dying' ? 2 : state === 'title' ? 3 : 0);
     draw(now / 1000);
     requestAnimationFrame(frame);
   }
@@ -2189,8 +2728,8 @@ window.RubenLB = (function () {
     diffBtns[di].addEventListener('click', function () { setLevel(this.getAttribute('data-level')); });
   }
 
-  refreshPicker();
   setLevel(level);
+  if (/[?&]test\b/.test(location.search)) window.__forest = { get P() { return P; }, streams: function () { return streams; }, logs: function () { return logs; }, setZ: function (z) { P.z = z; camZ = z - CAM_D; } };
   requestAnimationFrame(frame);
 })();
 </script>
