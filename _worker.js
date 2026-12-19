@@ -73,9 +73,21 @@ const GAMES = [
     "title": "The Wick",
     "emoji": "🏍️",
     "color": "#d9822b"
+  },
+  {
+    "id": "opex",
+    "title": "Opex",
+    "emoji": "🎯",
+    "color": "#c0392b"
   }
 ];
 const LB_GAMES = {
+  // Opex: 10 points a tag, 50 for bringing the flag home, 25 for a win. A match lasts at most 10 minutes.
+  "opex": {
+    "maxPerSecond": 6,
+    "maxScore": 1500,
+    "minSeconds": 15
+  },
   // The Wick: the score is the race time in hundredths (penalties added, style bonuses taken off, at most 60 s of them).
   // A race takes well over a minute and a half of riding, whatever the final time says.
   "wick": {
@@ -181,7 +193,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });

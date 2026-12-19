@@ -2921,7 +2921,7 @@ window.RubenLB = (function () {
   var riders = [];           // everyone but you: { name, R (model), st (state), bot?, remote? }
 
   function makeBots(count) {
-    var tags = []; for (var q = 1; q <= count; q++) tags.push(q); tags.sort(function () { return Math.random() - 0.5; });   // (so CPU1 isn't always the fastest)
+    var tags = []; for (var q = 1; q <= count; q++) tags.push(q); tags.sort(function () { return Math.random() - 0.5; });   // (so BOT1 isn't always the fastest)
     for (var b = 0; b < count; b++) {
       // a spread of abilities: one or two quick ones, most mid-pack, a couple who'll take three minutes
       var skill = b === 0 ? rand(0.79, 0.82) : b < 3 ? rand(0.74, 0.79) : b < 5 ? rand(0.66, 0.72) : rand(0.55, 0.6);
@@ -2930,7 +2930,7 @@ window.RubenLB = (function () {
         _col: { shirt: team, shirt2: team, pants: pick(BOT_PANTS), hair: pick(BOT_HAIR), skin: pick(BOT_SKIN) }, _helmet: pick([team, team, 0xf2f2ee, 0x111111]) };
       var num = 2 + Math.floor(Math.random() * 97);
       var R = makeRider(av, num, team); world.add(R.root);
-      riders.push({ name: 'CPU' + tags[b],       // (computer players are named CPU1..CPU7, so nobody mistakes them for people)
+      riders.push({ name: 'BOT' + tags[b],       // (computer players are named BOT1..BOT7, so nobody mistakes them for people)
          num: num, R: R, bot: true, skill: skill, st: botState(b), rowL: 0, finished: false, finishT: 0 });
     }
   }
