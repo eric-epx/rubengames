@@ -1398,13 +1398,17 @@ window.RubenLB = (function () {
   // the race line, traced in map pixels: the start straight from the gate up the hill to the first turn, then the lap
   // (sector 1 from where the start straight joins it, sectors 2 to 6, and sector 1's hairpins back round to that point)
   var START_PX = [[350, 1065], [380, 960], [410, 860], [440, 760], [470, 670], [500, 610]];
-  var LOOP_PX = [[540, 575], [590, 590], [625, 640], [640, 720], [648, 800], [650, 880], [645, 960], [632, 1040], [610, 1120], [585, 1180], [560, 1215],
-    [530, 1255], [470, 1310], [400, 1370], [330, 1430], [260, 1500], [200, 1560], [165, 1615], [175, 1665], [215, 1690], [265, 1680], [315, 1640], [365, 1625], [400, 1650], [415, 1700], [445, 1745], [500, 1770], [560, 1778], [603, 1780],
-    [660, 1785], [730, 1782], [790, 1768], [835, 1735], [845, 1690], [815, 1655], [750, 1640], [670, 1632], [590, 1620], [530, 1590], [490, 1530], [478, 1460], [490, 1390], [525, 1330], [575, 1285], [640, 1245], [705, 1215], [765, 1205], [805, 1225], [818, 1260], [812, 1300],
-    [800, 1350], [805, 1400], [840, 1430], [900, 1425], [965, 1390], [1030, 1325], [1085, 1250], [1120, 1170], [1135, 1100], [1115, 1055], [1075, 1043], [1030, 1060], [985, 1092], [930, 1108], [885, 1098], [872, 1060], [898, 1015], [945, 985], [965, 945], [935, 905], [875, 885], [815, 862], [760, 830], [722, 780], [702, 722], [712, 672], [752, 650], [800, 662], [840, 705],
-    [868, 755], [915, 815], [975, 858], [1045, 880], [1100, 885], [1118, 850], [1085, 800], [1030, 730], [970, 650], [905, 580], [852, 515], [808, 455], [770, 395], [745, 345],
-    [728, 290], [705, 215], [675, 150], [635, 112], [570, 98], [480, 98], [380, 108], [280, 118], [195, 138], [145, 185], [140, 248], [185, 290], [290, 310], [410, 312], [515, 312], [590, 330], [632, 375], [625, 430], [570, 452], [448, 458],
-    [380, 462], [305, 470], [235, 500], [193, 560], [180, 640], [198, 708], [250, 742], [312, 730], [362, 690], [410, 632], [460, 585], [520, 565]];
+  var LOOP_PX = [[540, 575], [590, 590], [606, 634], [607, 722], [622, 809], [643, 884], [645, 960], [632, 1040], [608, 1116], [574, 1163], [542, 1191], [504, 1226],
+    [442, 1288], [383, 1362], [329, 1430], [260, 1500], [200, 1560], [165, 1615], [175, 1665], [215, 1690], [265, 1680], [315, 1640], [365, 1625], [400, 1650],
+    [415, 1700], [445, 1745], [500, 1770], [560, 1778], [603, 1780], [660, 1785], [730, 1782], [790, 1768], [835, 1735], [845, 1690], [815, 1655], [750, 1640],
+    [670, 1632], [590, 1620], [530, 1590], [490, 1530], [483, 1466], [508, 1409], [551, 1357], [601, 1309], [658, 1259], [710, 1218], [765, 1205], [805, 1225],
+    [818, 1260], [812, 1300], [800, 1350], [805, 1400], [840, 1430], [900, 1425], [965, 1390], [1030, 1325], [1085, 1250], [1120, 1170], [1135, 1100], [1115, 1055],
+    [1075, 1043], [1037, 1068], [987, 1097], [930, 1108], [885, 1098], [872, 1060], [898, 1015], [939, 980], [954, 965], [914, 941], [859, 905], [808, 868],
+    [769, 829], [746, 777], [735, 718], [736, 669], [758, 649], [800, 662], [841, 704], [876, 747], [925, 793], [989, 837], [1058, 869], [1101, 885],
+    [1118, 850], [1098, 793], [1047, 711], [970, 650], [905, 580], [852, 515], [808, 455], [771, 395], [750, 343], [730, 289], [705, 215], [675, 150],
+    [635, 112], [570, 98], [480, 98], [380, 108], [280, 118], [195, 138], [145, 185], [140, 248], [185, 290], [290, 310], [410, 312], [515, 312],
+    [590, 330], [627, 377], [625, 430], [570, 446], [448, 457], [380, 462], [305, 470], [235, 500], [193, 560], [180, 640], [198, 708], [250, 742],
+    [312, 730], [362, 690], [410, 632], [460, 585], [520, 565]];   // (nudged apart where the lap ran too close to itself: always grass between)
   // where each sector begins (index into LOOP_PX), as on the official sector map
   var SECTOR_AT = [[1, 0], [2, 10], [3, 28], [4, 49], [5, 78], [6, 92], [1, 112]];
   function mx(px) { return (px - MAP_X0) * MAP_K; }
@@ -1515,15 +1519,15 @@ window.RubenLB = (function () {
   function straightRuns(t, minLen) {
     var runs = [], a = -1;
     for (var i = t.startN; i < t.n; i++) {
-      var str = Math.abs(t.k[i]) < 1 / 55;                // straight enough that a jump lands on the track
+      var str = Math.abs(t.k[i]) < 1 / 45;                // straight enough that a jump lands on the track
       if (str && a < 0) a = i;
       if ((!str || i === t.n - 1) && a >= 0) { if ((i - a) * STEP >= minLen) runs.push([t.s[a], t.s[i]]); a = -1; }
     }
     return runs;
   }
-  function straightFor(t, s0, s1) {
+  function straightFor(t, s0, s1, tol) {
     var off = 0, head = 0;
-    for (var q = Math.round(s0 / STEP); q <= Math.min(t.n - 1, Math.round(s1 / STEP)); q++) { head += t.k[q] * STEP; if (Math.abs(head) > 0.16) return false; }
+    for (var q = Math.round(s0 / STEP); q <= Math.min(t.n - 1, Math.round(s1 / STEP)); q++) { head += t.k[q] * STEP; if (Math.abs(head) > tol) return false; }
     return true;
   }
   function jumpShape(kind, x) {             // height along a jump, x metres from its start
@@ -1552,9 +1556,9 @@ window.RubenLB = (function () {
     }
     if (kind === 'big') {                    // the big one: a long, fast tabletop with a huge landing
       if (x < 0 || x > 46) return 0;
-      if (x < 10) return 3.0 * Math.pow(x / 10, 1.5);
-      if (x < 22) return 3.0;
-      return 3.0 * (1 - smooth((x - 22) / 24));
+      if (x < 10) return 2.5 * Math.pow(x / 10, 1.5);
+      if (x < 22) return 2.5;
+      return 2.5 * (1 - smooth((x - 22) / 24));
     }
     return 0;
   }
@@ -1566,12 +1570,12 @@ window.RubenLB = (function () {
       var len = r[1] - r[0], s = r[0] + 8;
       while (s + 30 < r[1] - 6) {
         // the longest straight (sector 5's) opens with the big one; elsewhere, a mix (the same for everyone)
-        var kind = len > 120 ? (s === r[0] + 8 ? 'big' : 'roller') : kinds[ki++ % kinds.length];      // (then whoops: wheelie them!)
+        var kind = len > 120 ? (!r.big && s < r[0] + 60 ? 'big' : 'roller') : kinds[ki++ % kinds.length];      // (then whoops: wheelie them!)
         if (kind === 'big' && len < 60) kind = 'table';
         var L = kind === 'big' ? 46 : kind === 'double' ? 31 : kind === 'step' ? 12 : kind === 'roller' ? 30 : 27;
         if (s + L > r[1] - (kind === 'roller' ? 4 : 24)) break;      // (land with room to brake before the next corner)
-        if (kind !== 'roller' && !straightFor(t, s, s + L + 25)) { s += 6; continue; }   // a jump needs a truly straight run-out: you can't steer in the air
-        JUMPS.push({ kind: kind, s0: s, s1: s + L });
+        if (kind !== 'roller' && !straightFor(t, s, s + L + (kind === 'big' ? 5 : 25), kind === 'big' ? 0.3 : 0.16)) { s += 4; continue; }   // a jump needs a truly straight run-out: you can't steer in the air
+        JUMPS.push({ kind: kind, s0: s, s1: s + L }); if (kind === 'big') r.big = true;
         s += L + 18 + 8 * hash2(ki, JUMPS.length);         // (room to land and set up for the next one)
       }
     });
@@ -1641,7 +1645,12 @@ window.RubenLB = (function () {
     var nr = hint !== undefined ? nearestNear(x, z, hint, 60) : nearestSample(x, z);
     if (nr.i < 0 || nr.d2 > 26 * 26) return landH(x, z);
     var i = nr.i, l = nr.l, a = Math.abs(l), hw = T.hw[i];
-    var tH = trackProfile(i, l), out = smooth((a - hw - (T.berm[i] * l > 0 ? 2.8 : 1.6)) / 5);
+    // blend with the next sample along the track (the samples are half a metre apart: without this the ground
+    // would rise in tiny stairs, and a bike riding up a jump face would feel every one)
+    var f = nr.along / STEP, j = f >= 0 ? Math.min(T.n - 1, i + 1) : Math.max(0, i - 1), w = Math.min(1, Math.abs(f));
+    var tH = trackProfile(i, l);
+    if (j !== i && w > 0) tH += (trackProfile(j, l) - tH) * w;
+    var out = smooth((a - hw - 1.6 - (T.berm[i] * l > 0 ? 1.2 * clamp(Math.abs(T.berm[i]) / 1.2, 0, 1) : 0)) / 4);
     if (out <= 0) return tH;
     return lerp(tH, landH(x, z), out);
   }
@@ -1842,11 +1851,12 @@ window.RubenLB = (function () {
         for (var j = 0; j <= COLS; j++) {
           var f = j / COLS, l = lerp(-ext, ext, f);
           var bside = berm && l * berm > 0;
-          if (bside) l *= (hw + 2.8) / ext;                                 // the berm side reaches up and over its wall
+          var bAmt = bside ? clamp(Math.abs(berm) / 1.2, 0, 1) : 0;          // (eases in and out with the berm: no jagged edge)
+          if (bside) l *= 1 + ((hw + 2.8) / ext - 1) * bAmt;                // the berm side reaches up and over its wall
           if (l * inner > 0 && Math.abs(l) > R * 0.85) l = inner * R * 0.85; // (don't fold over on the inside of a tight hairpin)
           var x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l, y = trackProfile(i, l);
           var al = Math.abs(l);
-          var lip = bside ? hw + 2.8 : hw + 1.6;
+          var lip = hw + 1.6 + 1.2 * bAmt;
           if (al > lip) y = lerp(y, groundAt(x, z), smooth((al - lip) / 0.6));
           pos.push(x, y + 0.02, z);
           uv.push(f * 1.6, T.s[i] / 7);
@@ -2514,7 +2524,9 @@ window.RubenLB = (function () {
     var gvy = p.hgPrev === undefined ? 0 : (hg - p.hgPrev) / dt; p.hgPrev = hg;
     gvy = clamp(gvy, -spd * 1.2 - 2, spd * 1.2 + 2);                // (a glitch in the ground can't fling you)
     var ext = p.y - hg;                                            // + : body above its resting height (suspension extending)
-    if (ext > SUSP_EXT && spd > 3) { p.hgPrev = undefined; takeoff(p, Math.min(p.vy, spd * 0.9 + 1)); return; }
+    // (the suspension's rebound adds a little pop off a lip, but it can't throw you much faster than the ramp itself)
+    if (ext > SUSP_EXT && spd > 3) { p.hgPrev = undefined; takeoff(p, Math.min(p.vy, Math.max(0, p.gvyMax || 0) * 1.08 + 1.2)); return; }
+    p.gvyMax = Math.max(gvy, (p.gvyMax || 0) - 25 * dt);           // (the ramp's recent upward speed)
     var push = Math.max(0, G - SUSP_K * ext - SUSP_K3 * ext * ext * ext + SUSP_C * (gvy - p.vy));
     p.vy += (push - G) * dt; p.y += p.vy * dt;
     if (hg - p.y > SUSP_TRAVEL) {                                  // bottomed out: the ground wins
@@ -2671,7 +2683,6 @@ window.RubenLB = (function () {
   function sampleAt(s) { return clamp(Math.round(s / STEP), 0, T.n - 1); }
   function trackPoint(i, l, out) { out.x = T.x[i] - T.tz[i] * l; out.z = T.z[i] + T.tx[i] * l; return out; }
 
-  var BOT_NAMES = ['Jett', 'Hunter', 'Kenzie', 'Ryder', 'Cole', 'Maddie', 'Tyler', 'Brooke', 'Dax', 'Sage', 'Wyatt', 'Piper', 'Colton', 'Lexi', 'Bodie', 'Rae'];
   var BOT_TEAMS = [0xd62828, 0x1f6fd1, 0xf2c200, 0x2e9e44, 0xff6b00, 0x6c2bd9, 0x101010, 0xe83e8c, 0x00a3a3, 0x8a5a2b];
   var HAIRL = ['medium', 'long', 'buzzed', 'xlong'];
   var BOT_PANTS = [0x26272b, 0xf2f2ee, 0x3b5f96, 0x6b6f76, 0xb89b6c, 0x8b1e2e];
@@ -2680,7 +2691,7 @@ window.RubenLB = (function () {
   var riders = [];           // everyone but you: { name, R (model), st (state), bot?, remote? }
 
   function makeBots(count) {
-    var names = BOT_NAMES.slice().sort(function () { return Math.random() - 0.5; });
+    var tags = []; for (var q = 1; q <= count; q++) tags.push(q); tags.sort(function () { return Math.random() - 0.5; });   // (so CPU1 isn't always the fastest)
     for (var b = 0; b < count; b++) {
       // a spread of abilities: one or two quick ones, most mid-pack, a couple who'll take three minutes
       var skill = b === 0 ? rand(0.79, 0.82) : b < 3 ? rand(0.74, 0.79) : b < 5 ? rand(0.66, 0.72) : rand(0.55, 0.6);
@@ -2689,7 +2700,8 @@ window.RubenLB = (function () {
         _col: { shirt: team, shirt2: team, pants: pick(BOT_PANTS), hair: pick(BOT_HAIR), skin: pick(BOT_SKIN) }, _helmet: pick([team, team, 0xf2f2ee, 0x111111]) };
       var num = 2 + Math.floor(Math.random() * 97);
       var R = makeRider(av, num, team); world.add(R.root);
-      riders.push({ name: names[b], num: num, R: R, bot: true, skill: skill, st: botState(b), rowL: 0, finished: false, finishT: 0 });
+      riders.push({ name: 'CPU' + tags[b],       // (computer players are named CPU1..CPU7, so nobody mistakes them for people)
+         num: num, R: R, bot: true, skill: skill, st: botState(b), rowL: 0, finished: false, finishT: 0 });
     }
   }
   // lined up at the gate, side by side
