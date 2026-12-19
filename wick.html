@@ -34,6 +34,12 @@
     background: rgba(70,96,52,0.55); border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.25); }
   #count { position: fixed; left: 50%; top: 30vh; transform: translateX(-50%); z-index: 4; pointer-events: none; font-weight: 700;
     font-size: clamp(34px, 6vw, 64px); color: #fff; text-shadow: 0 3px 0 #2b2118, 0 0 18px rgba(0,0,0,.5); white-space: nowrap; }
+  #count .tl { display: block; width: max-content; margin: 0 auto 8px; padding: 7px 9px; background: #1b1d21; border-radius: 12px; box-shadow: 0 3px 0 #2b2118; line-height: 0; }
+  #count .tl i { display: inline-block; width: 22px; height: 22px; margin: 0 4px; border-radius: 50%; }
+  #count .tl i.l0 { background: #4a1512; } #count .tl i.l1 { background: #4a3a0c; } #count .tl i.l2 { background: #0f4a1d; }
+  #count .tl i.l0.on { background: #ff2a1e; box-shadow: 0 0 14px #ff2a1e; } #count .tl i.l1.on { background: #ffc41a; box-shadow: 0 0 14px #ffc41a; }
+  #count .tl i.l2.on { background: #2bff5a; box-shadow: 0 0 14px #2bff5a; }
+  #count .ct { display: block; text-align: center; }
   #trick.warn { background: #ffe1dc; color: #b3261e; }
   #trick { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 4; pointer-events: none; font-size: 22px; font-weight: 700; }
 
@@ -1336,10 +1342,10 @@ window.RubenLB = (function () {
     <h1>The Wick</h1>
     <p id="msg">Race motocross on Southwick's famous deep-sand track: six sectors of sand whoops, tabletops, doubles and
       <b>huge berms</b>. Carry speed, rail the berms and don't let the sand wash your front wheel out!<br>
-      Your score is your time. Style knocks time off: <b>−5 s</b> for a backflip or a 360, <b>−10 s</b> for a combo, <b>−5 s</b> for a 10-second wheelie.
+      Your score is your time. Style knocks time off: <b>−5 s</b> for a backflip or a 360, <b>−10 s</b> for a combo, <b>−5 s</b> for a 5-second wheelie.
       Crashes and leaving the track cost you seconds.<br>
       <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp;
-      <span class="keys">↓</span> brake (with gas: wheelie) &nbsp;·&nbsp; <span class="keys">↑</span> lean forward<br>
+      <span class="keys">↓</span> pull back (with gas: wheelie) &nbsp;·&nbsp; <span class="keys">↑</span> lean forward<br>
       in the air: <span class="keys">↑</span> <span class="keys">↓</span> rotate the bike, <span class="keys">←</span> <span class="keys">→</span> twist &nbsp;·&nbsp; land on both wheels!</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button><button id="hostBtn" class="alt" type="button">👥 Start a group race</button></div>
@@ -1523,13 +1529,14 @@ window.RubenLB = (function () {
     for (i = 0; i < n; i++) { sm = 0; w = 0; for (j = -24; j <= 24; j += 2) { q = clamp(i + j, 0, n - 1); sm += raw[q]; w++; } t.hc[i] = sm / w; }
     // berms: on every corner the outside edge is piled up into a banked wall of sand, higher on tighter turns
     for (i = 0; i < n; i++) {
-      var kk = 0; for (j = -10; j <= 10; j++) { q = clamp(i + j, 0, n - 1); if (Math.abs(t.k[q]) > Math.abs(kk)) kk = t.k[q]; }
+      // (the berm starts well before the turn, where you go wide into it)
+      var kk = 0; for (j = -28; j <= 20; j++) { q = clamp(i + j, 0, n - 1); if (Math.abs(t.k[q]) > Math.abs(kk)) kk = t.k[q]; }
       var R = 1 / Math.max(1e-4, Math.abs(kk)), bh = R < 60 ? clamp((60 - R) / 50, 0, 1) * 1.9 : 0;
       if (i < startN) bh = 0;                       // (the start straight has no berms: it runs into the lap, which has its own)
       t.berm[i] = bh * (kk < 0 ? 1 : -1);          // + : the bank is on the right (a left turn), - : on the left
     }
     var bsm = new Float32Array(n);
-    for (i = 0; i < n; i++) { sm = 0; w = 0; for (j = -8; j <= 8; j++) { q = clamp(i + j, 0, n - 1); sm += t.berm[q]; w++; } bsm[i] = sm / w; }
+    for (i = 0; i < n; i++) { sm = 0; w = 0; for (j = -14; j <= 14; j++) { q = clamp(i + j, 0, n - 1); sm += t.berm[q]; w++; } bsm[i] = sm / w; }
     for (i = 0; i < startN; i++) bsm[i] = 0;
     // no berm wall where the start straight runs into the lap from that side: ease it away there
     var flat = new Float32Array(n);
@@ -1677,8 +1684,9 @@ window.RubenLB = (function () {
     var bm = T.berm[i];
     if (bm && l * bm > 0) {                      // the outside of the turn: the berm
       var u = (a - hw * 0.1) / (hw * 0.95);
-      var uu = clamp(u, 0, 1.4);
-      h += Math.abs(bm) * (uu <= 1 ? Math.pow(uu, 1.7) : 1 + 0.6 * (uu - 1));   // (steep where you ride it, then a rounded top)
+      // steepening all the way up the face you ride (so the higher you ride it, the harder it holds you), then a lip
+      var uu = clamp(u, 0, 1.45), e2 = uu - 1.2;
+      h += Math.abs(bm) * (uu <= 1.2 ? Math.pow(uu, 1.6) : 1.339 + 0.6 * e2 - 1.2 * e2 * e2);
     } else if (a > hw - 0.6 && !(i > T.n - 51 || (i < T.startN + 40 && i > T.startN - 140))) h += 0.35 * smooth((a - hw + 0.6) / 1.2);      // a lip of thrown-up sand along the edges (not where the start straight joins)
     var jf = 1 - smooth((a - hw + 0.4) / 3.2);              // (the sides of a jump slope down, not a cliff)
     h += T.jump[i] * jf;
@@ -1819,7 +1827,7 @@ window.RubenLB = (function () {
       x.fillStyle = gr; x.fillRect(0, 0, w, h);
     });
     scene.fog = new THREE.Fog(HAZE, 70, 380);
-    camera = new THREE.PerspectiveCamera(64, 1, 0.25, 900);
+    camera = new THREE.PerspectiveCamera(64, 1, 0.4, 900);    // (a near plane not too near: finer depth, no shimmering surfaces)
     scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x8f7a52, 0.78));
     sun = new THREE.DirectionalLight(0xfff1d6, 0.82); sun.position.set(-40, 70, 25);
     sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
@@ -1881,6 +1889,7 @@ window.RubenLB = (function () {
     buildTrees();
     buildStakes();
     buildStart();
+    buildStartLights();
     buildFinish();
     buildCrowd();
   }
@@ -2074,6 +2083,46 @@ window.RubenLB = (function () {
       else { var umb = new THREE.Mesh(new THREE.ConeGeometry(2, 0.7, 8), umbM); umb.position.y = 2.5; tg.add(umb); var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 5), metal); pole.position.y = 1.25; tg.add(pole); }
     }
   }
+  // the start lights: a red / yellow / green signal on a pole off to the right of the start straight, a little way
+  // down from the gate where the whole grid can see it. Red, then yellow, then green as the gate falls.
+  var LIGHTS = null;
+  function glowTex() {
+    var c = document.createElement('canvas'); c.width = c.height = 64;
+    var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    var t = new THREE.CanvasTexture(c); return t;
+  }
+  function buildStartLights() {
+    var s = T.s[GATE.i] + 15, i = Math.min(T.n - 1, Math.round(s / STEP)), l = T.hw[i] + 1.8;
+    var x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l, y = groundAt(x, z, i);
+    var grp = new THREE.Group(); grp.position.set(x, y, z);
+    grp.rotation.y = Math.atan2(-T.tx[i], -T.tz[i]) - 0.35;        // facing back up the straight, turned a little toward the gate
+    grp.scale.setScalar(1.35); world.add(grp);
+    var dark = new THREE.MeshPhongMaterial({ color: 0x23262b, shininess: 30 }), metal = new THREE.MeshPhongMaterial({ color: 0x9aa3ad, shininess: 60 });
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8), metal); pole.position.y = 1.7; pole.castShadow = true; grp.add(pole);
+    var foot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.12, 10), metal); foot.position.y = 0.06; grp.add(foot);
+    var box = new THREE.Mesh(new THREE.BoxGeometry(0.72, 2.1, 0.42), dark); box.position.y = 4.35; box.castShadow = true; grp.add(box);
+    var plate = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.4, 0.05), new THREE.MeshLambertMaterial({ color: 0x15171a })); plate.position.set(0, 4.35, -0.2); grp.add(plate);
+    var cols = [[0xff2a1e, 0x3a0d0b], [0xffc41a, 0x3a2c08], [0x2bff5a, 0x0b3a16]], tex = glowTex();
+    LIGHTS = { lamps: [], glows: [], cols: cols, n: -1 };
+    for (var k = 0; k < 3; k++) {
+      var ly = 5.0 - k * 0.66;
+      var lamp = new THREE.Mesh(new THREE.CircleGeometry(0.24, 20), new THREE.MeshBasicMaterial({ color: cols[k][1] }));
+      lamp.position.set(0, ly, 0.215); grp.add(lamp);
+      var hood = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.26, 16, 1, true, -Math.PI / 2, Math.PI), dark);
+      hood.rotation.x = Math.PI / 2; hood.rotation.y = 0; hood.position.set(0, ly + 0.02, 0.34); hood.material = dark; grp.add(hood);
+      var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: cols[k][0], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      glow.scale.set(1.6, 1.6, 1); glow.position.set(0, ly, 0.32); glow.visible = false; grp.add(glow);
+      LIGHTS.lamps.push(lamp); LIGHTS.glows.push(glow);
+    }
+    PROPS.push({ x: x, z: z, r: 2 });
+  }
+  function setStartLights(n) {      // -1 all off, 0 red, 1 yellow, 2 green
+    if (!LIGHTS || LIGHTS.n === n) return;
+    LIGHTS.n = n;
+    for (var k = 0; k < 3; k++) { LIGHTS.lamps[k].material.color.setHex(LIGHTS.cols[k][k === n ? 0 : 1]); LIGHTS.glows[k].visible = k === n; }
+  }
   var finishMesh = null;
   function buildFinish() {
     var i = T.n - 6, x = T.x[i], z = T.z[i], yaw = Math.atan2(-T.tx[i], -T.tz[i]), y = T.hc[i];
@@ -2135,6 +2184,7 @@ window.RubenLB = (function () {
         var x = T.x[i] - T.tz[i] * l, z = T.z[i] + T.tx[i] * l, nr = nearestSample(x, z);
         if (nr.i >= 0 && Math.sqrt(nr.d2) < T.hw[nr.i] + 3.5) continue;
         if (forestAt(x, z) > 0.7) continue;
+        if (parkSpots().some(function (o) { return (o.x - x) * (o.x - x) + (o.z - z) * (o.z - z) < 12; })) continue;   // (room for the finishers to park)
         spots.push([x, groundAt(x, z), z, Math.atan2(T.x[i] - x, T.z[i] - z)]);
       }
     }
@@ -2388,14 +2438,23 @@ window.RubenLB = (function () {
       x.fillStyle = fg; x.font = '700 84px Fredoka, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(num), w / 2, h * 0.56);
     });
   }
-  function wheelParts(r) {
-    var p = [];
-    p.push(S(new THREE.TorusGeometry(r - 0.06, 0.07, 7, 24), 0x1b1b1d, 0, 0, 0, 0, Math.PI / 2, 0));
-    for (var k = 0; k < 22; k++) { var a = k / 22 * Math.PI * 2; p.push(S(new THREE.BoxGeometry(0.1, 0.035, 0.05), 0x161618, 0, Math.cos(a) * (r + 0.005), Math.sin(a) * (r + 0.005), a, 0, 0)); }
-    p.push(S(new THREE.TorusGeometry(r - 0.11, 0.018, 5, 24), 0x2a2d33, 0, 0, 0, 0, Math.PI / 2, 0));
-    p.push(S(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), 0xb9c1ca, 0, 0, 0, 0, 0, Math.PI / 2));
-    for (k = 0; k < 6; k++) p.push(S(new THREE.CylinderGeometry(0.007, 0.007, (r - 0.11) * 2, 3), 0xb9c1ca, 0, 0, 0, k / 6 * Math.PI, 0, 0));
-    return p;
+  // a wheel: the tyre, rim and hub (round, so they look the same however it turns) and the knobby tread and spokes,
+  // which do turn. At speed the turning parts would strobe and shimmer (thin spokes and knobs skipping between
+  // frames), so above a walking pace they are swapped for a faint blur disc, the way a camera sees a spinning wheel.
+  var _blurMat = null;
+  function makeWheel(r, VM) {
+    var still = [], turn = [];
+    still.push(S(new THREE.TorusGeometry(r - 0.06, 0.07, 7, 24), 0x1b1b1d, 0, 0, 0, 0, Math.PI / 2, 0));
+    still.push(S(new THREE.TorusGeometry(r - 0.11, 0.018, 5, 24), 0x2a2d33, 0, 0, 0, 0, Math.PI / 2, 0));
+    still.push(S(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 8), 0xb9c1ca, 0, 0, 0, 0, 0, Math.PI / 2));
+    for (var k = 0; k < 22; k++) { var a = k / 22 * Math.PI * 2; turn.push(S(new THREE.BoxGeometry(0.1, 0.035, 0.05), 0x161618, 0, Math.cos(a) * (r + 0.005), Math.sin(a) * (r + 0.005), a, 0, 0)); }
+    for (k = 0; k < 6; k++) turn.push(S(new THREE.CylinderGeometry(0.007, 0.007, (r - 0.11) * 2, 3), 0xb9c1ca, 0, 0, 0, k / 6 * Math.PI, 0, 0));
+    var g = new THREE.Group(), spin = glue(turn, VM);
+    g.add(glue(still, VM)); g.add(spin);
+    if (!_blurMat) _blurMat = new THREE.MeshBasicMaterial({ color: 0x8d949c, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+    var blur = new THREE.Mesh(new THREE.CircleGeometry(r - 0.12, 20), _blurMat); blur.rotation.y = Math.PI / 2; blur.visible = false; g.add(blur);
+    g.userData.spin = spin; g.userData.blur = blur;
+    return g;
   }
   // build a rider on a bike: av = avatar look, num = race number, team = the bike's colour
   function makeRider(av, num, team) {
@@ -2410,7 +2469,7 @@ window.RubenLB = (function () {
     root.add(roll); roll.add(slope); slope.position.y = 0.45; slope.add(wh);
     wh.position.set(0, -0.1, 0.74); body.position.set(0, -0.35, -0.74); wh.add(body);     // wheelies pivot on the rear axle
     // ---- the bike (it points along -z; ground contact at y = 0) ----
-    var rear = glue(wheelParts(0.36), VM), front = glue(wheelParts(0.37), VM);
+    var rear = makeWheel(0.36, VM), front = makeWheel(0.37, VM);
     rear.position.set(0, 0.36, 0.74); front.position.set(0, 0.37, -0.74); body.add(rear); body.add(front);
     var B = [], TEAM = teamC, METAL = 0xb9c1ca, DARK = 0x232529, BLACK = 0x101114, WHITE = 0xf2f2ee;
     function part(geo, c, x, y, z, rx, ry, rz) { B.push(S(geo, c, x, y, z, rx, ry, rz)); }
@@ -2452,20 +2511,20 @@ window.RubenLB = (function () {
     var torso = new THREE.Group(); body.add(torso); J.torso = torso;
     var tg = new THREE.CylinderGeometry(0.2, 0.17, 0.56, 12); tg.translate(0, 0.28, 0); tg.scale(1, 1, 0.72);
     var hg = new THREE.SphereGeometry(0.17, 10, 8); hg.scale(1.05, 0.8, 0.8);
-    var sg = new THREE.CylinderGeometry(0.205, 0.205, 0.07, 12, 1, true); sg.scale(1, 1, 0.73);
-    var yoke = new THREE.CylinderGeometry(0.212, 0.207, 0.12, 12, 1, true); yoke.scale(1, 1, 0.73);
+    var sg = new THREE.CylinderGeometry(0.216, 0.216, 0.07, 12, 1, true); sg.scale(1, 1, 0.73);
+    var yoke = new THREE.CylinderGeometry(0.226, 0.221, 0.12, 12, 1, true); yoke.scale(1, 1, 0.73);
     torso.add(glue([{ g: tg, c: col.shirt }, { g: hg, c: col.pants }, S(sg, WHITE, 0, 0.36, 0), S(yoke, dk(col.shirt, 0.7), 0, 0.5, 0),
-      S(new THREE.CylinderGeometry(0.175, 0.172, 0.06, 12), dk(col.pants, 0.75), 0, 0.02, 0)], VM));
+      S(new THREE.CylinderGeometry(0.192, 0.19, 0.06, 12), dk(col.pants, 0.75), 0, 0.02, 0)], VM));
     var back = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.2), new THREE.MeshLambertMaterial({ map: numberTex(num, '#ffffff', '#' + ('00000' + teamC.toString(16)).slice(-6)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     back.position.set(0, 0.36, 0.165); back.rotation.x = -0.05; torso.add(back);
     var head = new THREE.Group(); head.position.set(0, 0.72, -0.04); torso.add(head); J.head = head;
     var hp = [];
     var hel = new THREE.SphereGeometry(0.17, 14, 10); hel.scale(0.95, 1, 1.12); hp.push({ g: hel, c: helmC });
-    var st = new THREE.SphereGeometry(0.172, 14, 10, 0, Math.PI * 2, 0.0, 0.5); st.scale(0.96, 1, 1.13); hp.push({ g: st, c: helmC === WHITE || helmC > 0xe0e0e0 ? teamC : WHITE });
+    var st = new THREE.SphereGeometry(0.181, 14, 10, 0, Math.PI * 2, 0.0, 0.5); st.scale(0.96, 1, 1.12); hp.push({ g: st, c: helmC === WHITE || helmC > 0xe0e0e0 ? teamC : WHITE });
     hp.push(S(new THREE.BoxGeometry(0.2, 0.1, 0.16), helmC, 0, -0.1, -0.13));
     hp.push(S(new THREE.BoxGeometry(0.26, 0.02, 0.18), teamC, 0, 0.1, -0.2, -0.25, 0, 0));
     hp.push(S(new THREE.BoxGeometry(0.22, 0.07, 0.05), 0xff9a18, 0, 0.0, -0.18));
-    var strapG = new THREE.TorusGeometry(0.168, 0.014, 4, 16); strapG.rotateX(Math.PI / 2); strapG.scale(0.96, 1, 1.14); hp.push({ g: strapG, c: BLACK });
+    var strapG = new THREE.TorusGeometry(0.172, 0.016, 4, 16); strapG.rotateX(Math.PI / 2); strapG.scale(0.98, 1, 1.15); hp.push({ g: strapG, c: BLACK });
     // the avatar's own hair, sticking out from under the helmet at the back
     var hl = av.hairLength;
     if (hl && hl !== 'buzzed') {
@@ -2570,25 +2629,28 @@ window.RubenLB = (function () {
     // which way the bike would slide: the way it's already sliding, or else out of the turn you're steering into
     // (steering left, +, the bike wants to slide out to the right, also +)
     var side = vt > 0.05 ? 1 : vt < -0.05 ? -1 : p.steer > 0.05 ? 1 : p.steer < -0.05 ? -1 : 0;
-    var bank = Math.atan(slopeR * side);                                      // + : the ground rises on the outside
+    // Two things happen on a slope across the bike, and a berm is just a steep one on the outside of a turn:
+    //  - leaning into it, the tyres are pressed harder into the sand, so they grip harder;
+    //  - gravity pulls the bike down the slope: on a berm that's into the turn, helping you round it (on an off-camber
+    //    bit it's out of the turn, against you).
     var mu = MU * (0.9 + 0.2 * vnoise(p.x * 0.3, p.z * 0.3));
-    var tb = Math.tan(clamp(bank, -0.5, 0.95)), muEff = clamp((mu + tb) / Math.max(0.25, 1 - mu * tb), 0.3, 2.4);
-    var aGrip = muEff * G;
+    var press = 1 + 1.3 * clamp(slopeR * side, -0.4, 1.4);
+    var aGrip = mu * G * press;
+    var gLat = -G * slopeR / Math.sqrt(1 + slopeR * slopeR);                 // gravity across the bike (+: to the right)
+    var gIn = Math.max(0, -gLat * (side || 0));                              // the part that pulls you into the turn
     // the engine: strong low down, fading with speed; loose sand spins the rear wheel if you ask for too much
     var drive = p.throttle * DRIVE * Math.max(0, 1 - v / V_TOP);
     drive = Math.min(drive, aGrip * 0.95);
     if (p.wheelie > 0.25) drive = Math.min(drive, (12.5 - v) * 1.5);         // on the back wheel you feather the gas to hold the balance
-    // the brake: ↓ on the ground without the gas (↓ with the gas is a wheelie). Sand gives the tyres only so much bite
-    var braking = k.down && !k.gas && v > 0.2;
-    p.brake = braking;
-    var brake = braking ? Math.min(BRAKE, aGrip * 0.85) : 0;
+    // (no brake: ↓ pulls back on the bars for a wheelie. Off the gas, the soft sand slows you on its own)
+    var brake = 0;
     var drag = 0.45 + 0.005 * v * v + (1 - p.throttle) * 3.4 + Math.abs(p.slip) * 3;     // off the gas, soft sand slows you quickly
     var acc = drive - brake - drag * (v > 0.05 ? 1 : 0) - G * slopeF;
     // the tyres grip sideways with whatever the gas and brake leave them (a soft friction circle: sand is forgiving)
     var lon = Math.max(drive, brake) / aGrip;
     var aLat = aGrip * Math.sqrt(Math.max(0.15, 1 - 0.45 * lon * lon)) * (p.wheelie > 0.25 ? 0.6 : 1);
     // steering: the rider turns about as hard as that grip allows, a touch more so you can feel it start to slide
-    var turnCap = Math.min(TURN_MAX, 1.25 * aLat / Math.max(v, 2.2));
+    var turnCap = Math.min(TURN_MAX, 1.25 * (aLat + gIn) / Math.max(v, 2.2));
     if (p.wheelie > 0.25) turnCap *= 0.6;                                     // on the back wheel you can hardly steer
     var w = p.steer * turnCap;
     // once the bike is sliding out, the front plows and the turn eases off (it slides a little, then bites again)
@@ -2600,9 +2662,29 @@ window.RubenLB = (function () {
     vl = p.vx * fx + p.vz * fz; vt = p.vx * rx + p.vz * rz;
     vl = Math.max(0, vl + acc * dt);
     var dv = Math.min(Math.abs(vt), aLat * dt); vt -= Math.sign(vt) * dv;
+    vt += gLat * dt;                                                         // (gravity, down the slope)
     // scrubbing sideways through the sand costs speed
     vl = Math.max(0, vl - Math.abs(vt) * 1.2 * dt);
     p.vx = fx * vl + rx * vt; p.vz = fz * vl + rz * vt;
+    // the berm catches you: ride up its face and the banked wall pushes back, turning you along it (most of your speed
+    // carries on round the turn instead of up and over the top)
+    var bmI = T.berm[p.i];
+    if (bmI && p.l * bmI > 0) {
+      var trx = -T.tz[p.i], trz = T.tx[p.i];                                 // the track's right
+      var across = p.vx * trx + p.vz * trz, slopeA = gi.sx * trx + gi.sz * trz;
+      if (across * slopeA > 0 && Math.abs(slopeA) > 0.08) {                  // climbing the face
+        var keepA = Math.exp(-9 * Math.min(1.2, Math.abs(slopeA)) * dt), dA = across * (1 - keepA);
+        var wallMax = G * (0.6 + 1.6 * Math.min(1, Math.abs(slopeA))) * dt;  // (the wall can only push so hard: too fast, and you still go over)
+        dA = clamp(dA, -wallMax, wallMax);
+        var spdNow = Math.hypot(p.vx, p.vz);
+        p.vx -= trx * dA; p.vz -= trz * dA;
+        var sp2 = Math.hypot(p.vx, p.vz), keepS = sp2 > 0.1 ? spdNow * Math.pow(0.9, dt) / sp2 : 1;   // (the speed carries on round the turn, a little lost)
+        p.vx *= keepS; p.vz *= keepS;
+        var vy2 = Math.atan2(-p.vx, -p.vz); p.yaw = wrapAngle(p.yaw + clamp(wrapAngle(vy2 - p.yaw), -3 * dt, 3 * dt));  // and the bike follows
+      }
+    }
+    fx = -Math.sin(p.yaw); fz = -Math.cos(p.yaw); rx = Math.cos(p.yaw); rz = -Math.sin(p.yaw);
+    vl = Math.max(0, p.vx * fx + p.vz * fz); vt = p.vx * rx + p.vz * rz;
     p.slip = Math.atan2(vt, Math.max(0.5, vl));
     var spd = Math.hypot(vl, vt);
     // slid too far round: the front washes out
@@ -2620,7 +2702,7 @@ window.RubenLB = (function () {
     if (p.wheelie > 1.22) { crash(p, 'Looped out!'); return; }
     if (p.wheelie > 0.17 && spd > 3) {
       p.wheelieT += dt;
-      if (p.wheelieT >= 10 && !p.wheelieDone) { p.wheelieDone = true; award(p, 'wheelie', '10-second wheelie!'); }
+      if (p.wheelieT >= 5 && !p.wheelieDone) { p.wheelieDone = true; award(p, 'wheelie', '5-second wheelie!'); }
     } else { p.wheelieT = 0; p.wheelieDone = false; }
     // move. The bike rides its suspension over the ground under its two wheels: it soaks up what it can, bottoms
     // out on what it can't, and leaves the ground wherever the ground drops away faster than the bike can follow
@@ -2632,6 +2714,9 @@ window.RubenLB = (function () {
     gvy = clamp(gvy, -spd * 1.2 - 2, spd * 1.2 + 2);                // (a glitch in the ground can't fling you)
     var ext = p.y - hg;                                            // + : body above its resting height (suspension extending)
     // (the suspension's rebound adds a little pop off a lip, but it can't throw you much faster than the ramp itself)
+    // (riding across the face of a berm the bike is pressed into it, not thrown off it: no take-offs there)
+    var onBermFace = T.berm[p.i] && p.l * T.berm[p.i] > 0 && Math.abs(p.l) > T.hw[p.i] * 0.3 && T.jump[p.i] < 0.2;
+    if (onBermFace && ext > SUSP_EXT * 0.5) { p.y = hg + SUSP_EXT * 0.5; p.vy = Math.min(p.vy, Math.max(gvy, 0)); ext = p.y - hg; }
     if (ext > SUSP_EXT && spd > 3) { p.hgPrev = undefined; takeoff(p, Math.min(p.vy, Math.max(0, p.gvyMax || 0) * 1.08 + 1.2)); return; }
     p.gvyMax = Math.max(gvy, (p.gvyMax || 0) - 25 * dt);           // (the ramp's recent upward speed)
     var push = Math.max(0, G - SUSP_K * ext - SUSP_K3 * ext * ext * ext + SUSP_C * (gvy - p.vy));
@@ -2854,9 +2939,20 @@ window.RubenLB = (function () {
   function trackAt(s, l, out) {
     out = out || _ta;
     var f = clamp(s / STEP, 0, T.n - 1.001), i0 = Math.floor(f), t = f - i0, i1 = Math.min(T.n - 1, i0 + 1);
-    var tx = lerp(T.tx[i0], T.tx[i1], t), tz = lerp(T.tz[i0], T.tz[i1], t), k = Math.hypot(tx, tz) || 1; tx /= k; tz /= k;
+    // a smooth curve through the samples (Catmull-Rom: each sample's direction taken from its two neighbours), so a
+    // rider following it turns continuously instead of in tiny kinks every half metre (which showed up as a shimmer)
+    var im = Math.max(0, i0 - 1), ip = Math.min(T.n - 1, i1 + 1);
+    var mx0 = (T.x[i1] - T.x[im]) / (i1 - im || 1), mz0 = (T.z[i1] - T.z[im]) / (i1 - im || 1);
+    var mx1 = (T.x[ip] - T.x[i0]) / (ip - i0 || 1), mz1 = (T.z[ip] - T.z[i0]) / (ip - i0 || 1);
+    var t2 = t * t, t3 = t2 * t;
+    var h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    var d00 = 6 * t2 - 6 * t, d10 = 3 * t2 - 4 * t + 1, d01 = -6 * t2 + 6 * t, d11 = 3 * t2 - 2 * t;
+    var cx = h00 * T.x[i0] + h10 * mx0 + h01 * T.x[i1] + h11 * mx1, cz = h00 * T.z[i0] + h10 * mz0 + h01 * T.z[i1] + h11 * mz1;
+    var tx = d00 * T.x[i0] + d10 * mx0 + d01 * T.x[i1] + d11 * mx1, tz = d00 * T.z[i0] + d10 * mz0 + d01 * T.z[i1] + d11 * mz1, k = Math.hypot(tx, tz);
+    if (k < 1e-6) { tx = lerp(T.tx[i0], T.tx[i1], t); tz = lerp(T.tz[i0], T.tz[i1], t); k = Math.hypot(tx, tz) || 1; }
+    tx /= k; tz /= k;
     out.tx = tx; out.tz = tz; out.i = t < 0.5 ? i0 : i1;
-    out.x = lerp(T.x[i0], T.x[i1], t) - tz * l; out.z = lerp(T.z[i0], T.z[i1], t) + tx * l;
+    out.x = cx - tz * l; out.z = cz + tx * l;
     out.y = i0 < T.startN && i0 > T.startN - 140 ? groundAt(out.x, out.z, i0) : lerp(trackProfile(i0, l), trackProfile(i1, l), t);   // (the merge into the lap)
     return out;
   }
@@ -2864,7 +2960,7 @@ window.RubenLB = (function () {
   function placeBot(r, dt) {
     var b = r.st, p = trackAt(b.s, b.l);
     b.i = p.i; b.x = p.x; b.z = p.z;
-    b.yaw = Math.atan2(-p.tx, -p.tz);
+    b.yaw = Math.atan2(-p.tx, -p.tz) - Math.atan2(b.lv || 0, Math.max(3, b.v));     // (pointed the way it's going, drifting across included)
     var g = p.y;
     if (!b.air) {
       // drawn just like you: the bike lies along the ground under its two wheels
@@ -2881,6 +2977,67 @@ window.RubenLB = (function () {
     if (bm && Math.abs(bm) > 0.4) return Math.sign(bm) * hw * 0.55;
     return Math.sign(k) * hw * 0.45;           // k < 0 is a left turn: the inside is to the left (l > 0 is right)
   }
+  // ---------------------------------------------------------------------------------------------
+  // After the finish: the computer riders roll on past the line and park on the grass beside the
+  // track, one behind another on alternating sides, instead of all stopping in a heap at the line.
+  // ---------------------------------------------------------------------------------------------
+  var PARK = null, parkN = 0;
+  function lapS(d) {                    // the track distance d metres past the finish line (wrapping into the next lap)
+    var u = T.s[T.n - 6] + d, end = T.s[T.n - 1];
+    return u > end ? T.s[T.startN] + (u - end) : u;
+  }
+  function parkSpots() {
+    if (PARK) return PARK;
+    PARK = [];
+    var side = 1, tries = 0, d = 16;
+    while (PARK.length < 12 && d < 160 && tries++ < 400) {
+      for (var sd = 0; sd < 2 && PARK.length < 12; sd++, side = -side) {
+        var s = lapS(d), i = sampleAt(s), l = side * (T.hw[i] + 3), q = trackAt(s, l, {});
+        // clear grass: well away from every piece of track (not just this one), and from the towers and toilets
+        var nr = nearestSample(q.x, q.z), ok = nr.i >= 0 && Math.sqrt(nr.d2) > Math.max(Math.abs(l) - 0.3, T.hw[nr.i] + 2.4 + 1.2 * Math.min(1, Math.abs(T.berm[nr.i])));
+        if (ok && typeof PROPS !== 'undefined') ok = !PROPS.some(function (o) { return (o.x - q.x) * (o.x - q.x) + (o.z - q.z) * (o.z - q.z) < (o.r + 2) * (o.r + 2); });
+        if (ok) ok = !PARK.some(function (o) { return (o.x - q.x) * (o.x - q.x) + (o.z - q.z) * (o.z - q.z) < 9; });
+        if (ok) PARK.push({ d: d, l: l, x: q.x, z: q.z });
+      }
+      d += 3;
+    }
+    return PARK;
+  }
+  function parkStep(r, dt) {
+    var b = r.st;
+    if (!b.park) { var L = parkSpots(); b.park = L[Math.min(L.length - 1, parkN++)] || { d: 30, l: T.hw[0] + 4 }; b.pd = Math.max(0, b.s - T.s[T.n - 6]); }
+    var sp = b.park, left = sp.d - b.pd;
+    // ease off, then roll to a stop on the spot
+    var want = clamp(left * 0.7, 0, Math.max(5, Math.min(b.v, 12)));
+    b.v += clamp(want - b.v, -5 * dt, 3 * dt);
+    if (left < 0.05) b.v = 0;
+    b.pd += b.v * dt; b.s = lapS(b.pd);
+    // drift across to the side in the last 30 m (aiming for the near edge first, then the grass)
+    if (left < 32) { var dl = clamp(sp.l - b.l, -2.4 * dt, 2.4 * dt) * clamp(b.v / 4, 0.25, 1); b.l += dl; b.lineL = b.l; b.steerL = dl / Math.max(dt, 1e-4); }
+    else b.steerL = 0;
+    var p = trackAt(b.s, b.l), i = p.i;
+    b.i = i; b.x = p.x; b.z = p.z;
+    var turn = Math.atan2(b.steerL || 0, Math.max(2, b.v));        // pointed the way it's actually going
+    b.yaw = Math.atan2(-p.tx, -p.tz) - turn;
+    var grass = Math.abs(b.l) > T.hw[i] - 0.3;
+    var fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+    var hF = grass ? groundAt(b.x + fx * 0.74, b.z + fz * 0.74, i) : trackAt(b.s + 0.74, b.l, _tf).y;
+    var hR = grass ? groundAt(b.x - fx * 0.74, b.z - fz * 0.74, i) : trackAt(b.s - 0.74, b.l, _tr).y;
+    var y = (hF + hR) / 2, pg = Math.atan2(hF - hR, 1.48);
+    b.y = b.y === undefined ? y : b.y + (y - b.y) * Math.min(1, dt * 14);
+    b.pitchG = pg; b.pitch += (pg - b.pitch) * Math.min(1, dt * 10);
+    b.air = false; b.vy = 0;
+    b.stopped = b.v < 0.05;
+    // the pose: sat down, and a foot on the ground as it stops
+    var slow = b.v < 2.5, fs = sp.l > 0 ? -1 : 1;
+    b.foot = slow ? fs : 0; b.stand = slow ? 0.05 : 0.45; b.shift = slow ? -0.1 : 0.1; b.wheelie = 0;
+    b.lean += ((slow ? -fs * 0.13 * (1 - b.v / 2.5) : -turn * 0.6) - b.lean) * Math.min(1, dt * 4);
+  }
+  function parkNow(r) {               // (a rider who finished while nobody was watching: just put them on their spot)
+    var b = r.st; parkStep(r, 0);
+    b.pd = b.park.d; b.l = b.park.l; b.v = 0; b.steerL = 0; b.y = undefined; parkStep(r, 0);
+  }
+  function resetParking() { parkN = 0; }
   function botStep(r, dt) {
     var b = r.st;
     if (b.state === 'wait') { placeBot(r, dt); return; }
@@ -2889,14 +3046,10 @@ window.RubenLB = (function () {
       if (b.st > 2.6) { b.state = 'ride'; b.st = 0; }
       return;
     }
-    if (b.state === 'done') {           // a cool-down lap
-      b.v = Math.max(6, b.v - 4 * dt); b.s += b.v * dt;
-      if (b.s > T.len - 1) b.s = T.s[T.startN] + (b.s - (T.len - 1));
-      b.lineL *= 0.99; b.l += (b.lineL - b.l) * Math.min(1, dt); placeBot(r, dt); b.pitch = 0; b.air = false; return;
-    }
+    if (b.state === 'done') { parkStep(r, dt); return; }      // past the line: ride on and pull over onto the grass
     var i = sampleAt(b.s);
     // speed: what the track allows here and just ahead, scaled by ability, with a little wobble
-    var target = VMAX[Math.min(T.n - 1, i + 6)] * r.skill * (0.97 + 0.03 * Math.sin(now * 0.5 + b.wobble));
+    var target = VMAX[Math.min(T.n - 1, i + 6)] * r.skill * (0.97 + 0.03 * Math.sin(now * 0.5 + b.wobble)) * (1 + 0.1 * Math.min(1, Math.abs(T.berm[i]) / 1.8));   // (and they use the berms)
     if (b.air) target = b.v;
     var a = target > b.v ? r.skill * (Math.min(DRIVE * (1 - b.v / V_TOP), MU * G * 0.95) - 0.45 - 0.005 * b.v * b.v) : -7;     // the same engine as yours
     b.v = Math.max(0, b.v + clamp(a, -7, 9) * dt);
@@ -2907,7 +3060,9 @@ window.RubenLB = (function () {
     if (blocked) { want = blocked.l > 0 ? blocked.l - 2.2 : blocked.l + 2.2; if (blocked.gap < 2.5 && b.v > blocked.v) b.v = Math.max(blocked.v, b.v - 9 * dt); }
     want = clamp(want, -T.hw[i] * 0.75, T.hw[i] * 0.75);
     b.lineL += (want - b.lineL) * Math.min(1, dt * 0.9);
-    var dl = clamp(b.lineL - b.l, -2.2 * dt, 2.2 * dt); b.l += dl;
+    // sideways: a smooth drift toward the line (eased in and out, never a sudden flick from one side to the other)
+    var lvT = clamp((b.lineL - b.l) * 1.6, -2.2, 2.2);
+    b.lv = (b.lv || 0) + clamp(lvT - (b.lv || 0), -4 * dt, 4 * dt); b.l += b.lv * dt;
     b.s += b.v * dt;
     if (b.s > T.len - 0.6) b.s = T.len - 0.6;
     var g = placeBot(r, dt);
@@ -2931,9 +3086,15 @@ window.RubenLB = (function () {
     }
     var turnW = b.v * T.k[i];
     b.lean += (clamp(-Math.atan(b.v * turnW / G), -0.9, 0.9) - b.lean) * Math.min(1, dt * 6);
-    b.foot = Math.abs(T.k[i]) > 1 / 14 && b.v < 13 ? (T.k[i] < 0 ? -1 : 1) : 0;
-    b.shift = b.air ? -0.1 : (a > 0 ? -0.15 : 0.35);
-    b.stand = b.air ? 0.8 : Math.abs(T.k[i]) > 1 / 25 ? 0.25 : 0.75;
+    // the rider's body: eased toward where it wants to be, never snapped (the speed control flicks between gas and
+    // brake from one frame to the next, and the body used to lurch back and forth with it: that was the flicker)
+    var footW = Math.abs(T.k[i]) > 1 / 14 && b.v < 13 ? (T.k[i] < 0 ? -1 : 1) : 0;
+    b.footT = (b.footT || 0) - dt;
+    if (footW !== b.foot && b.footT <= 0) { b.foot = footW; b.footT = 0.7; }        // (a foot goes out or back no more than every 0.7 s)
+    b.accS = (b.accS || 0) + ((a > 0 ? 1 : -1) - (b.accS || 0)) * Math.min(1, dt * 2.5);
+    var kS = Math.abs(T.k[Math.min(T.n - 1, i + 8)]), shiftW = b.air ? -0.1 : 0.1 - 0.25 * b.accS, standW = b.air ? 0.8 : 0.75 - 0.5 * smooth((kS - 1 / 40) / (1 / 25 - 1 / 40));
+    b.shift += (shiftW - b.shift) * Math.min(1, dt * 4);
+    b.stand += (standW - b.stand) * Math.min(1, dt * 4);
   }
   // the nearest rider in front within a few metres, if they're in the way (you count too)
   function trafficAhead(r) {
@@ -2942,7 +3103,7 @@ window.RubenLB = (function () {
       var gap = s - b.s;
       if (gap > 0.5 && gap < 9 && Math.abs(l - b.l) < 1.6 && (!best || gap < best.gap)) best = { gap: gap, l: l, v: v };
     }
-    riders.forEach(function (o) { if (o !== r && o.bot && o.st.state !== 'wait') check(o.st.s, o.st.l, o.st.state === 'crash' ? 0 : o.st.v); });
+    riders.forEach(function (o) { if (o !== r && o.bot && o.st.state !== 'wait' && o.st.state !== 'done') check(o.st.s, o.st.l, o.st.state === 'crash' ? 0 : o.st.v); });
     if (P && P.state !== 'wait' && P.state !== 'off') check(T.s[P.i], P.l || 0, P.state === 'ride' ? speedOf(P) : 0);      // (a crashed you is in the way too)
     return best;
   }
@@ -2958,8 +3119,13 @@ window.RubenLB = (function () {
     R.slope.rotation.x = crashed ? 0 : o.pitch;
     R.wh.rotation.x = crashed ? 0 : (o.wheelie || 0);
     var spd = o.v !== undefined ? o.v : Math.hypot(o.vx || 0, o.vz || 0);
-    R.spinA = (R.spinA || 0) - spd * dt / 0.36;
-    R.front.rotation.x = R.spinA; R.rear.rotation.x = R.spinA;
+    var dA = spd * (dt || 0.016) / 0.36, fast = dA > (R.fast ? 0.14 : 0.2);      // (radians per frame: past this the spokes would strobe)
+    R.spinA = ((R.spinA || 0) - dA) % (Math.PI * 2);
+    if (fast !== R.fast) {
+      R.fast = fast;
+      [R.front, R.rear].forEach(function (w) { w.userData.spin.visible = !fast; w.userData.blur.visible = fast; });
+    }
+    if (!fast) { R.front.rotation.x = R.spinA; R.rear.rotation.x = R.spinA; }
     poseRider(R, { stand: crashed ? 0.3 : o.stand, shift: crashed ? 0 : o.shift, foot: crashed ? 0 : o.foot, flail: crashed && !recovering ? 1 : 0 });
     if (crashed && !recovering) { R.J.torso.position.y += 0.1; }
   }
@@ -3069,50 +3235,74 @@ window.RubenLB = (function () {
   // =====================================================================
   // Sand roost: the back wheel throws it up behind you; landings and crashes splash it out
   // =====================================================================
-  var roost = null, RN = 1400, rPos, rVel, rLife, rHead = 0;
-  function buildRoost() {
-    var g = new THREE.BufferGeometry();
-    rPos = new Float32Array(RN * 3); rVel = new Float32Array(RN * 3); rLife = new Float32Array(RN);
-    for (var i = 0; i < RN; i++) rPos[i * 3 + 1] = -999;
-    g.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+  // two sprays share one set of rules: fine sand (lots of small grains) and clods + dust (fewer, bigger, slower)
+  var roost = null, SPRAY = [];
+  function makeSpray(n, size, color, opacity) {
+    var g = new THREE.BufferGeometry(), sp = { n: n, pos: new Float32Array(n * 3), vel: new Float32Array(n * 3), life: new Float32Array(n), floor: new Float32Array(n), drag: new Float32Array(n), head: 0 };
+    for (var i = 0; i < n; i++) sp.pos[i * 3 + 1] = -999;
+    g.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
     var dot = colorTex(32, 32, function (x, w, h) {
       var gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       x.fillStyle = gr; x.fillRect(0, 0, w, h);
     });
-    roost = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xb08a58, size: 0.16, map: dot, transparent: true, depthWrite: false, sizeAttenuation: true }));
-    roost.frustumCulled = false; world.add(roost);
+    sp.pts = new THREE.Points(g, new THREE.PointsMaterial({ color: color, size: size, map: dot, transparent: true, opacity: opacity, depthWrite: false, sizeAttenuation: true }));
+    sp.pts.frustumCulled = false; world.add(sp.pts);
+    SPRAY.push(sp);
+    return sp;
   }
-  function emit(x, y, z, vx, vy, vz, spread) {
-    var i = rHead; rHead = (rHead + 1) % RN;
-    rPos[i * 3] = x + rand(-0.15, 0.15); rPos[i * 3 + 1] = y; rPos[i * 3 + 2] = z + rand(-0.15, 0.15);
-    rVel[i * 3] = vx + rand(-spread, spread); rVel[i * 3 + 1] = vy + rand(0, spread); rVel[i * 3 + 2] = vz + rand(-spread, spread);
-    rLife[i] = rand(0.6, 1.2);
+  function buildRoost() {
+    roost = makeSpray(2200, 0.16, 0x9c7646, 1);          // grains
+    roost.big = makeSpray(700, 0.3, 0xc9a978, 0.55);     // clods and the dust cloud
   }
+  function emitTo(sp, x, y, z, vx, vy, vz, spread, life, drag) {
+    var i = sp.head; sp.head = (sp.head + 1) % sp.n;
+    sp.pos[i * 3] = x + rand(-0.15, 0.15); sp.pos[i * 3 + 1] = y; sp.pos[i * 3 + 2] = z + rand(-0.15, 0.15);
+    sp.vel[i * 3] = vx + rand(-spread, spread); sp.vel[i * 3 + 1] = vy + rand(0, spread); sp.vel[i * 3 + 2] = vz + rand(-spread, spread);
+    sp.life[i] = life || rand(0.6, 1.2); sp.floor[i] = y - 0.5; sp.drag[i] = drag || 0.8;
+  }
+  function emit(x, y, z, vx, vy, vz, spread) { emitTo(roost, x, y, z, vx, vy, vz, spread); }
   function kickSand(p, n) {
     if (!roost) return;
     for (var k = 0; k < n; k++) emit(p.x, p.y + 0.1, p.z, rand(-3, 3), rand(1, 4), rand(-3, 3), 1.5);
   }
-  var _acc = 0;
   function roostFrom(o, yaw, v, thr, slip, dt, near) {      // a rider's back wheel throwing sand
     if (!roost || o.air) return;
-    var amt = (thr * clamp(v / 6, 0.3, 1.6) * 90 + Math.abs(slip) * 120) * dt * (near ? 1 : 0.35);
-    var fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    _acc += amt;
-    while (_acc >= 1) {
-      _acc -= 1;
-      emit(o.x - fx * 0.8, o.y + 0.15, o.z - fz * 0.8, -fx * (2 + v * 0.35) + rand(-1, 1), rand(1.5, 3.5), -fz * (2 + v * 0.35) + rand(-1, 1), 0.9);
+    // pulling away from slow or stopped, the back wheel spins up in the sand and throws a big fan of it (a roost)
+    var spin = thr * clamp(1 - v / 11, 0, 1);
+    spin = spin * spin * (3 - 2 * spin);
+    var amt = (thr * clamp(v / 6, 0.3, 1.6) * 90 + Math.abs(slip) * 120 + spin * 420) * dt * (near ? 1 : 0.5);
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+    o._acc = (o._acc || 0) + amt;
+    var bx = o.x - fx * 0.8, bz = o.z - fz * 0.8, by = o.y + 0.15;
+    while (o._acc >= 1) {
+      o._acc -= 1;
+      var back = 2 + v * 0.35 + spin * rand(4, 9), side = rand(-1, 1) * (1 + spin * 2.2);
+      emitTo(roost, bx, by, bz, -fx * back + rx * side, rand(1.5, 3.5) + spin * rand(1.5, 4.5), -fz * back + rz * side, 0.9 + spin * 0.6, rand(0.6, 1.2) + spin * 0.5);
+      if (spin > 0.15 && Math.random() < spin * 0.3) {
+        if (Math.random() < 0.5)       // a clod, thrown high and far
+          emitTo(roost.big, bx, by, bz, -fx * back * 0.9 + rx * side, rand(2.5, 5.5) * spin + 1, -fz * back * 0.9 + rz * side, 0.8, rand(0.8, 1.3), 0.6);
+        else                            // the dust that hangs behind
+          emitTo(roost.big, bx, by + 0.1, bz, -fx * rand(1, 3) + rx * side * 0.6, rand(0.4, 1.4), -fz * rand(1, 3) + rz * side * 0.6, 0.7, rand(1.2, 2.0), 2.2);
+      }
     }
   }
   function updateRoost(dt) {
     if (!roost) return;
-    for (var i = 0; i < RN; i++) {
-      if (rLife[i] <= 0) continue;
-      rLife[i] -= dt;
-      if (rLife[i] <= 0) { rPos[i * 3 + 1] = -999; continue; }
-      rVel[i * 3 + 1] -= G * dt; rVel[i * 3] *= 1 - dt * 0.8; rVel[i * 3 + 2] *= 1 - dt * 0.8;
-      rPos[i * 3] += rVel[i * 3] * dt; rPos[i * 3 + 1] += rVel[i * 3 + 1] * dt; rPos[i * 3 + 2] += rVel[i * 3 + 2] * dt;
-    }
-    roost.geometry.attributes.position.needsUpdate = true;
+    var cx = camera ? camera.position.x : 0, cy = camera ? camera.position.y : -1e9, cz = camera ? camera.position.z : 0;
+    SPRAY.forEach(function (sp) {
+      var P3 = sp.pos, V = sp.vel, Lf = sp.life, near2 = sp === roost ? 2.2 : 5.5;     // (nothing right in front of the lens: it would fill the screen)
+      for (var i = 0; i < sp.n; i++) {
+        if (Lf[i] <= 0) continue;
+        Lf[i] -= dt;
+        if (Lf[i] <= 0 || P3[i * 3 + 1] < sp.floor[i]) { Lf[i] = 0; P3[i * 3 + 1] = -999; continue; }     // (landed back in the sand)
+        var dr = 1 - dt * sp.drag[i];
+        V[i * 3 + 1] -= (sp.drag[i] > 2 ? G * 0.08 : G) * dt; V[i * 3] *= dr; V[i * 3 + 2] *= dr;
+        P3[i * 3] += V[i * 3] * dt; P3[i * 3 + 1] += V[i * 3 + 1] * dt; P3[i * 3 + 2] += V[i * 3 + 2] * dt;
+        var ex = P3[i * 3] - cx, ey = P3[i * 3 + 1] - cy, ez = P3[i * 3 + 2] - cz;
+        if (ex * ex + ey * ey + ez * ez < near2) { Lf[i] = 0; P3[i * 3 + 1] = -999; }
+      }
+      sp.pts.geometry.attributes.position.needsUpdate = true;
+    });
   }
 
   // =====================================================================
@@ -3194,7 +3384,7 @@ window.RubenLB = (function () {
     vt = Math.max(5, vt * autoSkill);
     _ak.gas = autoNaive ? v < vt * 1.12 : v < vt && Math.abs(p.slip) < 0.3;
     _ak.up = false; _ak.down = autoWheelie; if (_ak.down) _ak.gas = true;
-    else if (!p.air && v > vt * (autoNaive ? 1.25 : 1) + 1.5) { _ak.down = true; _ak.gas = false; }       // brake for the corner
+    else if (!p.air && v > vt * (autoNaive ? 1.25 : 1)) { _ak.gas = false; }       // roll off the gas for the corner
     return _ak;
   }
 
@@ -3202,7 +3392,7 @@ window.RubenLB = (function () {
   // The race
   // =====================================================================
   function clearRiders() {
-    riders.forEach(function (r) { if (r.R) world.remove(r.R.root); if (r.tag) world.remove(r.tag); });
+    riders.forEach(function (r) { if (r.R) world.remove(r.R.root); if (r.tag) world.remove(r.tag); if (r.blob) world.remove(r.blob); });
     riders.length = 0;
   }
   function startRace(mode, delay) {
@@ -3230,20 +3420,28 @@ window.RubenLB = (function () {
       myL = gateSlot(Math.max(0, ids.indexOf(NET.you)), ids.length);
     }
     placeAtGate(P, myL);
-    finishS = T.s[T.n - 6];
+    finishS = T.s[T.n - 6]; resetParking();
     for (var k in KEYS) KEYS[k] = false;
     setHeld();
-    gateAt = now + (delay !== undefined ? delay : rand(3.2, 4.4)); gateT = -1; raceT = 0; doneAt = 0; resultsShown = false;
+    gateAt = now + (delay !== undefined ? delay : rand(3.6, 4.6)); gateT = -1; raceT = 0; doneAt = 0; resultsShown = false;
     dropGate(0);
     state = 'grid';
     document.body.classList.add('playing');
     overlay.hidden = true; $('hud').hidden = false; $('mini').hidden = false; $('sndHud').hidden = false;
     $('pops').innerHTML = ''; $('trick').hidden = true;
     camSnap = true;
-    $('count').textContent = ''; $('count').hidden = false;
+    setStartLights(-1); setCount('', -1); $('count').hidden = false;
     hint(isTouch ? 'Hold GAS to rev. Go when the gate drops!' : 'Hold Space to rev · go when the gate drops!', 30);
     try { window.focus(); } catch (e) {}
-    try { if (renderer) { riderShadows(1); placeCamera(0.016); renderer.compile(scene, camera); } } catch (e) {}
+    try { if (renderer) { riderShadows(); placeCamera(0.016); renderer.compile(scene, camera); } } catch (e) {}
+  }
+  // the countdown: the start lights go red, yellow, then green as the gate drops (and a small copy shows on screen)
+  var LIGHT_STEP = 1.1, _cnt = '';
+  function setCount(text, ph) {
+    var key = text + ph; if (_cnt === key) return; _cnt = key;
+    var c = $('count'), dots = '';
+    if (ph >= 0 || text) for (var k = 0; k < 3; k++) dots += '<i class="l' + k + (k === ph ? ' on' : '') + '"></i>';
+    c.innerHTML = (dots ? '<span class="tl">' + dots + '</span>' : '') + '<span class="ct">' + text + '</span>';
   }
   function dropTheGate() {
     gateT = 0; state = 'race'; raceT = 0;
@@ -3251,7 +3449,7 @@ window.RubenLB = (function () {
     riders.forEach(function (r) { if (r.bot) r.st.state = 'ride'; });
     sfxGate();
     hintTimer = 0; $('hint').classList.remove('on');
-    $('count').textContent = 'GO!'; setTimeout(function () { if (state === 'race') $('count').hidden = true; }, 900);
+    setStartLights(2); setCount('GO!', 2); setTimeout(function () { if (state === 'race') $('count').hidden = true; }, 900);
     lb.beginRun();
   }
   function finalOf(p) { return Math.max(0, raceT + p.penalty - p.bonus); }
@@ -3265,8 +3463,9 @@ window.RubenLB = (function () {
     if (raceMode === 'solo') {
       var t = raceT, guard = 0;
       while (riders.some(function (r) { return r.bot && !r.finished; }) && guard++ < 20000) {
-        t += 0.05; riders.forEach(function (r) { if (r.bot && !r.finished) { botStep(r, 0.05); botFinishCheck(r, t); } });
+        t += 0.05; riders.forEach(function (r) { if (r.bot && !r.finished) { botStep(r, 0.05); botFinishCheck(r, t); if (r.finished) r.ffwd = true; } });
       }
+      riders.forEach(function (r) { if (r.ffwd) { r.ffwd = false; parkNow(r); } });
     } else {
       netSend('s' + [4, Math.round(P.finishT * 100), Math.round(P.raw * 100), Math.round(P.bonus * 100), Math.round(P.penalty * 100)].join(','));
     }
@@ -3575,7 +3774,9 @@ window.RubenLB = (function () {
     } else tr.hidden = true;
     if (state === 'grid') {
       var left = gateAt - now;
-      $('count').textContent = left > 2.2 ? 'Get ready…' : 'Watch the gate!';
+      var ph = left > LIGHT_STEP * 2 ? -1 : left > LIGHT_STEP ? 0 : 1;
+      setStartLights(ph);
+      setCount(ph < 0 ? 'Get ready…' : ph === 0 ? 'Ready…' : 'Set…', ph);
     }
   }
 
@@ -3654,24 +3855,50 @@ window.RubenLB = (function () {
       var b = r.st; if (b.state !== 'ride' || b.air) return;
       var dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz);
       if (d > 1.4 || d < 0.01 || Math.abs(P.y - b.y) > 1) return;
-      var push = (1.4 - d) * 0.5;
-      P.x += dx / d * push; P.z += dz / d * push;
-      b.l += (P.l > b.l ? -1 : 1) * push; b.lineL = b.l;
+      // a soft shove, spread over a few frames (an instant shove each frame set the two bikes vibrating side to side)
+      var push = (1.4 - d) * Math.min(1, dt * 5);
+      P.x += dx / d * push * 0.6; P.z += dz / d * push * 0.6;
+      var away = P.l > b.l ? -1 : 1;
+      b.lineL = b.l + away * 1.2; b.lv = (b.lv || 0) + away * Math.min(2.5, push * 8);
       var pv = speedOf(P); if (pv > b.v) { var f = Math.max(0.6, 1 - dt * 3); P.vx *= f; P.vz *= f; }
     });
   }
   // performance: only you and the three nearest riders cast shadows (eight bikes' worth at the gate doubles the
   // drawing work for shadows nobody can pick out), and if frames still come slowly, draw fewer pixels
   var shadowT = 0;
-  function setShadows(R, on) {
-    if (R.sh === on) return;
-    R.sh = on; R.root.traverse(function (o) { if (o.isMesh) o.castShadow = on; });
+  // the other riders' shadows: a soft dark patch on the ground under each bike. (Real shadow-casting for eight bikes
+  // means switching it on and off as they come and go, and that pops; a patch never does, and costs next to nothing.)
+  var blobMat = null, _bq = new THREE.Quaternion(), _bn = new THREE.Vector3(), _UP = new THREE.Vector3(0, 0, 1);
+  function blobShadow() {
+    if (!blobMat) {
+      var tex = colorTex(64, 128, function (x, w, h) {
+        var g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+        g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.32)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.save(); x.translate(w / 2, h / 2); x.scale(1, h / w); x.translate(-w / 2, -h / 2); x.fillStyle = g; x.fillRect(0, 0, w, h); x.restore();
+      });
+      blobMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    }
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.3), blobMat); m.renderOrder = 1; m.frustumCulled = false;
+    world.add(m); return m;
   }
-  function riderShadows(dt) {
-    shadowT -= dt; if (shadowT > 0 || !P) return; shadowT = 0.3;
-    var list = riders.filter(function (r) { return r.R && r.st; }).map(function (r) { return { r: r, d: Math.hypot(r.st.x - P.x, r.st.z - P.z) }; });
-    list.sort(function (a, b) { return a.d - b.d; });
-    list.forEach(function (e, n) { setShadows(e.r.R, n < 3 && e.d < 25); });
+  function placeBlob(r) {
+    var o = r.st, m = r.blob; if (!m) return;
+    m.visible = r.R.root.visible;
+    if (!m.visible) return;
+    var hint = o.i !== undefined ? o.i : undefined, g = groundAt(o.x, o.z, hint), e = 0.6;
+    var sx = (groundAt(o.x + e, o.z, hint) - groundAt(o.x - e, o.z, hint)) / (2 * e), sz = (groundAt(o.x, o.z + e, hint) - groundAt(o.x, o.z - e, hint)) / (2 * e);
+    var hgt = Math.max(0, (o.yDraw !== undefined ? o.yDraw : o.y) - g), f = clamp(1 - hgt / 4, 0.25, 1);
+    m.position.set(o.x, g + 0.05, o.z);
+    _bn.set(-sx, 1, -sz).normalize(); _bq.setFromUnitVectors(_UP, _bn);         // lie flat on the slope
+    m.quaternion.copy(_bq); m.rotateZ(-(o.yaw || 0)); m.scale.set(f, f, 1);
+    if (o.state === 'crash') m.rotateZ(Math.PI / 2);
+  }
+  function riderShadows() {
+    riders.forEach(function (r) {
+      if (!r.R || r.R.sh === false) return;
+      r.R.sh = false; r.R.root.traverse(function (o) { if (o.isMesh) o.castShadow = false; });
+      if (!r.blob) r.blob = blobShadow();
+    });
   }
   var perf = { acc: 0, n: 0, level: 0 }, PIXEL_STEPS = [1, 0.8, 0.65, 0.5];
   var basePixels = 1;
@@ -3688,7 +3915,7 @@ window.RubenLB = (function () {
     }
   }
   function draw(dt) {
-    riderShadows(dt);
+    riderShadows();
     if (P && PR && state !== 'menu' && state !== 'lobby') {
       drawRider(PR, P, dt);
       PR.root.visible = true;
@@ -3701,9 +3928,11 @@ window.RubenLB = (function () {
       var cd = camera.position.distanceToSquared(r.R.root.position);
       if (cd < 2.8 * 2.8) r.R.root.visible = false; else if (cd > 3.8 * 3.8) r.R.root.visible = true;
       var near = P && Math.hypot(r.st.x - P.x, r.st.z - P.z) < 45;
-      if (near && r.st.state === 'ride') roostFrom(r.st, r.st.yaw, r.st.v, 0.8, 0, dt, false);
+      if (near && r.st.state === 'ride') roostFrom(r.st, r.st.yaw, r.st.v, r.st.thr !== undefined ? r.st.thr : r.st.v < 14 ? 1 : 0.8, 0, dt, false);
+      placeBlob(r);
     });
     drawRemotes(dt);
+    riders.forEach(function (r) { if (r.remote) placeBlob(r); });
     updateRoost(dt);
     placeCamera(dt);
   }
@@ -3750,7 +3979,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">GAS</span> · <span class="keys">◀</span> <span class="keys">▶</span> steer · <span class="keys">▼</span> brake (with GAS: wheelie) · <span class="keys">▲</span> lean forward<br>' +
+    $('howto').innerHTML = 'Hold <span class="keys">GAS</span> · <span class="keys">◀</span> <span class="keys">▶</span> steer · <span class="keys">▼</span> pull back (with GAS: wheelie) · <span class="keys">▲</span> lean forward<br>' +
       'In the air: <span class="keys">▲</span> <span class="keys">▼</span> rotate the bike, <span class="keys">◀</span> <span class="keys">▶</span> twist';
   }
 
