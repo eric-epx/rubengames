@@ -462,7 +462,7 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut]].forEach(function (it) {
+    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       b.addEventListener('click', function () { close(); it[2](); });
@@ -1326,6 +1326,15 @@ window.RubenLB = (function () {
 })();
 </script>
 
+<style>
+  /* On a computer, the way back to the arcade sits in the top left corner of a game's start screen */
+  @media (hover: hover) and (pointer: fine) {
+    #overlay #home, .panel #home { position: fixed; top: 14px; left: 14px; z-index: 60; margin: 0; padding: 9px 16px 9px 13px;
+      border-radius: 999px; background: rgba(18,20,26,0.78); color: #fff; font: 600 15px/1 'Inter', 'Fredoka', system-ui, sans-serif;
+      text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.14); }
+    #overlay #home:hover, .panel #home:hover { background: rgba(18,20,26,0.92); }
+  }
+</style>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -1362,7 +1371,7 @@ window.RubenLB = (function () {
     <button id="btnFun" class="sess fun" type="button"><b>🛹 Fun Session</b><small>No timer · with friends</small><i class="cnt" id="cntF">Loading…</i></button>
   </div>
   <div id="lb"></div>
-  <a id="home" href="./" target="_top">← Back to the arcade</a>
+  <a id="home" href="./" target="_top">🏠 Arcade</a>
   <div id="build">Enter pauses · Esc quits · build 2026-12-14 r17</div>
 </div>
 

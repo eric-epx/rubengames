@@ -71,7 +71,6 @@
   <p>Pick a game to play</p>
 </header>
 <main id="grid"></main>
-<footer class="foot"><a href="admin" target="_top">Admin</a></footer>
 <div id="rgHead" class="rga-fixed"></div>
 <!-- Ruben Games sign-in (HTML file named "auth" in Apps Script).
      Every page pulls it in through the shared include (the leaderboard panel includes it for the games).
@@ -296,7 +295,7 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut]].forEach(function (it) {
+    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       b.addEventListener('click', function () { close(); it[2](); });
