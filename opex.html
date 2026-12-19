@@ -1298,7 +1298,7 @@ window.RubenLB = (function () {
 <div id="banner"></div>
 <div id="carry" hidden>🚩 You have the flag! Run it home!</div>
 <div id="count" hidden></div>
-<div id="jailBox" hidden><h3>Tagged!</h3><p>by <b id="jailBy"></b> · off to the dead box</p><p><span id="jailSecs">20</span></p></div>
+<div id="jailBox" hidden><h3>Tagged!</h3><p>by <b id="jailBy"></b> · off to jail</p><p><span id="jailSecs">10</span></p></div>
 <div id="pops"></div>
 <div id="board" hidden></div>
 <div id="pause" hidden>⏸ Click to keep playing<small>(the game goes on without you!)</small><button id="pauseQuit" type="button">Leave the game</button></div>
@@ -1350,7 +1350,7 @@ window.RubenLB = (function () {
   var EYE = 1.58, CROUCH_EYE = 1.08, BODY_R = 0.34, BODY_H = 1.8, STEP_UP = 0.46;
   var RUN = 4.7, CROUCH_RUN = 2.1, JUMP_V = 4.3, GRAV = 15.5;
   var BALL_SPEED = 70, BALL_G = 9.8, FIRE_GAP = 0.2;
-  var JAIL_SECS = 20, SAFE_SECS = 2.5, MATCH_SECS = 600, TEAM_N = 4;
+  var JAIL_SECS = 10, SAFE_SECS = 2.5, MATCH_SECS = 600, TEAM_N = 4;
   var TEAM_COL = [0xd32f2a, 0x2a5fd3], TEAM_CSS = ['#e5403a', '#3f7cf0'], TEAM_NAME = ['Red', 'Blue'];
   var PAINT_COL = [0xff7a1a, 0x22d3ff];       // Red's paint is orange, Blue's is cyan (easy to tell apart on any shirt)
   var SOUND_KEY = 'opexSound';
@@ -1377,12 +1377,12 @@ window.RubenLB = (function () {
   function pathX(z) { var a = clamp(Math.abs(z), 0, GATE_Z), t = a / GATE_Z; return 3 + 3 * Math.cos(Math.PI * t) - 1.4 * Math.sin(2 * Math.PI * t); }
   var PATH_W = 1.5;                           // half-width of the path
   function inCastleArea(x, z, pad) { var az = Math.abs(z); return x > -14.5 - pad && x < 14.5 + pad && az > 38.5 - pad && az < 65.5 + pad; }
-  var JAIL = { x: -24, z: 0, hw: 3.2 };       // the dead box: a fenced pen at the middle of the field, by the stream
+  var JAIL = { x: -24, z: 0, hw: 3.2 }, JAIL_H = 2.9;       // the jail: a barred stone cell at the middle of the field, by the stream (no way in or out)
   function heightAt(x, z) {
     var h = (fbm(x * 0.045 + 3, Math.abs(z) * 0.045 + 7) - 0.5) * 0.9 + (vnoise(x * 0.21, Math.abs(z) * 0.21) - 0.5) * 0.12;
     h += 2.4 * smooth((x - 20.5) / 6);                                  // the high ground along the east side
     h -= 1.05 * smooth((-28.2 - x) / 2.2);                              // down into the stream along the west side
-    // level for the castles, the dead box and along the path
+    // level for the castles, the jail and along the path
     var c = smooth((Math.max(Math.abs(x) - 14.5, 38.5 - Math.abs(z), Math.abs(z) - 65.5) + 5) / 5);
     var j = smooth((Math.max(Math.abs(x - JAIL.x), Math.abs(z - JAIL.z)) - JAIL.hw - 1) / 3);
     var p = Math.abs(z) < GATE_Z ? smooth((Math.abs(x - pathX(z)) - PATH_W) / 3) * 0.6 + 0.4 : 1;
@@ -1554,19 +1554,22 @@ window.RubenLB = (function () {
     [[-10.6, -40.2, 0.9], [-29, -58, 1.1], [23.4, -60.6, 1.0], [20.8, -8.4, 0.85], [-12.4, -18.8, 0.75], [3.4, -31.6, 0.8], [-22.2, -31.8, 0.9], [25.2, -48.8, 0.8]]
       .forEach(function (r) { rockCover(r[0], M(r[1]), r[2], 1); });
   }
-  // the middle of the field (only once): a broken stone wall, and the dead box
+  // the middle of the field (only once): a broken stone wall, and the jail
   function buildMiddle() {
     wallRun(-14.2, 0, -8.6, 0, heightAt(-11.4, 0) - 0.2, 1.9, 0.5, 'stone', [WIN(1.6), WIN(4)], 1);
     wallRun(12.2, 0, 16.8, 0, heightAt(14.5, 0) - 0.2, 1.7, 0.5, 'stone', [WIN(2.3)], 1);
     logPile(-1.2, 0, 1, 1);
-    // the dead box: a rail fence round a pen, with a gate on the field side
-    var j = JAIL, rng = seeded(31), b = heightAt(j.x, j.z) - 0.05;
-    [[-1, -1, 1, -1], [-1, 1, 1, 1], [-1, -1, -1, 1]].forEach(function (s) {
-      var x0 = j.x + s[0] * j.hw, z0 = j.z + s[1] * j.hw, x1 = j.x + s[2] * j.hw, z1 = j.z + s[3] * j.hw;
-      if (Math.abs(x1 - x0) > 0.1) addBox(x0, x1, b, b + 1.15, z0 - 0.07, z0 + 0.07, 'fence'); else addBox(x0 - 0.07, x0 + 0.07, b, b + 1.15, z0, z1, 'fence');
-    });
-    addBox(j.x + j.hw - 0.07, j.x + j.hw + 0.07, b, b + 1.15, j.z - j.hw, j.z - 0.9, 'fence'); addBox(j.x + j.hw - 0.07, j.x + j.hw + 0.07, b, b + 1.15, j.z + 0.9, j.z + j.hw, 'fence');
-    DECO.push({ k: 'jailSign', x: j.x + j.hw + 0.1, z: j.z - 1.6 });
+    // the jail: a stone kerb, stone pillars at the corners and the middle of each side, iron bars between
+    // and across the top. No door: a tagged player is put inside and let out somewhere on their own side.
+    var j = JAIL, b = heightAt(j.x, j.z) - 0.05, H = JAIL_H, x0 = j.x - j.hw, x1 = j.x + j.hw, z0 = j.z - j.hw, z1 = j.z + j.hw, t = 0.2;
+    addBox(x0 - t, x1 + t, b, b + 0.45, z0 - t, z0 + t, 'stone'); addBox(x0 - t, x1 + t, b, b + 0.45, z1 - t, z1 + t, 'stone');
+    addBox(x0 - t, x0 + t, b, b + 0.45, z0 + t, z1 - t, 'stone'); addBox(x1 - t, x1 + t, b, b + 0.45, z0 + t, z1 - t, 'stone');
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (c) { addBox(c[0] - 0.34, c[0] + 0.34, b, b + H + 0.35, c[1] - 0.34, c[1] + 0.34, 'stone'); });
+    [[j.x, z0], [j.x, z1], [x0, j.z], [x1, j.z]].forEach(function (c) { addBox(c[0] - 0.26, c[0] + 0.26, b, b + H + 0.15, c[1] - 0.26, c[1] + 0.26, 'stone'); });
+    // (the bars, solid but drawn separately)
+    addBox(x0, x1, b, b + H, z0 - 0.06, z0 + 0.06, 'bars'); addBox(x0, x1, b, b + H, z1 - 0.06, z1 + 0.06, 'bars');
+    addBox(x0 - 0.06, x0 + 0.06, b, b + H, z0, z1, 'bars'); addBox(x1 - 0.06, x1 + 0.06, b, b + H, z0, z1, 'bars');
+    DECO.push({ k: 'jailSign', x: x1 + 0.27, z: j.z, y: b + H - 0.45 });
   }
   // the low stone wall round the whole field
   function buildBoundary() {           // (in short lengths, so it follows the lie of the land)
@@ -1728,7 +1731,7 @@ window.RubenLB = (function () {
         if (b) { if (b.solid && b.y1 > gy + STEP_UP && b.y0 < gy + BODY_H && p.x > b.x0 - pad && p.x < b.x1 + pad && p.z > b.z0 - pad && p.z < b.z1 + pad) { blocked = true; return false; } }
         else if (Math.hypot(p.x - t.x, p.z - t.z) < t.r + pad) { blocked = true; return false; }
       });
-      if (!blocked && Math.abs(p.x - JAIL.x) < JAIL.hw + 0.4 && Math.abs(p.z - JAIL.z) < JAIL.hw + 0.4) blocked = true;    // (bots keep out of the dead box)
+      if (!blocked && Math.abs(p.x - JAIL.x) < JAIL.hw + 0.4 && Math.abs(p.z - JAIL.z) < JAIL.hw + 0.4) blocked = true;    // (bots keep out of the jail)
       NAV[i] = blocked ? 1 : inStream(p.x) ? 2 : 0;
     }
   }
@@ -2063,7 +2066,7 @@ window.RubenLB = (function () {
     TEX.dot = canvasTex(32, 32, function (g) { var grd = g.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 32, 32); }, false);
     TEX.sign = canvasTex(256, 96, function (g, w, h) {
       g.fillStyle = '#6b4a2c'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.25)'; for (var i = 0; i < 4; i++) g.fillRect(0, i * 24 + 22, w, 2);
-      g.fillStyle = '#f3e6c4'; g.font = '700 44px Fredoka, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('DEAD BOX', w / 2, h / 2 + 2);
+      g.fillStyle = '#f3e6c4'; g.font = '700 44px Fredoka, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('JAIL', w / 2, h / 2 + 2);
     }, false);
   }
 
@@ -2075,7 +2078,7 @@ window.RubenLB = (function () {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xbcd3e2);
     scene.fog = new THREE.Fog(0xc4d6d8, 38, 175);
-    camera = new THREE.PerspectiveCamera(72, 1, 0.05, 600); camera.rotation.order = 'YXZ'; scene.add(camera);
+    camera = new THREE.PerspectiveCamera(72, 1, 0.14, 360);     // (a near plane not too near: fine depth, so nothing far away flickers) camera.rotation.order = 'YXZ'; scene.add(camera);
     hemi = new THREE.HemisphereLight(0xdcecff, 0x5a5236, 0.82); scene.add(hemi);
     sun = new THREE.DirectionalLight(0xfff0d0, 1.1); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -2099,8 +2102,8 @@ window.RubenLB = (function () {
     buildSky(); buildParticles(); buildSplats();
   }
   function buildSky() {
-    var g = new THREE.SphereGeometry(500, 24, 12), col = [], P = g.attributes.position;
-    for (var i = 0; i < P.count; i++) { var y = P.getY(i) / 500, c = new THREE.Color().lerpColors(new THREE.Color(0xd6e4ea), new THREE.Color(0x6e9ccc), clamp(y * 1.6, 0, 1)); col.push(c.r, c.g, c.b); }
+    var g = new THREE.SphereGeometry(320, 24, 12), col = [], P = g.attributes.position;
+    for (var i = 0; i < P.count; i++) { var y = P.getY(i) / 320, c = new THREE.Color().lerpColors(new THREE.Color(0xd6e4ea), new THREE.Color(0x6e9ccc), clamp(y * 1.6, 0, 1)); col.push(c.r, c.g, c.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
     m.renderOrder = -1; scene.add(m); scene.userData.sky = m;
@@ -2109,8 +2112,10 @@ window.RubenLB = (function () {
   // ---- boxes into merged meshes, with the texture laid on in metres so neighbouring boxes line up ----
   function boxGeo(list, tile, colorOf) {
     var pos = [], nor = [], uv = [], col = [], idx = [];
-    list.forEach(function (b) {
-      var c = colorOf(b), x0 = b.x0, x1 = b.x1, y0 = b.y0, y1 = b.y1, z0 = b.z0, z1 = b.z1;
+    list.forEach(function (b, bi) {
+      // each block drawn a hair bigger than the next (0-2 cm), so two blocks that share a face never fight over it (flicker)
+      var e = 0.004 * (1 + bi % 5);
+      var c = colorOf(b), x0 = b.x0 - e, x1 = b.x1 + e, y0 = b.y0 - e, y1 = b.y1 + e, z0 = b.z0 - e, z1 = b.z1 + e;
       // the six faces: [normal, four corners, u axis, v axis]
       var F = [
         [[1, 0, 0], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 'z', 'y'],
@@ -2153,7 +2158,7 @@ window.RubenLB = (function () {
     if (wood.length) meshOf(boxGeo(wood, 2.56, woodTint), MAT.wood);
     var rails = (byKind.rail || []).concat(byKind.post || []).concat(byKind.plank || []);
     if (rails.length) meshOf(boxGeo(rails, 2.56, function () { return C(0.72, 0.66, 0.58); }), MAT.wood);
-    // decorations that aren't solid: arrow slits on the towers, the keep's door, the dead box sign
+    // decorations that aren't solid: arrow slits on the towers, the keep's door, the jail sign
     var deco = [];
     DECO.forEach(function (d) {
       if (d.k === 'slits') {
@@ -2167,11 +2172,38 @@ window.RubenLB = (function () {
         door.position.set(d.x, 1.3, d.z + d.face * 0.02); if (d.face < 0) door.rotation.y = Math.PI; world.add(door);
         var arch = new THREE.Mesh(new THREE.CircleGeometry(0.9, 16, 0, Math.PI), door.material); arch.position.set(d.x, 2.6, d.z + d.face * 0.02); if (d.face < 0) arch.rotation.y = Math.PI; world.add(arch);
       } else if (d.k === 'jailSign') {
-        var sg = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.64), new THREE.MeshLambertMaterial({ map: TEX.sign, side: THREE.DoubleSide }));
-        var gy = heightAt(d.x, d.z); sg.position.set(d.x + 0.05, gy + 1.5, d.z); sg.rotation.y = Math.PI / 2; world.add(sg);
-        var post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), MAT.wood); post.position.set(d.x + 0.05, gy + 0.75, d.z); world.add(post);
+        var sg = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.52), new THREE.MeshLambertMaterial({ map: TEX.sign }));
+        sg.position.set(d.x + 0.01, d.y, d.z); sg.rotation.y = Math.PI / 2; world.add(sg);
+        buildJailBars();
       }
     });
+  }
+  // the jail's iron: upright bars all round, two bands, and a grid of bars across the top (a cage)
+  function buildJailBars() {
+    var j = JAIL, b = heightAt(j.x, j.z) - 0.05, H = JAIL_H, iron = new THREE.MeshPhongMaterial({ color: 0x34363b, shininess: 60, specular: 0x555555 });
+    var up = [], gap = 0.2, m4 = new THREE.Matrix4();
+    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (s) {            // (a side: x = ±hw or z = ±hw)
+      for (var u = -j.hw + 0.4; u <= j.hw - 0.4 + 1e-6; u += gap) {
+        if (Math.abs(u) < 0.3) continue;                                  // (the middle pillar)
+        up.push(s[0] ? [j.x + s[0] * j.hw, j.z + u] : [j.x + u, j.z + s[1] * j.hw]);
+      }
+    });
+    var bar = new THREE.CylinderGeometry(0.024, 0.024, H - 0.45, 6);
+    var inst = new THREE.InstancedMesh(bar, iron, up.length);
+    up.forEach(function (p, i) { inst.setMatrixAt(i, m4.makeTranslation(p[0], b + 0.45 + (H - 0.45) / 2, p[1])); });
+    inst.castShadow = true; world.add(inst);
+    var bands = [];
+    [b + 1.6, b + H - 0.04].forEach(function (y) {
+      bands.push({ x0: j.x - j.hw, x1: j.x + j.hw, y0: y - 0.04, y1: y + 0.04, z0: j.z - j.hw - 0.04, z1: j.z - j.hw + 0.04 });
+      bands.push({ x0: j.x - j.hw, x1: j.x + j.hw, y0: y - 0.04, y1: y + 0.04, z0: j.z + j.hw - 0.04, z1: j.z + j.hw + 0.04 });
+      bands.push({ x0: j.x - j.hw - 0.04, x1: j.x - j.hw + 0.04, y0: y - 0.04, y1: y + 0.04, z0: j.z - j.hw, z1: j.z + j.hw });
+      bands.push({ x0: j.x + j.hw - 0.04, x1: j.x + j.hw + 0.04, y0: y - 0.04, y1: y + 0.04, z0: j.z - j.hw, z1: j.z + j.hw });
+    });
+    for (var u = -j.hw + 0.5; u < j.hw; u += 0.5) {                       // (the roof grid)
+      bands.push({ x0: j.x + u - 0.025, x1: j.x + u + 0.025, y0: b + H - 0.03, y1: b + H + 0.02, z0: j.z - j.hw, z1: j.z + j.hw });
+      bands.push({ x0: j.x - j.hw, x1: j.x + j.hw, y0: b + H - 0.03, y1: b + H + 0.02, z0: j.z + u - 0.025, z1: j.z + u + 0.025 });
+    }
+    meshOf(boxGeo(bands, 1, function () { return new THREE.Color(1, 1, 1); }), new THREE.MeshPhongMaterial({ color: 0x34363b, shininess: 60, specular: 0x555555, vertexColors: true }));
   }
   // the log piles: round logs stacked in a pyramid, with a few branches across
   function buildLogs() {
@@ -2328,10 +2360,15 @@ window.RubenLB = (function () {
     buildGround(); buildStructures(); buildLogs(); buildRocks(); buildTrees3D();
   }
   // the sun follows you round (so its shadows stay sharp where you are)
-  var _sunOff = new THREE.Vector3(-38, 70, -26);
+  var _sunOff = new THREE.Vector3(-38, 70, -26), _sunD = _sunOff.clone().normalize();
+  var _sunR = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), _sunD).normalize(), _sunU = new THREE.Vector3().crossVectors(_sunD, _sunR);
   function aimSun(x, z) {
-    var snap = 96 / 2048 * 2; x = Math.round(x / snap) * snap; z = Math.round(z / snap) * snap;
-    sun.position.set(x + _sunOff.x, _sunOff.y, z + _sunOff.z); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld();
+    // move in whole shadow-map texels, measured across the sun's own view, so shadow edges hold still as you walk
+    var snap = 96 / 2048, p = new THREE.Vector3(x, 0, z);
+    var a = Math.round(p.dot(_sunR) / snap) * snap, c = Math.round(p.dot(_sunU) / snap) * snap, d = p.dot(_sunD);
+    p.copy(_sunR).multiplyScalar(a).addScaledVector(_sunU, c).addScaledVector(_sunD, d);
+    sun.position.copy(p).add(_sunOff); sun.target.position.copy(p); sun.target.updateMatrixWorld();
+    if (scene.userData.sky) scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
   }
 
   // ---- paint splats and particles ----
@@ -2393,7 +2430,7 @@ window.RubenLB = (function () {
     var LEG = 0.44, UA = 0.29, FA = 0.27, col = avColors(av), tc = TEAM_COL[team];
     var M = { shirt: pMat(tc, 6), shirt2: pMat(new THREE.Color(tc).multiplyScalar(0.7).getHex(), 6), pants: pMat(0x33363a, 4), pants2: pMat(0x24262a, 4), skin: pMat(col.skin),
               shoe: pMat(0x1e2024, 10), sole: pMat(0x8a8a84, 4), helmet: pMat(tc, 40), black: pMat(0x16181b, 30), lens: new THREE.MeshPhongMaterial({ color: 0x1c2a33, shininess: 120, specular: 0x88aacc }),
-              gun: pMat(0x2a2e34, 40), metal: pMat(0x8c949c, 60), pod: pMat(0x2b2d31, 10) };
+              gun: pMat(0x2a2e34, 40), gunT: [pMat(0xc8302b, 50), pMat(0x2457c9, 50)], metal: pMat(0x8c949c, 60), pod: pMat(0x2b2d31, 10) };
     var obj = new THREE.Group(), turn = new THREE.Group(); obj.add(turn);
     turn.rotation.y = Math.PI / 2;                      // (built facing +x like the other games' riders; turned to face -z)
     var body = new THREE.Group(); turn.add(body);
@@ -2446,10 +2483,10 @@ window.RubenLB = (function () {
     });
     // the marker, held at the chest, pointing where they aim
     var gun = new THREE.Group(); gun.position.set(0.26, 0.36, 0.06); torso.add(gun);
-    var gb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.05), M.gun); gb.position.x = 0.04; gun.add(gb);
+    var gb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.05), M.gunT[team]); gb.position.x = 0.04; gun.add(gb);
     var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.36, 8), M.metal); barrel.rotation.z = Math.PI / 2; barrel.position.set(0.34, 0.015, 0); gun.add(barrel);
     var grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.04), M.gun); grip.position.set(-0.03, -0.08, 0); grip.rotation.z = 0.25; gun.add(grip);
-    var hopper = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), pMat(team ? 0x9fd8ff : 0xffc08a, 30)); hopper.scale.set(1.2, 0.8, 0.8); hopper.position.set(0.02, 0.1, 0); gun.add(hopper);
+    var hopper = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), M.gunT[team]); hopper.scale.set(1.2, 0.8, 0.8); hopper.position.set(0.02, 0.1, 0); gun.add(hopper);
     var tank = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), M.metal); tank.rotation.z = Math.PI / 2; tank.position.set(-0.16, -0.03, 0); gun.add(tank);
     obj.scale.setScalar(BODY_SCALE);
     obj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
@@ -2602,7 +2639,7 @@ window.RubenLB = (function () {
     var tgt = B.target !== null ? PEOPLE[B.target] : null, fighting = tgt && tgt.jailT <= 0 && tgt.active;
     if (fighting && !carrying) {
       // fight: slow down, sidestep, crouch now and then
-      B.strafeT -= dt; if (B.strafeT <= 0) { B.strafeT = rand(0.5, 1.4); B.strafe = Math.random() < 0.5 ? -1 : 1; B.crouch = Math.random() < 0.25 * B.skill; }
+      B.strafeT -= dt; if (B.strafeT <= 0) { B.strafeT = rand(1.1, 2.4); B.strafe = Math.random() < 0.5 ? -1 : 1; B.crouch = Math.random() < 0.18 * B.skill; }
       var tx = tgt.x - me.x, tz = tgt.z - me.z, tl = Math.hypot(tx, tz) || 1, sx = -tz / tl * B.strafe, sz = tx / tl * B.strafe;
       var push = B.role === 'attack' ? 0.5 : 0.15;
       wish.x = wish.x * push + sx * 0.7; wish.z = wish.z * push + sz * 0.7;
@@ -2785,7 +2822,7 @@ window.RubenLB = (function () {
     var tt = now - SNAP_DELAY, S = p.snaps, a = S[0], b = a;
     for (var i = 0; i < S.length; i++) { if (S[i].t <= tt) a = S[i]; else { b = S[i]; break; } }
     var f = b.t > a.t ? clamp((tt - a.t) / (b.t - a.t), 0, 1) : 1;
-    if (Math.hypot(b.x - a.x, b.z - a.z) > 6) f = 1;            // (a jump to or from the dead box)
+    if (Math.hypot(b.x - a.x, b.z - a.z) > 6) f = 1;            // (a jump into or out of jail)
     p.x = lerp(a.x, b.x, f); p.y = lerp(a.y, b.y, f); p.z = lerp(a.z, b.z, f);
     p.yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * f; p.pitch = lerp(a.pitch, b.pitch, f);
     p.vx = lerp(a.vx, b.vx, f); p.vz = lerp(a.vz, b.vz, f); p.crouchK = lerp(a.ck, b.ck, f); p.onGround = b.og > 0.5;
@@ -2918,7 +2955,7 @@ window.RubenLB = (function () {
     showPanel('lobby'); renderLobby();
   }
   // =====================================================================
-  // The match: two teams of four, a flag in each castle, paint, the dead box
+  // The match: two teams of four, a flag in each castle, paint, the jail
   // =====================================================================
   var state = 'menu', now = 0, last = 0, matchT = MATCH_SECS, countT = 0, endInfo = null;
   var PEOPLE = [], ME = null, mySlot = -1, mode = 'offline';          // mode: offline (bots only), host, client
@@ -2999,14 +3036,25 @@ window.RubenLB = (function () {
     PEOPLE.forEach(function (p) { if (p && p.R) { scene.remove(p.R.obj); scene.remove(p.tag); } });
     PEOPLE = []; ME = null;
   }
-  // a person tagged out: into the dead box for 20 seconds (and drop the flag if they had it)
-  function jailSpot() { return { x: JAIL.x + rand(-JAIL.hw + 0.8, JAIL.hw - 1.4), z: JAIL.z + rand(-JAIL.hw + 0.8, JAIL.hw - 0.8) }; }
-  function releaseSpot() { return { x: JAIL.x + JAIL.hw + 1.4, z: JAIL.z + rand(-0.7, 0.7) }; }
+  // a person tagged out: into jail for 10 seconds (and drop the flag if they had it)
+  function jailSpot() { return { x: JAIL.x + rand(-JAIL.hw + 0.9, JAIL.hw - 0.9), z: JAIL.z + rand(-JAIL.hw + 0.9, JAIL.hw - 0.9) }; }
+  // out of jail: a random open spot on your own team's half, not right next to an opponent
+  function releaseSpot(p) {
+    var sg = Math.sign(FLAGS_AT[p.team].z) || (p.team ? 1 : -1);
+    for (var tries = 0; tries < 80; tries++) {
+      var x = rand(-HALF_W + 3, HALF_W - 3), z = sg * rand(9, 58), ok = !inStream(x - 1.5);
+      for (var dx = -1; ok && dx <= 1; dx++) for (var dz = -1; ok && dz <= 1; dz++) if (!navOpen(x + dx, z + dz)) ok = false;
+      if (ok && tries < 60) PEOPLE.forEach(function (q) { if (q && q.active && q.team !== p.team && q.jailT <= 0 && Math.hypot(q.x - x, q.z - z) < 16) ok = false; });
+      if (ok) return { x: x, z: z };
+    }
+    return { x: FLAGS_AT[p.team].x + rand(-3, 3), z: FLAGS_AT[p.team].z - sg * 4 };
+  }
   function sendToJail(p) {
     var s = jailSpot(); p.x = s.x; p.z = s.z; p.y = heightAt(s.x, s.z); p.vx = p.vz = p.vy = 0; p.crouchK = 0; p.snaps = [];
   }
   function releaseFrom(p) {
-    var s = releaseSpot(); p.x = s.x; p.z = s.z; p.y = heightAt(s.x, s.z); p.yaw = p.team ? 0 : Math.PI; p.snaps = [];
+    var s = releaseSpot(p); p.x = s.x; p.z = s.z; p.y = floorAt(s.x, s.z, heightAt(s.x, s.z) + 0.3, 0); p.vx = p.vz = p.vy = 0;
+    p.yaw = FLAGS_AT[p.team].z > 0 ? 0 : Math.PI; p.pitch = 0; p.snaps = [];
   }
   // (host only) someone got painted
   function tagPerson(v, s, at) {
@@ -3063,7 +3111,7 @@ window.RubenLB = (function () {
       var b = balls[i]; if (!b.on) continue;
       _p0.copy(b.pos); b.vel.y -= BALL_G * dt; b.pos.addScaledVector(b.vel, dt); b.life -= dt;
       var hit = segHit(_p0.x, _p0.y, _p0.z, b.pos.x, b.pos.y, b.pos.z), tHit = hit ? hit.t : 1.01, who = null, wp = null;
-      // the people on the other team (the dead box and the just-released are safe)
+      // the people on the other team (the jail and the just-released are safe)
       for (var k = 0; k < PEOPLE.length; k++) {
         var p = PEOPLE[k];
         if (!p || p.team === b.team || p.jailT > 0 || !p.active || state !== 'playing') continue;
@@ -3110,7 +3158,7 @@ window.RubenLB = (function () {
     var spd = lerp(RUN, CROUCH_RUN, p.crouchK) * (keys.sprint && f > 0 && p.crouchK < 0.2 ? 1.22 : 1) * (p.jailT > 0 ? 0.6 : 1);
     if (touchMove.active) { wx = fx * -touchMove.y + rx * touchMove.x; wz = fz * -touchMove.y + rz * touchMove.x; var tl = Math.hypot(wx, wz); if (tl > 1) { wx /= tl; wz /= tl; } }
     moveBody(p, wx, wz, spd, dt, keys.jump && playing && p.crouchK < 0.3);
-    if (p.jailT > 0) {                          // (inside the dead box until the time's up)
+    if (p.jailT > 0) {                          // (inside the jail until the time's up)
       p.x = clamp(p.x, JAIL.x - JAIL.hw + 0.45, JAIL.x + JAIL.hw - 0.45); p.z = clamp(p.z, JAIL.z - JAIL.hw + 0.45, JAIL.z + JAIL.hw - 0.45);
     }
     // footsteps and the walk's bob
@@ -3121,10 +3169,15 @@ window.RubenLB = (function () {
       fireCool = FIRE_GAP; recoil = 1; shoot(p, p.yaw, p.pitch); sfxShot(null);
     }
   }
-  function placeCamera() {
+  var camPY = null, camOY = 0;
+  function placeCamera(dt) {
     var p = ME; if (!p) return;
     var bob = Math.sin(bobT) * 0.035 * clamp(Math.hypot(p.vx, p.vz) / RUN, 0, 1);
-    camera.position.set(p.x, eyeOf(p) + bob, p.z);
+    // stepping up or down a ledge eases the view rather than jolting it
+    if (camPY === null || Math.abs(p.y - camPY) > 1.2) camOY = 0;
+    else if (Math.abs(p.y - camPY) > 0.1 && p.onGround) camOY -= p.y - camPY;
+    camPY = p.y; camOY = clamp(camOY * Math.exp(-(dt || 0) * 14), -0.6, 0.6);
+    camera.position.set(p.x, eyeOf(p) + bob + camOY, p.z);
     camera.rotation.set(p.pitch + recoil * 0.012, p.yaw, 0);
   }
   function look(dx, dy, sens) {
@@ -3132,7 +3185,7 @@ window.RubenLB = (function () {
     ME.yaw = wrapAngle(ME.yaw - dx * sens); ME.pitch = clamp(ME.pitch - dy * sens, -1.35, 1.35);
   }
 
-  // ---- the organizer's game runs the rules: flags, the dead box, the clock, the bots ----
+  // ---- the organizer's game runs the rules: flags, the jail, the clock, the bots ----
   var stateSendT = 0;
   function hostTick(dt) {
     if (state !== 'playing') return;
@@ -3228,13 +3281,27 @@ window.RubenLB = (function () {
       if (!p) return;
       var vis = p !== ME && p.active;
       p.R.obj.visible = vis;
-      if (!vis) { p.tag.visible = false; return; }
+      if (!p.ds) p.ds = { px: p.x, py: p.y, pz: p.z, ox: 0, oy: 0, oz: 0, yaw: p.yaw };
+      if (!vis) { p.tag.visible = false; p.ds.px = p.x; p.ds.py = p.y; p.ds.pz = p.z; p.ds.ox = p.ds.oy = p.ds.oz = 0; p.ds.yaw = p.yaw; return; }
       posePerson(p.R, p, dt);
+      // drawn smoothly: a sudden hop (stepping up onto a low wall, being nudged off a corner) eases out over a moment
+      // rather than jumping on screen. Where they really are (for paintballs) doesn't change.
+      var D = p.ds, k = Math.exp(-dt * 12);
+      if (Math.hypot(p.x - D.px, p.z - D.pz) > 3 || dt <= 0) { if (dt > 0) { D.ox = D.oy = D.oz = 0; D.yaw = p.yaw; } }
+      else {
+        var sx = (p.x - D.px) - (p.vx || 0) * dt, sz = (p.z - D.pz) - (p.vz || 0) * dt, sy = p.y - D.py;
+        if (Math.hypot(sx, sz) > 0.03) { D.ox -= sx; D.oz -= sz; }
+        if (Math.abs(sy) > 0.1 && p.onGround !== false) D.oy -= sy;
+      }
+      D.ox = clamp(D.ox * k, -1.5, 1.5); D.oy = clamp(D.oy * k, -1, 1); D.oz = clamp(D.oz * k, -1.5, 1.5);
+      D.yaw += wrapAngle(p.yaw - D.yaw) * Math.min(1, dt * 16);
+      D.px = p.x; D.py = p.y; D.pz = p.z;
+      p.R.obj.position.set(p.x + D.ox, p.y + D.oy, p.z + D.oz); p.R.obj.rotation.y = D.yaw;
       // flicker while just released (safe for a moment)
       if (p.safeT > 0 && p.jailT <= 0) p.R.obj.visible = Math.floor(now * 8) % 2 === 0;
       var mate = ME && p.team === ME.team, d = camera.position.distanceTo(p.R.obj.position);
       p.tag.visible = mate ? d < 90 : d < 22 && canSee(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 1.6, p.z);
-      p.tag.position.set(p.x, p.y + 2.05 - (p.crouchK || 0) * 0.5, p.z);
+      p.tag.position.set(p.x + p.ds.ox, p.y + p.ds.oy + 2.05 - (p.crouchK || 0) * 0.5, p.z + p.ds.oz);
       var sc = clamp(d * 0.03, 0.35, 1.6); p.tag.scale.set(sc * p.tag.userData.aspect * 0.5, sc * 0.5, 1);
     });
   }
@@ -3433,15 +3500,17 @@ window.RubenLB = (function () {
       gunScene.add(new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.95)); var gs = new THREE.DirectionalLight(0xfff0d2, 0.9); gs.position.set(-1, 2, 1); gunScene.add(gs);
     }
     if (gunModel) gunScene.remove(gunModel);
-    var g = new THREE.Group(), dark = pMat(0x2b2f36, 50), metal = pMat(0x8c949c, 90), glove = pMat(0x1d1f22, 10), sleeve = pMat(TEAM_COL[team], 6);
+    // the marker is your team's colour (red or blue), so you always know which side you're on
+    var g = new THREE.Group(), body = pMat(team ? 0x2457c9 : 0xc8302b, 70), dark = pMat(0x2b2f36, 50), metal = pMat(0x8c949c, 90), glove = pMat(0x1d1f22, 10), sleeve = pMat(TEAM_COL[team], 6);
     function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
-    add(new THREE.BoxGeometry(0.064, 0.09, 0.3), dark, 0, 0, 0);
+    add(new THREE.BoxGeometry(0.064, 0.09, 0.3), body, 0, 0, 0);
     add(new THREE.BoxGeometry(0.03, 0.02, 0.26), dark, 0, 0.055, 0);
     add(new THREE.CylinderGeometry(0.019, 0.022, 0.46, 12), metal, 0, 0.02, -0.38, Math.PI / 2);
     add(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 12), dark, 0, 0.02, -0.6, Math.PI / 2);
     add(new THREE.BoxGeometry(0.05, 0.14, 0.07), dark, 0, -0.1, 0.06, -0.3);
-    add(new THREE.BoxGeometry(0.05, 0.07, 0.12), dark, 0, -0.01, 0.2);
-    var hop = add(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshPhongMaterial({ color: PAINT_COL[team], transparent: true, opacity: 0.5, shininess: 100 }), 0, 0.15, -0.01); hop.scale.set(0.75, 0.66, 1.15);
+    add(new THREE.BoxGeometry(0.05, 0.07, 0.12), body, 0, -0.01, 0.2);
+    add(new THREE.BoxGeometry(0.046, 0.05, 0.12), body, 0, -0.035, -0.22);
+    var hop = add(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshPhongMaterial({ color: TEAM_COL[team], transparent: true, opacity: 0.62, shininess: 100 }), 0, 0.15, -0.01); hop.scale.set(0.75, 0.66, 1.15);
     for (var i = 0; i < 7; i++) add(new THREE.SphereGeometry(0.019, 8, 6), pMat(PAINT_COL[team], 60), rand(-0.03, 0.03), 0.125 + rand(0, 0.04), rand(-0.06, 0.04));
     var h1 = add(new THREE.SphereGeometry(0.045, 12, 9), glove, 0.012, -0.11, 0.07); h1.scale.set(1, 1.25, 1.2);
     var h2 = add(new THREE.SphereGeometry(0.04, 12, 9), glove, -0.006, -0.035, -0.26); h2.scale.set(1.15, 0.85, 1.7);
@@ -3488,7 +3557,7 @@ window.RubenLB = (function () {
       var a = now * 0.05; camera.position.set(Math.sin(a) * 24, 16 + Math.sin(a * 0.7) * 3, Math.cos(a) * 70);
       camera.lookAt(0, 2, Math.cos(a) * 40);
       aimSun(camera.position.x, camera.position.z * 0.7);
-    } else { placeCamera(); if (ME) aimSun(ME.x, ME.z); }
+    } else { placeCamera(dt); if (ME) aimSun(ME.x, ME.z); }
     drawPeople(dt); drawFlags(dt); updateParticles(dt); animateGun(dt);
     if (MAT.water.map) MAT.water.map.offset.y = (now * 0.03) % 1;
     renderer.autoClear = true; renderer.render(scene, camera);
