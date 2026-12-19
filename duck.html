@@ -1266,9 +1266,8 @@ window.RubenLB = (function () {
 </div>
 <div id="overlay">
   <h1>Duck Dinner</h1>
-  <p id="msg">Catch as many ducks as you can in <b>2 minutes</b><br>
-    Swerve hard to avoid <b>eagles</b>, they will steal 2 ducks<br>
-    <span id="howto">Steer with your <b>mouse</b> (or the arrow keys)</span></p>
+  <p id="msg">Catch ducks for <b>2 minutes</b>. Dodge the eagles!<br>
+    <span id="howto">Steer with the <b>mouse</b> or arrow keys</span></p>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
   </div>
@@ -1302,11 +1301,11 @@ window.RubenLB = (function () {
   //   every  [min, max] seconds between eagles (gets ~30% shorter by the end of the flight)
   var LEVELS = {
     easy:   { name: 'Easy',   react: 0.35, lat: 6.5, vert: 4.5, accel: 16, gain: 2.5, lead: 0,    every: [5, 8],
-              note: 'Eagles are slow to react. Great for learning!' },
+              note: 'Slow eagles.' },
     medium: { name: 'Medium', react: 0.22, lat: 8.3, vert: 5.8, accel: 25, gain: 3.8, lead: 0.15, every: [4.5, 7],
-              note: 'Eagles react faster and turn sharper.' },
+              note: 'Faster eagles.' },
     hard:   { name: 'Hard',   react: 0.18, lat: 8.8, vert: 6.1, accel: 28, gain: 4.2, lead: 0.2,  every: [4, 6.5],
-              note: 'Eagles are quick, fierce, and guess where you\'re going!' }
+              note: 'Fierce eagles!' }
   };
   var LAT_SPEED = 10, LAT_ACCEL = 40;        // left / right steering
   var VERT_SPEED = 7, VERT_ACCEL = 32;       // up / down steering
@@ -1638,8 +1637,8 @@ window.RubenLB = (function () {
     var how = document.getElementById('howto');
     if (!how || !touchOn) return;
     how.innerHTML = tiltWanted()
-      ? '<b>Tilt</b> your phone to steer (tip it toward you to climb). Tap to re-center'
-      : 'Drag your <b>finger</b>: the glider flies toward it';
+      ? '<b>Tilt</b> to steer &nbsp;·&nbsp; tap to re-center'
+      : 'Drag your <b>finger</b> to steer';
   }
   var steerBtns = document.querySelectorAll('#steer button[data-steer]'), invBtn = document.getElementById('inv');
   function updateSteerBtns() {

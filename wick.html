@@ -1338,15 +1338,10 @@ window.RubenLB = (function () {
 <button id="gasBtn" class="steer" type="button" aria-label="Throttle">GAS</button>
 <div id="overlay">
   <div class="panel" id="menuPanel">
-    <div id="construction" role="note"><b>🚧 UNDER CONSTRUCTION 🚧</b><span>The Wick is still being built. Expect changes, rough spots and the odd bug while we work on it!</span></div>
+    <div id="construction" role="note"><b>🚧 UNDER CONSTRUCTION 🚧</b><span>Still being built. Expect changes!</span></div>
     <h1>The Wick</h1>
-    <p id="msg">Race motocross on Southwick's famous deep-sand track: six sectors of sand whoops, tabletops, doubles and
-      <b>huge berms</b>. Carry speed, rail the berms and don't let the sand wash your front wheel out!<br>
-      Your score is your time. Style knocks time off: <b>−5 s</b> for a backflip or a 360, <b>−10 s</b> for a combo, <b>−5 s</b> for a 5-second wheelie.
-      Crashes and leaving the track cost you seconds.<br>
-      <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp;
-      <span class="keys">↓</span> pull back (with gas: wheelie) &nbsp;·&nbsp; <span class="keys">↑</span> lean forward<br>
-      in the air: <span class="keys">↑</span> <span class="keys">↓</span> rotate the bike, <span class="keys">←</span> <span class="keys">→</span> twist &nbsp;·&nbsp; land on both wheels!</span></p>
+    <p id="msg">Motocross in deep sand. Tricks cut your time!<br>
+      <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">↓</span> wheelie &nbsp;·&nbsp; <span class="keys">↑</span> <span class="keys">↓</span> flip</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button><button id="hostBtn" class="alt" type="button">👥 Start a group race</button></div>
     <div class="row" id="joinRow"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Group race code">
@@ -3979,8 +3974,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">GAS</span> · <span class="keys">◀</span> <span class="keys">▶</span> steer · <span class="keys">▼</span> pull back (with GAS: wheelie) · <span class="keys">▲</span> lean forward<br>' +
-      'In the air: <span class="keys">▲</span> <span class="keys">▼</span> rotate the bike, <span class="keys">◀</span> <span class="keys">▶</span> twist';
+    $('howto').innerHTML = '<span class="keys">GAS</span> gas &nbsp;·&nbsp; <span class="keys">◀</span> <span class="keys">▶</span> steer &nbsp;·&nbsp; <span class="keys">▼</span> wheelie &nbsp;·&nbsp; <span class="keys">▲</span> <span class="keys">▼</span> flip';
   }
 
   function resize() {

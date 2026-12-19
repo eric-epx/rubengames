@@ -1269,10 +1269,8 @@ window.RubenLB = (function () {
 </div>
 <div id="overlay">
   <h1>Feisty Frosty</h1>
-  <p id="msg">Presents are bouncing all over the winter wonderland!<br>
-    Grab as many as you can in <b>1 minute</b>, but dodge the <b>coal</b>: it knocks 5 presents loose!<br>
-    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> to run &nbsp;·&nbsp;
-    <span class="keys">Space</span> to jump &nbsp;·&nbsp; <span class="keys">Space</span> to start</span></p>
+  <p id="msg">Grab gifts for <b>1 minute</b>. Dodge the coal!<br>
+    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> run &nbsp;·&nbsp; <span class="keys">Space</span> jump</span></p>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
   </div>
@@ -1300,9 +1298,9 @@ window.RubenLB = (function () {
   //   speed  how fast lumps fly sideways        max  most lumps on screen at once
   var COAL_PENALTY = 5;
   var COAL = {
-    easy:   { every: [7, 10],    speed: 1.0,  max: 1, note: 'Just a few lumps of coal.' },
-    medium: { every: [3.5, 5.5], speed: 1.25, max: 2, note: 'More coal, bouncing faster.' },
-    hard:   { every: [2, 3.2],   speed: 1.5,  max: 3, note: 'Coal everywhere, and it\'s fast!' }
+    easy:   { every: [7, 10],    speed: 1.0,  max: 1, note: 'A little coal.' },
+    medium: { every: [3.5, 5.5], speed: 1.25, max: 2, note: 'More coal, faster.' },
+    hard:   { every: [2, 3.2],   speed: 1.5,  max: 3, note: 'Coal everywhere!' }
   };
   var level = loadLevel();
 
@@ -1597,7 +1595,7 @@ window.RubenLB = (function () {
     if (touchOn) return;
     touchOn = true; touchBox.className = 'on';
     var how = document.getElementById('howto');
-    if (how) how.innerHTML = 'Use the big <b>◀ ▶</b> buttons to run and <b>JUMP</b> to jump.';
+    if (how) how.innerHTML = '<b>◀ ▶</b> run &nbsp;·&nbsp; <b>JUMP</b> jump';
     resize();
   }
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) showTouch();

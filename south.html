@@ -1347,21 +1347,19 @@ window.RubenLB = (function () {
 <button id="ollieBtn" class="steer ollie" type="button" aria-label="Ollie">OLLIE</button>
 <div id="overlay">
   <h1>Southbank</h1>
-  <p id="msg">Skate the famous concrete undercroft in Southbank, London.<br>
-    Harder tricks score more, and chaining tricks into a <span class="gold"><b>combo</b></span> multiplies them. Race the clock in a
-    <b>Compete Session</b>, or skate with friends and practice tricks in a <b>Fun Session</b>.</p>
+  <p id="msg">Skate London's Southbank. Chain tricks into <span class="gold"><b>combos</b></span>!</p>
   <table id="moves">
-    <tr><td><b>1. Ollie</b></td><td><span class="keys">Space</span></td><td><b>2. Indy grab</b></td><td><span class="keys">↑</span></td></tr>
-    <tr><td><b>3. Backflip</b></td><td>hold <span class="keys">↓</span>, let go at the top (big air only)</td><td><b>4. Steer / rotate</b></td><td><span class="keys">←</span> or <span class="keys">→</span></td></tr>
-    <tr><td><b>5. Kickflip</b></td><td><span class="keys">↑</span> + <span class="keys">←</span></td><td><b>6. Heelflip</b></td><td><span class="keys">↑</span> + <span class="keys">→</span></td></tr>
-    <tr><td><b>7. Left shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">←</span></td><td><b>8. Right shove-it</b></td><td><span class="keys">↓</span> + <span class="keys">→</span></td></tr>
+    <tr><td><b>Ollie</b></td><td><span class="keys">Space</span></td><td><b>Grab</b></td><td><span class="keys">↑</span></td></tr>
+    <tr><td><b>Backflip</b></td><td>hold <span class="keys">↓</span></td><td><b>Steer</b></td><td><span class="keys">←</span> <span class="keys">→</span></td></tr>
+    <tr><td><b>Kickflip</b></td><td><span class="keys">↑</span><span class="keys">←</span></td><td><b>Heelflip</b></td><td><span class="keys">↑</span><span class="keys">→</span></td></tr>
+    <tr><td><b>Shove-it</b></td><td><span class="keys">↓</span><span class="keys">←</span></td><td><b>Shove-it</b></td><td><span class="keys">↓</span><span class="keys">→</span></td></tr>
   </table>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div id="me"></div>
   <div id="online" hidden></div>
   <div class="sessions">
-    <button id="btn" class="sess" type="button"><b>🏆 Compete Session</b><small>2 minutes · scores go on the leaderboard</small><i class="cnt" id="cntC">Loading…</i></button>
-    <button id="btnFun" class="sess fun" type="button"><b>🛹 Fun Session</b><small>No timer · skate with friends, practice tricks</small><i class="cnt" id="cntF">Loading…</i></button>
+    <button id="btn" class="sess" type="button"><b>🏆 Compete Session</b><small>2 min · leaderboard</small><i class="cnt" id="cntC">Loading…</i></button>
+    <button id="btnFun" class="sess fun" type="button"><b>🛹 Fun Session</b><small>No timer · with friends</small><i class="cnt" id="cntF">Loading…</i></button>
   </div>
   <div id="lb"></div>
   <a id="home" href="./" target="_top">← Back to the arcade</a>
@@ -4276,10 +4274,10 @@ window.RubenLB = (function () {
   if (isTouch) {
     document.body.classList.add('touch');
     var TK = function (t) { return '<span class="keys">' + t + '</span>'; };
-    var tm = [['Ollie', TK('OLLIE')], ['Indy grab', TK('▲')], ['Backflip', 'hold ' + TK('▼') + ' (big air only)'], ['Steer / rotate', TK('◀') + ' or ' + TK('▶')], ['Kickflip', TK('▲') + ' + ' + TK('◀')],
-      ['Heelflip', TK('▲') + ' + ' + TK('▶')], ['Left shove-it', TK('▼') + ' + ' + TK('◀')], ['Right shove-it', TK('▼') + ' + ' + TK('▶')]];
+    var tm = [['Ollie', TK('OLLIE')], ['Grab', TK('▲')], ['Backflip', 'hold ' + TK('▼')], ['Steer', TK('◀') + ' ' + TK('▶')], ['Kickflip', TK('▲') + TK('◀')],
+      ['Heelflip', TK('▲') + TK('▶')], ['Shove-it', TK('▼') + TK('◀')], ['Shove-it', TK('▼') + TK('▶')]];
     var tds = document.querySelectorAll('#moves td');
-    for (var ti = 0; ti < 8; ti++) { tds[ti * 2].innerHTML = '<b>' + (ti + 1) + '. ' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
+    for (var ti = 0; ti < 8; ti++) { tds[ti * 2].innerHTML = '<b>' + tm[ti][0] + '</b>'; tds[ti * 2 + 1].innerHTML = tm[ti][1]; }
   }
 
   function resize() {

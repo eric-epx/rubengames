@@ -1285,9 +1285,8 @@ window.RubenLB = (function () {
 </div>
 <div id="overlay">
   <h1>Forest Quest</h1>
-  <p id="msg">Run deep into the dark woods to find the <b>treasure chest</b>, grabbing gold coins on the way.<br>
-    Jump streams, logs and boulders, and dodge lightning fires.<br>
-    You have <b>3 lives</b>. <span id="howto">&nbsp;<span class="keys">←</span> <span class="keys">→</span> move &nbsp;·&nbsp; <span class="keys">Space</span> jump</span></p>
+  <p id="msg">Reach the <b>treasure chest</b>. You have <b>3 lives</b>.<br>
+    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> move &nbsp;·&nbsp; <span class="keys">Space</span> jump</span></p>
   <div class="pick">
     <button data-av="girl"><canvas width="220" height="240"></canvas>Girl</button>
     <button data-av="boy"><canvas width="220" height="240"></canvas>Boy</button>
@@ -1551,7 +1550,7 @@ window.RubenLB = (function () {
     if (touchOn) return;
     touchOn = true; touchBox.className = 'on';
     var how = document.getElementById('howto');
-    if (how) how.innerHTML = 'Use the big <b>◀ ▶</b> buttons to move and <b>JUMP</b> to jump.';
+    if (how) how.innerHTML = '<b>◀ ▶</b> move &nbsp;·&nbsp; <b>JUMP</b> jump';
     resize();
   }
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) showTouch();

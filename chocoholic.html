@@ -1279,10 +1279,9 @@ window.RubenLB = (function () {
 </div>
 <div id="overlay">
   <h1>Confessions of a Chocoholic</h1>
-  <p id="msg">Run the Valentine's obstacle course and fill your basket with chocolate!<br>
-    Watch out for Cupid: if his arrow hits you, <b>10 chocolates</b> spill out.<br>
-    <span id="howto"><span class="keys">Space</span> jump &nbsp;·&nbsp; <span class="keys">↓</span> duck</span> &nbsp;·&nbsp; you have <b>1 minute</b></p>
-  <p id="turn">📱↻ Tip: turn your phone sideways for a bigger view</p>
+  <p id="msg">Grab chocolate for <b>1 minute</b>. Dodge Cupid's arrows!<br>
+    <span id="howto"><span class="keys">Space</span> jump &nbsp;·&nbsp; <span class="keys">↓</span> duck</span></p>
+  <p id="turn">📱↻ Turn your phone sideways</p>
   <div class="pick">
     <canvas id="kidPrev" width="220" height="240" aria-label="Your runner"></canvas>
     <button id="avEdit" type="button">✏️ Change avatar</button>
@@ -1910,7 +1909,7 @@ window.RubenLB = (function () {
     if (touchOn) return;
     touchOn = true; touchBox.className = 'on';
     var how = document.getElementById('howto');
-    if (how) how.innerHTML = 'Use the big <b>JUMP</b> and <b>DUCK</b> buttons';
+    if (how) how.innerHTML = '<b>JUMP</b> &nbsp;·&nbsp; <b>DUCK</b>';
     resize();
   }
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) showTouch();

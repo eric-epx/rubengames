@@ -1317,12 +1317,8 @@ window.RubenLB = (function () {
 <button id="ollieBtn" class="steer ollie" type="button" aria-label="Ollie">OLLIE</button>
 <div id="overlay">
   <h1>Chimney</h1>
-  <p id="msg">Snowboard down a deep, snowy canyon halfpipe to the ski lodge!<br>
-    Carve up the walls, hit the <b>natural kickers</b> at just the right angle to fly through the
-    <span class="gold"><b>gold rings</b></span>, grind <b>rails</b> sideways and grab the rare <span class="gold"><b>gold coins</b></span>.
-    Rocks and pine trees end your run!<br>
-    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> turn (sideways = brake) &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp;
-    in the air: <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> <span class="keys">↓</span> flip &nbsp;·&nbsp; land straight!</span></p>
+  <p id="msg">Ride to the lodge. Fly through the <span class="gold"><b>gold rings</b></span>!<br>
+    <span id="howto"><span class="keys">←</span> <span class="keys">→</span> turn &nbsp;·&nbsp; <span class="keys">Space</span> ollie &nbsp;·&nbsp; air: <span class="keys">←</span> <span class="keys">→</span> spin, <span class="keys">↑</span> <span class="keys">↓</span> flip</span></p>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
@@ -1365,13 +1361,13 @@ window.RubenLB = (function () {
   var LEVELS = {
     easy:   { speed: 15, vMin: 11, vMax: 16.5, skidMax: 2.5, rampAngle: [0, 8], length: 1450, jumps: 7, cliffs: 1, rails: [2, 1], clusterGap: 40, clusterSize: [3, 5], pillowGap: 70, coins: 10,
               ringR: 3.2, ringOff: 3.0, landTol: 70, guide: true,
-              note: 'Steady speed, big rings, fewer rocks and trees. An aiming dot shows where you\'ll fly.' },
+              note: 'Big rings and an aiming dot.' },
     medium: { speed: 18, vMin: 7, vMax: 22.5, skidMax: 5, rampAngle: [3, 15], length: 1750, jumps: 9, cliffs: 2, rails: [3, 2], clusterGap: 30, clusterSize: [3, 6], pillowGap: 55, coins: 11,
               ringR: 2.7, ringOff: 4.5, landTol: 55, guide: true,
-              note: 'Point downhill to build speed, turn the board sideways to skid and slow down. Too slow and you\'ll slide off rails!' },
+              note: 'Turn sideways to slow down.' },
     hard:   { speed: 21, vMin: 5, vMax: 28, skidMax: 8, rampAngle: [6, 20], length: 2000, jumps: 11, cliffs: 3, rails: [2, 4], clusterGap: 22, clusterSize: [4, 7], pillowGap: 45, coins: 12,
               ringR: 2.3, ringOff: 5.5, landTol: 45, guide: false,
-              note: 'Real momentum: huge top speed, slow side-slips. Small rings, angled kickers, no aiming dot.' }
+              note: 'Fast, small rings, no aiming dot.' }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   var LEVEL_KEY = 'snowStuntsLevel', SOUND_KEY = 'snowStuntsSound';
@@ -3297,8 +3293,7 @@ window.RubenLB = (function () {
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   if (isTouch) {
     document.body.classList.add('touch');
-    $('howto').innerHTML = 'Hold <span class="keys">◀</span> <span class="keys">▶</span> to turn (sideways = brake) &nbsp;·&nbsp; <span class="keys">OLLIE</span> to pop &nbsp;·&nbsp; ' +
-      'in the air: <span class="keys">◀</span> <span class="keys">▶</span> spin, <span class="keys">▲</span> <span class="keys">▼</span> flip &nbsp;·&nbsp; land straight!';
+    $('howto').innerHTML = '<span class="keys">◀</span> <span class="keys">▶</span> turn &nbsp;·&nbsp; <span class="keys">OLLIE</span> ollie &nbsp;·&nbsp; air: <span class="keys">◀</span> <span class="keys">▶</span> spin, <span class="keys">▲</span> <span class="keys">▼</span> flip';
   }
 
   function resize() {

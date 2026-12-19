@@ -1314,11 +1314,8 @@ window.RubenLB = (function () {
 <button id="dropBtn" type="button"><b>🍕</b>DROP</button>
 <div id="overlay">
   <h1>Door Dasher</h1>
-  <p id="msg">Deliver hot pizzas all over town in <b>2 minutes</b>!<br>
-    Far-away homes pay more, and fast deliveries earn bigger <b>tips</b>.<br>
-    Bumping into <b>cars</b>, <b>bikes</b> or <b>dogs</b> costs you money.<br>
-    <span id="howto"><span class="keys">↑</span> go &nbsp;·&nbsp; <span class="keys">↓</span> slow down / back up &nbsp;·&nbsp;
-    <span class="keys">←</span> <span class="keys">→</span> steer<br>Follow the directions, stop in the yellow circle and press <span class="keys">Space</span> to drop off the pizza.</span></p>
+  <p id="msg">Deliver pizzas for <b>2 minutes</b>. Don't crash!<br>
+    <span id="howto"><span class="keys">↑</span> go &nbsp;·&nbsp; <span class="keys">↓</span> back up &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">Space</span> drop off</span></p>
   <button id="sndBtn" type="button">🔊 Sound on</button>
   <div class="diff" id="diff">
     <button data-level="easy">Easy</button><button data-level="medium">Medium</button><button data-level="hard">Hard</button>
@@ -1365,11 +1362,11 @@ window.RubenLB = (function () {
   //   tipWindow           : the tip runs out at this many times the "expected" delivery time
   var LEVELS = {
     easy:   { cars: 7,  bikes: 3, dogs: 3, carSpeed: [110, 150], bikeSpeed: [55, 75],  dart: 0.05, tipWindow: 2.4,
-              note: 'Light traffic and patient customers. Great for learning the streets!' },
+              note: 'Light traffic.' },
     medium: { cars: 13, bikes: 5, dogs: 5, carSpeed: [130, 180], bikeSpeed: [65, 90],  dart: 0.11, tipWindow: 1.9,
-              note: 'Busier streets, more bikes, and dogs that dash across the road.' },
+              note: 'Busier streets.' },
     hard:   { cars: 20, bikes: 8, dogs: 8, carSpeed: [150, 210], bikeSpeed: [75, 105], dart: 0.2,  tipWindow: 1.55,
-              note: 'Rush hour! Packed streets, darting dogs and very hungry customers.' }
+              note: 'Rush hour!' }
   };
   var STREET_NAMES = ['Maple St', 'Oak St', 'Pine St', 'Cedar St', 'Elm St', 'Birch St', 'Aspen St'];
   var AVE_NAMES = ['1st Ave', '2nd Ave', '3rd Ave', '4th Ave', '5th Ave', '6th Ave', '7th Ave'];
@@ -3273,7 +3270,7 @@ window.RubenLB = (function () {
     touchOn = true;
     joyZone.style.display = 'block'; joyEl.style.display = 'block'; dropBtn.style.display = 'block';
     var how = document.getElementById('howto');
-    if (how) how.innerHTML = 'Put your <b>left thumb</b> down anywhere on the left side and slide it: <b>up</b> to go, <b>down</b> to slow down or back up, <b>left/right</b> to steer.<br>Stop in the yellow circle and tap the <b>🍕</b> button.';
+    if (how) how.innerHTML = 'Slide your <b>left thumb</b> to drive &nbsp;·&nbsp; tap <b>🍕</b> to drop off';
     var dh = document.getElementById('dropHint'); if (dh) dh.textContent = '🍕 Tap the pizza button to deliver!';
     resize(); joyRest();
   }
