@@ -2834,19 +2834,42 @@ window.RubenLB = (function () {
 
   // ---- incoming ----
   function personById(id) { for (var i = 0; i < PEOPLE.length; i++) if (PEOPLE[i] && PEOPLE[i].id === id) return PEOPLE[i]; return null; }
-  function pushSnap(p, d, k) {           // d[k..]: x y z yaw pitch vx vz crouch onGround
-    p.snaps.push({ t: now, x: d[k], y: d[k + 1], z: d[k + 2], yaw: d[k + 3], pitch: d[k + 4], vx: d[k + 5], vz: d[k + 6], ck: d[k + 7], og: d[k + 8] });
-    if (p.snaps.length > 20) p.snaps.shift(); p.lastT = now;
+  // Movement from the network. Each update carries the sender's own clock, so updates that arrive bunched
+  // together (as they do on the internet) still play back evenly. Everyone is shown a moment in the past
+  // (NET_DELAY), smoothly between two updates; if the next update is late they carry on the way they were
+  // going for a moment, rather than freezing or snapping back.
+  var NET_DELAY = 0.17, CLK = {};
+  function netNow() { return performance.now() / 1000; }
+  function netStamp() { return Math.round(performance.now()) / 1000; }
+  function senderTime(id, sendT) {              // the sender's clock, in mine: the quickest trip seen sets the gap
+    var recv = netNow(), o = recv - sendT, C = CLK[id];
+    if (!C) C = CLK[id] = { off: o, at: recv };
+    else if (o < C.off) C.off = o;
+    else C.off += Math.min(o - C.off, (recv - C.at) * 0.02);    // (and creeps up slowly if the trip gets longer)
+    C.at = recv;
+    return sendT + C.off;
   }
-  var SNAP_DELAY = 0.12;
+  function pushSnap(p, d, k, t) {           // d[k..]: x y z yaw pitch vx vz crouch onGround
+    var S = p.snaps;
+    if (S.length && t <= S[S.length - 1].t) return;              // (old news)
+    S.push({ t: t, x: d[k], y: d[k + 1], z: d[k + 2], yaw: d[k + 3], pitch: d[k + 4], vx: d[k + 5], vz: d[k + 6], ck: d[k + 7], og: d[k + 8] });
+    if (S.length > 30) S.shift(); p.lastT = now;
+  }
   function applySnaps(p) {
-    var tt = now - SNAP_DELAY, S = p.snaps, a = S[0], b = a;
-    for (var i = 0; i < S.length; i++) { if (S[i].t <= tt) a = S[i]; else { b = S[i]; break; } }
-    var f = b.t > a.t ? clamp((tt - a.t) / (b.t - a.t), 0, 1) : 1;
-    if (Math.hypot(b.x - a.x, b.z - a.z) > 6) f = 1;            // (a jump into or out of jail)
-    p.x = lerp(a.x, b.x, f); p.y = lerp(a.y, b.y, f); p.z = lerp(a.z, b.z, f);
-    p.yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * f; p.pitch = lerp(a.pitch, b.pitch, f);
-    p.vx = lerp(a.vx, b.vx, f); p.vz = lerp(a.vz, b.vz, f); p.crouchK = lerp(a.ck, b.ck, f); p.onGround = b.og > 0.5;
+    var S = p.snaps, tt = netNow() - NET_DELAY, n = S.length;
+    var i = n - 1; while (i > 0 && S[i].t > tt) i--;
+    var a = S[i], b = S[i + 1], x, y, z, yaw, f;
+    if (a.t > tt) { x = a.x; y = a.y; z = a.z; yaw = a.yaw; f = 0; b = a; }            // (only updates from the future yet)
+    else if (b) {
+      f = clamp((tt - a.t) / (b.t - a.t), 0, 1);
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 4) f = 0;                                 // (a real jump: out of jail. Taken when its time comes)
+      x = lerp(a.x, b.x, f); y = lerp(a.y, b.y, f); z = lerp(a.z, b.z, f); yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * f;
+    } else {                                                                            // (the next update is late: keep going a little)
+      var e = Math.min(tt - a.t, 0.15); x = a.x + a.vx * e; y = a.y; z = a.z + a.vz * e; yaw = a.yaw; b = a; f = 1;
+    }
+    p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.pitch = lerp(a.pitch, b.pitch, f);
+    p.vx = lerp(a.vx, b.vx, f); p.vz = lerp(a.vz, b.vz, f); p.crouchK = lerp(a.ck, b.ck, f); p.onGround = (f < 0.5 ? a.og : b.og) > 0.5;
+    while (S.length > 3 && S[1].t < tt - 0.5) S.shift();                               // (forget what's long past)
   }
   function netMsg(m) {
     var c = m.charAt(0);
@@ -2858,10 +2881,10 @@ window.RubenLB = (function () {
       if (type === 2) {
         if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 10); if (state === 'lobby') renderLobby(); } }
       } else if (type === 3 && fromHost && state === 'lobby') clientStart(d);
-      else if (type === 1 && inGame) { var p = personById(id); if (p && p !== ME) pushSnap(p, d, 2); }
+      else if (type === 1 && inGame) { var p = personById(id); if (p && p !== ME && d.length >= 12) pushSnap(p, d, 2, senderTime(id, d[11])); }
       else if (type === 8 && fromHost && inGame) {
-        var n = d[1], k = 2;
-        for (var i = 0; i < n; i++, k += 10) { var q = PEOPLE[d[k]]; if (q && q !== ME) pushSnap(q, d, k + 1); }
+        var st = senderTime(id, d[1]), n = d[2], k = 3;
+        for (var i = 0; i < n; i++, k += 10) { var q = PEOPLE[d[k]]; if (q && q !== ME) pushSnap(q, d, k + 1, st); }
         var ns = d[k] || 0; k++;
         for (var j = 0; j < ns; j++, k += 7) if (d[k] !== mySlot) spawnBall(d[k], d[k + 1], d[k + 2], d[k + 3], d[k + 4], d[k + 5], d[k + 6], false);
       } else if (type === 5 && inGame) { if (d[1] !== mySlot) spawnBall(d[1], d[2], d[3], d[4], d[5], d[6], d[7], false); }
@@ -2919,6 +2942,7 @@ window.RubenLB = (function () {
       var p = PEOPLE[s]; if (!p) continue;
       var j = d[12 + s] / 10, before = p.jailT;
       p.jailT = j; p.tags = d[20 + s];
+      if (p !== ME && before > 0 && j <= 0) p.fxPending = 2;        // (released: show the shimmer where they come back)
       if (p === ME && before > 0 && j <= 0) { ME.safeT = SAFE_SECS; releaseFrom(ME); onReleased(); }
       if (p === ME && j > 0 && before <= 0 && !ME.run) { sendToJail(ME); $('jailBox').hidden = false; }
     }
@@ -2951,13 +2975,13 @@ window.RubenLB = (function () {
     NET.sendT -= dt; if (NET.sendT > 0) return;
     if (NET.host) {
       NET.sendT = 0.1;
-      var list = PEOPLE.filter(function (p) { return p && (p === ME || p.bot); }), a = [8, list.length];
+      var list = PEOPLE.filter(function (p) { return p && (p === ME || p.bot); }), a = [8, netStamp(), list.length];
       list.forEach(function (p) { a.push(p.slot); a.push.apply(a, poseArr(p)); });
       var shots = pendingShots.splice(0, 6); a.push(shots.length); shots.forEach(function (s) { a.push.apply(a, s); });
       netSend('s' + a.join(','));
     } else if (ME) {
       NET.sendT = 0.085;
-      netSend('s' + [1, ME.slot].concat(poseArr(ME)).join(','));
+      netSend('s' + [1, ME.slot].concat(poseArr(ME), [netStamp()]).join(','));
     }
   }
   function showPanel(which) {
@@ -3075,9 +3099,9 @@ window.RubenLB = (function () {
   function runToJail(p, dt) {
     var R = p.run; if (!R) return;
     if (R.glide) {                     // (the last step: in through the bars)
-      var G = R.glide; G.t = Math.min(1, G.t + dt / 0.55); var e = G.t * G.t * (3 - 2 * G.t);
+      var G = R.glide; G.t = Math.min(1, G.t + dt / G.dur); var e = G.t * G.t * (3 - 2 * G.t);
       p.x = lerp(G.x0, G.x1, e); p.z = lerp(G.z0, G.z1, e); p.y = heightAt(p.x, p.z);
-      p.vx = (G.x1 - G.x0) / 0.55 * (1 - G.t); p.vz = (G.z1 - G.z0) / 0.55 * (1 - G.t);
+      p.vx = (G.x1 - G.x0) / G.dur * (1 - G.t); p.vz = (G.z1 - G.z0) / G.dur * (1 - G.t);
       if (G.t >= 1) { p.run = null; p.vx = p.vz = 0; p.yaw = -Math.PI / 2; }     // (facing out, toward the field)
       return;
     }
@@ -3089,7 +3113,7 @@ window.RubenLB = (function () {
     }
     p.y = floorAt(p.x, p.z, p.y + STEP_UP, 0.2); p.onGround = true;
     if (Math.hypot(p.vx, p.vz) > 0.5) p.yaw += wrapAngle(Math.atan2(-p.vx, -p.vz) - p.yaw) * Math.min(1, dt * 10);
-    if (R.i >= R.path.length) { var s = jailSpot(); R.glide = { t: 0, x0: p.x, z0: p.z, x1: s.x, z1: s.z }; }
+    if (R.i >= R.path.length) { var s = jailSpot(); R.glide = { t: 0, x0: p.x, z0: p.z, x1: s.x, z1: s.z, dur: clamp(Math.hypot(s.x - p.x, s.z - p.z) / 5, 0.5, 1.3) }; }
   }
   function jailSpot() { return { x: JAIL.x + rand(-JAIL.hw + 0.9, JAIL.hw - 0.9), z: JAIL.z + rand(-JAIL.hw + 0.9, JAIL.hw - 0.9) }; }
   // out of jail: one of four fixed spots on your own team's half (two in the castle yard, two out past the gate),
@@ -3251,7 +3275,7 @@ window.RubenLB = (function () {
       if (p.safeT > 0) p.safeT -= dt;
       if (p.jailT > 0) {
         p.jailT -= dt;
-        if (p.jailT <= 0) { p.jailT = 0; p.safeT = SAFE_SECS; if (p.bot || p === ME) releaseFrom(p); if (p === ME) onReleased(); if (p.bot) { p.bot.path = null; p.bot.thinkT = 0; } sendState(); }
+        if (p.jailT <= 0) { p.jailT = 0; p.safeT = SAFE_SECS; if (p !== ME) p.fxPending = 2; if (p.bot || p === ME) releaseFrom(p); if (p === ME) onReleased(); if (p.bot) { p.bot.path = null; p.bot.thinkT = 0; } sendState(); }
         return;
       }
       // pick up the other team's flag (never your own: a dropped flag of yours stays where it is)
@@ -3281,9 +3305,10 @@ window.RubenLB = (function () {
     respawnFx(ME.x, ME.y, ME.z, ME.team); sfxDing();
   }
   // ---- coming back: a column of light in the team's colour, sparkles rising, and a glow round the body for a moment ----
-  var FX = [], fxGeo = null;
+  var FX = [], fxGeo = null, fxCount = 0;
   function respawnFx(x, y, z, team) {
     if (!scene) return;
+    fxCount++;
     if (!fxGeo) fxGeo = { col: new THREE.CylinderGeometry(0.75, 0.75, 7, 24, 1, true), ring: new THREE.RingGeometry(0.5, 0.75, 32) };
     var c = TEAM_COL[team];
     var col = new THREE.Mesh(fxGeo.col, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -3379,19 +3404,20 @@ window.RubenLB = (function () {
       posePerson(p.R, p, dt);
       // drawn smoothly: a sudden hop (stepping up onto a low wall, being nudged off a corner) eases out over a moment
       // rather than jumping on screen. Where they really are (for paintballs) doesn't change.
-      var D = p.ds, k = Math.exp(-dt * 12);
+      var D = p.ds, k = Math.exp(-dt * 9);
       if (Math.hypot(p.x - D.px, p.z - D.pz) > 3 || dt <= 0) {
-        if (dt > 0) { D.ox = D.oy = D.oz = 0; D.yaw = p.yaw; if (p.jailT <= 0) { respawnFx(p.x, p.y, p.z, p.team); p.glowT = 2; } }
+        if (dt > 0) { D.ox = D.oy = D.oz = 0; D.yaw = p.yaw; if (p.fxPending > 0 && p.jailT <= 0) { respawnFx(p.x, p.y, p.z, p.team); p.glowT = 2; p.fxPending = 0; } }
       }
       else {
         var sx = (p.x - D.px) - (p.vx || 0) * dt, sz = (p.z - D.pz) - (p.vz || 0) * dt, sy = p.y - D.py;
         if (Math.hypot(sx, sz) > 0.03) { D.ox -= sx; D.oz -= sz; }
         if (Math.abs(sy) > 0.1 && p.onGround !== false) D.oy -= sy;
       }
-      D.ox = clamp(D.ox * k, -1.5, 1.5); D.oy = clamp(D.oy * k, -1, 1); D.oz = clamp(D.oz * k, -1.5, 1.5);
+      D.ox = clamp(D.ox * k, -2.5, 2.5); D.oy = clamp(D.oy * k, -1, 1); D.oz = clamp(D.oz * k, -2.5, 2.5);
       D.yaw += wrapAngle(p.yaw - D.yaw) * Math.min(1, dt * 16);
       D.px = p.x; D.py = p.y; D.pz = p.z;
       p.R.obj.position.set(p.x + D.ox, p.y + D.oy, p.z + D.oz); p.R.obj.rotation.y = D.yaw;
+      if (p.fxPending > 0) p.fxPending -= dt;
       glowOn(p, dt);
       var mate = ME && p.team === ME.team, d = camera.position.distanceTo(p.R.obj.position);
       p.tag.visible = p === ME ? false : mate ? d < 90 : d < 22 && canSee(camera.position.x, camera.position.y, camera.position.z, p.x, p.y + 1.6, p.z);
@@ -3645,7 +3671,8 @@ window.RubenLB = (function () {
   }
   var testNoRender = false;
   function render(dt) {
-    if (!renderer || glLost || testNoRender) { if (testNoRender) updateHud(); return; }
+    if (!renderer || glLost) return;
+    var draw = !testNoRender;                 // (tests: everything but the drawing itself)
     if (state === 'menu' || state === 'lobby') {           // a slow fly-past of the field behind the menus
       var a = now * 0.05; camera.position.set(Math.sin(a) * 24, 16 + Math.sin(a * 0.7) * 3, Math.cos(a) * 70);
       camera.lookAt(0, 2, Math.cos(a) * 40);
@@ -3653,10 +3680,10 @@ window.RubenLB = (function () {
     } else { placeCamera(dt); if (ME) aimSun(ME.x, ME.z); }
     drawPeople(dt); drawFlags(dt); updateParticles(dt); animateGun(dt);
     if (MAT.water.map) MAT.water.map.offset.y = (now * 0.03) % 1;
-    renderer.autoClear = true; renderer.render(scene, camera);
+    if (draw) { renderer.autoClear = true; renderer.render(scene, camera); }
     updateFx(dt);
     $('cross').hidden = !!(ME && ME.run && ME.jailT > 0);
-    if ((state === 'playing' || state === 'countdown') && gunScene && !(ME && ME.run && ME.jailT > 0)) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); }
+    if (draw && (state === 'playing' || state === 'countdown') && gunScene && !(ME && ME.run && ME.jailT > 0)) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); }
     updateHud();
   }
 
