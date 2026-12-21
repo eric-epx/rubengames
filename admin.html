@@ -353,9 +353,10 @@
     // games that were played but aren't in the arcade list any more still count
     d.plays.forEach(function (r) { if (!gi[r[1]]) { gi[r[1]] = { id: r[1], title: r[1], emoji: '🎮' }; d.games.push(gi[r[1]]); } });
     d.gi = gi;
-    d.players.forEach(function (p, i) { p.i = i; p.total = 0; p.byGame = {}; p.last = ''; p.first = ''; });
+    d.players.forEach(function (p, i) { p.i = i; p.total = 0; p.today = 0; p.byGame = {}; p.last = ''; p.first = ''; });
     d.plays.forEach(function (r) {
       var p = d.players[r[0]]; p.total += r[3]; p.byGame[r[1]] = (p.byGame[r[1]] || 0) + r[3];
+      if (r[2] === d.today) p.today += r[3];          // (today in Utah time, as the server counts days)
       if (r[2] > p.last) p.last = r[2]; if (!p.first || r[2] < p.first) p.first = r[2];
     });
     return d;
@@ -589,7 +590,7 @@
   $('pSearch').addEventListener('input', function () { st.q = this.value.trim().toLowerCase(); renderPlayers(); });
   function renderPlayers() {
     var t = $('playersTbl'); t.innerHTML = '';
-    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['scores', 'Scores saved', 'num'], ['last', 'Last played', ''], ['', '', 'act']];
+    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['today', 'Plays Today', 'num'], ['scores', 'Scores saved', 'num'], ['last', 'Last played', ''], ['', '', 'act']];
     var h = el('tr');
     cols.forEach(function (c) {
       var th = el('th', c[2] + (c[0] ? ' sortable' : ''), c[1]);
@@ -601,9 +602,9 @@
     });
     t.appendChild(h);
     var list = DATA.players.filter(function (p) { return !p.gone && (!st.q || p.name.toLowerCase().indexOf(st.q) >= 0 || p.user.toLowerCase().indexOf(st.q) >= 0); });
-    var key = { name: function (p) { return p.name.toLowerCase(); }, made: function (p) { return p.made || ''; }, plays: function (p) { return p.total; }, scores: function (p) { return p.scores; }, last: function (p) { return p.last || ''; } }[st.sort];
+    var key = { name: function (p) { return p.name.toLowerCase(); }, made: function (p) { return p.made || ''; }, plays: function (p) { return p.total; }, today: function (p) { return p.today; }, scores: function (p) { return p.scores; }, last: function (p) { return p.last || ''; } }[st.sort];
     list.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
-    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 6; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
+    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 7; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
     list.forEach(function (p) {
       var r = el('tr'), nm = el('td');
       nm.appendChild(document.createTextNode(p.name));
@@ -612,6 +613,7 @@
       r.appendChild(nm);
       r.appendChild(el('td', '', niceDate(p.made)));
       r.appendChild(el('td', 'num', fmt(p.total)));
+      r.appendChild(el('td', 'num', fmt(p.today)));
       r.appendChild(el('td', 'num', fmt(p.scores)));
       r.appendChild(el('td', '', niceDate(p.last)));
       var act = el('td', 'act');
