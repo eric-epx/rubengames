@@ -1332,6 +1332,7 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="score">⭐ 0</span>
   <span class="pill" id="coins">🪙 0</span>
+  <span class="pill" id="lives">❤️❤️❤️</span>
   <span class="pill" id="speed">0 km/h</span>
   <span class="pill" id="jump" hidden></span>
 </div>
@@ -1376,26 +1377,29 @@ window.RubenLB = (function () {
   var BRAKE = 9;             // ↓ on the dirt: the brakes
   var GRIP = 15;             // how hard the tyres can pull you round a turn (m/s² sideways)
   var TURN_SLOW = 1.6;       // swinging the bike round at a crawl (rad/s)
-  var U_LIP = 21.2;          // the top of the bowl's wall: come over it fast enough and you fly
+  var U_LIP = 21.2;          // the top of the bowl's wall: as high as a bike can ride (it turns you along the wall)
   var U_MAX = 23.5;
   var SPIN_RATE = 7.2, SPIN_ACC = 28;    // ← → in the air: twisting the bike round (rad/s, rad/s²)
   var FLIP_RATE = 7.0, FLIP_ACC = 20;    // ↑ ↓ in the air: rotating it end over end
   var CLIFF_LEN = 2.2;       // a drop-off falls away over this many metres
   var FINISH_RUNOUT = 150;   // past the finish line: the bowl opens up around the lodge
-  var POINTS = { perfect: 150, ring: 100, sky: 300, skyPerfect: 500, land: 25, sweet: 75, coin: 25, finish: 100, wall: 60 };
+  var POINTS = { perfect: 150, ring: 100, sky: 300, skyPerfect: 500, land: 25, sweet: 75, coin: 25, finish: 100, pump: 15 };
+  var LIVES = 3;
+  var POP = 0.7;             // a bike's suspension unloading over a crest: a little extra lift, so pumps throw you into the air
+  var G_RIDE = 0.9;          // ...and the tyres leave the dirt once a crest falls away faster than this much of gravity
   var SPIN_POINTS = [0, 150, 350, 600];          // 0, 360, 720, 1080+ degrees
   var FLIP_POINTS = [0, 200, 450, 700];          // 0, 1, 2, 3+ flips
 
   // jumpSpeed: the speeds (m/s) the doubles are built for · pitchTol/yawTol: how square a landing must be (radians) ·
   // assist: how strongly the bike's nose follows its flight path on its own (the rider still has to square it up)
   var LEVELS = {
-    easy:   { jumpSpeed: [13, 15], vTop: 26, length: 1450, jumps: 7, drops: 1, rough: 6, clusterGap: 46, clusterSize: [2, 4], rollerGap: 75, coins: 10, wallRings: 2,
+    easy:   { jumpSpeed: [13, 15], vTop: 26, length: 1450, jumps: 7, drops: 1, rough: 6, clusterGap: 46, clusterSize: [2, 4], rollerGap: 75, coins: 10,
               ringR: 3.2, ringOff: 2.0, pitchTol: 0.8, yawTol: 0.6, assist: 1.6, guide: true, speedGuide: true,
               note: 'Big rings, a jump-speed guide and an aiming dot.' },
-    medium: { jumpSpeed: [14, 17.5], vTop: 29, length: 1750, jumps: 9, drops: 2, rough: 9, clusterGap: 34, clusterSize: [3, 5], rollerGap: 58, coins: 11, wallRings: 3,
+    medium: { jumpSpeed: [14, 17.5], vTop: 29, length: 1750, jumps: 9, drops: 2, rough: 9, clusterGap: 34, clusterSize: [3, 5], rollerGap: 58, coins: 11,
               ringR: 2.7, ringOff: 3.5, pitchTol: 0.62, yawTol: 0.5, assist: 0.9, guide: true, speedGuide: true,
               note: 'Hit each jump at the right speed.' },
-    hard:   { jumpSpeed: [15.5, 20], vTop: 32, length: 2000, jumps: 11, drops: 3, rough: 12, clusterGap: 26, clusterSize: [3, 6], rollerGap: 46, coins: 12, wallRings: 4,
+    hard:   { jumpSpeed: [15.5, 20], vTop: 32, length: 2000, jumps: 11, drops: 3, rough: 12, clusterGap: 26, clusterSize: [3, 6], rollerGap: 46, coins: 12,
               ringR: 2.3, ringOff: 4.5, pitchTol: 0.48, yawTol: 0.4, assist: 0.4, guide: false, speedGuide: false,
               note: 'Fast, small rings, no speed guide.' }
   };
@@ -1468,11 +1472,11 @@ window.RubenLB = (function () {
 
   // =====================================================================
   // Laying out a course: doubles (a kicker and a landing mound), rollers, drop-offs, rough patches, boulders,
-  // rings over the jumps and pink sky rings above the walls, and a few gold coins
+  // rings over the jumps, rhythm sets of pumps, and a few gold coins
   // =====================================================================
   function makeCourse(lv) {
     var cfg = LEVELS[lv], len = cfg.length;
-    var c = { cfg: cfg, len: len, ramps: [], rings: [], cliffs: [], obs: [], coins: [], clear: [], rough: [] };
+    var c = { cfg: cfg, len: len, ramps: [], pumps: [], rings: [], cliffs: [], obs: [], coins: [], clear: [], rough: [] };
     C = c;
     var n = cfg.jumps, first = 120, last = len - 150, span = (last - first) / Math.max(1, n - 1);
     var slots = [];
@@ -1494,12 +1498,14 @@ window.RubenLB = (function () {
       }
       return true;
     }
-    // ---- rollers: little dirt kickers to pop off anywhere ----
-    for (var d = 95; d < len - 80; d += cfg.rollerGap * rand(0.7, 1.3)) {
+    // ---- pumps: rounded dirt humps in sets of two or three, to pop a little air off at speed ----
+    for (var d = 95; d < len - 80; d += cfg.rollerGap * rand(0.8, 1.3)) {
       for (var tries = 0; tries < 10; tries++) {
-        var pu = rand(-12, 12);
-        if (!isClear(pu, d, 4)) continue;
-        addRoller(c, d, pu);
+        var pu = rand(-9, 9), n2 = Math.random() < 0.6 ? 2 : 3, Lp = rand(7, 8.5), gap = rand(3, 5.5);
+        var setLen = n2 * Lp + (n2 - 1) * gap;
+        if (!isClear(pu, d, 4) || !isClear(pu, d + setLen, 4)) continue;
+        for (var k2 = 0; k2 < n2; k2++) addPump(c, d + k2 * (Lp + gap), pu + rand(-0.6, 0.6), Lp);
+        c.clear.push({ d0: d - 12, d1: d + setLen + 16, u0: pu - 7, u1: pu + 7 });
         break;
       }
     }
@@ -1511,6 +1517,7 @@ window.RubenLB = (function () {
       c.rough.push({ d0: rd, d1: rd + rl, u0: ru - rw / 2, u1: ru + rw / 2 });
     }
     c.rough.sort(function (a, b) { return a.d0 - b.d0; });
+    c.pumps.sort(function (a, b) { return a.d0 - b.d0; });
     // ---- boulders: big lumps of granite on the floor and the lower walls, alone or tumbled together ----
     var lastClusters = [];
     for (d = 75; d < len - 60; d += cfg.clusterGap * rand(0.65, 1.35)) {
@@ -1531,21 +1538,12 @@ window.RubenLB = (function () {
       }
     }
     c.obs.sort(function (a, b) { return a.d - b.d; });
-    // ---- pink sky rings floating over the top of the walls: fly up off the wall to reach them ----
-    for (i = 0, tries = 0; i < cfg.wallRings && tries < 60; tries++) {
-      var wd = rand(140, len - 120), side = Math.random() < 0.5 ? -1 : 1;
-      if (c.rings.some(function (q) { return Math.abs(q.d - wd) < 60; })) continue;
-      if (c.cliffs.some(function (q) { return Math.abs(q.d - wd) < 50; })) continue;
-      var lift = rand(2.2, 3.4);
-      c.rings.push({ u: side * (U_LIP - 0.2), d: wd, y: groundAt(side * U_LIP, wd) + lift + 1.0, R: cfg.ringR * 0.95, done: false, sky: true, wall: true });
-      i++;
-    }
-    c.rings.sort(function (a, b) { return a.d - b.d; });
     // ---- gold coins: rare; some sit high on the walls or close to danger ----
     for (i = 0; i < cfg.coins; i++) {
       for (tries = 0; tries < 40; tries++) {
         var cd = rand(90, len - 70), cu2 = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(12, 19) : rand(-8, 8);
         var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + (r.m ? r.m.e + 2 : 4) && Math.abs(cu2 - (r.u + r.lipU) / 2) < r.W / 2 + 4; });
+        if (!nearThing) nearThing = c.pumps.some(function (q) { return cd > q.d0 - 4 && cd < q.d1 + 4 && Math.abs(cu2 - q.u) < q.W / 2 + 2; });
         if (nearThing || c.obs.some(function (o) { return Math.hypot(o.u - cu2, o.d - cd) < 4 + o.r; })) continue;
         if (c.coins.some(function (q) { return Math.abs(q.d - cd) < 50; })) continue;
         c.coins.push({ u: cu2, d: cd, taken: false });
@@ -1610,6 +1608,23 @@ window.RubenLB = (function () {
     c.ramps.push(r);
     c.clear.push({ d0: d0 - 50, d1: r.lip + m.e + 25, u0: Math.min(r.u, ring.u) - 12, u1: Math.max(r.u, ring.u) + 12 });
   }
+  function addPump(c, d0, u, Lp) {
+    c.pumps.push({ u: u, d0: d0, L: Lp, d1: d0 + Lp, W: rand(5.5, 7), H: rand(0.75, 1.05) });
+  }
+  // a pump: a smooth hump (sin² along the run), rounding off at its sides
+  function pumpAt(u, d) {
+    if (!C) return 0;
+    for (var i = 0; i < C.pumps.length; i++) {
+      var q = C.pumps[i];
+      if (d < q.d0) return 0;
+      if (d > q.d1) continue;
+      var dv = Math.abs(u - q.u) / (q.W / 2);
+      if (dv >= 1) continue;
+      var sn = Math.sin(Math.PI * (d - q.d0) / q.L);
+      return q.H * sn * sn * (1 - Math.pow(dv, 3));
+    }
+    return 0;
+  }
   function addRoller(c, d0, u) {
     var r = { u: u, d0: d0, L: rand(5, 6.5), W: rand(4.4, 5.6), H: rand(0.6, 0.95), psi: rand(-0.25, 0.25), style: 'roller', big: false };
     rampFrame(r);
@@ -1641,9 +1656,9 @@ window.RubenLB = (function () {
     }
     return null;
   }
-  function surfaceAt(u, d) {  // the ground plus any kicker or landing mound
+  function surfaceAt(u, d) {  // the ground plus any kicker, landing mound or pump
     var g = groundAt(u, d), rp = rampAt(u, d), md = moundAt(u, d);
-    return g + (rp ? rp.h : 0) + (md ? md.h : 0);
+    return g + (rp ? rp.h : 0) + (md ? md.h : 0) + pumpAt(u, d);
   }
   function roughAt(u, d) {    // 0 on smooth hardpack .. 1 in the middle of a rough patch
     if (!C) return 0;
@@ -2433,6 +2448,7 @@ window.RubenLB = (function () {
     ringMeshes = []; fans = []; fanData = [];
     buildTerrain();
     buildRamps();
+    buildPumps();
     buildBoulders();
     buildPlants();
     buildRings();
@@ -2549,6 +2565,20 @@ window.RubenLB = (function () {
         var x = s - r.L, k = 0.95 + 0.05 * Math.random(), face = x < m.a + m.F, down = x > m.b;
         // the downslope is groomed smooth and lighter; the face darker and scuffed
         return face ? [0.52 * k, 0.4 * k, 0.29 * k] : down ? [0.66 * k, 0.53 * k, 0.38 * k] : [0.6 * k, 0.48 * k, 0.34 * k];
+      });
+    });
+  }
+
+  // ---- pumps: smooth humps of packed dirt, lighter on their crests ----
+  function buildPumps() {
+    C.pumps.forEach(function (q) {
+      var fr = { u: q.u, d0: q.d0, sn: 0, cs: 1 }, hw = q.W / 2;
+      dirtMesh(function (s, v) {
+        var dv = Math.abs(v) / hw; if (dv >= 1 || s < 0 || s > q.L) return 0;
+        var sn = Math.sin(Math.PI * s / q.L); return q.H * sn * sn * (1 - Math.pow(dv, 3));
+      }, -0.3, q.L + 0.3, 16, -hw - 0.3, hw + 0.3, 12, fr, function (s, v, h) {
+        var lift = clamp(h / q.H, 0, 1), k = 0.94 + 0.06 * Math.random();
+        return [(0.58 + 0.08 * lift) * k, (0.46 + 0.06 * lift) * k, (0.33 + 0.04 * lift) * k];
       });
     });
   }
@@ -2772,7 +2802,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // Game state
   // =====================================================================
-  var state = 'menu', P = null, score = 0, coinsGot = 0, now = 0, endT = 0, finishT = 0, stats = null;
+  var state = 'menu', P = null, score = 0, coinsGot = 0, lives = LIVES, now = 0, endT = 0, finishT = 0, stats = null;
   var keys = { left: false, right: false, up: false, down: false, gas: false };
   var overlay = $('overlay'), msg = $('msg'), btn = $('btn');
 
@@ -2806,8 +2836,8 @@ window.RubenLB = (function () {
     C = makeCourse(level);
     buildCourse3D();
     P = newPlayer();
-    score = 0; coinsGot = 0;
-    stats = { rings: 0, perfect: 0, landings: 0, sweet: 0, best: 0, flips: 0, wall: 0 };
+    score = 0; coinsGot = 0; lives = LIVES; showLives();
+    stats = { rings: 0, perfect: 0, landings: 0, sweet: 0, best: 0, flips: 0 };
     $('score').textContent = '⭐ 0'; $('coins').textContent = '🪙 0';
     for (var k in keys) keys[k] = false;
     setHeld();
@@ -2829,7 +2859,28 @@ window.RubenLB = (function () {
     sfxCrash();
     var w = P3(P.u, P.y + 0.3, P.d); puff(w.x, w.y, w.z, 40, 2.2);
     pop('WIPEOUT!', 'big bad');
+    if (lives > 1) pop((lives - 1) + (lives - 1 === 1 ? ' life left' : ' lives left'), 'small bad');
     stats.crashedAt = Math.round(P.d);
+  }
+  function showLives() {
+    var t = ''; for (var i = 0; i < LIVES; i++) t += i < lives ? '❤️' : '🤍';
+    $('lives').textContent = t;
+  }
+  // back on the bike after a wipeout: on the floor near where you went down, clear of jumps, pumps, drop-offs and boulders
+  function respawn() {
+    var d = P.d, u = clamp(P.u * 0.4, -6, 6), what = P.what;
+    for (var k = 0; k < 60; k++) {
+      var bad = C.ramps.some(function (r) { return d > r.d0 - 6 && d < r.lip + (r.m ? r.m.e + 3 : 3) && Math.abs(u - (r.u + r.lipU) / 2) < r.W / 2 + 5; }) ||
+        C.pumps.some(function (q) { return d > q.d0 - 3 && d < q.d1 + 3 && Math.abs(u - q.u) < q.W / 2 + 2; }) ||
+        C.cliffs.some(function (cl) { return d > cl.d - 4 && d < cl.d + CLIFF_LEN + 4; }) ||
+        C.obs.some(function (o) { return Math.hypot(o.u - u, o.d - d) < o.r + 3.5; });
+      if (!bad) break;
+      if (k % 3 === 2) d += 2.5; else u = clamp(-u + (k % 2 ? 3 : -3), -8, 8);
+    }
+    d = Math.min(d, C.len - 4);
+    P = newPlayer(); P.d = d; P.u = u; P.y = surfaceAt(u, d); P.prevD = d; P.prevU = u; P.prevY = P.y; P.ghost = 1.8; P.what = what;
+    camSnap = true;
+    hint(isTouch ? 'Back on the bike! Hold GAS to ride on.' : 'Back on the bike! Hold Space to ride on.', 2.5);
   }
 
   function endGame(outcome) {
@@ -2842,9 +2893,9 @@ window.RubenLB = (function () {
     $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true;
     var lines = [];
     if (outcome === 'finish') lines.push('🏁 You made it to the lodge! Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
-    else lines.push('💥 Wipeout! ' + (P.what.charAt(0) === '!' ? P.what.slice(1) : 'You hit ' + P.what) + ' ' + stats.crashedAt + ' m down the bowl.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
+    else lines.push('💥 Out of lives! On your last wipeout ' + (P.what.charAt(0) === '!' ? P.what.slice(1).charAt(0).toLowerCase() + P.what.slice(2) : 'you hit ' + P.what) + ' ' + stats.crashedAt + ' m down the bowl.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
     lines.push('<span class="breakdown">Rings: ' + stats.rings + (stats.sky ? ' (' + stats.sky + ' sky)' : '') + (stats.perfect ? ' (' + stats.perfect + ' perfect)' : '') +
-      ' &nbsp;·&nbsp; Sweet landings: ' + stats.sweet + ' &nbsp;·&nbsp; Wall airs: ' + stats.wall + ' &nbsp;·&nbsp; Coins: ' + coinsGot +
+      ' &nbsp;·&nbsp; Sweet landings: ' + stats.sweet + (stats.pumps ? ' &nbsp;·&nbsp; Pump airs: ' + stats.pumps : '') + ' &nbsp;·&nbsp; Coins: ' + coinsGot +
       (stats.best ? ' &nbsp;·&nbsp; Biggest spin: ' + stats.best + '°' : '') + (stats.flips ? ' &nbsp;·&nbsp; Flips: ' + stats.flips : '') + '</span>');
     msg.innerHTML = lines.join('<br>');
     btn.textContent = 'Ride again';
@@ -2879,9 +2930,9 @@ window.RubenLB = (function () {
     out.d = (fn(u, d + e) - fn(u, d - e)) / (2 * e); out.u = (fn(u + e, d) - fn(u - e, d)) / (2 * e);
     return out;
   }
-  // what gravity pulls on: the walls and landing mounds in full, the bowl's own downhill only in part. (A kicker's
+  // what gravity pulls on: the walls, landing mounds and pumps in full, the bowl's own downhill only in part. (A kicker's
   // face doesn't slow you: you carry your speed up it, so the speed you ride in with is the speed you jump with.)
-  function gravH(u, d) { var md = moundAt(u, d); return groundAt(u, d) + (md ? md.h : 0); }
+  function gravH(u, d) { var md = moundAt(u, d); return groundAt(u, d) + (md ? md.h : 0) + pumpAt(u, d); }
 
   // ---- one step on the dirt ----
   function rideStep(dt) {
@@ -2915,6 +2966,8 @@ window.RubenLB = (function () {
       var fallYaw = Math.atan2(-sl.u, -Math.min(sl.d, -0.05)), dA = wrapAngle(fallYaw - P.yaw);
       if (!(P.steer && Math.sign(P.steer) === Math.sign(dA))) w += clamp(dA * 3, -1, 1) * (1 - vh / 5) * (0.8 + 1.6 * hi);
     }
+    // across a wall, gravity tries to pull the bike down it: keep up your speed to hold a line along the wall
+    if (!P.finished && Math.abs(sR) > 0.08) w -= G * sR / Math.sqrt(1 + sR * sR) * 0.55 / Math.max(vh, 3.5);
     P.yaw = wrapAngle(P.yaw + w * dt);
     // the way it actually rolls trails the way it points a little at speed (soft dirt), and scrubs a little speed
     var kGrip = (16 - 6 * P.rough) / (1 + vh / 18);
@@ -2930,26 +2983,31 @@ window.RubenLB = (function () {
     // move
     P.u += P.vu * dt; P.d += P.vd * dt;
     if (P.d < 0) { P.d = 0; P.vd = 0; }
-    // the top of the wall: come over it going up fast enough and you fly (straight up, like off a quarter-pipe);
-    // too slow and you just stall against it
+    // the top of the wall is as high as a bike goes: ride into it and it turns you along the wall (losing some speed)
     if (Math.abs(P.u) > U_LIP && P.vu * P.u > 0) {
-      var side = P.u > 0 ? 1 : -1;
+      var side = P.u > 0 ? 1 : -1, into = Math.abs(Math.sin(P.velYaw));
       P.u = side * U_LIP;
-      if (P.gvy > 2.5 && P.v > 4) { P.y = surfaceAt(P.u, P.d); takeoff(Math.min(P.gvy, 16), 'wall'); return; }
-      P.v *= 0.4; P.vu = 0;
+      P.v *= 1 - 0.45 * into; P.vu = 0;
+      P.yaw = P.velYaw = P.vd >= 0 ? -side * 0.12 : side * (Math.PI - 0.12);       // along the wall, a touch back down it
+      if (!stats.toldTop) { stats.toldTop = true; hint('That\'s the top of the wall: keep your speed up to ride along it.', 3); }
     }
     if (Math.abs(P.u) > U_MAX) P.u = Math.sign(P.u) * U_MAX;
     // follow the ground; where it falls away faster than the bike can follow (a lip, a knuckle, a drop) you fly
     var h = surfaceAt(P.u, P.d);
     if (P.hPrev === null) P.hPrev = h - (P.gvy || 0) * dt;           // (just landed: carry on with the slope's own speed)
-    var ballistic = P.y + P.gvy * dt - 0.5 * G * dt * dt;
-    if (h < ballistic - 0.03 && vh > 3) {
-      P.y = ballistic;
-      var rpNear = P.lastRamp && now - P.lastRampT < 0.3 ? P.lastRamp : null;
-      var dropping = C.cliffs.some(function (cl) { return P.d > cl.d - 2 && P.d < cl.d + CLIFF_LEN + 1; });
-      var upWall = Math.abs(P.u) > 14 && P.vu * P.u > 0 && P.gvy > 2;           // leaving a wall on the way up: a wall air
-      if (upWall) P.vu *= 0.6;
-      takeoff(P.gvy, upWall ? 'wall' : rpNear ? 'ramp' : dropping ? 'drop' : 'hop', rpNear);
+    var rpNear = P.lastRamp && now - P.lastRampT < 0.3 ? P.lastRamp : null;
+    var dropping = C.cliffs.some(function (cl) { return P.d > cl.d - 2 && P.d < cl.d + CLIFF_LEN + 1; });
+    var feature = rpNear || dropping || pumpAt(P.u, P.d) > 0.02 || pumpAt(P.u - P.vu * 0.1, P.d - P.vd * 0.1) > 0.02 || moundAt(P.u, P.d);
+    // over a lip or a drop the bike flies once the ground falls away faster than gravity; over a crest (a pump, the
+    // knuckle of a landing) the suspension unloads a little sooner and gives it a pop. (The bowl's walls only ever curve
+    // up, so nothing there throws you off.)
+    var gLeave = rpNear || dropping ? G : G * G_RIDE;
+    var ballistic = P.y + P.gvy * dt - 0.5 * gLeave * dt * dt;
+    if (feature && h < ballistic - 3 * dt * dt && vh > 3) {             // (a margin of ~6 m/s² beyond gravity, so smooth ground never trips it)
+      P.y = P.y + P.gvy * dt - 0.5 * G * dt * dt;
+      var crest = !rpNear && !dropping;
+      // (over a crest the rider's legs and the suspension soak up most of the face's kick, then the forks rebound: a pop)
+      takeoff(crest ? Math.max(0, P.gvy) * 0.3 + Math.min(0, P.gvy) + POP * clamp(vh / 12, 0.4, 1.2) : P.gvy, rpNear ? 'ramp' : dropping ? 'drop' : 'hop', rpNear);
       return;
     }
     var gvy = (h - P.hPrev) / dt; P.hPrev = h;
@@ -2981,15 +3039,8 @@ window.RubenLB = (function () {
     P.kickV = from === 'ramp' ? 0.2 : 0;                                    // a kicker's lip sends the nose up a little
     P.block = { left: keys.left, right: keys.right, up: keys.up, down: keys.down };
     P.y0 = P.y; P.maxY = P.y;
-    if (from === 'wall') {
-      // up the wall and back down: the bike goes up with the wall, the rider pivots it round at the top and it
-      // comes back down nose first (the rider's own spins and flips go on top of that)
-      var side = P.u > 0 ? 1 : -1;
-      P.wallBase = { side: side, yaw0: P.yaw, p0: P.pN, T: 2 * vy / G };
-      P.vu = side * Math.abs(P.vu) * 0.12;                                   // straight up, like off a quarter-pipe
-      if (!stats.toldWall) { stats.toldWall = true; hint('Wall air! The bike turns back down on its own: add a spin or a flip if you dare.', 3); }
-    } else P.wallBase = null;
-    if (vy > 3) sfxTakeoff();
+    P.wallBase = null;
+    if (vy > 3) sfxTakeoff(); else if (vy > 1.2) sfxPop();
   }
 
   // ---- one step in the air ----
@@ -3002,20 +3053,10 @@ window.RubenLB = (function () {
     for (var bk in P.block) if (!keys[bk]) P.block[bk] = false;
     var up = keys.up && !P.block.up, dn = keys.down && !P.block.down, lf = keys.left && !P.block.left, rt = keys.right && !P.block.right;
     var vh = Math.hypot(P.vu, P.vd), flight = Math.atan2(P.vy, Math.max(1, vh));
-    if (P.wallBase) {
-      // the pivot at the top of a wall air: nose up the wall, round at the top, then down the wall
-      var wb = P.wallBase, f = clamp(P.airT / Math.max(0.3, wb.T), 0, 1.3);
-      var fallYaw = Math.atan2(-wb.side * 7, Math.max(P.vd, 2.5));         // back down the wall (and on down the bowl)
-      var hx = Math.sin(fallYaw), hz = Math.cos(fallYaw), sl = slopesAt(P.u, P.d, _sl, surfaceAt), pDown = Math.atan(sl.u * hx + sl.d * hz);
-      var k1 = smooth01(f / 0.42), k2 = smooth01((f - 0.5) / 0.4);
-      P.pN = f < 0.5 ? lerp(wb.p0, 1.35, k1) : lerp(1.35, pDown, k2);
-      P.yaw = wrapAngle(wb.yaw0 + wrapAngle(fallYaw - wb.yaw0) * smooth01((f - 0.28) / 0.4));
-    } else {
-      // on its own the bike's nose slowly follows its flight path (more so on easier levels); a kicker's lip
-      // gives it a little nose-up rotation to start with
-      P.pN += P.kickV * dt; P.kickV *= Math.exp(-1.5 * dt);
-      P.pN += (flight - P.pN) * Math.min(1, L.assist * dt);
-    }
+    // on its own the bike's nose slowly follows its flight path (more so on easier levels); a kicker's lip
+    // gives it a little nose-up rotation to start with
+    P.pN += P.kickV * dt; P.kickV *= Math.exp(-1.5 * dt);
+    P.pN += (flight - P.pN) * Math.min(1, L.assist * dt);
     // ↑ leans forward (nose down), ↓ leans back (nose up). A tap nudges the bike; keep holding and it winds up into a
     // flip. Let go and the rider soon stops the rotation, or, past half a turn, rounds it off to the next full flip.
     var pT = (dn ? 1 : 0) - (up ? 1 : 0);
@@ -3050,14 +3091,14 @@ window.RubenLB = (function () {
 
   // ---- landing: both wheels down, square to the slope, pointing the way you're going ----
   function land() {
-    var wall = !!P.wallBase, vh = Math.hypot(P.vu, P.vd);
+    var vh = Math.hypot(P.vu, P.vd);
     var yawNow = wrapAngle(P.yaw + P.spin), hx = Math.sin(yawNow), hz = Math.cos(yawNow);
     var sl = slopesAt(P.u, P.d, _sl, surfaceAt), sF = sl.u * hx + sl.d * hz, gA = Math.atan(sF);
     var velYaw = vh > 2 ? Math.atan2(P.vu, P.vd) : yawNow;
-    var pitchErr = wrapAngle(P.pitch - gA), yawErr = wall ? wrapAngle(P.spin) : wrapAngle(yawNow - velYaw);
+    var pitchErr = wrapAngle(P.pitch - gA), yawErr = wrapAngle(yawNow - velYaw);
     var flips = Math.round(P.flipTot / (Math.PI * 2)), spins = Math.round(P.spinTot / (Math.PI * 2));
     var nrm = Math.sqrt(1 + sl.u * sl.u + sl.d * sl.d), impact = Math.max(0, -(P.vy - P.vu * sl.u - P.vd * sl.d) / nrm);
-    var hop = P.airT < 0.45 && !wall, pTol = hop ? 1.2 : L.pitchTol, yTol = hop ? 0.9 : L.yawTol;
+    var hop = P.airT < 0.45 || (from === 'hop' && P.airT < 0.8), pTol = hop ? 1.2 : L.pitchTol, yTol = hop ? 0.9 : L.yawTol;
     var from = P.airFrom, jump = P.jump;
     P.air = false; P.landT = now; P.hPrev = null; P.wallBase = null;
     if (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24) {
@@ -3090,10 +3131,7 @@ window.RubenLB = (function () {
     if (sp) names.push(sp * 360 + '°');
     if (fl) names.push(fl === 1 ? (flips > 0 ? 'backflip' : 'front flip') : fl + 'x ' + (flips > 0 ? 'backflip' : 'front flip'));
     if (tricky) {
-      if (wall) {
-        var hgt = Math.max(0, P.maxY - P.y0), wp = POINTS.wall + Math.round(hgt * 12);
-        gained += wp; stats.wall++; names.unshift('wall air ' + hgt.toFixed(1) + ' m');
-      } else if (bonus && P.airT > 0.6 && !jump) { gained += POINTS.land; stats.landings++; }
+      if (bonus && P.airT > 0.6 && !jump) { gained += POINTS.land; stats.landings++; }
       if (sp > 0) { gained += SPIN_POINTS[Math.min(sp, SPIN_POINTS.length - 1)]; stats.best = Math.max(stats.best, sp * 360); }
       if (fl > 0) { gained += FLIP_POINTS[Math.min(fl, FLIP_POINTS.length - 1)]; stats.flips += fl; }
     }
@@ -3103,6 +3141,7 @@ window.RubenLB = (function () {
     if (gained && P.pending.length) pop('Stuck it! +' + gained, 'gold');
     else if (gained && names.length) pop('+' + gained, 'gold');
     else if (!msgTxt && !hop && P.airT > 0.8 && impact < 5) pop('Smooth!', 'small');
+    if (from === 'hop' && P.airT > 0.32 && !msgTxt && !names.length) { addScore(POINTS.pump); stats.pumps = (stats.pumps || 0) + 1; pop('Pump air +' + POINTS.pump, 'small'); }
     P.pending = [];
     if (gained) addScore(gained);
   }
@@ -3116,9 +3155,10 @@ window.RubenLB = (function () {
       P.vu *= k; P.vd *= k; P.u += P.vu * dt; P.d += P.vd * dt; P.u = clamp(P.u, -U_MAX, U_MAX);
       var g = surfaceAt(P.u, P.d);
       if (P.air) { P.vy -= G * dt; P.y += P.vy * dt; if (P.y <= g) { P.y = g; P.air = false; } } else P.y = g;
-      if (P.crashT > 1.9) endGame('crash');
+      if (P.crashT > 1.9) { lives--; showLives(); if (lives > 0) respawn(); else endGame('crash'); }
       return;
     }
+    if (P.ghost > 0) P.ghost -= dt;
     P.throttle += ((keys.gas && !P.finished ? 1 : 0) - P.throttle) * Math.min(1, dt * 9);
     var sIn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     P.steer += (sIn - P.steer) * Math.min(1, dt * 12);
@@ -3138,10 +3178,6 @@ window.RubenLB = (function () {
     if (!stats.toldSpeed && L.speedGuide && !P.air) {
       var nj = C.ramps.find(function (r) { return r.big && r.d0 > P.d && r.d0 - P.d < 55; });
       if (nj) { stats.toldSpeed = true; hint('🎯 shows the speed for the next jump: ride in at that speed to land on the downslope!', 4.5); }
-    }
-    if (!stats.toldSky && !P.air) for (var j = 0; j < C.rings.length; j++) {
-      var q = C.rings[j];
-      if (q.wall && !q.done && q.d - P.d < 60 && q.d > P.d + 15) { stats.toldSky = true; hint('Pink sky ring over the ' + (q.u > 0 ? 'right' : 'left') + ' wall! Ride up the wall fast to fly through it.', 4); break; }
     }
     for (var i = 0; i < C.rings.length; i++) {
       var r = C.rings[i];
@@ -3169,7 +3205,7 @@ window.RubenLB = (function () {
     }
   }
   function checkHits() {
-    if (P.crashed) return;
+    if (P.crashed || P.ghost > 0) return;
     for (var i = 0; i < C.obs.length; i++) {
       var o = C.obs[i];
       if (o.d < P.d - 3) continue;
@@ -3193,12 +3229,13 @@ window.RubenLB = (function () {
     var R = PR;
     if (!P) {                     // on the start screen the rider waits at the top
       var md = menuD + 9, mw = P3(0, groundAt(0, md), md);
-      R.root.position.copy(mw); R.root.rotation.set(0, -Math.atan2(centerX(md + 1) - centerX(md - 1), 2), 0);
+      R.root.visible = true; R.root.position.copy(mw); R.root.rotation.set(0, -Math.atan2(centerX(md + 1) - centerX(md - 1), 2), 0);
       R.roll.rotation.z = -0.12; R.slope.rotation.x = Math.atan(-SLOPE); R.wh.rotation.x = 0;
       poseRider(R, { stand: 0.2, shift: 0, foot: 1 });
       layShadow(0, md, groundAt(0, md), R.root.rotation.y, 0); return;
     }
     var canyonYaw = Math.atan2(centerX(P.d + 1) - centerX(P.d - 1), 2);
+    R.root.visible = !(P.ghost > 0 && Math.floor(now * 10) % 2);       // (blinks for a moment after a respawn)
     R.root.position.copy(P3(P.u, P.y, P.d));
     var yawDraw = P.air ? P.yaw + P.spin : P.yaw;
     R.root.rotation.set(0, -canyonYaw - yawDraw, 0);
