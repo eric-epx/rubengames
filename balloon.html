@@ -116,8 +116,21 @@
     var a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation();
+    var R = window.RubenPause;                          // a game can say it can't stop (an online match goes on)
+    if (R && R.canPause && !R.canPause()) { note(R.noPauseMsg || 'This game can\'t be paused · Esc to quit'); return; }
     pause();
   }, true);
+  var noteEl = null, noteT = 0;
+  function note(text) {
+    if (!noteEl) {
+      noteEl = document.createElement('div'); noteEl.setAttribute('role', 'status');
+      noteEl.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;background:rgba(15,17,20,0.86);color:#fff;' +
+        'font:600 18px/1.3 Fredoka,system-ui,sans-serif;padding:12px 24px;border-radius:14px;text-align:center;pointer-events:none';
+      document.body.appendChild(noteEl);
+    }
+    noteEl.textContent = text; noteEl.hidden = false; clearTimeout(noteT);
+    noteT = setTimeout(function () { noteEl.hidden = true; }, 2200);
+  }
   // clicks and taps don't reach a paused game (except on the banner, which carries on)
   ['pointerdown', 'mousedown', 'touchstart', 'click', 'mousemove', 'wheel'].forEach(function (t) {
     window.addEventListener(t, function (e) {
@@ -130,7 +143,7 @@
   function away() { if (pausedAt === null && inGame()) pause(); }
   window.addEventListener('blur', away);
   document.addEventListener('visibilitychange', function () { if (document.hidden) away(); });
-  window.RubenPause = { get paused() { return pausedAt !== null; }, pause: pause, resume: resume };
+  window.RubenPause = { get paused() { return pausedAt !== null; }, pause: pause, resume: resume, note: note, canPause: null, noPauseMsg: '' };
 })();
 </script>
 <!-- Ruben Games sign-in (HTML file named "auth" in Apps Script).
