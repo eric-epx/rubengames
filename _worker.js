@@ -75,6 +75,12 @@ const GAMES = [
     "color": "#d9822b"
   },
   {
+    "id": "fabel",
+    "title": "Fabel",
+    "emoji": "⛰️",
+    "color": "#5a8f29"
+  },
+  {
     "id": "opex",
     "title": "Opex",
     "emoji": "🎯",
@@ -96,6 +102,11 @@ const LB_GAMES = {
     "maxScore": 60000,
     "minSeconds": 90,
     "bonusMax": 60
+  },
+  // Fabel: points for rings, landings, wall airs, spins and flips, like Chimney
+  "fabel": {
+    "maxPerSecond": 200,
+    "maxScore": 25000
   },
   "south": {
     "maxPerSecond": 50,
