@@ -6944,7 +6944,7 @@ window.RubenLB = (function () {
         // level 10: in on a curve, aimed a little ahead of the moving jeep
         var jf = trailDX(P.d), jn = Math.hypot(jf, 1), lt = clamp(dist / Math.max(6, d.speed), 0, 1.1);
         var at10 = arcTarget(d, px + jf / jn * L.walk * lt, pz - 1 / jn * L.walk * lt, dist);
-        turnToward(d, at10.x, at10.z, 4.4, dt); spd = d.speed;
+        turnToward(d, at10.x, at10.z, 4.4, dt); spd = d.speed * lerp(0.85, 1, smooth((dist - 4) / 14));   // (easing off a little over the last 18 m, so you can still follow them)
         d.y = groundW(d.x, d.z);
       } else {
         turnToward(d, px, pz, d.type === 'raptor' ? 4.5 : 2.2, dt);
