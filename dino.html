@@ -1552,16 +1552,17 @@ window.RubenLB = (function () {
            from: { gap: [6.5, 8.5], maxActive: 2, pack: 0, speedMul: 0.42, hitMul: 1.3, behind: 0.1, weights: { cavelion: 2.2, sabertooth: 2.2, cavebear: 0.75 } },
            to:   { gap: [5.0, 6.6], maxActive: 3, pack: 0, speedMul: 0.5, hitMul: 1.2, behind: 0.2, weights: { cavelion: 2.5, sabertooth: 2.6, cavebear: 0.95 } } },
          note: 'Space switches to the paint grenade.' },
-    // Level 10: a geyser basin, crossed on a wooden boardwalk. Velociraptors and dire wolves hunt in packs of 10 to 20:
-    // a pack bursts out of the pines (or out of the steam over a hot spring), gathers a stone's throw away, prowls for
-    // a few seconds, then charges. Far too many to shoot one at a time: you get only a little paint for the rifle (and
-    // it's slow to reload), so the paint grenade launcher is the main weapon. A burst paints everything within reach,
-    // in every direction alike; drop a can in the middle of a gathered pack and most of it runs. 'horde' is the pack size.
-    10: { n: 10, theme: 'geyser', title: 'Geyser Basin', walk: 2.5, length: 660, yaw: null, gun: 'marker', grenades: true, hordes: true, fireGap: 0.42, grenR: 5,
+    // Level 10: a geyser basin in the wilderness. You ride standing in the back of a safari jeep (a driver at the
+    // wheel), with a paint rocket launcher, and can turn right round. Velociraptors and dire wolves hunt in packs of 10 to
+    // 20: a pack bursts out of the pines (or out of the steam over a hot spring) and sweeps in on a curve, never still,
+    // bunching and spreading as it goes, then closes in, each one on its own arc. Far too many to shoot one at a time: the
+    // rifle gets only a little paint, and it's slow. A rocket flies straight and bursts the moment it hits anything,
+    // painting everything within reach: aim where the pack will be when the rocket gets there. 'horde' is the pack size.
+    10: { n: 10, theme: 'geyser', title: 'Geyser Basin', walk: 5.2, length: 1150, yaw: null, gun: 'marker', grenades: true, rockets: true, ride: true, hordes: true, fireGap: 0.42, grenR: 6,
          ramp: {
-           from: { gap: [10, 12], maxActive: 1, pack: 0, speedMul: 1, hitMul: 1.25, behind: 0, horde: 10, weights: { raptor: 1, wolf: 1 } },
-           to:   { gap: [8, 10], maxActive: 1, pack: 0, speedMul: 1, hitMul: 1.15, behind: 0.15, horde: 20, weights: { raptor: 1.2, wolf: 1 } } },
-         note: 'Packs of 10 to 20! Grenade the pack.' }
+           from: { gap: [12, 14], maxActive: 1, pack: 0, speedMul: 1, hitMul: 1.25, behind: 0.2, horde: 10, weights: { raptor: 1, wolf: 1 } },
+           to:   { gap: [9, 11], maxActive: 1, pack: 0, speedMul: 1, hitMul: 1.15, behind: 0.35, horde: 20, weights: { raptor: 1.2, wolf: 1 } } },
+         note: 'Packs of 10 to 20! Rocket the pack.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
   var THEME = 'canyon';
@@ -1631,10 +1632,11 @@ window.RubenLB = (function () {
     for (var i = 0; i < DESERT_POOLS.length; i++) { var p = DESERT_POOLS[i]; if (Math.hypot(u - p.u, d - p.d) < p.r) return p; }
     return null;
   }
-  // ---- level 10: a geyser basin. A wooden boardwalk across a wide, pale flat of sinter (the mineral crust hot water
-  // leaves behind), dotted with hot springs, steaming pools, mud pots and geyser cones. Dense lodgepole pine forest all
-  // round the edge of the flat, rising onto hills, with snow on the higher slopes. ----
-  var GEY_POOLS = [], GEY_LEN = 660, WALK_H = 0.42, WALK_HW = 1.15;    // the boardwalk: its height over the crust, half its width
+  // ---- level 10: a geyser basin. A jeep track across a wide flat of sinter (the mineral crust hot water leaves
+  // behind), dotted with hot springs, steaming pools, mud pots and geyser cones, and stained orange, yellow and brown by
+  // the mats that grow in the warm overflow. Dense lodgepole pine forest all round the edge of the flat, rising onto
+  // hills, with snow on the higher slopes. ----
+  var GEY_POOLS = [], GEY_LEN = 1150;
   function forestU(d, sd) { return 60 + 10 * Math.sin(d / 67 + sd * 1.7) + 6 * Math.sin(d / 23 + sd * 3.1) + 8 * (vnoise(d * 0.018 + sd * 9, 3.3) - 0.5); }
   function geyserLand(u, d) {                                   // the lie of the land, before the pools are set into it
     var a = Math.abs(u), sd = u < 0 ? -1 : 1, fe = forestU(d, sd);
@@ -1664,7 +1666,7 @@ window.RubenLB = (function () {
     }
     return h;
   }
-  function groundGeyser(u, d) { return Math.abs(u) <= WALK_HW && d > -75 && d < GEY_LEN + 1.5 ? TRAIL_Y + WALK_H : geyserGround(u, d); }
+  function groundGeyser(u, d) { return geyserGround(u, d); }
   function geyserPoolAt(u, d, pad) {                            // the hot spring or mud pot this point is in (or near), if any
     for (var i = 0; i < GEY_POOLS.length; i++) { var p = GEY_POOLS[i]; if (Math.abs(p.d - d) < p.r + (pad || 0) + 1 && Math.hypot(u - p.u, d - p.d) < p.r + (pad || 0)) return p; }
     return null;
@@ -1676,7 +1678,7 @@ window.RubenLB = (function () {
     function side() { return Math.random() < 0.5 ? -1 : 1; }
     function on(list, u, d, s, extra) { var it = { u: u, d: d, s: s, y: groundAt(u, d) }; if (extra) for (var k in extra) it[k] = extra[k]; list.push(it); return it; }
     function clear(u, d, r) {                                  // off the boardwalk, out of the forest, and clear of the other pools and vents
-      if (Math.abs(u) < r + 4.5 || Math.abs(u) > forestU(d, u < 0 ? -1 : 1) - r - 6) return false;
+      if (Math.abs(u) < r + 5 || Math.abs(u) > forestU(d, u < 0 ? -1 : 1) - r - 6) return false;
       for (var i = 0; i < GEY_POOLS.length; i++) { var p = GEY_POOLS[i]; if (Math.hypot(u - p.u, d - p.d) < p.r * (p.kind === 'big' ? 1.6 : 1.2) + r + 2) return false; }
       for (var j = 0; j < c.geysers.length; j++) { var g = c.geysers[j]; if (Math.hypot(u - g.u, d - g.d) < r + 5) return false; }
       return true;
@@ -1690,7 +1692,7 @@ window.RubenLB = (function () {
     GEY_POOLS = [];
     // the great prismatic springs: three big ones, set back from the boardwalk, wreathed in steam, their overflow fanning
     // out over the crust in orange and brown streaks
-    [0.18, 0.5, 0.8].forEach(function (f) {
+    [0.12, 0.34, 0.56, 0.78, 0.93].forEach(function (f) {
       for (var t = 0; t < 30; t++) {
         var s = side(), r = rand(13, 19), u = s * (r + rand(13, 20)), d = len * f + rand(-30, 30);
         if (pool(u, d, r, 'big', { steam: 1, fan: Math.atan2(s, rand(-0.4, 0.4)) })) break;
@@ -1719,14 +1721,14 @@ window.RubenLB = (function () {
     }
     // the forest: lodgepole pines, thick along the edge of the flat and on up the hills behind
     [-1, 1].forEach(function (s) {
-      for (var d = d0; d < d1; d += rand(2.4, 3.4)) {
+      for (var d = d0; d < d1; d += rand(2.8, 3.8)) {
         var fe = forestU(d, s);
-        for (var u = fe - rand(0, 4); u < fe + 34; u += rand(3.2, 5.0)) on(c.pines, s * u, d + rand(-1.2, 1.2), rand(0.85, 1.25), { v: Math.floor(Math.random() * 3) });
+        for (var u = fe - rand(0, 4); u < fe + 32; u += rand(3.4, 5.2)) on(c.pines, s * u, d + rand(-1.2, 1.2), rand(0.85, 1.25), { v: Math.floor(Math.random() * 3) });
         if (Math.random() < 0.18) on(c.pines, s * (fe - rand(4, 9)), d, rand(0.7, 1.05), { v: Math.floor(Math.random() * 3) });   // a few out on the flat
       }
-      for (var d2 = d0; d2 < d1 + 40; d2 += rand(6, 8.5)) {
+      for (var d2 = d0; d2 < d1 + 40; d2 += rand(8, 11)) {
         var fe2 = forestU(d2, s);
-        for (var u2 = fe2 + 34; u2 < fe2 + 150; u2 += rand(7, 10)) on(c.pines, s * u2, d2 + rand(-2.5, 2.5), rand(1.0, 1.4), { v: Math.floor(Math.random() * 3) });
+        for (var u2 = fe2 + 32; u2 < fe2 + 140; u2 += rand(8, 12)) on(c.pines, s * u2, d2 + rand(-2.5, 2.5), rand(1.0, 1.4), { v: Math.floor(Math.random() * 3) });
       }
       // grass and low shrubs in the strip of meadow along the forest edge; fallen trunks; a few boulders
       for (var td = d0; td < d1; td += rand(0.9, 1.6)) { var tu = forestU(td, s) - rand(0, 14); if (!geyserPoolAt(s * tu, td, 1)) on(c.tufts, s * tu, td, rand(0.6, 1.1)); }
@@ -1741,7 +1743,7 @@ window.RubenLB = (function () {
       if (Math.abs(nu) < forestU(nd, nu < 0 ? -1 : 1) - 4 && !geyserPoolAt(nu, nd, 2)) on(c.snags, nu, nd, rand(0.6, 1.1), { v: Math.floor(Math.random() * 2), lean: rand(-0.08, 0.08) });
     }
     // hiding places: just inside the trees, all along both sides; and behind the hot springs that steam the hardest
-    for (var fd = 0; fd < len + 40; fd += 5) [-1, 1].forEach(function (s) { c.spots.push({ kind: 'forest', u: s * (forestU(fd, s) + 2.5), d: fd, fits: ['raptor', 'wolf'] }); });
+    for (var fd = -60; fd < len + 60; fd += 5) [-1, 1].forEach(function (s) { c.spots.push({ kind: 'forest', u: s * (forestU(fd, s) + 2.5), d: fd, fits: ['raptor', 'wolf'] }); });
     GEY_POOLS.forEach(function (p) { if (p.kind !== 'mud' && p.steam >= 1 && p.r >= 2.2) c.spots.push({ kind: 'steam', u: p.u, d: p.d, pool: p, fits: ['raptor', 'wolf'] }); });
     c.spots.sort(function (a, b) { return a.d - b.d; });
     return c;
@@ -3213,6 +3215,16 @@ window.RubenLB = (function () {
     if (THEME === 'swamp') return buildDock(c);                  // (level 7 ends at the village, built with the rest of the scene)
     if (THEME === 'lake') return buildSub(c);
     if (THEME === 'arctic' || THEME === 'cave') return buildSnowcat(c);
+    var g = makeSafariJeep(false);
+    var d = c.len + 6, u = 0.4;
+    if (c.jeepAt) { g.position.set(c.jeepAt[0], c.jeepAt[1], c.jeepAt[2]); g.rotation.y = c.jeepAt[3]; }
+    else { g.position.set(toWorldX(u, d), groundAt(u, d) - 0.05, -d); g.rotation.y = Math.atan2(-trailDX(d), 1) + 0.25; }
+    courseGroup.add(g);
+    c.jeep = g;
+  }
+  // the safari jeep (the end of most levels). ride: the one you ride in on level 10, with a driver at the wheel and no
+  // back seat (you stand there)
+  function makeSafariJeep(ride) {
     var g = new THREE.Group(), olive = new THREE.MeshLambertMaterial({ color: 0x6f6a3c }), dark = new THREE.MeshLambertMaterial({ color: 0x2c2a20 }),
       tan = new THREE.MeshLambertMaterial({ color: 0xb8a174 }), tire = new THREE.MeshLambertMaterial({ color: 0x1b1b1b }), metal = new THREE.MeshPhongMaterial({ color: 0x9aa0a6, shininess: 60 });
     function box(w, h, l, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.set(x, y, z); b.castShadow = true; g.add(b); return b; }
@@ -3227,7 +3239,7 @@ window.RubenLB = (function () {
     box(1.75, 0.06, 0.06, 0, 2.05, -0.55, metal); box(0.06, 0.6, 0.06, -0.86, 1.75, -0.55, metal); box(0.06, 0.6, 0.06, 0.86, 1.75, -0.55, metal);
     var glass = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.55), new THREE.MeshPhongMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.35, shininess: 120 }));
     glass.position.set(0, 1.75, -0.55); g.add(glass);
-    box(0.8, 0.5, 0.6, -0.45, 1.35, 0.15, tan); box(0.8, 0.5, 0.6, 0.45, 1.35, 0.15, tan); box(1.7, 0.5, 0.6, 0, 1.35, 1.2, tan);   // seats
+    box(0.8, 0.5, 0.6, -0.45, 1.35, 0.15, tan); box(0.8, 0.5, 0.6, 0.45, 1.35, 0.15, tan); if (!ride) box(1.7, 0.5, 0.6, 0, 1.35, 1.2, tan);   // seats
     box(0.8, 0.12, 0.55, -0.45, 1.12, 0.15, tan);
     var bar = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 20, Math.PI), metal); bar.position.set(0, 1.25, 0.75); g.add(bar);
     var bar2 = bar.clone(); bar2.position.z = 1.65; g.add(bar2);
@@ -3238,11 +3250,19 @@ window.RubenLB = (function () {
     });
     var spare = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.15, 10, 22), tire); spare.position.set(0, 1.15, 2.05); g.add(spare);
     box(2.0, 0.14, 0.18, 0, 0.62, -2.02, dark); box(2.0, 0.14, 0.18, 0, 0.62, 1.98, dark);
-    var d = c.len + 6, u = 0.4;
-    if (c.jeepAt) { g.position.set(c.jeepAt[0], c.jeepAt[1], c.jeepAt[2]); g.rotation.y = c.jeepAt[3]; }
-    else { g.position.set(toWorldX(u, d), groundAt(u, d) - 0.05, -d); g.rotation.y = Math.atan2(-trailDX(d), 1) + 0.25; }
-    courseGroup.add(g);
-    c.jeep = g;
+    if (ride) {
+      // the driver: khaki shirt, bush hat, hands on the wheel
+      var khaki = new THREE.MeshLambertMaterial({ color: 0xa8915e }), skin = new THREE.MeshLambertMaterial({ color: 0xc58c64 }), hat = new THREE.MeshLambertMaterial({ color: 0x8a7348 });
+      var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 6, 18), dark); wheel.position.set(-0.45, 1.62, -0.42); wheel.rotation.x = -0.9; g.add(wheel); wheel.name = 'wheel';
+      box(0.5, 0.55, 0.32, -0.45, 1.88, 0.18, khaki);
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), skin); head.position.set(-0.45, 2.33, 0.16); g.add(head);
+      var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 18), hat); brim.position.set(-0.45, 2.43, 0.16); g.add(brim);
+      var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 14), hat); crown.position.set(-0.45, 2.5, 0.16); g.add(crown);
+      [-0.66, -0.24].forEach(function (x) { var arm = box(0.1, 0.1, 0.5, x, 1.82, -0.15, khaki); arm.rotation.x = 0.5; });
+      box(1.7, 0.05, 1.0, 0, 1.24, 1.25, dark);                                                    // the floor of the back, where you stand
+      g.traverse(function (o) { o.userData.noPaint = true; });
+    }
+    return g;
   }
   function buildJeepModel(c, x, y, z, ry) { c.jeepAt = [x, y, z, ry]; var t = THEME; THEME = 'canyon'; try { buildJeep(c); } finally { THEME = t; } }
 
@@ -3382,7 +3402,7 @@ window.RubenLB = (function () {
       });
       splats.forEach(function (m) { if (m.parent) m.parent.remove(m); m.visible = false; });
     }
-    caveLights = []; caveFlakes = null; caveEnds = []; swampMist = []; dockGlow = []; flashBeam = null; swampWater = null; swampBoat = null; chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null; sky = null; gPlane = null;
+    caveLights = []; caveFlakes = null; caveEnds = []; swampMist = []; dockGlow = []; flashBeam = null; swampWater = null; swampBoat = null; chunks = []; fallMats = []; mistSprites = []; puffs = []; shafts = []; flies = null; jeepGlow = []; fireSprites = []; smokes = []; lavaMat = null; lavaLight = null; plume = []; snow = null; steams = []; geysers = []; drops = null; bubbles = []; lake = null; sky = null; gPlane = null; rideJeep = null;
     courseGroup = new THREE.Group(); world.add(courseGroup);
     if (!GEO.tree) buildPlantGeos();
     applyTheme();
@@ -3875,7 +3895,7 @@ window.RubenLB = (function () {
     var greens = [0x2c5824, 0x3d6c2c, 0x557c34, 0x24461e, 0x4a7a3a, 0x335e22];
     function leaf() { return new THREE.Color(greens[Math.floor(Math.random() * greens.length)]).multiplyScalar(0.8 + Math.random() * 0.35); }
     // a clump of jungle trees seen from above: a trunk and a heap of leafy crowns
-    GEO.canopy = [0, 1, 2].map(function (vi) {
+    GEO.skyCanopy = [0, 1, 2].map(function (vi) {           // (its own name: level 2 has a GEO.canopy of its own)
       var parts = [{ geo: new THREE.CylinderGeometry(0.25, 0.4, 8, 6), m: placeM(0, 4, 0), col: new THREE.Color(0x4a3a2a) }];
       for (var k = 0; k < 5 + vi; k++) {
         var r = rand(2.6, 4.0);
@@ -3970,9 +3990,9 @@ window.RubenLB = (function () {
     return out;
   }
   function buildSkyLevel(c) {
-    if (!GEO.canopy) buildSkyGeos();
+    if (!GEO.skyCanopy) buildSkyGeos();
     var cs = [[], [], []]; c.canopy.forEach(function (t) { cs[t.v].push(t); });
-    cs.forEach(function (list, i) { instance(GEO.canopy[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, rand(-0.05, 0.05), rand(0, 6.28), rand(-0.05, 0.05), it.s, it.s * rand(0.85, 1.2), it.s); }); });
+    cs.forEach(function (list, i) { instance(GEO.skyCanopy[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, rand(-0.05, 0.05), rand(0, 6.28), rand(-0.05, 0.05), it.s, it.s * rand(0.85, 1.2), it.s); }); });
     instance(GEO.emergent, MAT.veg, c.emergent, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.5, -it.d, 0, rand(0, 6.28), 0, it.s, it.s, it.s); });
     var hs = [[], []]; c.huts.forEach(function (h) { hs[h.v].push(h); });
     hs.forEach(function (list, i) { instance(GEO.hut[i], MAT.veg, list, function (it) { var x = toWorldX(it.u, it.d), vx = toWorldX(VILLAGE.u, VILLAGE.d); return placeM(x, it.y - 0.05, -it.d, 0, Math.atan2(vx - x, -VILLAGE.d + it.d), 0, it.s, it.s, it.s); }, true); });
@@ -4609,38 +4629,55 @@ window.RubenLB = (function () {
   // =====================================================================
   // Level 10: the geyser basin
   // =====================================================================
-  var gPlane = null;
+  var gPlane = null, rideJeep = null;
+  // the colours of a geyser basin: pale crust, and over much of it the mats that grow in the warm overflow, in bands
+  // from the hottest water outward: bright yellow, orange, rust red, then brown; shallow sheets of overflow shining blue
+  // with the sky; and the wheel ruts of the track
+  var _gc = [new THREE.Color(0xf1d24a), new THREE.Color(0xeea434), new THREE.Color(0xe0702a), new THREE.Color(0xb2462a), new THREE.Color(0x7a3e2a), new THREE.Color(0x4e3424)];
+  function matColor(k, out) {                         // k: 0 by the hot water ... 1 where the mats give out
+    var f = clamp(k, 0, 1) * (_gc.length - 1), i = Math.min(_gc.length - 2, Math.floor(f));
+    return out.copy(_gc[i]).lerp(_gc[i + 1], f - i);
+  }
+  var _mc = new THREE.Color();
   function geyserColor(u, d, h, steep) {
     var c = new THREE.Color(), a = Math.abs(u), sd = u < 0 ? -1 : 1, fe = forestU(d, sd), n = fbm(u * 0.08 + 5, d * 0.08);
-    // the crust: pale grey-white, faintly mottled, with grey-brown patches and damp spots
-    var crust = new THREE.Color(0xd2cbbb).multiplyScalar(0.84 + n * 0.18);
-    crust.lerp(new THREE.Color(0xe6e2d8), smooth((vnoise(u * 0.07 + 11, d * 0.07) - 0.5) * 3) * 0.5);          // whiter sheets
-    crust.lerp(new THREE.Color(0xa69b86), smooth((vnoise(u * 0.12 + 3, d * 0.12) - 0.52) * 3) * 0.55);         // grey-brown patches
-    crust.lerp(new THREE.Color(0x8f8a80), smooth((vnoise(u * 0.5, d * 0.5) - 0.66) * 4) * 0.35);               // damp spots
-    crust.lerp(new THREE.Color(0xc9a46e), smooth((vnoise(u * 0.045 + 21, d * 0.045) - 0.6) * 4) * 0.35);       // faint orange stain
-    // round the springs: rings of yellow and orange mats at the water's edge, and the overflow streaming away over the
-    // crust in orange and brown fingers (one way, mostly, from the big springs)
+    // the crust: cream and grey, mottled, with whiter sheets
+    var crust = new THREE.Color(0xd3c8b2).multiplyScalar(0.84 + n * 0.2);
+    crust.lerp(new THREE.Color(0xece8de), smooth((vnoise(u * 0.07 + 11, d * 0.07) - 0.5) * 3) * 0.55);
+    crust.lerp(new THREE.Color(0xa69882), smooth((vnoise(u * 0.12 + 3, d * 0.12) - 0.55) * 3) * 0.45);
+    crust.lerp(new THREE.Color(0xe4bf92), smooth((vnoise(u * 0.05 + 31, d * 0.05) - 0.45) * 3) * 0.4);      // a peachy stain over the white
+    // broad fields of mats across the flats, streaked the way the water spreads (stretched, and wandering)
+    var wu = u + 9 * (vnoise(d * 0.015 + 2, u * 0.01) - 0.5), fld = fbm(wu * 0.03 + 17, d * 0.011), str = vnoise(wu * 0.32, d * 0.05);
+    var mf = smooth((fld - 0.43) * 6) * smooth((a - 2) / 5) * (1 - smooth((a - fe + 18) / 10));
+    if (mf > 0) {
+      var kk = clamp(0.15 + (fld - 0.45) * 2.4 + (str - 0.5) * 0.6, 0, 1);
+      matColor(kk, _mc).multiplyScalar(0.82 + vnoise(u * 1.1, d * 1.1) * 0.3);
+      crust.lerp(_mc, mf * (0.7 + 0.3 * str));
+    }
+    // round each spring: the mats in rings and long fingers, fanning out (mostly one way)
     var best = null, be = 9;
     for (var i = 0; i < GEY_POOLS.length; i++) {
-      var p = GEY_POOLS[i], rr = p.r * (p.kind === 'big' ? 3.4 : 2.4);
+      var p = GEY_POOLS[i], rr = p.r * (p.kind === 'big' ? 4.6 : 3.4);
       if (Math.abs(p.d - d) > rr || Math.abs(p.u - u) > rr) continue;
       var e = Math.hypot(u - p.u, d - p.d) / p.r; if (e < be) { be = e; best = p; }
     }
-    if (best && best.kind === 'mud') { if (be < 2.0) crust.lerp(new THREE.Color(0x8e8578).multiplyScalar(0.8 + vnoise(u * 2, d * 2) * 0.3), 1 - smooth((be - 1.05) / 0.95)); }
+    if (best && best.kind === 'mud') { if (be < 2.2) crust.lerp(new THREE.Color(0x8a7d6c).multiplyScalar(0.8 + vnoise(u * 2, d * 2) * 0.3), 1 - smooth((be - 1.05) / 1.1)); }
     else if (best) {
-      var ang = Math.atan2(d - best.d, u - best.u), fanK = 0.5;
-      if (best.kind === 'big') fanK = Math.max(0, Math.cos(wrapAngle(ang - best.fan)));
-      var streak = 0.5 + 0.5 * Math.sin(ang * (best.kind === 'big' ? 40 : 18) + vnoise(u * 0.35, d * 0.35) * 7);
-      var reach = (best.kind === 'big' ? 1.25 + 1.95 * fanK : 1.2 + 0.7 * fanK) * (0.8 + 0.35 * streak);
+      var ang = Math.atan2(d - best.d, u - best.u), fan = best.fan !== undefined ? best.fan : best.rot;
+      var fanK = Math.max(0, Math.cos(wrapAngle(ang - fan)));
+      var streak = 0.5 + 0.5 * Math.sin(ang * (best.kind === 'big' ? 44 : 22) + vnoise(u * 0.35, d * 0.35) * 7);
+      var reach = (best.kind === 'big' ? 1.5 + 3.0 * fanK : 1.35 + 1.9 * fanK) * (0.75 + 0.4 * streak);
       if (be < reach) {
-        var k = clamp((be - 1) / (reach - 1), 0, 1);           // 0 at the water's edge, 1 where the mats give out
-        var mt = new THREE.Color(0xe9be3e).lerp(new THREE.Color(0xdd6e2a), smooth(k * 1.8)).lerp(new THREE.Color(0x8c4b2c), smooth((k - 0.45) * 2.2));
-        if (streak < 0.35 && k > 0.2) mt.lerp(new THREE.Color(0x5e4434), 0.4);
-        mt.multiplyScalar(0.85 + vnoise(u * 1.5, d * 1.5) * 0.25);
-        crust.lerp(mt, 1 - smooth((k - 0.72) / 0.28));
+        var k = clamp((be - 1) / (reach - 1), 0, 1);
+        matColor(k * 0.95, _mc).multiplyScalar(0.85 + vnoise(u * 1.5, d * 1.5) * 0.25);
+        if (streak < 0.3 && k > 0.15 && k < 0.8) _mc.lerp(new THREE.Color(0x9fb8c6), 0.45);       // a shallow sheet of overflow, shining with the sky
+        crust.lerp(_mc, 1 - smooth((k - 0.75) / 0.25));
       }
     }
-    // gravel at the end of the boardwalk, where the plane waits
+    // the jeep track: two worn ruts of grey-brown grit
+    var rut = Math.max(0, 1 - Math.abs(a - 0.78) / 0.32), mid = Math.max(0, 1 - a / 0.42);
+    if (d > -80 && d < GEY_LEN + 30) crust.lerp(new THREE.Color(0x8c8172).multiplyScalar(0.85 + vnoise(u * 3, d * 3) * 0.25), Math.max(rut * 0.85, mid * 0.25));
+    // gravel where the plane waits
     if (d > GEY_LEN - 4 && d < GEY_LEN + 45 && a < 18) crust.lerp(new THREE.Color(0xa49884).multiplyScalar(0.82 + n * 0.28), 1 - smooth((a - 13) / 5));
     // grass along the forest edge, then the dark forest floor, and snow on the high slopes
     var grass = new THREE.Color(0xa29a5a).lerp(new THREE.Color(0x7d7f46), vnoise(u * 0.2, d * 0.2)).multiplyScalar(0.85 + n * 0.25);
@@ -4677,7 +4714,7 @@ window.RubenLB = (function () {
       return merge(parts);
     });
     // dead pines, bleached silver-grey, with a white "sock" of mineral crust round the foot
-    GEO.snag = [0, 1].map(function (vi) {
+    GEO.gsnag = [0, 1].map(function (vi) {
       var H = [11, 6.5][vi], parts = [];
       var sCol = function (p) { var cc = new THREE.Color(0xa7a49c).multiplyScalar(0.8 + vnoise(p.x * 9, p.y * 2) * 0.35); if (p.y < 0.7) cc.lerp(new THREE.Color(0xf2f0ea), smooth((0.7 - p.y) / 0.35)); return cc; };
       parts.push({ geo: lumpy(new THREE.CylinderGeometry(0.05, 0.19, H, 6, 5), 0.07, vi + 3), m: placeM(0, H / 2, 0), col: sCol });
@@ -4737,15 +4774,6 @@ window.RubenLB = (function () {
         }
       }, false);
     });
-    TEX.planks = canvasTex(128, 256, function (g, w, h) {      // weathered boards laid across the walk, with gaps between
-      for (var i = 0; i < 16; i++) {
-        var y = i * 16, v = 0.85 + Math.random() * 0.3;
-        g.fillStyle = 'rgb(' + Math.round(138 * v) + ',' + Math.round(116 * v) + ',' + Math.round(90 * v) + ')'; g.fillRect(0, y, w, 14);
-        for (var k = 0; k < 10; k++) { g.fillStyle = 'rgba(70,52,36,' + (0.08 + Math.random() * 0.12) + ')'; g.fillRect(0, y + Math.random() * 13, w, 1); }   // grain
-        g.fillStyle = 'rgba(40,30,22,0.9)'; g.fillRect(0, y + 14, w, 2);
-        g.fillStyle = 'rgba(50,40,30,0.8)'; [10, w - 12].forEach(function (x) { g.fillRect(x, y + 5, 2, 2); });   // nail heads over the stringers
-      }
-    }, true);
   }
   // a flat ring of paint on the ground that follows its rise and fall (the mats round a spring)
   function groundRing(p, r0, r1, tex, lift, inner) {
@@ -4766,7 +4794,7 @@ window.RubenLB = (function () {
     var lp = [[], [], []]; c.pines.forEach(function (t) { lp[t.v].push(t); });
     lp.forEach(function (list, i) { instance(GEO.lodge[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.2, -it.d, rand(-0.03, 0.03), rand(0, 6.28), rand(-0.03, 0.03), it.s, it.s * rand(0.9, 1.15), it.s); }); });
     var sn = [[], []]; c.snags.forEach(function (t) { sn[t.v].push(t); });
-    sn.forEach(function (list, i) { instance(GEO.snag[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.15, -it.d, it.lean, rand(0, 6.28), -it.lean, it.s, it.s * rand(0.9, 1.2), it.s); }, true); });
+    sn.forEach(function (list, i) { instance(GEO.gsnag[i], MAT.veg, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.15, -it.d, it.lean, rand(0, 6.28), -it.lean, it.s, it.s * rand(0.9, 1.2), it.s); }, true); });
     instance(GEO.gtuft, MAT.frond, c.tufts, function (it) { return pl(it); });
     instance(GEO.gshrub, MAT.veg, c.shrubs, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.05, -it.d, 0, rand(0, 6.28), 0, it.s, it.s * rand(0.7, 1.0), it.s); });
     instance(GEO.glog, MAT.veg, c.logs, function (it) { return placeM(toWorldX(it.u, it.d), it.y, -it.d, 0, it.rot, rand(-0.05, 0.05), it.s, it.s, it.s); }, true);
@@ -4795,6 +4823,8 @@ window.RubenLB = (function () {
     // geysers: a cone of crust round the vent
     instance(GEO.sinter, MAT.rock, c.geysers, function (it) { return placeM(toWorldX(it.u, it.d), it.y - 0.2, -it.d, 0, rand(0, 6.28), 0, it.s, it.s * (it.big ? 1.3 : 1), it.s); });
     geysers = c.geysers.map(function (g) { return { g: g, x: toWorldX(g.u, g.d), y: g.y + 1.1 * g.s, z: -g.d, on: 0 }; });
+    // the jeep you ride in (placed each frame with the camera)
+    rideJeep = makeSafariJeep(true); courseGroup.add(rideJeep);
     // steam: soft white clouds that roll up off the hot water, thick over the big springs
     for (var q = 0; q < 240; q++) {
       var sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.smoke, color: 0xf7f8f9, transparent: true, depthWrite: false, opacity: 0 }));
@@ -4804,40 +4834,6 @@ window.RubenLB = (function () {
     drops = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.5, map: TEX.dot, color: 0xf4f8fc, transparent: true, depthWrite: false, opacity: 0.9 }));
     drops.frustumCulled = false; drops.userData.f = []; for (var i = 0; i < ND; i++) { drops.userData.f.push({ on: false }); dp[i * 3 + 1] = -999; }
     courseGroup.add(drops);
-    buildBoardwalk(c);
-  }
-  // ---- the boardwalk: weathered planks on stringers and posts, a hand's breadth over the crust ----
-  function buildBoardwalk(c) {
-    var d0 = -75, d1 = c.len + 1.5, y = TRAIL_Y + WALK_H, top = [], tuv = [], ti = [], side = [], si = [], n = 0;
-    for (var d = d0; d <= d1 + 1e-6; d += 1) {
-      var xl = toWorldX(-WALK_HW, d), xr = toWorldX(WALK_HW, d);
-      top.push(xl, y, -d, xr, y, -d); tuv.push(0, d * 0.5, 1, d * 0.5);
-      // the fascia boards down each side, to just under the crust
-      side.push(xl, y, -d, xl, y - 0.34, -d, xr, y, -d, xr, y - 0.34, -d);
-      if (n > 0) {
-        var a = (n - 1) * 2; ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-        var b = (n - 1) * 4; si.push(b, b + 1, b + 4, b + 1, b + 5, b + 4, b + 2, b + 6, b + 3, b + 3, b + 6, b + 7);
-      }
-      n++;
-    }
-    var tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); tg.setAttribute('uv', new THREE.Float32BufferAttribute(tuv, 2)); tg.setIndex(ti); tg.computeVertexNormals();
-    var tm = new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ map: TEX.planks })); tm.receiveShadow = true; tm.userData.noPaint = true; courseGroup.add(tm);
-    var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(side, 3)); sg.setIndex(si); sg.computeVertexNormals();
-    var smm = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x5e4c3a, side: THREE.DoubleSide })); smm.userData.noPaint = true; courseGroup.add(smm);
-    // posts under the edges where the crust dips away
-    var posts = [];
-    for (var pd = d0 + 1; pd < d1; pd += 2.4) [-1, 1].forEach(function (s) { var pu = s * (WALK_HW - 0.08), gy = geyserGround(pu, pd); if (gy < y - 0.4) posts.push({ u: pu, d: pd, y: gy, h: y - gy }); });
-    if (posts.length) {
-      var im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 1, 0.12), new THREE.MeshLambertMaterial({ color: 0x4e3e2e }), posts.length);
-      posts.forEach(function (it, i) { im.setMatrixAt(i, placeM(toWorldX(it.u, it.d), it.y + it.h / 2 - 0.1, -it.d, 0, 0, 0, 1, it.h + 0.2, 1)); });
-      im.userData.noPaint = true; courseGroup.add(im);
-    }
-    // three steps down off the end onto the gravel
-    for (var st = 0; st < 3; st++) {
-      var sdd = d1 + 0.2 + st * 0.32, gy2 = geyserGround(0, sdd), sy = lerp(y, gy2, (st + 1) / 4);
-      var step = new THREE.Mesh(new THREE.BoxGeometry(WALK_HW * 2, 0.08, 0.34), new THREE.MeshLambertMaterial({ map: TEX.planks }));
-      step.position.set(toWorldX(0, sdd), sy, -sdd); step.rotation.y = Math.atan2(-trailDX(sdd), 1); step.userData.noPaint = true; courseGroup.add(step);
-    }
   }
   // ---- the bush plane waiting at the end: the little yellow two-seater from the canyon flight, parked on the gravel ----
   function buildBushPlane(c) {
@@ -6275,6 +6271,7 @@ window.RubenLB = (function () {
   function chaseSpeed(d, spd) {
     if ((d.state !== 'charge' && d.state !== 'attack') || spd <= 0 || d.fly || d.bug || d.type === 'ptero' || d.type === 'dragonfly' || !P) return spd;
     var fdx = trailDX(P.d), dot = (Math.sin(d.yaw) * fdx - Math.cos(d.yaw)) / Math.hypot(fdx, 1);     // +1: running the way you walk
+    if (L.ride) return spd * (1 + 0.15 * Math.max(0, dot)) + Math.max(0, dot) * L.walk;                  // (level 10: the jeep's speed, and then some)
     return spd * (dot > 0 ? 1 + 0.45 * dot : 1 + 0.22 * dot) + Math.max(0, dot) * L.walk;
   }
   var groupN = 0;
@@ -6605,22 +6602,24 @@ window.RubenLB = (function () {
   function splash(x, y, z, n) { burst(x, y, z, n, 0xe6f4f4, 3.4, 9.8, 0.6); }
 
   // =====================================================================
-  // Level 10: packs of 10 to 20. A pack bursts out of the trees (or the steam over a hot spring), runs in together,
-  // gathers a stone's throw from you and prowls there for a few seconds (holding its ground, edging closer), then charges, each
-  // one breaking away at its own moment. Painted, any one of them turns tail. The pack moves as one: a point at its
-  // middle, with each member keeping its own place round it.
+  // Level 10: packs of 10 to 20. A pack bursts out of the trees (or the steam over a hot spring) and comes for the jeep
+  // on a sweeping curve, circling in closer and closer, sometimes swinging back the other way; never still. It bunches
+  // and spreads as it runs (some packs keep tight, some straggle). Then it closes in: each one on its own arc. Packs
+  // that come from behind have to run hard to catch the jeep. Painted, any one of them turns tail. The pack moves as one:
+  // a point at its middle, with each member keeping its own place round it.
   // =====================================================================
   var hordes = [];
   function spawnHorde(type, n) {
     var behind = Math.random() < (L.behind || 0), steamy = !behind && Math.random() < 0.45;
     function ok(sp, kind) {
-      if (sp.kind !== kind || (sp.usedT && now - sp.usedT < 30) || sp.d > C.len - 12) return false;
+      if (sp.kind !== kind || (sp.usedT && now - sp.usedT < 25) || sp.d > C.len - 12) return false;
       var dd = sp.d - P.d, dist = Math.hypot(sp.u, dd);
-      if (kind === 'steam') return dd > 8 && dd < 60 && dist > 20 && dist < 58;
-      return behind ? dd < -10 && dd > -40 : dd > 6 && dd < 62 && dist < 82;
+      if (kind === 'steam') return dd > 10 && dd < 60 && dist > 22 && dist < 62;
+      return behind ? dd < -12 && dd > -50 : dd > 8 && dd < 55 && dist < 80;
     }
     var cands = C.spots.filter(function (sp) { return ok(sp, steamy ? 'steam' : 'forest'); });
-    if (!cands.length) { behind = false; cands = C.spots.filter(function (sp) { return ok(sp, 'forest'); }); }
+    if (!cands.length) { steamy = false; cands = C.spots.filter(function (sp) { return ok(sp, 'forest'); }); }
+    if (!cands.length) { behind = !behind; cands = C.spots.filter(function (sp) { return ok(sp, 'forest'); }); }
     if (!cands.length) return null;
     var spot = pick(cands), cam = camera.position, sx, sz;
     spot.usedT = now;
@@ -6629,10 +6628,13 @@ window.RubenLB = (function () {
       sx = px + ax / al * back; sz = pz + az / al * back;
     } else { sx = toWorldX(spot.u, spot.d); sz = -spot.d; }
     var hx = cam.x - sx, hz = cam.z - sz, hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
-    var H = { type: type, n: n, members: [], phase: 'run', t: 0, cx: sx, cz: sz, hx: hx, hz: hz, spot: spot, grp: ++groupN,
-      speed: type === 'wolf' ? 7.0 : 7.4, creep: 0.8, hold0: rand(17, 20), holdT: lerp(4.6, 3.4, clamp(P.d / C.len, 0, 1)), R0: 1.7 + n * 0.21 };
-    // each one's place in the pack: spread wider across its front than front to back, never on top of each other
-    var slots = [], ax2 = H.R0 * 1.15, az2 = H.R0 * 0.8;
+    var rel = Math.atan2(sx - cam.x, sz - cam.z);
+    var H = { type: type, n: n, members: [], phase: 'run', t: 0, cx: sx, cz: sz, hx: hx, hz: hz, v: 0, spot: spot, grp: ++groupN, behind: spot.d < P.d,
+      speed: (type === 'wolf' ? 8.6 : 9) * (spot.d < P.d ? 1.35 : 1),           // (from behind they have to outrun the jeep)
+      tang: (Math.random() < 0.5 ? -1 : 1) * rand(4.5, 7), turnT: rand(3, 5),     // how fast it sweeps round you, and which way
+      close: rand(6, 8.5), strikeR: rand(12, 17), maxT: rand(7, 9),            // how fast it closes in, and when it goes for you
+      loose: rand(0.25, 1.0), bw: rand(0.6, 1.2), bph: rand(0, 6.28), spread: 1, R0: 1.7 + n * 0.21 };
+    var slots = [], ax2 = H.R0 * 1.15, az2 = H.R0 * 0.85;
     for (var tries = 0; slots.length < n && tries < 2000; tries++) {
       var ox = rand(-1, 1) * ax2, oz = rand(-1, 1) * az2;
       if (ox * ox / (ax2 * ax2) + oz * oz / (az2 * az2) > 1) continue;
@@ -6641,13 +6643,13 @@ window.RubenLB = (function () {
     }
     var rx = hz, rz = -hx;
     slots.forEach(function (sl, i) {
-      var d = makeDino(type), lag = spot.kind === 'forest' ? rand(0, 7) : rand(0, 1.2);   // out of the trees they come streaming, not all at once
+      var d = makeDino(type), lag = spot.kind === 'forest' ? rand(0, 6) : rand(0, 1.2);    // out of the trees they come streaming, not all at once
       d.x = sx + rx * sl.ox + hx * (sl.oz - lag); d.z = sz + rz * sl.ox + hz * (sl.oz - lag);
       d.y = groundW(d.x, d.z); d.yaw = Math.atan2(hx, hz) + rand(-0.25, 0.25);
       d.root.scale.setScalar(type === 'wolf' ? rand(0.95, 1.15) : rand(0.9, 1.12));
       d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
-      d.horde = H; d.slot = sl; d.spot = spot; d.grp = H.grp; d.state = 'emerge'; d.t = -(lag * 0.1 + rand(0, 0.35));
-      d.speed = H.speed * rand(1.2, 1.34);            // (the charge: much quicker than the run in)
+      d.horde = H; d.slot = sl; d.spot = spot; d.grp = H.grp; d.state = 'emerge'; d.t = -(lag * 0.08 + rand(0, 0.3));
+      d.speed = rand(12.5, 14) * (H.behind ? 1.1 : 1);   // (the final rush)
       if (i >= 6) d.root.traverse(function (o) { if (o.isMesh) o.castShadow = false; });   // (shadows for six of them: a big pack is a lot to draw)
       H.members.push(d); dinos.push(d); stats.seen++;
     });
@@ -6663,21 +6665,31 @@ window.RubenLB = (function () {
       var H = hordes[i], live = H.members.filter(function (d) { return d.state === 'emerge' && dinos.indexOf(d) >= 0; });
       if (!live.length) { hordes.splice(i, 1); continue; }
       H.t += dt;
-      // the pack heads for a point a stone's throw from you (closing in a little while it prowls), facing you
-      var ax = cam.x - H.cx, az = cam.z - H.cz, al = Math.hypot(ax, az) || 1;
-      var want = H.phase === 'run' ? H.hold0 : H.hold0 - 3.5 * smooth(H.t / H.holdT);
-      var tx = cam.x - ax / al * want, tz = cam.z - az / al * want, ex = tx - H.cx, ez = tz - H.cz, el = Math.hypot(ex, ez);
-      var sp = H.phase === 'run' ? H.speed : H.creep;
-      if (el > 0.01) { var st = Math.min(el, sp * dt); H.cx += ex / el * st; H.cz += ez / el * st; }
-      var cu = uOf(H.cx, -H.cz), cd = -H.cz, hp = geyserPoolAt(cu, cd, H.R0 * 0.7);          // (round a hot spring, not through it)
-      if (hp) { var qx = cu - hp.u, qz = cd - hp.d, ql = Math.hypot(qx, qz) || 1, rr = hp.r + H.R0 * 0.7; cu = hp.u + qx / ql * rr; cd = hp.d + qz / ql * rr; H.cx = toWorldX(cu, cd); H.cz = -cd; }
-      var th = Math.atan2(ax, az), ch = Math.atan2(H.hx, H.hz), nh = ch + clamp(wrapAngle(th - ch), -1.6 * dt, 1.6 * dt); H.hx = Math.sin(nh); H.hz = Math.cos(nh);
-      if (H.phase === 'run' && el < 2.2) { H.phase = 'hold'; H.t = 0; roar(live[0]); }
-      else if (H.phase === 'hold' && H.t > H.holdT) {
-        H.phase = 'charge'; H.t = 0; roar(live[Math.floor(live.length / 2)]);
-        live.forEach(function (d) { d.chargeAt = rand(0, 0.85); });
+      // where it wants to be next: a little further round you, and a little closer in
+      var rx0 = H.cx - cam.x, rz0 = H.cz - cam.z, rad = Math.hypot(rx0, rz0) || 1, ang = Math.atan2(rx0, rz0);
+      H.turnT -= dt; if (H.turnT <= 0) { H.turnT = rand(3, 5); if (Math.random() < 0.3) H.tang = -H.tang; }    // (now and then it swings back the other way)
+      var rad2 = Math.max(H.strikeR - 2, rad - H.close * dt * 4), ang2 = ang + H.tang / Math.max(rad, 8) * dt * 4;
+      var tx = cam.x + Math.sin(ang2) * rad2, tz = cam.z + Math.cos(ang2) * rad2;
+      // the jeep moves on, so the pack aims ahead of it
+      var jf = trailDX(P.d), jn = Math.hypot(jf, 1); tx += jf / jn * L.walk * dt * 4; tz -= 1 / jn * L.walk * dt * 4;
+      var ex = tx - H.cx, ez = tz - H.cz, el = Math.hypot(ex, ez), want = el / (dt * 4);
+      var vv = Math.min(H.speed, want);
+      if (el > 1e-4) { H.cx += ex / el * vv * dt; H.cz += ez / el * vv * dt; }
+      H.v = lerp(H.v, vv, Math.min(1, dt * 3));
+      var cu = uOf(H.cx, -H.cz), cd = -H.cz, hp = geyserPoolAt(cu, cd, H.R0 * 0.6);          // (round a hot spring, not through it)
+      if (hp) { var qx = cu - hp.u, qz = cd - hp.d, ql = Math.hypot(qx, qz) || 1, rr = hp.r + H.R0 * 0.6; cu = hp.u + qx / ql * rr; cd = hp.d + qz / ql * rr; H.cx = toWorldX(cu, cd); H.cz = -cd; }
+      // the pack faces the way it's running
+      if (el > 1e-3) {
+        var th = Math.atan2(ex, ez), ch = Math.atan2(H.hx, H.hz), nh = ch + clamp(wrapAngle(th - ch), -2.2 * dt, 2.2 * dt);
+        H.hx = Math.sin(nh); H.hz = Math.cos(nh);
       }
-      if (H.phase === 'charge') live.forEach(function (d) { if (d.t >= 0 && H.t >= d.chargeAt) { d.state = 'charge'; d.t = 0; } });
+      // bunching and spreading as it goes
+      H.spread = 0.85 + (0.5 + 0.5 * Math.sin(H.t * H.bw + H.bph)) * H.loose * 0.8 - 0.15 * (1 - H.loose);
+      if (rad < H.strikeR || H.t > H.maxT) {
+        H.phase = 'charge'; roar(live[Math.floor(live.length / 2)]);
+        live.forEach(function (d) { d.state = 'charge'; d.t = -rand(0, 0.5); d.arc = undefined; });
+        hordes.splice(i, 1); continue;
+      }
       // elbow room: nudge apart any two that crowd each other
       for (var a = 0; a < live.length; a++) for (var b = a + 1; b < live.length; b++) {
         var A = live[a], B = live[b], dx = B.x - A.x, dz = B.z - A.z, dd2 = dx * dx + dz * dz;
@@ -6819,14 +6831,13 @@ window.RubenLB = (function () {
         if (d.t > d.lookT) { d.state = 'charge'; d.t = 0; d.sub = null; roar(d); }
       }
     } else if (d.state === 'emerge' && d.horde) {
-      // in a pack (level 10): keep its place in the pack as it runs in, then as it prowls, waiting for the charge
-      var H = d.horde, hold = H.phase !== 'run', sq = hold ? 0.82 : 1, rx = H.hz, rz = -H.hx;
-      var gx = H.cx + (rx * d.slot.ox + H.hx * d.slot.oz) * sq, gz = H.cz + (rz * d.slot.ox + H.hz * d.slot.oz) * sq;
-      var ex = gx - d.x, ez = gz - d.z, el = Math.hypot(ex, ez), base = hold ? H.creep : H.speed;
+      // in a pack (level 10): keep its place in the pack, which faces the way it's running, bunching and spreading
+      var H = d.horde, sq = H.spread, fx2 = H.hx, fz2 = H.hz, rx = fz2, rz = -fx2;
+      var gx = H.cx + (rx * d.slot.ox + fx2 * d.slot.oz) * sq, gz = H.cz + (rz * d.slot.ox + fz2 * d.slot.oz) * sq;
+      var ex = gx - d.x, ez = gz - d.z, el = Math.hypot(ex, ez);
       if (d.t < 0) spd = 0;                                                  // (still back in the trees, or the steam)
-      else if (el > 0.7) { turnToward(d, gx, gz, 5, dt); spd = base + clamp(el * 1.3, 0, hold ? 2.5 : 6); }   // catching up
-      else { turnToward(d, px, pz, 3, dt); spd = base * 0.9; }
-      if (hold) d.yaw += Math.sin(d.t * 2.3 + d.phase) * 0.5 * dt;          // prowling, heads swinging
+      else if (el > 0.6) { turnToward(d, gx, gz, 6, dt); spd = H.v + clamp(el * 1.6, 0, 7); }         // catching up
+      else { turnToward(d, d.x + fx2 * 10, d.z + fz2 * 10, 5, dt); spd = H.v; }
       d.y = groundW(d.x, d.z);
     } else if (d.state === 'emerge') {
       var em = d.drop ? 1.9 : d.type === 'spider' ? 0.6 : d.type === 'dragonfly' ? 0.8 : d.type === 'bronto' ? (THEME !== 'canyon' ? 1.6 : 3.2) : d.type === 'croc' ? 1.4 : d.type === 'ptero' ? 0.6 : 1.1;
@@ -6912,6 +6923,12 @@ window.RubenLB = (function () {
           spd = stop ? 0 : d.speed * (0.85 + 0.55 * kc) * d.surge;
         } else { turnToward(d, px, pz, 6, dt); spd = d.speed * 1.4; }
         d.y = groundW(d.x, d.z);
+      } else if (THEME === 'geyser' && d.state === 'charge') {
+        // level 10: in on a curve, aimed a little ahead of the moving jeep
+        var jf = trailDX(P.d), jn = Math.hypot(jf, 1), lt = clamp(dist / Math.max(6, d.speed), 0, 1.1);
+        var at10 = arcTarget(d, px + jf / jn * L.walk * lt, pz - 1 / jn * L.walk * lt, dist);
+        turnToward(d, at10.x, at10.z, 4.4, dt); spd = d.speed;
+        d.y = groundW(d.x, d.z);
       } else {
         turnToward(d, px, pz, d.type === 'raptor' ? 4.5 : 2.2, dt);
         spd = d.speed * (inWater ? 0.6 : 1);
@@ -6958,6 +6975,10 @@ window.RubenLB = (function () {
     if (THEME === 'volcano' && !d.fly && !d.bug && d.state !== 'eat') {                // never into the lava
       var lu = uOf(d.x, -d.z), ln = lavaNear(-d.z) + 0.9;
       if (lu < ln && lu > lavaFar(-d.z) - 3) d.x = toWorldX(ln, -d.z);
+    }
+    if (L.ride && d.state !== 'eat' && d.state !== 'attack') {                            // (and never inside the jeep)
+      var jx = d.x - cam.x, jz = d.z - cam.z, jl = Math.hypot(jx, jz);
+      if (jl < 2.6 && jl > 1e-3) { d.x = cam.x + jx / jl * 2.6; d.z = cam.z + jz / jl * 2.6; }
     }
     if (THEME === 'geyser' && d.state !== 'eat') {                                       // round the hot springs, never through them
       var pu = uOf(d.x, -d.z), pdd = -d.z, hp = geyserPoolAt(pu, pdd, 0.7);
@@ -7468,6 +7489,7 @@ window.RubenLB = (function () {
     if (kind === 'torpedo') { torpedoModel(); return; }
     if (kind === 'tailgun') { tailgunModel(); return; }
     if (kind === 'launcher') { launcherModel(); return; }
+    if (kind === 'rocket') { rocketModel(); return; }
     var dark = new THREE.MeshPhongMaterial({ color: 0x2b2f36, shininess: 50, specular: 0x444444 }), metal = new THREE.MeshPhongMaterial({ color: 0x8c949c, shininess: 90 }),
       green = new THREE.MeshPhongMaterial({ color: 0x4f5a33, shininess: 20 }), glove = new THREE.MeshLambertMaterial({ color: 0x5a4a34 });
     function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); gun.add(m); return m; }
@@ -7734,9 +7756,9 @@ window.RubenLB = (function () {
   function switchWeapon() {
     if (!L.grenades || state !== 'playing') return;
     P.weapon = P.weapon === 'gl' ? 'rifle' : 'gl'; P.glHeld = true;
-    setGun(P.weapon === 'gl' ? 'launcher' : 'marker'); gunForTheme();
+    setGun(P.weapon === 'gl' ? (L.rockets ? 'rocket' : 'launcher') : 'marker'); gunForTheme();
     P.fireCool = Math.max(P.fireCool, 0.25); sfxReload(); weaponHud();
-    if (P.weapon === 'gl' && P.gren < 1) pop('Out of paint grenades! Space for the rifle', 'small');
+    if (P.weapon === 'gl' && P.gren < 1) pop(L.rockets ? 'Out of paint rockets! Space for the rifle' : 'Out of paint grenades! Space for the rifle', 'small');
   }
   function weaponHud() {
     var w = $('weapon'); if (!w) return;
@@ -7746,7 +7768,7 @@ window.RubenLB = (function () {
     var cans = '';
     if (P.grenMax > 10) cans = '<i class="' + (P.gren > 0 ? 'on' : '') + '"></i><em>× ' + P.gren + '</em>';      // (lots of them: a count)
     else for (var i = 0; i < P.grenMax; i++) cans += '<i class="' + (i < P.gren ? 'on' : '') + '"></i>';
-    w.innerHTML = '<b>' + (P.weapon === 'gl' ? 'GRENADES' : 'RIFLE') + '</b><span>' + cans + '</span><small>' + (isTouch ? 'SWAP' : 'Space: switch') + '</small>';
+    w.innerHTML = '<b>' + (P.weapon === 'gl' ? (L.rockets ? 'ROCKETS' : 'GRENADES') : 'RIFLE') + '</b><span>' + cans + '</span><small>' + (isTouch ? 'SWAP' : 'Space: switch') + '</small>';
   }
   function fireGrenade() {
     if (P.glHeld || P.fireCool > 0) return;               // one can per pull of the trigger
@@ -7765,6 +7787,75 @@ window.RubenLB = (function () {
     g.mesh.getObjectByName('glow').material.opacity = 0; g.mesh.getObjectByName('led').material.color.setHex(0x551010);
     var ld = gun.getObjectByName('loaded'); if (ld) ld.visible = false;
     sfxLaunch();
+  }
+  // ---- level 10: the paint rocket launcher. A rocket flies dead straight (it has its own motor: no drop), fast but not
+  // instant, and bursts the moment it touches anything: the ground, a tree, a creature. To catch a running pack you aim
+  // where it will be when the rocket gets there. ----
+  var ROCKET_SPEED = 34, ROCKET_GAP = 0.8, ROCKET_LIFE = 4, rockets = [];
+  function initRockets() {
+    var white = new THREE.MeshPhongMaterial({ color: 0xe8e8e2, shininess: 60 }), yel = new THREE.MeshPhongMaterial({ color: 0xffd000, emissive: 0x3a2c00, shininess: 50 }),
+      dark = new THREE.MeshPhongMaterial({ color: 0x30343a, shininess: 40 });
+    for (var i = 0; i < 6; i++) {
+      var g = new THREE.Group();
+      var body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.5, 12), white); body.rotation.x = Math.PI / 2; g.add(body);
+      var nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 14), yel); nose.rotation.x = -Math.PI / 2; nose.position.z = -0.34; g.add(nose);
+      var head = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.14, 14), yel); head.rotation.x = Math.PI / 2; head.position.z = -0.18; g.add(head);
+      for (var f = 0; f < 4; f++) { var fin = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.1, 0.12), dark); fin.position.set(Math.cos(f * Math.PI / 2) * 0.07, Math.sin(f * Math.PI / 2) * 0.07, 0.22); fin.rotation.z = f * Math.PI / 2; g.add(fin); }
+      var flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xffb24a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      flame.scale.setScalar(0.7); flame.position.z = 0.36; flame.name = 'flame'; g.add(flame);
+      g.visible = false; scene.add(g); rockets.push({ mesh: g, state: null });
+    }
+  }
+  function fireRocket() {
+    if (P.glHeld || P.fireCool > 0) return;
+    P.glHeld = true;
+    if (P.gren < 1) { if (now - dryT > 0.35) { dryT = now; sfxDry(); } return; }
+    if (!rockets.length) initRockets();
+    var g = null; for (var i = 0; i < rockets.length; i++) if (!rockets[i].state) { g = rockets[i]; break; }
+    if (!g) return;
+    P.gren--; P.fireCool = ROCKET_GAP; P.recoil = 1; stats.shots++; weaponHud();
+    var start = camera.localToWorld(_mz.copy(muzzleOff)), dist = Math.min(aimDistance(), viewHitDistance(140));
+    camera.getWorldDirection(_dir);
+    var target = _a.copy(camera.position).addScaledVector(_dir, dist);        // (straight at whatever is under the crosshair)
+    g.pos = start.clone(); g.vel = target.clone().sub(start).normalize().multiplyScalar(ROCKET_SPEED);
+    g.state = 'rocket'; g.life = ROCKET_LIFE; g.victim = null; g.shot = stats.shots; g.smokeT = 0;
+    if (g.mesh.parent !== scene) scene.add(g.mesh);
+    g.mesh.visible = true; g.mesh.position.copy(g.pos); g.mesh.scale.setScalar(1);
+    g.mesh.quaternion.setFromUnitVectors(_rk.set(0, 0, -1), _a.copy(g.vel).normalize());
+    var ld = gun.getObjectByName('loaded'); if (ld) ld.visible = false;
+    burst(start.x, start.y, start.z, 10, 0xdedad2, 1.4, -0.5, 0.6);           // the back-blast
+    sfxRocket();
+  }
+  var _rk = new THREE.Vector3(), _rq = new THREE.Vector3();
+  function updateRockets(dt) {
+    for (var i = 0; i < rockets.length; i++) {
+      var g = rockets[i]; if (g.state !== 'rocket') continue;
+      var p0 = g.pos.clone(); g.pos.addScaledVector(g.vel, dt); g.life -= dt;
+      g.mesh.position.copy(g.pos);
+      var fl = g.mesh.getObjectByName('flame'); fl.scale.setScalar(0.55 + Math.random() * 0.35);
+      g.smokeT -= dt; if (g.smokeT <= 0) { g.smokeT = 0.02; burst(p0.x, p0.y, p0.z, 3, 0xeeece6, 0.45, -0.8, 1.1); }   // a trail of white smoke
+      var hitAt = null, best = 1e9, victim = null;
+      for (var k = 0; k < dinos.length; k++) {                     // a creature
+        var d = dinos[k]; if (d.state === 'gone' || d.state === 'eat') continue;
+        var sc = d.root.scale.x;
+        for (var sI = 0; sI < d.spheres.length; sI++) {
+          var sp = d.spheres[sI], c = sp.o.localToWorld(_c.copy(sp.off)), q = segSphere(p0, g.pos, c, sp.r * sc * L.hitMul);
+          if (q) { var qd = q.distanceTo(p0); if (qd < best) { best = qd; hitAt = q.clone(); victim = d; } }
+        }
+      }
+      var ph = paintHit(p0, g.pos);                               // a tree, a rock, the plane
+      if (ph && ph.point.distanceTo(p0) < best) { best = ph.point.distanceTo(p0); hitAt = ph.point.clone(); victim = null; }
+      // the ground: find where along this step it went in
+      for (var s2 = 1; s2 <= 4; s2++) {
+        _rq.copy(p0).lerp(g.pos, s2 / 4); var dd = -_rq.z, gy = groundAt(uOf(_rq.x, dd), dd);
+        if (_rq.y < gy) { var qd2 = _rq.distanceTo(p0); if (qd2 < best) { best = qd2; hitAt = _rq.clone(); hitAt.y = gy + 0.05; victim = null; } break; }
+      }
+      if (hitAt || g.life <= 0) {
+        if (hitAt) g.mesh.position.copy(hitAt);
+        g.victim = victim; grenBoom(g);
+        if (victim) pop(NAMES[victim.type] + ': direct hit!', 'gold small');
+      }
+    }
   }
   // how far along the line of sight is the floor, a wall or the roof (so a lobbed can comes down right where you're looking)
   var _vh0 = new THREE.Vector3(), _vh1 = new THREE.Vector3();
@@ -7902,6 +7993,27 @@ window.RubenLB = (function () {
     });
   }
   // the paint grenade launcher: a fat, short barrel with a can of paint showing in its mouth, a pistol grip and a fore grip
+  // the paint rocket launcher: a long tube over the shoulder, the yellow head of the next rocket showing at the front
+  function rocketModel() {
+    var olive = new THREE.MeshPhongMaterial({ color: 0x4d5733, shininess: 25 }), dark = new THREE.MeshPhongMaterial({ color: 0x23272e, shininess: 60, specular: 0x555555 }),
+      metal = new THREE.MeshPhongMaterial({ color: 0x9aa3ab, shininess: 100 }), yel = new THREE.MeshPhongMaterial({ color: 0xffd000, emissive: 0x3a2c00, shininess: 40 }),
+      glove = new THREE.MeshLambertMaterial({ color: 0x5a4a34 });
+    function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); gun.add(m); return m; }
+    add(new THREE.CylinderGeometry(0.07, 0.07, 1.05, 20, 1, true), olive, 0, 0.04, -0.2, Math.PI / 2);           // the tube
+    add(new THREE.CylinderGeometry(0.062, 0.062, 1.05, 20, 1, true), dark, 0, 0.04, -0.2, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 20, 1, true), dark, 0, 0.04, -0.72, Math.PI / 2);          // muzzle band
+    add(new THREE.CylinderGeometry(0.1, 0.072, 0.14, 20, 1, true), dark, 0, 0.04, 0.38, Math.PI / 2);             // the flared back end
+    [-0.42, 0.05].forEach(function (z) { add(new THREE.CylinderGeometry(0.073, 0.073, 0.05, 20, 1, true), yel, 0, 0.04, z, Math.PI / 2); });   // yellow bands
+    var ld = new THREE.Group(); ld.name = 'loaded'; gun.add(ld);                                                // the next rocket's head, at the muzzle
+    var hd = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 14), yel); hd.rotation.x = -Math.PI / 2; hd.position.set(0, 0.04, -0.8); ld.add(hd);
+    add(new THREE.BoxGeometry(0.05, 0.16, 0.07), dark, 0, -0.08, 0.02, -0.25);                                   // grip and trigger guard
+    add(new THREE.TorusGeometry(0.035, 0.007, 6, 12, Math.PI), dark, 0, -0.03, -0.05, 0, Math.PI / 2, Math.PI);
+    add(new THREE.BoxGeometry(0.045, 0.13, 0.05), dark, 0, -0.07, -0.36, 0.2);                                    // fore grip
+    add(new THREE.BoxGeometry(0.03, 0.05, 0.14), dark, -0.075, 0.11, -0.25); add(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 10), metal, -0.075, 0.15, -0.25, Math.PI / 2);  // the sight
+    var hand1 = add(lumpy(new THREE.SphereGeometry(0.045, 12, 9), 0.12, 1), glove, 0.012, -0.1, 0.03); hand1.scale.set(1, 1.25, 1.2);
+    var hand2 = add(lumpy(new THREE.SphereGeometry(0.042, 12, 9), 0.12, 2), glove, -0.004, -0.11, -0.36); hand2.scale.set(1.1, 1.3, 1.2);
+    gun.position.set(0.19, -0.13, -0.34); gun.rotation.set(0.04, 0.07, 0);
+  }
   function launcherModel() {
     var olive = new THREE.MeshPhongMaterial({ color: 0x4d5733, shininess: 25 }), dark = new THREE.MeshPhongMaterial({ color: 0x23272e, shininess: 60, specular: 0x555555 }),
       metal = new THREE.MeshPhongMaterial({ color: 0x9aa3ab, shininess: 100 }), yel = new THREE.MeshPhongMaterial({ color: 0xffd000, emissive: 0x3a2c00, shininess: 40 }),
@@ -7975,7 +8087,7 @@ window.RubenLB = (function () {
   // Level 10 is the exception: the packs are far too many to shoot one at a time, so the rifle gets only enough paint
   // for the odd straggler, and the grenades do the work.
   var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 100, 10: 18 };
-  var LEVEL_GRENADES = { 9: 6, 10: 50 };
+  var LEVEL_GRENADES = { 9: 6, 10: 75 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
   function useAmmo() {
@@ -7984,7 +8096,7 @@ window.RubenLB = (function () {
   }
   function fire() {
     if (state !== 'playing') return;
-    if (P.weapon === 'gl') return fireGrenade();
+    if (P.weapon === 'gl') return L.rockets ? fireRocket() : fireGrenade();
     if (P.fireCool > 0) return;
     if (!useAmmo()) return;
     if (gunKind === 'torpedo') return fireTorpedo();
@@ -8100,6 +8212,7 @@ window.RubenLB = (function () {
     }
     camera.updateMatrixWorld();
   }
+  var _rideEye = new THREE.Vector3();
   function placeCamera(dt) {
     if (L.plane && sky && sky.plane) return placePlaneCamera(dt);
     var d = P ? P.d : 30;
@@ -8112,6 +8225,16 @@ window.RubenLB = (function () {
       fx = trailDX(d) + (boatU(d + 1) - boatU(d - 1)) / 2; n = Math.hypot(fx, fz); baseYaw = Math.atan2(-fx / n, -fz / n);
       if (swampBoat) { swampBoat.position.set(toWorldX(bu, d), WATER_Y + 0.26 + heave, -d); swampBoat.rotation.set(Math.sin(now * 0.7) * 0.012, baseYaw, rock - (boatU(d + 3) - boatU(d - 3)) * 0.03, 'YXZ'); }
       camera.position.set(toWorldX(bu, d) + Math.sin(baseYaw) * 0.25, WATER_Y + 1.62 + heave, -d + Math.cos(baseYaw) * 0.25);
+    } else if (L.ride && rideJeep) {
+      // standing in the back of the jeep as it bumps along the track: it pitches and rolls with the ground and judders
+      // over the crust, and you sway with it
+      var rgy = groundAt(0, d), rpf = groundAt(0, d + 1.6) - groundAt(0, d - 1.6), rrl = groundAt(0.95, d) - groundAt(-0.95, d);
+      var go = state === 'playing' ? 1 : 0, jud = go * (Math.sin(now * 17) * 0.006 + Math.sin(now * 6.1) * 0.012 + (vnoise(d * 0.9, 3) - 0.5) * 0.05);
+      rideJeep.position.set(toWorldX(0, d), rgy + jud, -d);
+      var jp = Math.atan2(rpf, 3.2) + go * Math.sin(now * 4.3) * 0.006, jr = Math.atan2(rrl, 1.9) + go * Math.sin(now * 3.1) * 0.008;
+      rideJeep.rotation.set(jp, baseYaw, jr, 'YXZ'); rideJeep.updateMatrixWorld(true);
+      camera.position.copy(rideJeep.localToWorld(_rideEye.set(0.15, 3.1, 1.55)));
+      P.ridePitch = jp; P.rideRoll = jr;
     } else
     camera.position.set(toWorldX(0.4, d), groundAt(0.4, d) + EYE + bob, -d);
     if (state === 'menu' || !P) {
@@ -8127,7 +8250,8 @@ window.RubenLB = (function () {
       P.lyaw += wrapAngle(P.yaw - P.lyaw) * lk; P.lpitch += (P.pitch - P.lpitch) * lk;
       camera.rotation.set(P.lpitch + Math.sin(now * 0.5) * 0.008, baseYaw + P.lyaw + Math.sin(now * 0.37) * 0.01, state === 'playing' ? Math.sin(now * 0.6) * 0.014 : 0);
     } else {
-      camera.rotation.set(P.pitch, baseYaw + P.yaw, state === 'playing' ? (THEME === 'swamp' ? Math.sin(now * 0.9) * 0.02 : Math.sin(P.walkT * Math.PI * 1.7) * 0.004) : 0);
+      if (L.ride) camera.rotation.set(P.pitch + (P.ridePitch || 0) * 0.6, baseYaw + P.yaw, state === 'playing' ? (P.rideRoll || 0) * 0.6 : 0);
+      else camera.rotation.set(P.pitch, baseYaw + P.yaw, state === 'playing' ? (THEME === 'swamp' ? Math.sin(now * 0.9) * 0.02 : Math.sin(P.walkT * Math.PI * 1.7) * 0.004) : 0);
     }
     camera.updateMatrixWorld();
   }
@@ -8141,7 +8265,7 @@ window.RubenLB = (function () {
       P.fireCool = Math.max(0, P.fireCool - dt);
       var turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), tilt = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
       P.yaw = clamp(P.yaw + turn * 1.9 * dt, YAW_MIN, YAW_MAX); if (!L.yaw) P.yaw = wrapAngle(P.yaw); P.pitch = clamp(P.pitch + tilt * 1.3 * dt, PITCH_MIN, PITCH_MAX);
-      if (!L.plane && !L.boat) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); } }
+      if (!L.plane && !L.boat && !L.ride) { P.stepT -= dt; if (P.stepT <= 0) { P.stepT = L.swim ? 0.85 : 0.56; sfxStep(); } }
       if (P.burst > 0) {                       // the tail gun: a burst of 20, then 2 seconds to cool
         P.burstT -= dt;
         while (P.burst > 0 && P.burstT <= 0) { P.burstT += 0.065; P.burst--; tailShot(); if (P.burst === 0) { P.fireCool = 2.0; sfxReload(); } }
@@ -8174,7 +8298,7 @@ window.RubenLB = (function () {
         // one pack at a time; the next comes a little while after the last one has been seen off
         updateHordes(dt);
         if (active > 0) spawnT = Math.max(spawnT, L.gap[0]);
-        else if (spawnT <= 0 && P.d < C.len - 40) {
+        else if (spawnT <= 0 && P.d < C.len - 70) {
           var ht = pickType(), hn = clamp(Math.round(L.horde + rand(-1.5, 1.5)), 10, 20);
           if (spawnHorde(ht, hn)) { pop((ht === 'wolf' ? 'Wolf pack' : 'Raptor pack') + ': ' + hn + '!', 'gold'); spawnT = L.gap[0]; }
         }
@@ -8191,7 +8315,7 @@ window.RubenLB = (function () {
       var far = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) > 260;
       if (d.state === 'gone' || far) { disposeDino(d); dinos.splice(i, 1); }
     }
-    if (state === 'playing' || state === 'dying' || state === 'won') { updateBalls(dt); updateTorps(dt); updateGrens(dt); updateGrenRings(dt); }
+    if (state === 'playing' || state === 'dying' || state === 'won') { updateBalls(dt); updateTorps(dt); updateGrens(dt); updateRockets(dt); updateGrenRings(dt); }
     if (state === 'playing' && THEME === 'cave') bearGrowls(dt);
     if (state === 'playing' && P.d >= C.len) reachJeep();
     if (state === 'playing' && P.ammo < 1 && P.gren < 1 && P.burst === 0 && !balls.some(function (b) { return b.on; }) && !torps.some(function (t) { return t.on; }) && !grens.some(function (g) { return g.state; }) &&
@@ -8237,7 +8361,7 @@ window.RubenLB = (function () {
     weaponHud();
     spawnT = 2.6; eater = null; dyingT = 0; wolfNext = false;
     clearShots(); setGun(levelGun()); gunForTheme(); $('cross').classList.remove('off');
-    if (L.hordes) { P.weapon = 'gl'; setGun('launcher'); gunForTheme(); weaponHud(); spawnT = 6; }   // (level 10: the grenades are the main weapon)
+    if (L.hordes) { P.weapon = 'gl'; setGun(L.rockets ? 'rocket' : 'launcher'); gunForTheme(); weaponHud(); spawnT = 5; }   // (level 10: the rockets are the main weapon)
     stats = { shots: 0, hits: 0, seen: 0, byType: {} };
     balls.forEach(function (b) { b.on = false; b.mesh.visible = false; });
     $('lvlPill').textContent = 'Level ' + level + (devMode ? ' 🧪' : ''); $('acc').textContent = '🎯 0 / 0';
@@ -8254,8 +8378,8 @@ window.RubenLB = (function () {
     pop('Level ' + level + ': ' + L.title, 'big');
     if (levelGun() === 'shotgun' && L.n === 5) setTimeout(function () { if (state === 'playing') pop('New gun: the paint shotgun! 20 paintballs a shot', 'gold'); }, 1900);
     if (THEME === 'cave') setTimeout(function () { if (state === 'playing') pop('New: the paint grenade launcher!', 'gold'); }, 1900);
-    if (THEME === 'geyser') setTimeout(function () { if (state === 'playing') pop('Packs of 10 to 20! Grenades first', 'gold'); }, 1900);
-    hint(THEME === 'geyser' ? (isTouch ? 'Lob a grenade into the middle of a pack while it gathers. SWAP to the rifle for stragglers' : 'Lob a grenade into the middle of a pack while it gathers · Space: rifle for the stragglers') :
+    if (THEME === 'geyser') setTimeout(function () { if (state === 'playing') pop('Packs of 10 to 20! Rockets first', 'gold'); }, 1900);
+    hint(THEME === 'geyser' ? (isTouch ? 'Rockets fly straight and burst on impact: aim where the pack will be. SWAP: rifle' : 'Rockets fly straight and burst on impact: aim where the pack will be · Space: rifle') :
       THEME === 'cave' ? (isTouch ? 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade (tap SWAP)' : 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade · Space: switch weapon') :
       THEME === 'swamp' ? 'Danger from every side! Watch the radar, the bubbles, and the banks for snakes.' :
       THEME === 'jungle' ? 'Danger on every side: watch the radar and turn all the way around!' :
@@ -8459,9 +8583,9 @@ window.RubenLB = (function () {
     if (THEME === 'geyser') animateGeyser(dt, P ? P.d : 30);
     if (crossT > 0) { crossT -= dt; if (crossT <= 0) $('cross').classList.remove('hit'); }
     if (P) {
-      P.recoil = Math.max(0, P.recoil - dt * (gunKind === 'shotgun' ? 4.5 : gunKind === 'torpedo' || gunKind === 'launcher' ? 3 : 9));
+      P.recoil = Math.max(0, P.recoil - dt * (gunKind === 'shotgun' ? 4.5 : gunKind === 'torpedo' || gunKind === 'launcher' || gunKind === 'rocket' ? 3 : 9));
       if (gunKind === 'torpedo') { var ld = gun.getObjectByName('loaded'); if (ld && !ld.visible && P.fireCool < 0.15) ld.visible = true; }
-      if (gunKind === 'launcher') { var lc = gun.getObjectByName('loaded'); if (lc) lc.visible = P.gren > 0 && P.fireCool < 0.2; }
+      if (gunKind === 'launcher' || gunKind === 'rocket') { var lc = gun.getObjectByName('loaded'); if (lc) lc.visible = P.gren > 0 && P.fireCool < 0.2; }
       if (gunKind === 'tailgun' && state === 'playing') {
         var ok = aimInArc(); gun.visible = true; $('cross').classList.toggle('off', !ok);
 
@@ -8707,6 +8831,13 @@ window.RubenLB = (function () {
     var n = noise(), f = a.createBiquadFilter(), g2 = out(0.16); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 1.2; n.connect(f); f.connect(g2); env(g2, t, 0.002, 0.16, 0.12); n.start(t); n.stop(t + 0.15);
     setTimeout(sfxReload, 250);
   }
+  function sfxRocket() {                     // the rocket: a sharp crack of launch, then the hiss of its motor going away
+    var a = audio(); if (!a || !soundOn) return; var t = a.currentTime;
+    var o = a.createOscillator(), g = out(0.4); o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.2); o.connect(g); env(g, t, 0.002, 0.4, 0.22); o.start(t); o.stop(t + 0.26);
+    var n = noise(), f = a.createBiquadFilter(), g2 = out(0.22); f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.9);
+    n.connect(f); f.connect(g2); env(g2, t, 0.01, 0.22, 0.85); n.start(t); n.stop(t + 1.0);
+    setTimeout(sfxReload, 500);
+  }
   function sfxClank(pos) {                   // the can lands and sticks
     var a = actx; if (!a || !soundOn) return; var t = a.currentTime, sp = spatial(pos);
     [0, 0.05].forEach(function (dl) { var o = a.createOscillator(), g = out(0.0001, sp.pan); o.type = 'square'; o.frequency.setValueAtTime(rand(900, 1300), t + dl); o.frequency.exponentialRampToValueAtTime(400, t + dl + 0.05);
@@ -8880,7 +9011,7 @@ window.RubenLB = (function () {
       nodes.push(m1, m2, pl);
     }
     if (THEME === 'geyser') {                  // the hiss and gurgle of the hot springs, a breeze in the pines, birds now and then
-      rf.type = 'lowpass'; rf.frequency.value = 300; rg.gain.value = 0.05; bf.frequency.value = 2600; bf.Q.value = 0.8; bg.gain.value = 0.014; trem.frequency.value = 0.18; tg.gain.value = 0.01;
+      rf.type = 'lowpass'; rf.frequency.value = 150; rg.gain.value = 0.11; bf.frequency.value = 2600; bf.Q.value = 0.8; bg.gain.value = 0.012; trem.frequency.value = 7; tg.gain.value = 0.03;   // (and the jeep's engine)
     }
     var cv = THEME === 'cave';
     if (cv) {                                   // the hollow moan of air moving through the ice, and a very low hum
