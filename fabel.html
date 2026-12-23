@@ -127,7 +127,7 @@
   #speed { min-width: 5.2em; text-align: center; transition: background 0.2s, color 0.2s; }
   #speed.fast { background: #ff7a1a; color: #fff; }
   #jump { transition: background 0.2s, color 0.2s; }
-  #jump[hidden] { display: none; }
+  #jump[hidden], #lives[hidden] { display: none; }
   #jump.lo { background: #6fb7ff; color: #fff; }
   #jump.ok { background: #3fae3a; color: #fff; }
   #jump.hi { background: #ff7a1a; color: #fff; }
@@ -1332,7 +1332,7 @@ window.RubenLB = (function () {
 <div id="hud" hidden>
   <span class="pill" id="score">⭐ 0</span>
   <span class="pill" id="coins">🪙 0</span>
-  <span class="pill" id="lives">❤️❤️❤️</span>
+  <span class="pill" id="lives" hidden>❤️</span>
   <span class="pill" id="speed">0 km/h</span>
   <span class="pill" id="jump" hidden></span>
 </div>
@@ -1383,8 +1383,8 @@ window.RubenLB = (function () {
   var FLIP_RATE = 7.6, FLIP_ACC = 28;    // ↑ ↓ in the air: rotating it end over end
   var CLIFF_LEN = 2.2;       // a drop-off falls away over this many metres
   var FINISH_RUNOUT = 150;   // past the finish line: the bowl opens up around the lodge
-  var POINTS = { perfect: 150, ring: 100, sky: 300, skyPerfect: 500, land: 25, sweet: 75, coin: 25, finish: 100, pump: 15, loop: 250, bigAir: 100 };
-  var LIVES = 3;
+  var POINTS = { perfect: 150, ring: 100, sky: 300, skyPerfect: 500, land: 25, sweet: 75, coin: 25, finish: 100, pump: 15, loop: 600, loopCoins: 150, bigAir: 100, trail: 800, trailPerfect: 1200 };
+  var LIVES = 1;
   var POP = 0.7;             // a bike's suspension unloading over a crest: a little extra lift, so pumps throw you into the air
   var G_RIDE = 0.9;          // ...and the tyres leave the dirt once a crest falls away faster than this much of gravity
   var SPIN_POINTS = [0, 150, 350, 600];          // 0, 360, 720, 1080+ degrees
@@ -1468,15 +1468,18 @@ window.RubenLB = (function () {
   // where the trail is carved into the wall
   function ws(u, d) {
     var side = u < 0 ? -1 : 1, w = 1 + 0.07 * Math.sin(d / 83 + side * 1.7) + 0.05 * Math.sin(d / 37 + side);
-    if (C && C.wall && side === C.wall.side) w += 0.3 * smooth01((d - C.wall.d0 + 45) / 40) * smooth01((C.wall.d0 + C.wall.len + 50 - d) / 40);
+    if (C && C.walls) for (var i = 0; i < C.walls.length; i++) {
+      var Wb = C.walls[i];
+      if (side === Wb.side && d > Wb.d0 - 90 && d < Wb.d0 + Wb.len + 95) w += 0.3 * smooth01((d - Wb.d0 + 45) / 40) * smooth01((Wb.d0 + Wb.len + 50 - d) / 40);
+    }
     return w;
   }
   function lipAt(u, d) { return U_LIP * ws(u, d); }
   function canyonAt(u, d) { return baseH(d) + profile(Math.abs(u) / ws(u, d)) * wallScale(d); }
   function groundAt(u, d) {
-    var g = canyonAt(u, d), W = C && C.wall;
-    if (W && d > W.d0 - 2 && d < W.d0 + W.len + 0.5 && (u < 0) === (W.side < 0)) {
-      var sh = shelfAt(u, d);
+    var g = canyonAt(u, d), W = wallAt(u, d);
+    if (W) {
+      var sh = shelfAt(W, u, d);
       if (sh) g += (sh.h - g) * sh.m;
     }
     return g;
@@ -1512,8 +1515,17 @@ window.RubenLB = (function () {
       W.pts.push({ u: u, hs: hs });
     }
   }
-  function shelfAt(u, d) {   // the carved trail's height here and how much of it there is (1 on the trail, 0 off it)
-    var W = C.wall, x = d - W.d0;
+  // the wall trail on this side of the bowl here, if there is one
+  function wallAt(u, d) {
+    if (!C || !C.walls) return null;
+    for (var i = 0; i < C.walls.length; i++) {
+      var W = C.walls[i];
+      if (d > W.d0 - 2 && d < W.d0 + W.len + 0.5 && (u < 0) === (W.side < 0) && W.pts) return W;
+    }
+    return null;
+  }
+  function shelfAt(W, u, d) {   // the carved trail's height here and how much of it there is (1 on the trail, 0 off it)
+    var x = d - W.d0;
     if (x < 0 || x > W.len) return null;
     var i = Math.floor(x), t = x - i, a = W.pts[i], b = W.pts[i + 1];
     var cu = a.u + (b.u - a.u) * t, hs = a.hs + (b.hs - a.hs) * t;
@@ -1524,7 +1536,7 @@ window.RubenLB = (function () {
     m *= smooth01(x / 6);
     return { h: baseH(d) + hs, m: m, cu: cu };
   }
-  function shelfMask(u, d) { var W = C && C.wall; if (!W || (u < 0) !== (W.side < 0)) return 0; var sh = shelfAt(u, d); return sh ? sh.m : 0; }
+  function shelfMask(u, d) { var W = wallAt(u, d); if (!W) return 0; var sh = shelfAt(W, u, d); return sh ? sh.m : 0; }
 
   // ---- loops: a plywood loop, a little corkscrewed so you come out beside where you went in ----
   // how fast you must ride in to get all the way round a loop of radius R without falling off the top
@@ -1556,7 +1568,44 @@ window.RubenLB = (function () {
   }
 
   // ---- a trickle of water winding down the floor ----
-  function streamU(d) { return 2.5 * Math.sin(d / 57 + 0.4) + 1.4 * Math.sin(d / 23 + 1.1); }
+  // It runs along one side of the floor from top to bottom, winding gently, and swings out around every jump, pump
+  // and loop (or in, around the foot of a wall trail on its side).
+  function streamU(d) {
+    if (!C || !C.stream) return 99;
+    var S = C.stream, x = clamp(d - S.d0, 0, S.u.length - 1.001), i = Math.floor(x), t = x - i;
+    return S.u[i] + (S.u[i + 1] - S.u[i]) * t;
+  }
+  function makeStream(c) {
+    var side = c.streamSide, d0 = -60, n = Math.ceil(c.len + FINISH_RUNOUT + 120), i, j, k;
+    var base = new Float32Array(n), out = new Float32Array(n), inn = new Float32Array(n);
+    for (i = 0; i < n; i++) { var d = d0 + i; base[i] = (4.5 + 0.7 * Math.sin(d / 95 + 0.8) + 0.35 * Math.sin(d / 41)) * ws(side, d); out[i] = 0; inn[i] = 99; }
+    function needOut(da, db, e) { for (var x = Math.max(0, Math.floor(da - d0)); x < Math.min(n, Math.ceil(db - d0)); x++) out[x] = Math.max(out[x], e); }
+    c.ramps.forEach(function (r) {
+      var far = r.lipU + (r.m ? r.m.e + 1 : 1) * r.sn;                       // (a landing mound runs on along the jump's angle)
+      var e = Math.max(side * r.u, side * r.lipU, side * far) + r.W / 2 + (r.m ? 1.4 : 0) + 1.6;
+      needOut(r.d0 - 3, r.lip + (r.m ? r.m.e : 1) + 3, e);
+    });
+    c.pumps.forEach(function (q) { needOut(q.d0 - 2, q.d1 + 2, side * q.u + q.W / 2 + 1.3); });
+    c.loops.forEach(function (lp) { needOut(lp.d - lp.R - 4, lp.d + lp.R + 4, Math.max(side * (lp.u - lp.W / 2), side * (lp.u + lp.shift + lp.W / 2)) + 1.8); });
+    c.walls.forEach(function (W) {
+      if (W.side !== side) return;
+      for (var x = Math.max(0, Math.floor(W.d0 - 8 - d0)); x < Math.min(n, Math.ceil(W.d0 + W.len + 10 - d0)); x++) {
+        for (var au = 2; au < 30; au += 0.25) if (shelfMask(side * au, d0 + x) > 0.01) { inn[x] = Math.min(inn[x], au - 1.3); break; }
+      }
+    });
+    // spread each detour out ahead of and behind its feature, then smooth the whole line so it bends gently
+    function spread(a, w, f) { var b = new Float32Array(n); for (var x = 0; x < n; x++) { var v = a[x]; for (var y = Math.max(0, x - w); y <= Math.min(n - 1, x + w); y++) v = f(v, a[y]); b[x] = v; } return b; }
+    out = spread(out, 14, Math.max); inn = spread(inn, 14, Math.min);
+    var u = new Float32Array(n);
+    for (i = 0; i < n; i++) u[i] = Math.min(Math.max(base[i], out[i]), inn[i]);
+    for (k = 0; k < 3; k++) {
+      var v2 = new Float32Array(n);
+      for (i = 0; i < n; i++) { var sum = 0, wsum = 0; for (j = -9; j <= 9; j++) { var y2 = clamp(i + j, 0, n - 1), wt = Math.exp(-j * j / 30); sum += u[y2] * wt; wsum += wt; } v2[i] = sum / wsum; }
+      for (i = 0; i < n; i++) u[i] = Math.min(Math.max(v2[i], out[i] - 0.3), inn[i]);
+    }
+    for (i = 0; i < n; i++) u[i] *= side;
+    c.stream = { d0: d0, u: u };
+  }
 
   // =====================================================================
   // Laying out a course: doubles (a kicker and a landing mound), rollers, drop-offs, rough patches, boulders,
@@ -1564,16 +1613,17 @@ window.RubenLB = (function () {
   // =====================================================================
   function makeCourse(lv) {
     var cfg = LEVELS[lv];
-    var c = { cfg: cfg, len: 1e9, ramps: [], pumps: [], rings: [], cliffs: [], obs: [], coins: [], clear: [], rough: [], loops: [], pillars: [], wall: null };
+    var c = { cfg: cfg, len: 1e9, ramps: [], pumps: [], rings: [], cliffs: [], obs: [], coins: [], clear: [], rough: [], loops: [], walls: [], stream: null,
+              streamSide: Math.random() < 0.5 ? -1 : 1 };
     C = c;
     var vr = vReach(cfg.vTop);
     c.vReach = vr;
     // the run, in order: doubles, with drop-offs, two loops, the mega jump and the trail up the wall spread among them
     var feats = [];
     for (var i = 0; i < cfg.jumps; i++) feats.push('double');
-    var specials = ['loop', Math.random() < 0.5 ? 'wall' : 'mega', 'loop'];
-    specials.push(specials[1] === 'wall' ? 'mega' : 'wall');
-    specials.forEach(function (sp, k) { feats.splice(Math.round((0.18 + k * 0.21) * feats.length) + k, 0, sp); });
+    var specials = Math.random() < 0.5 ? ['loop', 'wall', 'mega', 'loop', 'wall'] : ['wall', 'loop', 'mega', 'wall', 'loop'];
+    var firstSide = Math.random() < 0.5 ? -1 : 1, wallsMade = 0;
+    specials.forEach(function (sp, k) { feats.splice(Math.round((0.12 + k * 0.17) * feats.length) + k, 0, sp); });
     for (i = 0; i < cfg.drops; i++) {
       for (var tries = 0; tries < 20; tries++) {
         var at = 1 + Math.floor(Math.random() * (feats.length - 1));
@@ -1601,14 +1651,14 @@ window.RubenLB = (function () {
         var lf = { easy: 0.82, medium: 0.87, hard: 0.9 }[lv];          // how close to top speed a loop takes
         for (var rr = 6.0; rr >= 3.6; rr -= 0.1) { need = loopNeed(rr, cfg.vTop); if (need <= vr * lf) { R = rr; break; } }
         need = loopNeed(R, cfg.vTop);
-        var lu = rand(-4, -1.5), dc = d + 100;
+        var ss = c.streamSide, lu = ss > 0 ? rand(-4.5, -2.5) : rand(-1, 1), dc = d + 100;
         var lp = { u: lu, d: dc, R: R, W: 3.4, shift: 3.6, need: need, h0: 0 };
         c.loops.push(lp);
         c.clear.push({ d0: d - 5, d1: dc + R + 30, u0: -16, u1: 16 });
         d = dc + R + 30 + gap;
       } else if (f === 'wall') {
-        var W = { side: Math.random() < 0.5 ? -1 : 1, d0: d, len: 96, H: 9.5, K: 3.0, turn: 5.5, width: 4.8 };
-        c.wall = W;
+        var W = { side: wallsMade++ ? -firstSide : firstSide, d0: d, len: 96, H: 9.5, K: 3.0, turn: 5.5, width: 4.8 };
+        c.walls.push(W);
         c.clear.push({ d0: d - 10, d1: d + W.len + 55, u0: -40, u1: 40 });
         d += W.len + 50 + gap;
       }
@@ -1617,7 +1667,7 @@ window.RubenLB = (function () {
     c.len = len;
     // now the bowl's length is known: level the loops' pads, carve the trail, set the big air off the wall's lip
     c.loops.forEach(function (lp) { lp.h0 = naturalH(lp.d); });
-    if (c.wall) { makeShelf(c.wall); wallRing(c, c.wall, vr * 0.92); }
+    c.walls.forEach(function (W) { makeShelf(W); wallRing(c, W, vr * 0.92); });
     c.ramps.forEach(function (r) { if (r.m) fitDouble(c, r); });
     c.cliffs.sort(function (a, b) { return a.d - b.d; });
     c.cliffs.forEach(function (cl) { c.clear.push({ d0: cl.d - 35, d1: cl.d + 45, u0: -30, u1: 30 }); });
@@ -1633,7 +1683,7 @@ window.RubenLB = (function () {
     // ---- pumps: rounded dirt humps in sets of two or three, to pop a little air off at speed ----
     for (var d = 95; d < len - 80; d += cfg.rollerGap * rand(0.8, 1.3)) {
       for (var tries = 0; tries < 10; tries++) {
-        var pu = rand(-9, 9), n2 = Math.random() < 0.6 ? 2 : 3, Lp = rand(7, 8.5), gap = rand(3, 5.5);
+        var pu = -c.streamSide * rand(-1.5, 9), n2 = Math.random() < 0.6 ? 2 : 3, Lp = rand(7, 8.5), gap = rand(3, 5.5);
         var setLen = n2 * Lp + (n2 - 1) * gap;
         if (!isClear(pu, d, 4) || !isClear(pu, d + setLen, 4)) continue;
         for (var k2 = 0; k2 < n2; k2++) addPump(c, d + k2 * (Lp + gap), pu + rand(-0.6, 0.6), Lp);
@@ -1641,6 +1691,7 @@ window.RubenLB = (function () {
         break;
       }
     }
+    makeStream(c);
     // ---- rough patches: loose, rutted dirt that drags at the wheels (the rest of the floor is smooth hardpack) ----
     for (i = 0; i < cfg.rough * 3 && c.rough.length < cfg.rough; i++) {
       var rd = rand(80, len - 90), rl = rand(22, 55), rw = rand(7, 16), ru = rand(-14 + rw / 2, 14 - rw / 2);
@@ -1652,20 +1703,29 @@ window.RubenLB = (function () {
     c.pumps.sort(function (a, b) { return a.d0 - b.d0; });
     // ---- boulders: big lumps of granite on the floor and the lower walls, alone or tumbled together ----
     var lastClusters = [];
-    for (d = 75; d < len - 60; d += cfg.clusterGap * rand(0.65, 1.35)) {
-      for (tries = 0; tries < 14; tries++) {
+    for (d = 75; d < len - 60; d += cfg.clusterGap * rand(0.5, 1.0)) {
+      for (tries = 0; tries < 24; tries++) {
         var cu = rand(-17, 17), cdd = d + rand(-5, 5);
-        if (!isClear(cu, cdd, 7)) continue;
+        if (!isClear(cu, cdd, 6) || Math.abs(cu - streamU(cdd)) < 3.5) continue;
         if (lastClusters.some(function (q) { return Math.abs(q.d - cdd) < 22 && Math.abs(q.u - cu) < 16; })) continue;
         var nb = Math.round(rand(cfg.clusterSize[0], cfg.clusterSize[1])), rad = rand(2.5, 5);
         for (var m = 0; m < nb; m++) {
           var a2 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * rad, ou = clamp(cu + Math.cos(a2) * rr, -19, 19), od = cdd + Math.sin(a2) * rr * 1.3;
-          if (c.obs.some(function (o) { return Math.hypot(o.u - ou, o.d - od) < 2.2; })) continue;
           var rs = Math.random() < 0.35 ? rand(0.7, 1.1) : rand(1.2, 2.3);
+          if (c.obs.some(function (o) { return Math.hypot(o.u - ou, o.d - od) < 2.2; }) || Math.abs(ou - streamU(od)) < rs + 1.2) continue;
           c.obs.push({ type: 'rock', u: ou, d: od, r: rs * 0.95, h: rs * 0.85, s: rs });
         }
         lastClusters.push({ u: cu, d: cdd });
         if (lastClusters.length > 6) lastClusters.shift();
+        break;
+      }
+    }
+    // ---- granite outcrops: great lumps of bedrock bedded into the lower walls, the kind the glaciers left ----
+    for (d = 70; d < len - 50; d += rand(28, 55) * (lv === 'easy' ? 1.3 : 1)) {
+      for (tries = 0; tries < 8; tries++) {
+        var os = Math.random() < 0.5 ? -1 : 1, on = rand(11, 18.5), ou2 = os * on * ws(os, d), od2 = d + rand(-6, 6), sz = rand(2.6, 4.2);
+        if (!isClear(ou2, od2, 3) || shelfMask(ou2, od2) > 0 || c.obs.some(function (o) { return Math.hypot(o.u - ou2, o.d - od2) < o.r + sz + 3; })) continue;
+        c.obs.push({ type: 'rock', u: ou2, d: od2, r: sz * 0.9, h: sz * 0.8, s: sz, outcrop: true });
         break;
       }
     }
@@ -1676,7 +1736,7 @@ window.RubenLB = (function () {
       for (tries = 0; tries < 40; tries++) {
         var cd = rand(90, len - 70), cu2 = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(12, 19) : rand(-8, 8);
         var nearThing = c.ramps.some(function (r) { return cd > r.d0 - 6 && cd < r.lip + (r.m ? r.m.e + 2 : 4) && Math.abs(cu2 - (r.u + r.lipU) / 2) < r.W / 2 + 4; });
-        if (!nearThing) nearThing = c.loops.some(function (lp) { return Math.abs(cd - lp.d) < lp.R + 8 && Math.abs(cu2 - lp.u) < 8; }) || shelfMask(cu2, cd) > 0 || (c.wall && cd > c.wall.d0 - 5 && cd < c.wall.d0 + c.wall.len + 50);
+        if (!nearThing) nearThing = c.loops.some(function (lp) { return Math.abs(cd - lp.d) < lp.R + 8 && Math.abs(cu2 - lp.u) < 8; }) || shelfMask(cu2, cd) > 0 || c.walls.some(function (W) { return cd > W.d0 - 5 && cd < W.d0 + W.len + 50; });
         if (!nearThing) nearThing = c.pumps.some(function (q) { return cd > q.d0 - 4 && cd < q.d1 + 4 && Math.abs(cu2 - q.u) < q.W / 2 + 2; });
         if (nearThing || c.obs.some(function (o) { return Math.hypot(o.u - cu2, o.d - cd) < 4 + o.r; })) continue;
         if (c.coins.some(function (q) { return Math.abs(q.d - cd) < 50; })) continue;
@@ -1692,21 +1752,6 @@ window.RubenLB = (function () {
       }
     });
     c.coins.sort(function (a, b) { return a.d - b.d; });
-    // ---- sandstone pillars, left standing as the water carved the bowl: a few at the foot of the walls (mind them),
-    // more up on the benches and the cliffs ----
-    var np = { easy: 4, medium: 6, hard: 8 }[lv];
-    for (i = 0, tries = 0; i < np && tries < 300; tries++) {
-      var pd = rand(80, len - 80), sd = Math.random() < 0.5 ? -1 : 1, pu3 = sd * rand(8.8, 11.5) * ws(sd, pd);
-      if (!isClear(pu3, pd, 6) || shelfMask(pu3, pd) > 0 || c.obs.some(function (o) { return Math.hypot(o.u - pu3, o.d - pd) < 8; })) continue;
-      var ph2 = rand(9, 15);
-      c.obs.push({ type: 'pillar', u: pu3, d: pd, r: rand(1.1, 1.5), h: ph2, v: Math.floor(Math.random() * 3) });
-      i++;
-    }
-    for (var dd = -30; dd < len + FINISH_RUNOUT; dd += rand(22, 55)) {
-      var sd2 = Math.random() < 0.5 ? -1 : 1, uu = sd2 * rand(31, 70) * ws(sd2, dd);
-      if (shelfMask(uu, dd) > 0) continue;
-      c.pillars.push({ u: uu, d: dd, h: rand(11, 26), r: rand(1.3, 2.6), v: Math.floor(Math.random() * 3) });
-    }
     c.obs.sort(function (a, b) { return a.d - b.d; });
     return c;
   }
@@ -1738,8 +1783,9 @@ window.RubenLB = (function () {
     return { x: vh * t, t: t, vh: vh, vy0: vh * sF, y0: groundAt(r.lipU, r.lip) + r.H };
   }
   function addDouble(c, d0, S, big) {
-    var r = big ? { u: rand(-3, 3), d0: d0, L: big.L, W: big.W, H: big.H, psi: 0, style: 'mega', big: true, mega: true, S: S }
-                : { u: rand(-5, 5), d0: d0, L: rand(7, 9), W: rand(7, 8.5), H: rand(1.8, 2.5), psi: rand(-6, 6) * Math.PI / 180, style: 'kicker', big: true, S: S };
+    var ss = c.streamSide;                                  // (jumps keep to the side of the bowl away from the stream)
+    var r = big ? { u: -ss * rand(0, 2.5), d0: d0, L: big.L, W: big.W, H: big.H, psi: 0, style: 'mega', big: true, mega: true, S: S }
+                : { u: -ss * rand(-1, 4.5), d0: d0, L: rand(7, 9), W: rand(7, 8.5), H: rand(1.8, 2.5), psi: rand(-6, 6) * Math.PI / 180, style: 'kicker', big: true, S: S };
     if (!big) r.H = clamp(r.H, r.L * 0.22, r.L * 0.3);
     rampFrame(r);
     r.m = big ? { H: r.H * big.mH, F: big.F, LD: big.LD, a: 0, b: 0, e: 0 } : { H: r.H * rand(0.8, 0.95), F: 4.5, LD: 12, a: 0, b: 0, e: 0 };
@@ -1782,8 +1828,11 @@ window.RubenLB = (function () {
   }
   function wallRing(c, W, S) {
     W.S = S;
-    var L0 = wallLaunch(W, S), t = Math.max(0.35, L0.vy / G) * 0.95;
-    var ring = { u: L0.u + L0.vu * t, d: L0.d + L0.vd * t, y: L0.y + L0.vy * t - 0.5 * G * t * t + 1.0, R: c.cfg.ringR * 1.15, done: false, sky: true, wall: W };
+    var L0 = wallLaunch(W, S), y = L0.y, vy = L0.vy, t = 0, T = 0;
+    for (; t < 6; t += 0.01) { y += vy * 0.01 - 0.5 * G * 0.0001; vy -= G * 0.01; if (y <= groundAt(L0.u + L0.vu * t, L0.d + L0.vd * t)) break; }
+    T = t;
+    var tr = Math.max(L0.vy / G, T * 0.5);
+    var ring = { u: L0.u + L0.vu * tr, d: L0.d + L0.vd * tr, y: L0.y + L0.vy * tr - 0.5 * G * tr * tr + 1.0, R: c.cfg.ringR * 0.9, done: false, sky: true, trail: true, wall: W };
     W.ring = ring; c.rings.push(ring);
   }
   function addPump(c, d0, u, Lp) {
@@ -2116,31 +2165,6 @@ window.RubenLB = (function () {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     return g;
   }
-  // a sandstone hoodoo: a stack of layered rock, waisted where softer layers wore away, under a harder cap rock.
-  // (height 1, radius about 1: each one is scaled to size)
-  function hoodooGeo(kind) {
-    var pts = [], n = 28;
-    var necks = kind === 0 ? [[0.35, 0.18], [0.72, 0.25]] : kind === 1 ? [[0.5, 0.3], [0.82, 0.2]] : [[0.25, 0.12], [0.55, 0.2], [0.8, 0.28]];
-    for (var i = 0; i <= n; i++) {
-      var y = i / n * 0.9, r = 1.0 - 0.35 * smooth01(y / 0.25);                  // a flared foot
-      necks.forEach(function (nk) { r -= nk[1] * Math.exp(-Math.pow((y - nk[0]) / 0.07, 2)); });
-      r *= 1 + 0.05 * Math.sin(y * 47 + kind) + 0.03 * Math.sin(y * 113);       // ledges where the layers weather differently
-      r -= 0.12 * smooth01((y - 0.6) / 0.3);
-      pts.push(new THREE.Vector2(Math.max(0.16, r * 0.72), y));
-    }
-    pts.push(new THREE.Vector2(0.62, 0.905), new THREE.Vector2(0.66, 0.95), new THREE.Vector2(0.5, 0.99), new THREE.Vector2(0.01, 1.0));   // the cap rock
-    var g = new THREE.LatheGeometry(pts, 14), p = g.attributes.position, col = [];
-    for (i = 0; i < p.count; i++) {                                             // not quite round
-      var x = p.getX(i), z = p.getZ(i), yy = p.getY(i), a2 = Math.atan2(z, x), k = 1 + 0.12 * Math.sin(a2 * 3 + yy * 6 + kind) + 0.06 * Math.sin(a2 * 7 - yy * 9);
-      p.setXYZ(i, x * k, yy, z * k);
-      var band = BANDS[Math.floor(yy * 22 + kind * 3) % BANDS.length], f = 0.92 + 0.1 * Math.sin(a2 * 5 + yy * 31);
-      if (yy > 0.9) band = [0.5, 0.36, 0.27];
-      col.push(band[0] * f, band[1] * f, band[2] * f);
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    return g;
-  }
   function buildShared() {
     // a summer pine
     var parts = [{ g: G3(new THREE.CylinderGeometry(0.22, 0.32, 2.4, 6), 0, 1.2, 0), c: 0x5b3b24 }];
@@ -2155,7 +2179,6 @@ window.RubenLB = (function () {
     GEO.aspen = merge(ap);
     // boulders: a few different shapes
     GEO.boulders = [boulderGeo(1), boulderGeo(2), boulderGeo(3), boulderGeo(4)];
-    GEO.hoodoos = [hoodooGeo(0), hoodooGeo(1), hoodooGeo(2)];
     MAT.rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     MAT.rockSmooth = new THREE.MeshLambertMaterial({ vertexColors: true });
     // grass tufts (three crossed blades) and wildflowers (a stem and a head; the head's colour is set per flower)
@@ -2654,7 +2677,6 @@ window.RubenLB = (function () {
     buildRamps();
     buildPumps();
     buildBoulders();
-    buildPillars();
     buildStream();
     buildLoops();
     buildPlants();
@@ -2664,9 +2686,9 @@ window.RubenLB = (function () {
   }
 
   // The bowl takes its colour from where you are: hardpack dirt on the floor (darker and rutted in the rough
-  // patches, wet along the stream, a worn dirt line along the top of each wall), grassy walls and benches, and red
-  // sandstone in bands on the cliffs, as water cut it.
-  var BANDS = [[0.66, 0.34, 0.22], [0.76, 0.46, 0.30], [0.58, 0.29, 0.19], [0.84, 0.62, 0.44], [0.63, 0.33, 0.21], [0.80, 0.52, 0.34], [0.70, 0.40, 0.26], [0.88, 0.72, 0.55]];
+  // patches, wet along the stream, a worn dirt line along the top of each wall), grassy walls and benches, and grey
+  // granite on the cliffs.
+  var BANDS = [[0.56, 0.54, 0.51], [0.64, 0.62, 0.58], [0.50, 0.49, 0.47], [0.70, 0.67, 0.62], [0.60, 0.56, 0.50], [0.74, 0.71, 0.66], [0.53, 0.50, 0.46], [0.67, 0.64, 0.59]];
   function buildTerrain() {
     var d0 = -60, d1 = C.len + FINISH_RUNOUT + 140, stepD = 1.25;
     var us = [];
@@ -2713,7 +2735,7 @@ window.RubenLB = (function () {
         var wet = au < 7 ? 1 - smooth01((Math.abs(uu2 - streamU(d)) - 0.35) / 1.3) : 0;
         if (wet > 0) { var wk = 1 - 0.32 * wet; dr *= wk; dg *= wk; db *= wk * 1.02; }
         var cr = lerp(dr, gr, grass), cg = lerp(dg, gg, grass), cb = lerp(db, gb, grass);
-        // the carved trail: dirt on the trail itself, bare red rock in its cut and on its built-up bank
+        // the carved trail: dirt on the trail itself, bare rock in its cut and on its built-up bank
         var shm = shelfMask(uu2, d);
         if (shm > 0) {
           var trail = smooth01((shm - 0.75) / 0.2), bank = 1 - trail;
@@ -2805,7 +2827,14 @@ window.RubenLB = (function () {
   // ---- boulders on the run, and more tumbled along the foot of the walls and on the bench ----
   function buildBoulders() {
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    var list = C.obs.filter(function (o) { return o.type === 'rock'; }).map(function (o) { return { u: o.u, d: o.d, s: o.s, run: true }; });
+    var list = C.obs.filter(function (o) { return o.type === 'rock'; }).map(function (o) { return { u: o.u, d: o.d, s: o.s, run: true, outcrop: o.outcrop }; });
+    // big erratics dropped on the benches, scree fanned out at the foot of the cliffs, bedrock bulging out of the upper walls
+    for (var dd = -40; dd < C.len + FINISH_RUNOUT; dd += rand(6, 14)) {
+      var es = Math.random() < 0.5 ? -1 : 1, eu = es * rand(28, 40) * ws(es, dd);
+      if (shelfMask(eu, dd) <= 0) list.push({ u: eu, d: dd, s: rand(1.6, 4.2) });
+      for (var k3 = 0; k3 < 4; k3++) { var ts = Math.random() < 0.5 ? -1 : 1, tu = ts * rand(39, 50) * ws(ts, dd); list.push({ u: tu, d: dd + rand(-4, 4), s: rand(0.35, 1.2), scree: true }); }
+      if (Math.random() < 0.45) { var ss2 = Math.random() < 0.5 ? -1 : 1, su2 = ss2 * rand(22.5, 26) * ws(ss2, dd); if (shelfMask(su2, dd) <= 0) list.push({ u: su2, d: dd, s: rand(2.5, 4.5), slab: true }); }
+    }
     for (var d = 0; d < C.len + 80; d += rand(9, 22)) { var bs = Math.random() < 0.5 ? -1 : 1, bu = bs * rand(24.5, 36) * ws(bs, d); if (shelfMask(bu, d) <= 0) list.push({ u: bu, d: d, s: rand(1.0, 2.8) }); }
     C.cliffs.forEach(function (cl) { for (var u2 = -24; u2 <= 24; u2 += rand(3, 6)) list.push({ u: u2, d: cl.d + rand(0.4, 1.4), s: rand(0.7, 1.4), face: true }); });
     var byShape = GEO.boulders.map(function () { return []; });
@@ -2815,8 +2844,9 @@ window.RubenLB = (function () {
       var im = new THREE.InstancedMesh(GEO.boulders[k], MAT.rockSmooth, bl.length);
       bl.forEach(function (b, i) {
         q.setFromEuler(new THREE.Euler(rand(-0.15, 0.15), Math.random() * 6.28, rand(-0.15, 0.15)));
-        s.set(b.s * rand(0.95, 1.3), b.s * rand(0.85, 1.1), b.s * rand(0.95, 1.3));
-        var y = (b.run ? groundAt(b.u, b.d) : meshH(b.u, b.d)) - b.s * (b.face ? 0.3 : 0.08);
+        if (b.slab) s.set(b.s * rand(1.2, 1.5), b.s * rand(0.6, 0.8), b.s * rand(1.0, 1.3));         // a big rounded lump of bedrock
+        else s.set(b.s * rand(0.95, 1.3), b.s * rand(0.85, 1.1), b.s * rand(0.95, 1.3));
+        var y = (b.run ? groundAt(b.u, b.d) : meshH(b.u, b.d)) - b.s * (b.face ? 0.3 : b.outcrop ? 0.3 : b.slab ? 0.38 : 0.08);
         p.set(wx(b.u, b.d), y, wz(b.d)); m.compose(p, q, s); im.setMatrixAt(i, m);
       });
       shared(noCull(im)); courseGroup.add(im);
@@ -2833,23 +2863,6 @@ window.RubenLB = (function () {
       });
       shared(noCull(pm)); courseGroup.add(pm);
     }
-  }
-
-  // ---- the sandstone pillars ----
-  function buildPillars() {
-    var m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    var list = C.obs.filter(function (o) { return o.type === 'pillar'; }).map(function (o) { return { u: o.u, d: o.d, h: o.h, r: o.r, v: o.v }; }).concat(C.pillars);
-    [0, 1, 2].forEach(function (k) {
-      var bl = list.filter(function (t) { return t.v === k; });
-      if (!bl.length) return;
-      var im = new THREE.InstancedMesh(GEO.hoodoos[k], lambertVC, bl.length);
-      bl.forEach(function (t, i) {
-        var y = Math.min(meshH(t.u - t.r, t.d), meshH(t.u + t.r, t.d), meshH(t.u, t.d - t.r), meshH(t.u, t.d + t.r)) - 0.4;
-        q.setFromAxisAngle(up, Math.random() * 6.28); sc.set(t.r * 1.5, t.h, t.r * 1.5); p.set(wx(t.u, t.d), y, wz(t.d));
-        m.compose(p, q, sc); im.setMatrixAt(i, m);
-      });
-      shared(noCull(im)); courseGroup.add(im);
-    });
   }
 
   // ---- the trickle of water down the floor (it runs under the jumps and pumps) ----
@@ -2905,21 +2918,12 @@ window.RubenLB = (function () {
       // slats across the track, faint, so you can read its shape as you go round
       var slatM = new THREE.MeshBasicMaterial({ color: 0x6b4426, transparent: true, opacity: 0.45, depthWrite: false });
       for (i = 0; i < N; i += 8) courseGroup.add(own(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(edgeA[i], edgeB[i]), 1, 0.035, 4, false), slatM)));
-      // the frame: four dark posts and a beam over the top (clear of the track), and a plywood deck under the bottom
-      var postM = new THREE.MeshLambertMaterial({ color: 0x23201d }), u0 = lp.u - hw - 0.5, u1 = lp.u + lp.shift + hw + 0.5, top = lp.h0 + 2 * lp.R + 0.35;
-      [lp.d - lp.R * 0.45, lp.d + lp.R * 0.45].forEach(function (pd) {
-        [u0, u1].forEach(function (pu) {
-          var ph2 = top - lp.h0, post = own(new THREE.Mesh(new THREE.BoxGeometry(0.28, ph2, 0.28), postM));
-          post.position.set(wx(pu, pd), lp.h0 + ph2 / 2, wz(pd)); courseGroup.add(post);
-        });
-        var beam = own(new THREE.Mesh(new THREE.BoxGeometry(u1 - u0 + 0.3, 0.28, 0.28), postM));
-        beam.position.set(wx((u0 + u1) / 2, pd), top, wz(pd)); courseGroup.add(beam);
-      });
-      var deck = own(new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, 0.12, lp.R * 1.2), new THREE.MeshLambertMaterial({ color: 0xb07a45 })));
+      var u0 = lp.u - hw - 0.4, u1 = lp.u + lp.shift + hw + 0.4;
+      var deck = own(new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, 0.12, lp.R * 0.9), new THREE.MeshLambertMaterial({ color: 0xb07a45 })));
       deck.position.set(wx((u0 + u1) / 2, lp.d), lp.h0 - 0.05, wz(lp.d)); courseGroup.add(deck);
       sign('LOOP ↑', lp.u - 4.5, lp.d - 45);
     });
-    if (C.wall) sign(C.wall.side > 0 ? 'TRAIL →' : '← TRAIL', C.wall.side * 4, C.wall.d0 - 20);
+    C.walls.forEach(function (W) { sign(W.side > 0 ? 'TRAIL →' : '← TRAIL', -W.side * 3, W.d0 - 20); });
   }
 
   // ---- splashes: droplets thrown up where you cross the water ----
@@ -3205,7 +3209,7 @@ window.RubenLB = (function () {
   }
   function showLives() {
     var t = ''; for (var i = 0; i < LIVES; i++) t += i < lives ? '❤️' : '🤍';
-    $('lives').textContent = t;
+    $('lives').textContent = t; $('lives').hidden = LIVES < 2;              // (one life: nothing to show)
   }
   // back on the bike after a wipeout: on the floor near where you went down, clear of jumps, pumps, drop-offs and boulders
   function respawn() {
@@ -3235,7 +3239,7 @@ window.RubenLB = (function () {
     $('hud').hidden = true; $('prog').hidden = true; $('sndHud').hidden = true;
     var lines = [];
     if (outcome === 'finish') lines.push('🏁 You made it to the lodge! Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
-    else lines.push('💥 Out of lives! On your last wipeout ' + (P.what.charAt(0) === '!' ? P.what.slice(1).charAt(0).toLowerCase() + P.what.slice(2) : 'you hit ' + P.what) + ' ' + stats.crashedAt + ' m down the bowl.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
+    else lines.push('💥 Wipeout! ' + (P.what.charAt(0) === '!' ? P.what.slice(1) : 'You hit ' + P.what) + ' ' + stats.crashedAt + ' m down the bowl.<br>Final score: <b>' + score + '</b> on ' + LEVEL_NAMES[level] + '.');
     lines.push('<span class="breakdown">Rings: ' + stats.rings + (stats.sky ? ' (' + stats.sky + ' sky)' : '') + (stats.perfect ? ' (' + stats.perfect + ' perfect)' : '') +
       ' &nbsp;·&nbsp; Sweet landings: ' + stats.sweet + (stats.loops ? ' &nbsp;·&nbsp; Loops: ' + stats.loops : '') + (stats.pumps ? ' &nbsp;·&nbsp; Pump airs: ' + stats.pumps : '') + ' &nbsp;·&nbsp; Coins: ' + coinsGot +
       (stats.best ? ' &nbsp;·&nbsp; Biggest spin: ' + stats.best + '°' : '') + (stats.flips ? ' &nbsp;·&nbsp; Flips: ' + stats.flips : '') + '</span>');
@@ -3355,7 +3359,7 @@ window.RubenLB = (function () {
     if (P.hPrev === null) P.hPrev = h - (P.gvy || 0) * dt;           // (just landed: carry on with the slope's own speed)
     var rpNear = P.lastRamp && now - P.lastRampT < 0.3 ? P.lastRamp : null;
     var dropping = C.cliffs.some(function (cl) { return P.d > cl.d - 2 && P.d < cl.d + CLIFF_LEN + 1; });
-    var shelfLip = C.wall && Math.abs(P.d - (C.wall.d0 + C.wall.len)) < 3 && shelfMask(P.u, P.d - 1.5) > 0.2;
+    var Wl = wallAt(P.u, P.d - 1.5), shelfLip = Wl && Math.abs(P.d - (Wl.d0 + Wl.len)) < 3 && shelfMask(P.u, P.d - 1.5) > 0.2;
     var feature = rpNear || dropping || shelfLip || pumpAt(P.u, P.d) > 0.02 || pumpAt(P.u - P.vu * 0.1, P.d - P.vd * 0.1) > 0.02 || moundAt(P.u, P.d);
     // over a lip or a drop the bike flies once the ground falls away faster than gravity; over a crest (a pump, the
     // knuckle of a landing) the suspension unloads a little sooner and gives it a pop. (The bowl's walls only ever curve
@@ -3531,7 +3535,7 @@ window.RubenLB = (function () {
       var c = C.coins[i];
       if (c.taken || c.loop !== lp || Math.abs(c.phi - ph) > 0.07 || Math.abs(lo.w) > 1.1) continue;
       c.taken = true; coinsGot++; lo.coins++; addScore(POINTS.coin); sfxCoin(); $('coins').textContent = '🪙 ' + coinsGot; c.mesh.visible = false;
-      if (lo.coins === 5) pop('All 5 loop coins!', 'gold');
+      if (lo.coins === 5) { addScore(POINTS.loopCoins); pop('All 5 loop coins! +' + POINTS.loopCoins, 'gold'); }
     }
     var fallOff = Math.abs(lo.w) > lp.W / 2, stall = v < 0.5 || v * v / R2 + G * Math.cos(ph) < 0;
     if (fallOff || stall) {
@@ -3591,9 +3595,9 @@ window.RubenLB = (function () {
       var f = (r.d - P.prevD) / Math.max(1e-4, P.d - P.prevD);
       var u = P.prevU + (P.u - P.prevU) * f, y = P.prevY + (P.y - P.prevY) * f + 1.0;
       var dist = Math.hypot(u - r.u, y - r.y);
-      var pp = r.sky ? POINTS.skyPerfect : POINTS.perfect, pr = r.sky ? POINTS.sky : POINTS.ring;
-      if (dist < r.R * 0.35) { P.pending.push({ pts: pp, label: 'perfect' }); stats.rings++; stats.perfect++; if (r.sky) stats.sky = (stats.sky || 0) + 1; sfxRing(true); pop((r.sky ? 'PERFECT SKY RING! +' : 'PERFECT RING! +') + pp, 'gold big'); r.hit = 2; }
-      else if (dist < r.R - 0.25) { P.pending.push({ pts: pr, label: 'ring' }); stats.rings++; if (r.sky) stats.sky = (stats.sky || 0) + 1; sfxRing(r.sky); pop((r.sky ? 'SKY RING! +' : 'Through the ring! +') + pr, 'gold big'); r.hit = 1; }
+      var pp = r.trail ? POINTS.trailPerfect : r.sky ? POINTS.skyPerfect : POINTS.perfect, pr = r.trail ? POINTS.trail : r.sky ? POINTS.sky : POINTS.ring;
+      if (dist < r.R * 0.35) { P.pending.push({ pts: pp, label: 'perfect' }); stats.rings++; stats.perfect++; if (r.sky) stats.sky = (stats.sky || 0) + 1; sfxRing(true); pop((r.trail ? 'PERFECT TRAIL RING! +' : r.sky ? 'PERFECT SKY RING! +' : 'PERFECT RING! +') + pp, 'gold big'); r.hit = 2; }
+      else if (dist < r.R - 0.25) { P.pending.push({ pts: pr, label: 'ring' }); stats.rings++; if (r.sky) stats.sky = (stats.sky || 0) + 1; sfxRing(r.sky); pop((r.trail ? 'TRAIL RING! +' : r.sky ? 'SKY RING! +' : 'Through the ring! +') + pr, 'gold big'); r.hit = 1; }
       else if (dist < r.R + 0.6) pop('Just clipped it!', 'small');
       if (!P.air && P.pending.length) { var got = 0; P.pending.forEach(function (p) { got += p.pts; }); P.pending = []; addScore(got); }
     }
@@ -3615,7 +3619,7 @@ window.RubenLB = (function () {
       var o = C.obs[i];
       if (o.d < P.d - 3) continue;
       if (o.d > P.d + 3) break;
-      if (Math.hypot(o.u - P.u, o.d - P.d) < o.r + 0.4 && P.y - groundAt(o.u, o.d) < o.h) { crash(o.type === 'pillar' ? 'a rock pillar' : 'a boulder'); return; }
+      if (Math.hypot(o.u - P.u, o.d - P.d) < o.r + 0.4 && P.y - groundAt(o.u, o.d) < o.h) { crash(o.outcrop ? 'a granite outcrop' : 'a boulder'); return; }
     }
   }
   function finishLine() {
@@ -3716,7 +3720,20 @@ window.RubenLB = (function () {
   function guide() {
     if (!guideDot) return;
     guideDot.visible = false;
-    if (!L.guide || !P || P.crashed || state !== 'playing' || P.air) return;
+    if (!L.guide || !P || P.crashed || state !== 'playing' || P.air || P.loop) return;
+    // near a wall trail's lip: where you'd pass its purple ring, leaving the lip pointing the way you point now
+    var W = wallAt(P.u, P.d);
+    if (W && W.ring && P.d > W.d0 + W.len - 35 && shelfMask(P.u, P.d) > 0.3) {
+      var L0 = wallLaunch(W, Math.max(4, P.v)), vh0 = Math.hypot(L0.vu, L0.vd), yw = P.yaw, wr = W.ring;
+      var k = Math.min(W.len, Math.max(0, Math.round(P.d - W.d0))), off = P.u - W.pts[k].u;
+      var vd0 = vh0 * Math.cos(yw), tr = (wr.d - L0.d) / Math.max(1, vd0);
+      if (tr <= 0) return;
+      var ur = L0.u + off + vh0 * Math.sin(yw) * tr, yr = L0.y + L0.vy * tr - 0.5 * G * tr * tr + 1.0, offR = Math.hypot(ur - wr.u, yr - wr.y);
+      if (offR > wr.R * 3) return;
+      guideDot.visible = true; guideDot.position.copy(P3(ur, yr, wr.d - 0.1));
+      guideDot.material.color.setHex(offR < wr.R * 0.35 ? 0x3cff7a : offR < wr.R - 0.25 ? 0xffd23f : 0xff5a4a);
+      return;
+    }
     var r = nextJump(); if (!r || P.d < r.d0 - 55) return;
     var lq = rampLocal(r, P.u, P.d);
     if (Math.abs(lq.v) > r.W / 2 * 0.9) return;
@@ -3756,7 +3773,7 @@ window.RubenLB = (function () {
     // the jump-speed guide: the speeds that land you on the downslope of the next double
     var jp = $('jump'), r = L.speedGuide && !P.air && !P.crashed ? nextJump() : null, txt, cls;
     var lpN = !P.air && !P.crashed && !P.loop ? C.loops.find(function (q) { return q.d > P.d && q.d - P.d < 85; }) : null;
-    var W = C.wall, onTrail = W && !P.air && !P.crashed && P.d > W.d0 - 30 && P.d < W.d0 + W.len;
+    var W = C.walls.find(function (q) { return P.d > q.d0 - 30 && P.d < q.d0 + q.len; }), onTrail = W && !P.air && !P.crashed;
     if (lpN) { txt = '🎯 Loop: ' + kmh(lpN.need) + '+ km/h'; cls = 'pill ' + (P.v < lpN.need ? 'lo' : 'ok'); }
     else if (onTrail && L.speedGuide) { txt = '🎯 Purple ring: ' + kmh(W.S * 0.95) + '+ km/h'; cls = 'pill ' + (P.v < W.S * 0.95 ? 'lo' : 'ok'); }
     else if (r) { txt = '🎯 ' + kmh(r.vLo) + '–' + kmh(r.vHi) + ' km/h'; cls = 'pill ' + (P.v < r.vLo ? 'lo' : P.v > r.vHi ? 'hi' : 'ok'); }
