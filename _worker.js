@@ -75,8 +75,8 @@ const GAMES = [
     "color": "#d9822b"
   },
   {
-    "id": "fabel",
-    "title": "Fabel",
+    "id": "fable",
+    "title": "Fable",
     "emoji": "⛰️",
     "color": "#5a8f29"
   },
@@ -103,8 +103,8 @@ const LB_GAMES = {
     "minSeconds": 90,
     "bonusMax": 60
   },
-  // Fabel: points for rings, landings, wall airs, spins and flips, like Chimney
-  "fabel": {
+  // Fable: points for rings, landings, wall airs, spins and flips, like Chimney
+  "fable": {
     "maxPerSecond": 200,
     "maxScore": 25000
   },
@@ -182,6 +182,8 @@ export default {
         return json({ ok: false, error: msg || 'Something went wrong on the server. Please try again.' }, 200);
       }
     }
+    // the game once called Fabel is now Fable
+    if (/^\/fabel(\.html)?$/.test(url.pathname)) return Response.redirect(url.origin + '/fable', 301);
     // old Apps Script style links: /?game=door → /door, /?page=admin → /admin
     if (url.pathname === '/' && (url.searchParams.get('game') || url.searchParams.get('page'))) {
       const to = (url.searchParams.get('game') || url.searchParams.get('page') || '').replace(/[^a-z0-9_-]/gi, '');
@@ -573,6 +575,17 @@ class Ctx {
     if (SCHEMA_DONE) return;
     await this.db.batch(SCHEMA.map(s => this.db.prepare(s)));
     // one-time leaderboard resets (each runs once, then is remembered in settings)
+    // one-time renames (the game Fabel became Fable: its scores, bests and plays move with it)
+    for (const r of ONE_TIME_RENAMES) {
+      const done = await this.first('SELECT v FROM settings WHERE k = ?', r.key);
+      if (done) continue;
+      await this.db.batch([
+        this.stmt('UPDATE OR IGNORE scores SET game = ? WHERE game = ?', r.to, r.from),
+        this.stmt('UPDATE OR IGNORE bests SET game = ? WHERE game = ?', r.to, r.from),
+        this.stmt('UPDATE OR IGNORE plays SET game = ? WHERE game = ?', r.to, r.from),
+        this.stmt('INSERT OR REPLACE INTO settings (k, v) VALUES (?, ?)', r.key, String(Date.now()))
+      ]);
+    }
     for (const r of ONE_TIME_RESETS) {
       const done = await this.first('SELECT v FROM settings WHERE k = ?', r.key);
       if (done) continue;
@@ -690,6 +703,7 @@ class Ctx {
 
 let SCHEMA_DONE = false;
 // Southbank's points were rescaled to a tenth of the first version's, so its early test scores are cleared once.
+const ONE_TIME_RENAMES = [{ key: 'rename:fabel:fable', from: 'fabel', to: 'fable' }];
 const ONE_TIME_RESETS = [{ key: 'reset:south:points-v2', game: 'south' }];
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE, display_name TEXT NOT NULL, created_at INTEGER, updated_at INTEGER)',
