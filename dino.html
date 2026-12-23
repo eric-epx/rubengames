@@ -3254,13 +3254,16 @@ window.RubenLB = (function () {
       hl.position.set(x, 1.22, -2.0); g.add(hl);
     });
     box(1.75, 0.06, 0.06, 0, 2.05, -0.55, metal); box(0.06, 0.6, 0.06, -0.86, 1.75, -0.55, metal); box(0.06, 0.6, 0.06, 0.86, 1.75, -0.55, metal);
+    if (ride) box(1.7, 0.06, 0.06, 0, 1.46, -0.55, metal);                                          // (the bottom of the windscreen frame)
     var glass = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.55), new THREE.MeshPhongMaterial({ color: 0xbfe4ff, transparent: true, opacity: 0.35, shininess: 120 }));
     glass.position.set(0, 1.75, -0.55); g.add(glass);
     box(0.8, 0.5, 0.6, -0.45, 1.35, 0.15, tan); box(0.8, 0.5, 0.6, 0.45, 1.35, 0.15, tan); if (!ride) box(1.7, 0.5, 0.6, 0, 1.35, 1.2, tan);   // seats
     box(0.8, 0.12, 0.55, -0.45, 1.12, 0.15, tan);
-    var bar = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 20, Math.PI), metal); bar.position.set(0, 1.25, 0.75); g.add(bar);
-    var bar2 = bar.clone(); bar2.position.z = 1.65; g.add(bar2);
-    box(0.08, 0.08, 0.95, -0.95, 2.18, 1.2, metal); box(0.08, 0.08, 0.95, 0.95, 2.18, 1.2, metal);
+    if (!ride) {
+      var bar = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 6, 20, Math.PI), metal); bar.position.set(0, 1.25, 0.75); g.add(bar);
+      var bar2 = bar.clone(); bar2.position.z = 1.65; g.add(bar2);
+      box(0.08, 0.08, 0.95, -0.95, 2.18, 1.2, metal); box(0.08, 0.08, 0.95, 0.95, 2.18, 1.2, metal);
+    }
     [[-0.95, -1.3], [0.95, -1.3], [-0.95, 1.3], [0.95, 1.3]].forEach(function (w) {
       var t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.17, 10, 22), tire); t.rotation.y = Math.PI / 2; t.position.set(w[0], 0.52, w[1]); t.castShadow = true; g.add(t);
       var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.3, 14), metal); hub.rotation.z = Math.PI / 2; hub.position.set(w[0], 0.52, w[1]); g.add(hub);
@@ -3276,7 +3279,45 @@ window.RubenLB = (function () {
       var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 18), hat); brim.position.set(-0.45, 2.43, 0.16); g.add(brim);
       var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 14), hat); crown.position.set(-0.45, 2.5, 0.16); g.add(crown);
       [-0.66, -0.24].forEach(function (x) { var arm = box(0.1, 0.1, 0.5, x, 1.82, -0.15, khaki); arm.rotation.x = 0.5; });
-      box(1.7, 0.05, 1.0, 0, 1.24, 1.25, dark);                                                    // the floor of the back, where you stand
+      // the back, where you stand: a ridged steel floor, side walls, a tailgate
+      var plate = new THREE.MeshPhongMaterial({ color: 0x5a5c58, shininess: 50, specular: 0x444444 });
+      box(1.76, 0.04, 2.05, 0, 1.245, 0.92, plate);
+      for (var rb = 0; rb < 9; rb++) box(1.7, 0.02, 0.03, 0, 1.275, 0.05 + rb * 0.22, plate);
+      [-0.92, 0.92].forEach(function (x) { box(0.07, 0.42, 2.15, x, 1.44, 0.9, olive); box(0.1, 0.05, 2.15, x, 1.665, 0.9, dark); });
+      box(1.9, 0.42, 0.07, 0, 1.44, 1.94, olive); box(1.9, 0.05, 0.1, 0, 1.665, 1.94, dark);
+      // seat backs, and a dashboard with its gauges
+      [-0.45, 0.45].forEach(function (x) { box(0.78, 0.55, 0.1, x, 1.82, 0.47, tan); });
+      box(1.7, 0.3, 0.3, 0, 1.52, -0.42, dark);
+      [-0.62, -0.3].forEach(function (x) { var gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 14), new THREE.MeshBasicMaterial({ color: 0xe8e2c8 })); gauge.rotation.x = Math.PI / 2 - 0.5; gauge.position.set(x, 1.6, -0.27); g.add(gauge); });
+      var col = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), dark); col.position.set(-0.45, 1.55, -0.3); col.rotation.x = -0.9; g.add(col);
+      // a roll cage: a hoop behind the seats and one at the tail, joined along the top
+      function tube(x0, y0, z0, x1, y1, z1) {
+        var a = new THREE.Vector3(x0, y0, z0), b2 = new THREE.Vector3(x1, y1, z1), m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(b2), 8), metal);
+        m.position.copy(a).add(b2).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b2.clone().sub(a).normalize()); g.add(m);
+      }
+      [0.62, 1.88].forEach(function (z) { tube(-0.86, 1.66, z, -0.82, 2.3, z); tube(0.86, 1.66, z, 0.82, 2.3, z); tube(-0.82, 2.3, z, 0.82, 2.3, z); });
+      tube(-0.82, 2.3, 0.62, -0.82, 2.3, 1.88); tube(0.82, 2.3, 0.62, 0.82, 2.3, 1.88);
+      tube(-0.86, 1.66, 0.62, -0.82, 2.3, 1.25); tube(0.86, 1.66, 0.62, 0.82, 2.3, 1.25);     // (braces)
+      // cases of paint rockets: olive crates with a yellow band, stacked along the sides; one open, rockets showing
+      var crateM = new THREE.MeshLambertMaterial({ color: 0x55603a }), bandM = new THREE.MeshLambertMaterial({ color: 0xf2c400 }), white = new THREE.MeshPhongMaterial({ color: 0xe8e8e2, shininess: 50 }),
+        yel = new THREE.MeshPhongMaterial({ color: 0xffd000, emissive: 0x3a2c00 }), latch = new THREE.MeshPhongMaterial({ color: 0x9aa0a6, shininess: 80 });
+      function crate(x, y, z, ry, open) {
+        var c = new THREE.Group(); c.position.set(x, y, z); c.rotation.y = ry; g.add(c);
+        var bx = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.95), crateM); bx.position.y = 0.13; c.add(bx);
+        var bd = new THREE.Mesh(new THREE.BoxGeometry(0.345, 0.07, 0.12), bandM); bd.position.set(0, 0.16, 0.28); c.add(bd);
+        var bd2 = bd.clone(); bd2.position.z = -0.28; c.add(bd2);
+        [-0.18, 0.18].forEach(function (lz) { var lt = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.04, 0.05), latch); lt.position.set(0, 0.23, lz); c.add(lt); });
+        if (open) {
+          bx.scale.y = 0.85; bx.position.y = 0.11;
+          for (var r = 0; r < 3; r++) {                                       // three rockets lying in the case
+            var rk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.7, 10), white); rk.rotation.x = Math.PI / 2; rk.position.set(-0.1 + r * 0.1, 0.25, 0.04); c.add(rk);
+            var nz = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 12), yel); nz.rotation.x = -Math.PI / 2; nz.position.set(-0.1 + r * 0.1, 0.25, -0.38); c.add(nz);
+          }
+          var lid = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.95), crateM); lid.position.set(0.2, 0.34, 0); lid.rotation.z = -1.1; c.add(lid);
+        }
+        return c;
+      }
+      crate(-0.66, 1.27, 0.95, 0, false); crate(-0.66, 1.53, 0.95, 0.04, false); crate(0.66, 1.27, 0.95, 0, true); crate(-0.42, 1.27, 1.62, Math.PI / 2 + 0.05, false);
       g.traverse(function (o) { o.userData.noPaint = true; });
     }
     return g;
@@ -5515,7 +5556,7 @@ window.RubenLB = (function () {
     }
     head.add(teeth(tUp, tl[6] * S));
     var lo = teeth(tLo.map(function (t) { return [t[0], t[1] - o.jawPivot[1] * S, t[2], 0]; }), tl[6] * S * 0.85); jaw.add(lo);
-    eyes(head, o.eye[0] * S, o.eye[1] * S, o.eye[2] * S, o.eye[3] * S);
+    if (o.eyeStyle) beastEyes(head, o.eye[0] * S, o.eye[1] * S, o.eye[2] * S, o.eye[3] * S, o.eyeStyle); else eyes(head, o.eye[0] * S, o.eye[1] * S, o.eye[2] * S, o.eye[3] * S);
     // legs
     var legs = [];
     [-1, 1].forEach(function (s) {
@@ -5554,7 +5595,7 @@ window.RubenLB = (function () {
         tail: [[0, 0.93, -0.25, 0.13, 0.15], [0, 0.95, -0.7, 0.08, 0.09], [0, 0.98, -1.2, 0.045, 0.05], [0, 1.0, -1.65, 0.015, 0.015]],
         skull: [[0, 0.02, -0.04, 0.06, 0.07], [0, 0.03, 0.06, 0.075, 0.085], [0, 0.02, 0.18, 0.06, 0.065], [0, 0.0, 0.3, 0.04, 0.04], [0, -0.01, 0.38, 0.012, 0.015]],
         jawPivot: [0, -0.04, 0.04], jaw: [[0, 0, 0, 0.05, 0.03], [0, -0.01, 0.12, 0.045, 0.028], [0, -0.005, 0.26, 0.025, 0.016], [0, 0, 0.32, 0.008, 0.006]],
-        teethRow: [6, 0.12, 0.33, 0.035, -0.035, 0.005, 0.03], eye: [0.055, 0.06, 0.1, 0.018],
+        teethRow: [6, 0.12, 0.33, 0.035, -0.035, 0.005, 0.03], eye: [0.064, 0.06, 0.085, 0.032], eyeStyle: { iris: 0xf0a818, glow: 0.4, pupil: 'slit', brow: 0x3e4a20 },
         leg: [0.42, 0.42, 0.24, 0.07], legX: 0.12, legZ: -0.05, arm: [0.14, 0.13, 0.03, 0.1, 0.92, 0.46], feathers: true, sickle: true
       });
       return { root: t.root, h: 1.5, speed: 9.5, attackR: 2.6, attackT: 0.35, roar: 'screech',
@@ -5842,7 +5883,7 @@ window.RubenLB = (function () {
         pp.position.set(sd * (x + r * 0.28), y, z + r * 0.78); pp.rotation.y = sd * 0.3; parent.add(pp);
       }
       var h = new THREE.Mesh(new THREE.SphereGeometry(r * 0.16, 6, 4), hl); h.position.set(sd * (x + r * 0.1), y + r * 0.42, z + r * 0.84); parent.add(h);   // a glint
-      var brow = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, r * 0.5, r * 1.6), new THREE.MeshLambertMaterial({ color: st.brow || 0x3a2a1c })); brow.position.set(sd * x, y + r * 0.95, z + r * 0.2); brow.rotation.z = -sd * 0.38; parent.add(brow);   // a heavy, angry brow
+      var brow = new THREE.Mesh(new THREE.BoxGeometry(r * 2.6, r * 0.5, r * 1.6), new THREE.MeshLambertMaterial({ color: st.brow || 0x3a2a1c })); brow.position.set(sd * x, y + r * 0.8, z + r * 0.25); brow.rotation.z = sd * 0.42; parent.add(brow);   // a heavy, angry brow
     });
   }
   function mammal(o) {
@@ -5897,7 +5938,7 @@ window.RubenLB = (function () {
       tailAt: [0.86, -0.6], tail: [[0, 0, 0.05, 0.08, 0.08], [0, -0.12, -0.25, 0.11, 0.11], [0, -0.3, -0.48, 0.09, 0.09], [0, -0.42, -0.6, 0.02, 0.02]],
       headAt: [1.12, 0.9], skull: [[0, 0.02, -0.12, 0.14, 0.15], [0, 0.04, 0.02, 0.15, 0.15], [0, -0.01, 0.17, 0.09, 0.09], [0, -0.04, 0.32, 0.06, 0.06], [0, -0.05, 0.38, 0.03, 0.03]],
       jawAt: [-0.07, 0.04], jaw: [[0, 0, -0.04, 0.08, 0.04], [0, -0.01, 0.15, 0.06, 0.03], [0, 0, 0.3, 0.025, 0.015]],
-      eye: [0.07, 0.07, 0.11, 0.022], ears: [[0.08, 0.17, -0.05, 0.045, 0.14]],
+      eye: [0.096, 0.07, 0.12, 0.029], eyeStyle: { iris: 0xf2d23a, glow: 0.5, pupil: 'round', brow: 0x3a3633 }, ears: [[0.08, 0.17, -0.05, 0.045, 0.14]],
       legs: [[-0.15, 0.78, 0.5], [0.15, 0.78, 0.5], [-0.15, 0.76, -0.5], [0.15, 0.76, -0.5]], leg: [0.42, 0.12, 0.09, 0.08], shin: [0.38, 0.08, 0.065, 0.1] });
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), new THREE.MeshPhongMaterial({ color: 0x1a1614 })); nose.position.set(0, -0.03, 0.38); m.head.add(nose);
     m.head.add(teeth([[0.035, -0.07, 0.3, Math.PI], [-0.035, -0.07, 0.3, Math.PI]], 0.05));
@@ -7719,6 +7760,8 @@ window.RubenLB = (function () {
     balls.forEach(function (b) { b.on = false; if (b.mesh) b.mesh.visible = false; });
     gobs.forEach(function (gb) { gb.life = 0; gb.s.visible = false; });
     grens.forEach(function (g) { if (g.state) { if (g.mesh.parent !== scene) scene.add(g.mesh); g.mesh.visible = false; g.state = null; } });
+    rockets.forEach(function (g) { if (g.state) { g.mesh.visible = false; g.state = null; } });
+    clearSplashes();
   }
   function torpBurst(at, nrm) {
     // a muffled boom, a billowing milky cloud of yellow paint, and paint on anything within reach of the cloud
@@ -7869,6 +7912,8 @@ window.RubenLB = (function () {
       }
       if (hitAt || g.life <= 0) {
         if (hitAt) g.mesh.position.copy(hitAt);
+        var hd = Math.hypot(g.vel.x, g.vel.z) || 1, far = Math.hypot(g.pos.x - camera.position.x, g.pos.z - camera.position.z);
+        g.shape = hitAt ? burstShape(far, L.grenR || GREN_R) : null; g.fx = g.vel.x / hd; g.fz = g.vel.z / hd;
         g.victim = victim; grenBoom(g);
         if (victim) pop(NAMES[victim.type] + ': direct hit!', 'gold small');
       }
@@ -7972,6 +8017,7 @@ window.RubenLB = (function () {
     g.mesh.visible = false; g.state = null;
     sfxPaintBoom(at);
     var R = L.grenR || GREN_R, NG = 26, ng = 0;
+    if (g.shape) { rocketBurst(g, at); return; }
     for (var gi = 0; gi < gobs.length && ng < NG; gi++) {
       var gb = gobs[gi]; if (gb.life > 0) continue;
       var ga = (ng + rand(-0.25, 0.25)) / NG * Math.PI * 2, vy = rand(2.5, 4.5), tf = (vy + Math.sqrt(vy * vy + 2 * 14 * 0.4)) / 14, gs = R / tf * rand(0.8, 1.0);
@@ -8007,6 +8053,111 @@ window.RubenLB = (function () {
       var w = direct ? 99 : d.type === 'cavebear' ? (bd < 1.6 ? 5 : 4) : 99;        // a bear (10 to turn it): 2 near misses close by, or 3 further off
       var pt = best.c.clone().add(at.clone().sub(best.c).setLength(best.sp.r * sc * 0.95));
       _ballShot = g.shot; onHit(d, pt, best.sp, w); _ballShot = 0;
+    });
+  }
+  // ---- level 10: where a paint rocket's burst reaches. Close to the jeep a rocket comes down steeply and the paint
+  // splashes out all round (nearly a circle); further off it comes in low and throws its paint forward in a fan, longer
+  // and narrower the further away. (About the same area either way.) burstReach: how far the paint gets at an angle th
+  // from the rocket's heading. ----
+  function burstShape(dist, R) {
+    var k = smooth((dist - 5) / 20);
+    return { k: k, alpha: lerp(Math.PI, 0.6, k), len: lerp(R, R * 2.7, k), back: lerp(R, R * 0.25, k) };
+  }
+  function burstReach(sh, th) {
+    var a = Math.abs(wrapAngle(th));
+    if (a >= sh.alpha) return sh.back;
+    return lerp(sh.len, sh.back, Math.pow(a / sh.alpha, 3));
+  }
+  // the splash on the ground: drawn into a texture (a few of each shape, made once): a solid sheet of paint over the
+  // whole reach, streaked outward like a spray, with fingers and droplets flung out past its edge
+  var splashTex = {}, SPLASH_E = 1.35;
+  function splashTexture(kb, variant) {
+    var key = kb + '_' + variant; if (splashTex[key]) return splashTex[key];
+    var sh = burstShape(7 + kb * 30, 1), E = Math.max(sh.len, sh.back) * SPLASH_E, N = 512, sc = N / (2 * E);
+    var cv = document.createElement('canvas'); cv.width = cv.height = N; var g = cv.getContext('2d');
+    function P(s, t) { return [N / 2 + s * sc, N / 2 - t * sc]; }        // s: across, t: forward (up the texture)
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    var wob = []; for (var i = 0; i < 9; i++) wob.push([rnd(0, 6.28), rnd(2, 7)]);
+    function rr(th) { var w = 1; wob.forEach(function (q, i) { w += Math.sin(th * q[1] + q[0]) * 0.035 / (1 + i * 0.3); }); return burstReach(sh, th) * w; }
+    // the sheet
+    g.fillStyle = '#ffd20a'; g.beginPath();
+    for (var a = -Math.PI; a <= Math.PI + 1e-6; a += Math.PI / 180) { var r = rr(a), q = P(Math.sin(a) * r, Math.cos(a) * r); if (a === -Math.PI) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); }
+    g.closePath(); g.fill();
+    // spray streaks inside it, out from where it hit: lighter and darker yellow
+    for (var k = 0; k < 140; k++) {
+      var th = sh.k > 0.3 && Math.random() < 0.85 ? rnd(-sh.alpha, sh.alpha) : rnd(-Math.PI, Math.PI), r1 = rr(th) * rnd(0.55, 0.97), r0 = r1 * rnd(0, 0.35);
+      var a0 = P(Math.sin(th) * r0, Math.cos(th) * r0), a1 = P(Math.sin(th) * r1, Math.cos(th) * r1);
+      g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,232,96,0.55)' : 'rgba(232,180,0,0.45)'; g.lineWidth = rnd(1, 4); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(a0[0], a0[1]); g.lineTo(a1[0], a1[1]); g.stroke();
+    }
+    // fingers of paint thrown out past the edge, mostly forward in a fan, each ending in a blob
+    g.fillStyle = '#ffd20a';
+    for (var f = 0; f < 46; f++) {
+      var tf = sh.k > 0.3 && Math.random() < 0.8 ? rnd(-sh.alpha * 1.05, sh.alpha * 1.05) : rnd(-Math.PI, Math.PI), base = rr(tf) * 0.9, ln = base * rnd(0.12, 0.38) + 0.15, wd = rnd(0.05, 0.16);
+      var ca = Math.cos(tf), sa = Math.sin(tf), px = -ca, py = sa;            // (across the finger)
+      var b1 = P(sa * base + px * wd, ca * base + py * wd), b2 = P(sa * base - px * wd, ca * base - py * wd), tip = P(sa * (base + ln), ca * (base + ln));
+      g.beginPath(); g.moveTo(b1[0], b1[1]); g.lineTo(tip[0], tip[1]); g.lineTo(b2[0], b2[1]); g.closePath(); g.fill();
+      g.beginPath(); g.arc(tip[0], tip[1], wd * sc * rnd(0.7, 1.4), 0, 6.28); g.fill();
+    }
+    // droplets flung further, fewer and smaller the further out
+    for (var dq = 0; dq < 170; dq++) {
+      var td = sh.k > 0.3 && Math.random() < 0.85 ? rnd(-sh.alpha * 1.15, sh.alpha * 1.15) : rnd(-Math.PI, Math.PI), out = Math.pow(Math.random(), 1.8), rd = rr(td) * (1.02 + out * 0.32);
+      if (rd > E * 0.97) continue;
+      var dp = P(Math.sin(td) * rd, Math.cos(td) * rd); g.beginPath(); g.arc(dp[0], dp[1], sc * rnd(0.03, 0.12) * (1 - out * 0.6), 0, 6.28); g.fill();
+    }
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.userData = { E: E };
+    return (splashTex[key] = t);
+  }
+  var splashes = [], splashMats = {};
+  function groundSplash(at, fx, fz, sh) {
+    var kb = Math.round(sh.k * 4) / 4, tex = splashTexture(kb, Math.floor(Math.random() * 2));
+    var R = L.grenR || GREN_R, E = tex.userData.E * R, n = 14;
+    var geo = new THREE.PlaneGeometry(2 * E, 2 * E, n, n), Pp = geo.attributes.position, rx = -fz, rz = fx, rot = Math.random() < 0.5 ? 1 : -1;
+    for (var i = 0; i < Pp.count; i++) {
+      var sx = Pp.getX(i) * rot, ty = Pp.getY(i), wx = at.x + rx * sx + fx * ty, wz = at.z + rz * sx + fz * ty, dd = -wz;
+      Pp.setXYZ(i, wx, groundAt(uOf(wx, dd), dd) + 0.04, wz);
+    }
+    geo.computeVertexNormals();
+    var key = tex.uuid;
+    var mat = splashMats[key] || (splashMats[key] = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0x2a2000, polygonOffset: true, polygonOffsetFactor: -3 }));
+    var m = new THREE.Mesh(geo, mat); m.renderOrder = 2; m.userData.noPaint = true; scene.add(m); splashes.push(m);
+    if (splashes.length > 40) { var old = splashes.shift(); scene.remove(old); old.geometry.dispose(); }
+  }
+  function clearSplashes() { splashes.forEach(function (m) { scene.remove(m); m.geometry.dispose(); }); splashes = []; }
+  // a paint rocket bursts: its paint flies out in its shape, lands as one splash, and paints whatever is within it
+  function rocketBurst(g, at) {
+    var sh = g.shape, fx = g.fx, fz = g.fz, R = L.grenR || GREN_R, hdg = Math.atan2(fx, fz);
+    var NG = 30, ng = 0;
+    for (var gi = 0; gi < gobs.length && ng < NG; gi++) {
+      var gb = gobs[gi]; if (gb.life > 0) continue;
+      var th = sh.k > 0.3 ? rand(-sh.alpha, sh.alpha) : rand(-Math.PI, Math.PI), reach = burstReach(sh, th) * R * rand(0.6, 1.0), vy = rand(2, 4), tf = (vy + Math.sqrt(vy * vy + 2 * 14 * 0.4)) / 14, gs = reach / tf;
+      gb.life = gb.max = tf; gb.s.position.copy(at); gb.s.visible = true;
+      gb.v = new THREE.Vector3(Math.sin(hdg + th) * gs, vy, Math.cos(hdg + th) * gs); gb.r = rand(0.4, 0.9);
+      gb.s.material.rotation = rand(0, 6.28); gb.s.material.color.setHex([0xffd20a, 0xffe14a, 0xffc400][ng % 3]); ng++;
+    }
+    burst(at.x, at.y + 0.3, at.z, 70, 0xffd60a, R * 1.2, 9.8, 1);
+    burst(at.x, at.y + 0.3, at.z, 40, 0xffe45a, R * 0.7, 9.8, 1);
+    var dd0 = -at.z, gy0 = groundAt(uOf(at.x, dd0), dd0);
+    if (at.y - gy0 < 1.6) groundSplash(new THREE.Vector3(at.x, gy0, at.z), fx, fz, sh);
+    // paint on anything standing within the reach (trees, rocks, the plane)
+    for (var r2 = 0; r2 < 16; r2++) {
+      var th2 = sh.k > 0.3 ? (r2 / 15 - 0.5) * 2 * sh.alpha : r2 / 16 * Math.PI * 2, rr2 = burstReach(sh, th2) * R;
+      _rayE.set(at.x + Math.sin(hdg + th2) * rr2, at.y + 0.6, at.z + Math.cos(hdg + th2) * rr2);
+      var ph = paintHit(at, _rayE); if (ph) addSplat(world, ph.point, ph.normal, rand(0.8, 1.5));
+    }
+    // and every creature within the splash gets painted
+    dinos.forEach(function (d) {
+      if (d.state === 'gone' || d.state === 'eat') return;
+      var scl = d.root.scale.x, best = null, bd = 1e9, direct = d === g.victim;
+      d.spheres.forEach(function (sp) {
+        var c = sp.o.localToWorld(new THREE.Vector3().copy(sp.off)), dx = c.x - at.x, dz = c.z - at.z;
+        if (Math.abs(c.y - at.y) > 3.5) return;
+        var q = Math.hypot(dx, dz) - sp.r * scl - burstReach(sh, Math.atan2(dx, dz) - hdg) * R;
+        if (q < bd) { bd = q; best = { sp: sp, c: c }; }
+      });
+      if (!best || (!direct && bd > 0)) return;
+      var pt = best.c.clone().add(at.clone().sub(best.c).setLength(best.sp.r * scl * 0.95));
+      _ballShot = g.shot; onHit(d, pt, best.sp, 99); _ballShot = 0;
     });
   }
   // the paint grenade launcher: a fat, short barrel with a can of paint showing in its mouth, a pistol grip and a fore grip
