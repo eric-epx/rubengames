@@ -1593,16 +1593,39 @@ window.RubenLB = (function () {
         for (var au = 2; au < 30; au += 0.25) if (shelfMask(side * au, d0 + x) > 0.01) { inn[x] = Math.min(inn[x], au - 1.3); break; }
       }
     });
-    // spread each detour out ahead of and behind its feature, then smooth the whole line so it bends gently
+    // spread each detour out ahead of and behind its feature
     function spread(a, w, f) { var b = new Float32Array(n); for (var x = 0; x < n; x++) { var v = a[x]; for (var y = Math.max(0, x - w); y <= Math.min(n - 1, x + w); y++) v = f(v, a[y]); b[x] = v; } return b; }
-    out = spread(out, 14, Math.max); inn = spread(inn, 14, Math.min);
-    var u = new Float32Array(n);
-    for (i = 0; i < n; i++) u[i] = Math.min(Math.max(base[i], out[i]), inn[i]);
-    for (k = 0; k < 3; k++) {
-      var v2 = new Float32Array(n);
-      for (i = 0; i < n; i++) { var sum = 0, wsum = 0; for (j = -9; j <= 9; j++) { var y2 = clamp(i + j, 0, n - 1), wt = Math.exp(-j * j / 30); sum += u[y2] * wt; wsum += wt; } v2[i] = sum / wsum; }
-      for (i = 0; i < n; i++) u[i] = Math.min(Math.max(v2[i], out[i] - 0.3), inn[i]);
+    out = spread(out, 16, Math.max); inn = spread(inn, 16, Math.min);
+    function smooth(a, lo, hi) {
+      for (k = 0; k < 3; k++) {
+        var v2 = new Float32Array(n);
+        for (i = 0; i < n; i++) { var sum = 0, wsum = 0; for (j = -9; j <= 9; j++) { var y2 = clamp(i + j, 0, n - 1), wt = Math.exp(-j * j / 30); sum += a[y2] * wt; wsum += wt; } v2[i] = sum / wsum; }
+        for (i = 0; i < n; i++) a[i] = clamp(v2[i], lo ? lo[i] : -99, hi ? hi[i] : 99);
+      }
     }
+    // the meander: a curve that swings back and forth in tight, uneven bends like a meadow brook (each bend a little
+    // different in length and depth, and lopsided), around a centre line that steps aside for the features
+    var amp = new Float32Array(n), mid = new Float32Array(n), lo = new Float32Array(n), hi = new Float32Array(n);
+    var s1 = rand(0, 6.28), s2 = rand(0, 6.28);
+    for (i = 0; i < n; i++) {
+      var dd = d0 + i, room = (Math.min(inn[i], 12.5 * ws(side, dd)) - out[i]) / 2;
+      amp[i] = clamp(Math.min(room, (2.5 + 0.8 * Math.sin(dd / 130 + s1) + 0.4 * Math.sin(dd / 53 + s2)) * ws(side, dd)), 0, 3.6);
+    }
+    smooth(amp, null, null);
+    for (i = 0; i < n; i++) {
+      lo[i] = out[i] + amp[i]; hi[i] = Math.min(inn[i], 12.5 * ws(side, d0 + i)) - amp[i];
+      mid[i] = clamp(base[i] + 1.8, lo[i], Math.max(lo[i], hi[i]));
+    }
+    smooth(mid, lo, null);
+    var u = new Float32Array(n), ph = rand(0, 6.28);
+    for (i = 0; i < n; i++) {
+      var d2 = d0 + i, lam = 30 + 9 * Math.sin(d2 / 170 + s1) + 5 * Math.sin(d2 / 61 + s2);       // bends 16-44 m apart
+      ph += 2 * Math.PI / lam;
+      var mq = (Math.sin(ph) + 0.28 * Math.sin(2 * ph + 0.9 + 0.5 * Math.sin(d2 / 90))) / 1.12;
+      u[i] = clamp(mid[i] + amp[i] * clamp(mq, -1, 1), out[i], Math.max(out[i], inn[i]));
+    }
+    // (a light final smoothing takes the kinks out where a bend met a feature)
+    for (k = 0; k < 2; k++) { var v3 = new Float32Array(n); for (i = 0; i < n; i++) { var a1 = u[Math.max(0, i - 1)], a3 = u[Math.min(n - 1, i + 1)]; v3[i] = (a1 + 2 * u[i] + a3) / 4; } for (i = 0; i < n; i++) u[i] = Math.max(v3[i], out[i]); }
     for (i = 0; i < n; i++) u[i] *= side;
     c.stream = { d0: d0, u: u };
   }
@@ -1720,13 +1743,30 @@ window.RubenLB = (function () {
         break;
       }
     }
-    // ---- granite outcrops: great lumps of bedrock bedded into the lower walls, the kind the glaciers left ----
-    for (d = 70; d < len - 50; d += rand(28, 55) * (lv === 'easy' ? 1.3 : 1)) {
-      for (tries = 0; tries < 8; tries++) {
-        var os = Math.random() < 0.5 ? -1 : 1, on = rand(11, 18.5), ou2 = os * on * ws(os, d), od2 = d + rand(-6, 6), sz = rand(2.6, 4.2);
-        if (!isClear(ou2, od2, 3) || shelfMask(ou2, od2) > 0 || c.obs.some(function (o) { return Math.hypot(o.u - ou2, o.d - od2) < o.r + sz + 3; })) continue;
-        c.obs.push({ type: 'rock', u: ou2, d: od2, r: sz * 0.9, h: sz * 0.8, s: sz, outcrop: true });
-        break;
+    // ---- boulders tumbled along both edges of the dirt, resting on the grass at the foot of the walls: big lone
+    // granite lumps the glaciers left, and heaps of smaller ones ----
+    function rockFree(u, d, r) {
+      if (!isClear(u, d, 2.5) || shelfMask(u, d) > 0 || Math.abs(u - streamU(d)) < r + 1.4) return false;
+      if (c.walls.some(function (W) { return d > W.d0 + W.len - 4 && d < W.d0 + W.len + 70 && u * W.side > 0; })) return false;   // (the trail's landing)
+      if (c.loops.some(function (lp) { return d > lp.d - 115 && d < lp.d + lp.R + 25 && Math.abs(u - lp.u) < 11; })) return false;   // (its run-up)
+      return !c.obs.some(function (o) { return Math.hypot(o.u - u, o.d - d) < o.r + r + 0.6; });
+    }
+    for (var sideR = -1; sideR <= 1; sideR += 2) {
+      for (d = 40 + rand(0, 15); d < len - 30; d += rand(9, 20) * (lv === 'easy' ? 1.25 : 1)) {
+        for (tries = 0; tries < 6; tries++) {
+          var big = Math.random() < 0.3, au0 = big ? rand(11, 15.5) : rand(9.5, 14), bu0 = sideR * au0 * ws(sideR, d), bd0 = d + rand(-3, 3);
+          var bs0 = big ? rand(2.4, 3.8) : rand(1.0, 2.0);
+          if (!rockFree(bu0, bd0, bs0)) continue;
+          c.obs.push({ type: 'rock', u: bu0, d: bd0, r: bs0 * 0.9, h: bs0 * 0.8, s: bs0, outcrop: big });
+          // a few smaller stones tumbled against it
+          var nk = big ? Math.round(rand(1, 4)) : Math.round(rand(0, 2));
+          for (var kk = 0; kk < nk; kk++) {
+            var aa = Math.random() * 6.283, rr2 = bs0 + rand(0.4, 1.4), su3 = bu0 + Math.cos(aa) * rr2, sd3 = bd0 + Math.sin(aa) * rr2 * 1.2, ss3 = rand(0.45, 1.1);
+            if (Math.abs(su3) < 9.2 * ws(su3, sd3) || !rockFree(su3, sd3, ss3)) continue;
+            c.obs.push({ type: 'rock', u: su3, d: sd3, r: ss3 * 0.9, h: ss3 * 0.8, s: ss3 });
+          }
+          break;
+        }
       }
     }
     c.obs.sort(function (a, b) { return a.d - b.d; });
@@ -2576,7 +2616,7 @@ window.RubenLB = (function () {
   }
 
   // ---- particles: dust off the tyres, a few motes drifting in the sun, confetti ----
-  var spray, sprayData = [], SPRAY_N = 1300, flakesNear, flakesFar, flakesBig, confetti, confData = [], CONF_N = 320;
+  var spray, sprayData = [], SPRAY_N = 2600, flakesNear, flakesFar, flakesBig, confetti, confData = [], CONF_N = 320;
   function dotTexture() {
     return colorTex(32, 32, function (x) {
       var g = x.createRadialGradient(16, 16, 0, 16, 16, 15);
@@ -2596,7 +2636,7 @@ window.RubenLB = (function () {
   function buildParticles() {
     dotTex = dotTexture();
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPRAY_N * 3), 3));
-    spray = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.6, map: dotTex, transparent: true, depthWrite: false, color: 0xc9ab84, opacity: 0.55 }));
+    spray = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.75, map: dotTex, transparent: true, depthWrite: false, color: 0xc4a47c, opacity: 0.6 }));
     spray.frustumCulled = false; world.add(spray);
     for (var i = 0; i < SPRAY_N; i++) sprayData.push({ life: 0, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0 });
     flakesNear = makeFlakes(260, 0.09, 0.6);            // dust and seeds drifting in the sun
@@ -2678,6 +2718,7 @@ window.RubenLB = (function () {
     buildPumps();
     buildBoulders();
     buildStream();
+    buildTracks();
     buildLoops();
     buildPlants();
     buildRings();
@@ -2731,9 +2772,10 @@ window.RubenLB = (function () {
         var grass = smooth01((au - 6.5 - 1.8 * hash(vi * 2.3)) / 2.8);
         var lipDirt = au > U_LIP - 1.2 && au < U_LIP + 1.0 ? 0.75 * smooth01(1 - Math.abs(au - U_LIP + 0.1) / 1.1) : 0;
         grass = Math.min(grass, 1 - lipDirt);
-        // the stream keeps a dark, wet band of earth along its banks
-        var wet = au < 7 ? 1 - smooth01((Math.abs(uu2 - streamU(d)) - 0.35) / 1.3) : 0;
-        if (wet > 0) { var wk = 1 - 0.32 * wet; dr *= wk; dg *= wk; db *= wk * 1.02; }
+        // the stream cuts through a ribbon of lush, mossy turf (as a meadow brook does), even where it crosses the dirt
+        var sdist = Math.abs(uu2 - streamU(d)), bankG = au < 14 ? 1 - smooth01((sdist - 0.9 - 0.6 * hash(vi * 5.3)) / 1.1) : 0;
+        if (bankG > 0) grass = Math.max(grass, bankG);
+        if (bankG > 0) { var mo = bankG * 0.6; gr = lerp(gr, 0.46 * gn, mo); gg = lerp(gg, 0.56 * gn, mo); gb = lerp(gb, 0.14 * gn, mo); }
         var cr = lerp(dr, gr, grass), cg = lerp(dg, gg, grass), cb = lerp(db, gb, grass);
         // the carved trail: dirt on the trail itself, bare rock in its cut and on its built-up bank
         var shm = shelfMask(uu2, d);
@@ -2828,14 +2870,11 @@ window.RubenLB = (function () {
   function buildBoulders() {
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     var list = C.obs.filter(function (o) { return o.type === 'rock'; }).map(function (o) { return { u: o.u, d: o.d, s: o.s, run: true, outcrop: o.outcrop }; });
-    // big erratics dropped on the benches, scree fanned out at the foot of the cliffs, bedrock bulging out of the upper walls
-    for (var dd = -40; dd < C.len + FINISH_RUNOUT; dd += rand(6, 14)) {
-      var es = Math.random() < 0.5 ? -1 : 1, eu = es * rand(28, 40) * ws(es, dd);
-      if (shelfMask(eu, dd) <= 0) list.push({ u: eu, d: dd, s: rand(1.6, 4.2) });
-      for (var k3 = 0; k3 < 4; k3++) { var ts = Math.random() < 0.5 ? -1 : 1, tu = ts * rand(39, 50) * ws(ts, dd); list.push({ u: tu, d: dd + rand(-4, 4), s: rand(0.35, 1.2), scree: true }); }
-      if (Math.random() < 0.45) { var ss2 = Math.random() < 0.5 ? -1 : 1, su2 = ss2 * rand(22.5, 26) * ws(ss2, dd); if (shelfMask(su2, dd) <= 0) list.push({ u: su2, d: dd, s: rand(2.5, 4.5), slab: true }); }
+    // big erratics resting out on the grassy benches
+    for (var dd = -40; dd < C.len + FINISH_RUNOUT; dd += rand(10, 20)) {
+      var es = Math.random() < 0.5 ? -1 : 1, eu = es * rand(29, 38) * ws(es, dd);
+      if (shelfMask(eu, dd) <= 0) list.push({ u: eu, d: dd, s: rand(1.4, 3.4) });
     }
-    for (var d = 0; d < C.len + 80; d += rand(9, 22)) { var bs = Math.random() < 0.5 ? -1 : 1, bu = bs * rand(24.5, 36) * ws(bs, d); if (shelfMask(bu, d) <= 0) list.push({ u: bu, d: d, s: rand(1.0, 2.8) }); }
     C.cliffs.forEach(function (cl) { for (var u2 = -24; u2 <= 24; u2 += rand(3, 6)) list.push({ u: u2, d: cl.d + rand(0.4, 1.4), s: rand(0.7, 1.4), face: true }); });
     var byShape = GEO.boulders.map(function () { return []; });
     list.forEach(function (b) { byShape[Math.floor(Math.random() * byShape.length)].push(b); });
@@ -2843,10 +2882,13 @@ window.RubenLB = (function () {
       if (!bl.length) return;
       var im = new THREE.InstancedMesh(GEO.boulders[k], MAT.rockSmooth, bl.length);
       bl.forEach(function (b, i) {
-        q.setFromEuler(new THREE.Euler(rand(-0.15, 0.15), Math.random() * 6.28, rand(-0.15, 0.15)));
-        if (b.slab) s.set(b.s * rand(1.2, 1.5), b.s * rand(0.6, 0.8), b.s * rand(1.0, 1.3));         // a big rounded lump of bedrock
-        else s.set(b.s * rand(0.95, 1.3), b.s * rand(0.85, 1.1), b.s * rand(0.95, 1.3));
-        var y = (b.run ? groundAt(b.u, b.d) : meshH(b.u, b.d)) - b.s * (b.face ? 0.3 : b.outcrop ? 0.3 : b.slab ? 0.38 : 0.08);
+        q.setFromEuler(new THREE.Euler(rand(-0.12, 0.12), Math.random() * 6.28, rand(-0.12, 0.12)));
+        if (b.outcrop) s.set(b.s * rand(1.1, 1.4), b.s * rand(0.7, 0.9), b.s * rand(1.0, 1.3));     // a big, settled lump of granite
+        else s.set(b.s * rand(0.95, 1.3), b.s * rand(0.8, 1.05), b.s * rand(0.95, 1.3));
+        // it rests on the ground: sat down on its lowest side, sunk in only a little
+        var hf = b.run ? groundAt : meshH, r2 = b.s * 0.45;
+        var gy = Math.min(hf(b.u, b.d), hf(b.u - r2, b.d), hf(b.u + r2, b.d), hf(b.u, b.d - r2), hf(b.u, b.d + r2));
+        var y = gy - b.s * (b.face ? 0.3 : b.outcrop ? 0.12 : 0.06);
         p.set(wx(b.u, b.d), y, wz(b.d)); m.compose(p, q, s); im.setMatrixAt(i, m);
       });
       shared(noCull(im)); courseGroup.add(im);
@@ -2867,32 +2909,142 @@ window.RubenLB = (function () {
 
   // ---- the trickle of water down the floor (it runs under the jumps and pumps) ----
   var waterTex = null;
+  function streamW(d) { return 0.42 + 0.16 * Math.sin(d / 13) + 0.08 * Math.sin(d / 5.3); }     // half its width
+  function streamDry(u, d, w) {                                                                   // (under a jump or pump)
+    return surfaceAt(u, d) - groundAt(u, d) > 0.02 || surfaceAt(u - w, d) - groundAt(u - w, d) > 0.02 || surfaceAt(u + w, d) - groundAt(u + w, d) > 0.02;
+  }
   function buildStream() {
     if (!waterTex) {
       waterTex = colorTex(64, 256, function (c, w, h) {
-        c.fillStyle = '#5e9fc8'; c.fillRect(0, 0, w, h);
-        for (var i = 0; i < 70; i++) { c.strokeStyle = 'rgba(235,248,255,' + (0.15 + Math.random() * 0.35) + ')'; c.lineWidth = 1 + Math.random() * 2; var y = Math.random() * h, x = Math.random() * w;
-          c.beginPath(); c.moveTo(x - 10, y); c.quadraticCurveTo(x, y - 4, x + 10 + Math.random() * 12, y); c.stroke(); }
+        c.fillStyle = '#1f2c36'; c.fillRect(0, 0, w, h);
+        for (var i = 0; i < 26; i++) { c.fillStyle = 'rgba(' + (70 + Math.random() * 40) + ',' + (55 + Math.random() * 30) + ',40,0.35)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 6, 3 + Math.random() * 5, 0, 0, 6.3); c.fill(); }
+        for (i = 0; i < 60; i++) { c.strokeStyle = 'rgba(225,240,250,' + (0.08 + Math.random() * 0.3) + ')'; c.lineWidth = 0.8 + Math.random() * 1.6; var y = Math.random() * h, x = Math.random() * w;
+          c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + rand(-4, 4), y + 6, x + rand(-3, 3), y + 10 + Math.random() * 16); c.stroke(); }
       });
       waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
-      MAT.water = new THREE.MeshPhongMaterial({ map: waterTex, color: 0xbfe2f4, transparent: true, opacity: 0.82, shininess: 100, specular: 0xffffff, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+      MAT.water = new THREE.MeshPhongMaterial({ map: waterTex, color: 0xd8e6f0, transparent: true, opacity: 0.92, shininess: 120, specular: 0xbfd8ea, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+      MAT.moss = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
     }
     var pos = [], uv = [], idx = [], n = 0, prev = null, vAcc = 0;
-    for (var d = -40; d < C.len + FINISH_RUNOUT; d += 0.8) {
-      var u = streamU(d), w = 0.32 + 0.14 * Math.sin(d / 13) + 0.06 * Math.sin(d / 5);
-      var dry = surfaceAt(u, d) - groundAt(u, d) > 0.02 || surfaceAt(u - w, d) - groundAt(u - w, d) > 0.02 || surfaceAt(u + w, d) - groundAt(u + w, d) > 0.02;
-      if (dry) { prev = null; continue; }
-      var du = streamU(d + 0.4) - streamU(d - 0.4), nl = Math.sqrt(1 + du * du / 0.64), ox = 1 / nl, oz = -(du / 0.8) / nl;   // across the flow
-      var y = groundAt(u, d) + 0.04;
+    var bp = [], bc = [], bi = [], bn = 0, bprev = null;
+    for (var d = -40; d < C.len + FINISH_RUNOUT; d += 0.5) {
+      var u = streamU(d), w = streamW(d);
+      if (streamDry(u, d, w + 0.5)) { prev = null; bprev = null; continue; }
+      var du = streamU(d + 0.3) - streamU(d - 0.3), nl = Math.sqrt(1 + du * du / 0.36), ox = 1 / nl, oz = -(du / 0.6) / nl;   // across the flow
+      var y = groundAt(u, d) + 0.03;
       pos.push(wx(u - w * ox, d - w * oz), y, wz(d - w * oz), wx(u + w * ox, d + w * oz), y, wz(d + w * oz));
-      vAcc += 0.8 / 3; uv.push(0, vAcc, 1, vAcc);
+      vAcc += 0.5 / 2.2; uv.push(0, vAcc, 1, vAcc);
       if (prev !== null) idx.push(prev, prev + 1, n, prev + 1, n + 1, n);
       prev = n; n += 2;
+      // the banks: turf that bulges up and hangs a little over the water, ragged along its edge
+      var base = bn;
+      [-1, 1].forEach(function (sg) {
+        var hang = 0.06 + 0.07 * hash(d * 3.1 + sg), e0 = w - hang, e1 = w + 0.18, e2 = w + 0.6 + 0.25 * hash(d * 1.7 + sg * 5);
+        [[e0, 0.1 + 0.05 * hash(d * 7 + sg), 0.55], [e1, 0.16 + 0.06 * hash(d * 2.3 + sg), 0.85], [e2, 0.03, 1.0]].forEach(function (pt) {
+          var pu = u + sg * pt[0] * ox, pd = d + sg * pt[0] * oz, k = pt[2] * (0.85 + 0.25 * hash(d * 11.3 + sg * 3 + pt[0]));
+          bp.push(wx(pu, pd), groundAt(pu, pd) + pt[1], wz(pd)); bc.push(0.4 * k, 0.5 * k, 0.12 * k);
+        });
+      });
+      if (bprev !== null) for (var q = 0; q < 2; q++) { var a0 = bprev + q * 3, b0 = base + q * 3; for (var e = 0; e < 2; e++) bi.push(a0 + e, a0 + e + 1, b0 + e, a0 + e + 1, b0 + e + 1, b0 + e); }
+      bprev = base; bn += 6;
     }
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
     courseGroup.add(new THREE.Mesh(g, MAT.water));
+    var bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+    bg.setIndex(bi); bg.computeVertexNormals();
+    courseGroup.add(new THREE.Mesh(bg, MAT.moss));
+  }
+
+  // ---- tyre tracks: the ruts of a few hundred riders before you, bunched up on the lines through each jump and
+  // pump, spread out and wandering on the open stretches, broken where the bikes were in the air ----
+  function buildTracks() {
+    var tread = colorTex(32, 64, function (c, w, h) {
+      c.clearRect(0, 0, w, h);
+      var g = c.createLinearGradient(0, 0, w, 0);
+      g.addColorStop(0, 'rgba(60,40,25,0)'); g.addColorStop(0.2, 'rgba(60,40,25,0.26)'); g.addColorStop(0.8, 'rgba(60,40,25,0.26)'); g.addColorStop(1, 'rgba(60,40,25,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(45,30,18,0.42)';
+      for (var y = 2; y < h; y += 8) { c.fillRect(5, y, 9, 3); c.fillRect(18, y + 4, 9, 3); }      // the knobs' prints
+    });
+    tread.wrapS = tread.wrapT = THREE.RepeatWrapping;
+    var mat = new THREE.MeshLambertMaterial({ map: tread, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    var pos = [], col = [], uv = [], idx = [], n = 0;
+    function ribbon(pts, shade) {        // pts: [{u, d}] or null for a break
+      var prev = null, vA = 0, last = null;
+      for (var i = 0; i < pts.length; i++) {
+        var p = pts[i];
+        if (!p || (last && Math.abs(p.u - last.u) > 0.7)) { prev = null; last = p; continue; }
+        var nx = pts[i + 1] || p, px = pts[i - 1] || p, du = (nx.u - px.u), dd = (nx.d - px.d) || 1, ln = Math.hypot(du, dd), ou = dd / ln * 0.09, od = -du / ln * 0.09;
+        var y = surfaceAt(p.u, p.d) + 0.035 + 0.08 * roughAt(p.u, p.d);
+        pos.push(wx(p.u - ou, p.d - od), y, wz(p.d - od), wx(p.u + ou, p.d + od), y, wz(p.d + od));
+        if (last) vA += Math.hypot(p.u - last.u, p.d - last.d) / 0.65;
+        uv.push(0, vA, 1, vA); col.push(shade, shade, shade, shade, shade, shade);
+        if (prev !== null) idx.push(prev, prev + 1, n, prev + 1, n + 1, n);
+        prev = n; n += 2; last = p;
+      }
+    }
+    var sS = C.streamSide, STEP = 0.8, end = C.len + 60;
+    // where the riders' lines run: through each jump (in the air from the lip to where they touched down), over each
+    // set of pumps, into and out of each loop
+    var lines = [];
+    C.ramps.forEach(function (r) {
+      var lift = r.m ? null : 10;
+      lines.push({ d0: r.d0 - 45, d1: r.lip + (r.m ? r.m.e * r.cs : 8) + 30, at: function (d, o, k) {
+        var v = o * r.W * 0.3, s = (d - r.d0 + v * r.sn) / r.cs;
+        var land = r.m ? r.L + r.m.b + (0.12 + 0.6 * k) * r.m.LD : r.L + lift;
+        if (s > r.L + 0.3 && s < land) return null;                                         // (in the air)
+        var w = s < -20 ? smooth01((s + 45) / 25) : s > land + (r.m ? r.m.LD : 6) ? 1 - smooth01((s - land - (r.m ? r.m.LD : 6)) / 22) : 1;
+        return { u: r.u + v * r.cs + s * r.sn, w: w };
+      } });
+    });
+    C.pumps.forEach(function (q) {
+      lines.push({ d0: q.d0 - 30, d1: q.d1 + 25, at: function (d, o) { return { u: q.u + o * q.W * 0.3, w: d < q.d0 ? smooth01((d - q.d0 + 30) / 26) : d > q.d1 ? 1 - smooth01((d - q.d1) / 25) : 1 }; } });
+    });
+    C.loops.forEach(function (lp) {
+      lines.push({ d0: lp.d - 70, d1: lp.d + 40, at: function (d, o) {
+        if (Math.abs(d - lp.d) < STEP) return null;
+        return d < lp.d ? { u: lp.u + o * 0.7, w: smooth01((d - lp.d + 70) / 45) } : { u: lp.u + lp.shift + o * 0.7, w: 1 - smooth01((d - lp.d) / 40) };
+      } });
+    });
+    lines.sort(function (a, b) { return a.d0 - b.d0; });
+    var NT = 24 + (C.cfg.jumps - 7) * 2;
+    for (var t = 0; t < NT; t++) {
+      var o = clamp((Math.random() + Math.random() + Math.random() - 1.5) * 1.4, -1, 1), k = Math.random();
+      var b0 = -sS * rand(-0.5, 3), p1 = rand(0, 6.3), p2 = rand(0, 6.3), p3 = rand(0, 6.3), a1 = rand(1.2, 2.6), a2 = rand(0.5, 1.3);
+      var pts = [], d = rand(-20, 10), stop = end - rand(0, 40);
+      for (; d < stop; d += STEP) {
+        var u = b0 + a1 * Math.sin(d / 41 + p1) + a2 * Math.sin(d / 17 + p2) + 0.35 * Math.sin(d / 6.7 + p3), best = 0, fu = u, gap = false;
+        for (var i = 0; i < lines.length; i++) {
+          var L2 = lines[i]; if (d < L2.d0) break; if (d > L2.d1) continue;
+          var f = L2.at(d, o, k);
+          if (!f) { gap = true; break; }
+          if (f.w > best) { best = f.w; fu = f.u; }
+        }
+        if (gap || C.cliffs.some(function (cl) { return d > cl.d + 0.5 && d < cl.d + 9; })) { pts.push(null); continue; }
+        u = lerp(u, fu, best);
+        if (Math.abs(u) > 7.5 * ws(u, d) || Math.abs(u - streamU(d)) < streamW(d) + 0.4) { pts.push(null); continue; }
+        pts.push({ u: u, d: d });
+      }
+      ribbon(pts, rand(0.75, 1.15));
+    }
+    // and up each trail cut into the wall
+    C.walls.forEach(function (W) {
+      for (var t2 = 0; t2 < 5; t2++) {
+        var off = rand(-0.9, 0.9), pts2 = [];
+        for (var x = 3; x <= W.len; x += STEP) {
+          var i2 = Math.floor(x), f2 = x - i2, a = W.pts[i2], b = W.pts[Math.min(W.len, i2 + 1)];
+          pts2.push({ u: a.u + (b.u - a.u) * f2 + off * W.side * -1, d: W.d0 + x });
+        }
+        ribbon(pts2, rand(0.8, 1.1));
+      }
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    var mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 1; courseGroup.add(mesh);
   }
 
   // ---- the loops: plywood track you can see through, dark steel rims and a frame ----
@@ -2953,6 +3105,37 @@ window.RubenLB = (function () {
     }
     drops.geometry.attributes.position.needsUpdate = true;
   }
+  // clods of dirt flung off the back tyre (heavier than the dust: they arc up and fall straight back down)
+  var clods = null, clodData = [], CLOD_N = 900, clodNext = 0;
+  function buildClods() {
+    var g = new THREE.BufferGeometry(), pos = new Float32Array(CLOD_N * 3), col = new Float32Array(CLOD_N * 3);
+    for (var i = 0; i < CLOD_N; i++) {
+      pos[i * 3 + 1] = -9999; clodData.push({ x: 0, y: -9999, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
+      var k = rand(0.6, 1.1); col[i * 3] = 0.42 * k; col[i * 3 + 1] = 0.3 * k; col[i * 3 + 2] = 0.2 * k;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    clods = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.12, vertexColors: true }));
+    clods.frustumCulled = false; world.add(clods);
+  }
+  function kick(x, y, z, n, bx, bz, power) {      // bx, bz: backward, along the ground
+    if (!clods) buildClods();
+    for (var i = 0; i < n; i++) {
+      var p = clodData[clodNext]; clodNext = (clodNext + 1) % CLOD_N;
+      var sp = rand(2, 6.5) * power, sd = rand(-0.45, 0.45);
+      p.x = x + rand(-0.15, 0.15); p.y = y + rand(0, 0.15); p.z = z + rand(-0.15, 0.15);
+      p.vx = (bx - bz * sd) * sp; p.vz = (bz + bx * sd) * sp; p.vy = rand(1.5, 4.5) * power; p.life = rand(0.55, 1.1);
+    }
+  }
+  function updateClods(dt) {
+    if (!clods) return;
+    var pos = clods.geometry.attributes.position.array;
+    for (var i = 0; i < CLOD_N; i++) {
+      var p = clodData[i];
+      if (p.life > 0) { p.life -= dt; p.vy -= 11 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.life <= 0) p.y = -9999; }
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    }
+    clods.geometry.attributes.position.needsUpdate = true;
+  }
   function sfxSplash(v) {
     var a = audio(); if (!a) return;
     var t = a.currentTime + 0.005; burst(t, 0.22, 2400, 0.8, clamp(0.12 + v * 0.012, 0.12, 0.35)); burst(t + 0.05, 0.18, 1200, 1.2, 0.12);
@@ -2978,6 +3161,13 @@ window.RubenLB = (function () {
           if (an > U_LIP - 1.3 && an < U_LIP + 1.1) continue;      // (the worn dirt line along the top)
           if (shelfMask(u, d) > 0.02) continue;
           tufts.push({ u: u, d: d + rand(-0.3, 0.3) });
+        }
+        // thick grass and white cotton-grass along the stream's banks
+        var su0 = streamU(d), sw0 = streamW(d);
+        if (!streamDry(su0, d, sw0 + 0.5)) for (k = 0; k < 2; k++) {
+          var sg2 = k ? 1 : -1, bu0 = su0 + sg2 * (sw0 + rand(0.15, 1.1));
+          tufts.push({ u: bu0, d: d + rand(-0.25, 0.25) });
+          if (Math.random() < 0.3) flowers.push({ u: su0 + sg2 * (sw0 + rand(0.3, 1.6)), d: d + rand(-0.3, 0.3), c: 0xffffff });
         }
         // wildflowers grow in drifts: more in some stretches than others, and more low on the walls
         var drift = 0.5 + 0.5 * Math.sin(d * 0.045) * Math.sin(d * 0.017 + 1.3);
@@ -3330,7 +3520,7 @@ window.RubenLB = (function () {
     P.u += P.vu * dt; P.d += P.vd * dt;
     if (P.d < 0) { P.d = 0; P.vd = 0; }
     // the top of the wall is as high as a bike goes: ride into it and it turns you along the wall (losing some speed)
-    var lipHere = lipAt(P.u, P.d), onShelf = shelfMask(P.u, P.d) > 0.3;
+    var lipHere = lipAt(P.u, P.d), onShelf = shelfMask(P.u, P.d) > 0.3 || !!wallAt(P.u, P.d);      // (no top-of-wall stop along a trail's stretch of wall)
     if (Math.abs(P.u) > lipHere && P.vu * P.u > 0 && !onShelf) {
       var side = P.u > 0 ? 1 : -1, into = Math.abs(Math.sin(P.velYaw));
       P.u = side * lipHere;
@@ -3366,7 +3556,7 @@ window.RubenLB = (function () {
     // up, so nothing there throws you off.)
     var gLeave = rpNear || dropping || shelfLip ? G : G * G_RIDE;
     var ballistic = P.y + P.gvy * dt - 0.5 * gLeave * dt * dt;
-    if (feature && h < ballistic - 3 * dt * dt && vh > 3) {             // (a margin of ~6 m/s² beyond gravity, so smooth ground never trips it)
+    if (feature && h < ballistic - 3 * dt * dt && (vh > 3 || shelfLip)) {             // (a margin of ~6 m/s² beyond gravity, so smooth ground never trips it)
       P.y = P.y + P.gvy * dt - 0.5 * G * dt * dt;
       var crest = !rpNear && !dropping && !shelfLip;
       // (over a crest the rider's legs and the suspension soak up most of the face's kick, then the forks rebound: a pop)
@@ -3387,9 +3577,17 @@ window.RubenLB = (function () {
     P.shift += ((P.throttle > 0.5 ? 0.25 : 0) - P.braking * 0.4 - P.shift) * Math.min(1, dt * 5);
     P.foot = Math.abs(P.steer) > 0.6 && vh < 7 && vh > 1 ? (P.steer > 0 ? 1 : -1) : 0;
     // dust off the back wheel: a plume on the gas, a spray in a slide or under brakes, more on the loose stuff
-    if (vh > 2) {
-      var rw = P3(P.u - hx * 0.8, P.y + 0.1, P.d - hz * 0.8), k = P.throttle * 0.6 + P.braking + Math.abs(P.slip) * 4 + P.rough * 0.8;
-      if (Math.random() < 0.35 + k * 0.5) puff(rw.x, rw.y, rw.z, 1 + Math.round(k * 2), 0.5 + k * 0.3, -Math.sin(P.yaw) * vh * 0.25, Math.cos(P.yaw) * vh * 0.25);
+    // (a roost of dirt clods and a big plume when the rear tyre is digging in: hard on the gas, sliding, and for a
+    // moment after a big landing as the rider gets back on the gas)
+    if (vh > 1) {
+      var rw = P3(P.u - hx * 0.8, P.y + 0.1, P.d - hz * 0.8), bx = -Math.sin(P.yaw), bz = Math.cos(P.yaw);
+      var dig = P.throttle * clamp(1.3 - vh / L.vTop, 0.25, 1), since = now - (P.landT || -9), landK = since < 0.7 ? (1 - since / 0.7) * (P.landBoost || 0) : 0;
+      var k = dig * 1.3 + P.braking * 0.8 + Math.abs(P.slip) * 4 + P.rough * 0.8 + landK;
+      P.dustAcc = (P.dustAcc || 0) + (14 + 75 * k) * dt;
+      P.clodAcc = (P.clodAcc || 0) + (dig * 70 + Math.abs(P.slip) * 120 + landK * 110 + P.rough * dig * 40) * dt;
+      var nd = Math.floor(P.dustAcc), nc = Math.floor(P.clodAcc);
+      if (nd) { P.dustAcc -= nd; puff(rw.x, rw.y, rw.z, nd, 0.55 + k * 0.35, bx * vh * 0.3, bz * vh * 0.3); }
+      if (nc) { P.clodAcc -= nc; kick(rw.x, rw.y, rw.z, nc, bx, bz, 0.7 + 0.4 * Math.min(1.5, k)); }
     }
   }
 
@@ -3461,10 +3659,14 @@ window.RubenLB = (function () {
     var pitchErr = wrapAngle(P.pitch - gA), yawErr = wrapAngle(yawNow - velYaw);
     var flips = Math.round(P.flipTot / (Math.PI * 2)), spins = Math.round(P.spinTot / (Math.PI * 2));
     var nrm = Math.sqrt(1 + sl.u * sl.u + sl.d * sl.d), impact = Math.max(0, -(P.vy - P.vu * sl.u - P.vd * sl.d) / nrm);
-    var hop = P.airT < 0.45 || (from === 'hop' && P.airT < 0.8), pTol = hop ? 1.2 : L.pitchTol, yTol = hop ? 0.9 : L.yawTol;
     var from = P.airFrom, jump = P.jump;
+    var hop = P.airT < 0.45 || (from === 'hop' && P.airT < 0.8), pTol = hop ? 1.2 : L.pitchTol, yTol = hop ? 0.9 : L.yawTol;
     P.air = false; P.landT = now; P.hPrev = null; P.wallBase = null;
-    if (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24) {
+    // off the end of a wall trail: whatever happens at the ring, the bike comes down somewhere on the wall or the floor.
+    // A clean landing is a landing; a scrappy one still rides away down the hill (but loses the trail's points)
+    var rough = false;
+    if (from === 'big' && (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24) && Math.abs(pitchErr) < 1.35 && Math.abs(yawErr) < 1.45 && impact < 42) rough = true;
+    if (!rough && (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24)) {
       crash(Math.abs(yawErr) > yTol ? '!You landed sideways' : pitchErr > 0 ? '!You landed on the back wheel and looped out' : '!You landed on the front wheel and went over the bars');
       return;
     }
@@ -3472,6 +3674,8 @@ window.RubenLB = (function () {
     var along = (P.vu * hx + P.vd * hz + P.vy * sF) / Math.sqrt(1 + sF * sF);
     var keep = 1 - clamp((impact - 6) / 26, 0, 0.3) - clamp((Math.abs(pitchErr) - 0.3) * 0.5, 0, 0.25);
     var msgTxt = null, gained = 0, names = [], bonus = true;
+    if (rough) { msgTxt = ['Sketchy landing!', 'small bad']; keep *= 0.6; bonus = false; P.pending = []; yawNow = velYaw; hx = Math.sin(yawNow); hz = Math.cos(yawNow); sF = sl.u * hx + sl.d * hz;
+      along = Math.hypot(P.vu, P.vd) * 0.8; }
     // a double: where along the landing you touched down
     if (jump) {
       var q = rampLocal(jump, P.u, P.d), x = q.s - jump.L, m = jump.m;
@@ -3487,8 +3691,11 @@ window.RubenLB = (function () {
     P.gvy = (P.v / Math.sqrt(1 + sF * sF)) * sF;
     var hard = impact > 9;
     sfxLand(hard);
-    var w = P3(P.u, P.y, P.d); puff(w.x, w.y, w.z, hard ? 60 : 36, hard ? 2.0 : 1.5);
-    var tricky = !hop;
+    var w = P3(P.u, P.y, P.d), big = clamp(impact / 9 + P.airT * 0.45, 0.3, 2.2);
+    P.landBoost = big;
+    puff(w.x, w.y, w.z, Math.round(40 + 55 * big), 1.3 + 0.5 * big, -hx * P.v * 0.15, hz * P.v * 0.15);
+    kick(w.x, w.y, w.z, Math.round(15 + 40 * big), -hx, hz, 0.6 + 0.3 * big);
+    var tricky = !hop && !rough;
     P.pending.forEach(function (p) { gained += p.pts; });
     var sp = Math.abs(spins), fl = Math.abs(flips);
     if (sp) names.push(sp * 360 + '°');
@@ -3633,7 +3840,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // Drawing
   // =====================================================================
-  var camSnap = true, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), menuD = 20, shake = 0;
+  var camTrailT = -9, camFollow = 0, camHead = 0, camSnap = true, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), menuD = 20, shake = 0;
   function drawBike(dt) {
     var R = PR;
     if (!P) {                     // on the start screen the rider waits at the top
@@ -3693,12 +3900,21 @@ window.RubenLB = (function () {
       return;
     }
     var d = P ? P.d : menuD, u = P ? P.u : 0, y = P ? P.y : groundAt(0, menuD);
+    // on a trail up the wall (and in the air off its lip) the camera swings round behind the rider, so you can see
+    // where the trail and your line are taking you; back on the floor it eases back to looking straight down the run
+    if (P && !P.crashed && !P.finished && (shelfMask(P.u, P.d) > 0.15 || (P.air && P.airFrom === 'big'))) camTrailT = now;
+    var fT = P && now - camTrailT < 1.2 ? 1 : 0;
+    if (camSnap || !P) camFollow = fT; else camFollow += (fT - camFollow) * Math.min(1, dt * 2.2);
+    var hd = P ? (P.air ? Math.atan2(P.vu, Math.max(0.5, P.vd)) : P.yaw) : 0;
+    camHead = camSnap ? hd : camHead + wrapAngle(hd - camHead) * Math.min(1, dt * 3.5);
+    var h = clamp(camHead, -1.3, 1.3) * camFollow, sh = Math.sin(h), ch = Math.cos(h), uc = lerp(u * 0.8, u, camFollow);
     var back = 7.2, up = 3.2;
-    var behind = groundAt(u * 0.8, d - back);
+    var bu = uc - back * sh, bd = d - back * ch;
+    var behind = groundAt(bu, bd);
     var cy = Math.max(behind + 2.0, y + up - (P && P.air ? Math.min(2.5, (y - groundAt(u, d)) * 0.35) : 0));
-    camPos.copy(P3(u * 0.8, cy, d - back));
-    var lookD = d + 11;
-    camLook.copy(P3(u * 0.88, Math.max(groundAt(u * 0.88, lookD) + 1.1, y - 1.6), lookD));
+    camPos.copy(P3(bu, cy, bd));
+    var lu = lerp(u * 0.88, u, camFollow) + 11 * sh, lookD = d + 11 * ch;
+    camLook.copy(P3(lu, Math.max(groundAt(lu, lookD) + 1.1, y - 1.6 - 1.5 * camFollow), lookD));
     if (camSnap) { camera.position.copy(camPos); camSnap = false; }
     else camera.position.lerp(camPos, Math.min(1, dt * 7));
     shake = P && !P.air && !P.crashed ? P.rough * clamp(P.v / 15, 0, 1) * 0.06 : 0;
@@ -3807,7 +4023,7 @@ window.RubenLB = (function () {
         placeCamera(dt);
         guide();
         animateBits(dt);
-        updateParticles(dt); updateDrops(dt);
+        updateParticles(dt); updateDrops(dt); updateClods(dt);
         renderer.render(scene, camera);
       }
       updateHud();
