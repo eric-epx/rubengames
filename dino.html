@@ -1581,10 +1581,10 @@ window.RubenLB = (function () {
     // then peel off one at a time and dive at you. The paint rockets have a proximity fuse: they burst in a ball of
     // paint as soon as they sense something close (a flyer, the rock), painting every flyer within reach; the rifle
     // finishes off any that get through. The level ends at a grassy summit, where a helicopter waits.
-    11: { n: 11, theme: 'peaks', title: 'Pillar Ridge', walk: 2.6, length: 700, yaw: null, pitchMin: -1.12, pitchMax: 1.45, gun: 'marker', grenades: true, rockets: true, prox: true, flocks: true, fireGap: 0.6, grenR: 8.5,
-         ramp: { lateAt: 0.65,
-           from: { gap: [11, 14], maxActive: 1, pack: 0, speedMul: 0.92, hitMul: 1.35, behind: 0.15, flock: 3, weights: { ptero: 1 } },
-           to:   { gap: [8, 11], maxActive: 2, pack: 0, speedMul: 1.05, hitMul: 1.25, behind: 0.3, flock: 5, weights: { ptero: 1 } } },
+    11: { n: 11, theme: 'peaks', title: 'Pillar Ridge', walk: 3.0, length: 700, yaw: null, pitchMin: -1.12, pitchMax: 1.45, gun: 'marker', grenades: true, rockets: true, prox: true, flocks: true, fireGap: 0.6, grenR: 8.5,
+         ramp: {
+           from: { gap: [12, 15], maxActive: 1, pack: 0, speedMul: 0.92, hitMul: 1.35, behind: 0.15, flock: 6, weights: { ptero: 1 } },
+           to:   { gap: [9, 12], maxActive: 1, pack: 0, speedMul: 1.06, hitMul: 1.25, behind: 0.3, flock: 9, weights: { ptero: 1 } } },
          note: 'Pterodactyl flocks! Rockets burst near anything.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
@@ -2131,24 +2131,55 @@ window.RubenLB = (function () {
       PILLARS.push({ x: x, z: -pd, d: pd, u: sd * au, y0: PK_FLOOR - 14, y1: top, r0: r0, r1: r0 * rand(0.62, 0.9), wv: rand(3, 8), ph: rand(0, 6.28), fl: Math.floor(rand(4, 9)), el: rand(0, 0.3), rot: rand(0, 6.28) });
     }
     c.pillars = PILLARS;
-    // ---- the nests: on ledges near the tops of the pillars, and on the cliffs under the trail ----
+    // ---- the roosts: where a flock sits together, on a rocky crag jutting from a pillar, clinging to a pillar's side,
+    // or on a ledge of the cliff below the trail. Each has places for up to 10 ----
+    function crag(n, x, y, z, s, sy, ry) { n.crags.push({ x: x, y: y, z: z, s: s, sy: sy, ry: ry, d: n.d }); return y + 1.05 * sy; }   // (returns the height of its top)
     PILLARS.forEach(function (p) {
       if (Math.abs(p.u) > 200 || Math.random() < 0.3) return;
-      var tx = toWorldX(0, p.d), ang = Math.atan2(tx - p.x, 0.001) + rand(-1.3, 1.3), y = Math.min(p.y1 - 3, lerp(p.y0, p.y1, rand(0.82, 0.96))), r = pillarR(p, y, ang) * 0.95;
-      c.nests.push({ x: p.x + Math.sin(ang) * (r + 0.9), y: y, z: p.z + Math.cos(ang) * (r + 0.9), d: p.d, ang: ang, s: rand(1.1, 1.5), shelf: true });
+      var tx = toWorldX(0, p.d), a0 = Math.atan2(tx - p.x, 0.001) + rand(-1.2, 1.2), y0 = Math.min(p.y1 - 4, lerp(p.y0, p.y1, rand(0.8, 0.95)));
+      var n = { d: p.d, ang: a0, slots: [], crags: [], spires: [] }, cling = Math.random() < 0.5, r0 = pillarR(p, y0, a0);
+      for (var k = 0; k < 10; k++) {
+        var a = a0 + (k - 4.5) * (cling ? 1.7 : 1.45) / r0, y, rr;
+        if (cling) {                                                    // clinging to the stone, heads up, here and there on a knob of rock
+          y = y0 + ((k % 3) - 1) * 1.5 + rand(-0.4, 0.4); rr = pillarR(p, y, a) * 0.96 + 0.32;
+          if (k % 3 === 0) crag(n, p.x + Math.sin(a) * (rr - 0.1), y - 1.3, p.z + Math.cos(a) * (rr - 0.1), 0.55, 0.35, a);
+          n.slots.push({ x: p.x + Math.sin(a) * rr, y: y, z: p.z + Math.cos(a) * rr, yaw: a, cling: true });
+        } else {                                                        // standing along a crag that juts out from the pillar
+          rr = pillarR(p, y0, a) * 0.95;
+          var top = crag(n, p.x + Math.sin(a) * (rr + 0.7), y0 - 0.9, p.z + Math.cos(a) * (rr + 0.7), rand(1.1, 1.4), rand(0.5, 0.75), a + rand(-0.4, 0.4));
+          n.slots.push({ x: p.x + Math.sin(a) * (rr + 1.0), y: top + 0.42, z: p.z + Math.cos(a) * (rr + 1.0), yaw: a + rand(-0.3, 0.3) });
+        }
+      }
+      c.nests.push(n);
     });
     for (var nd = d0 + 50; nd < len + 60; nd += rand(24, 44)) {
-      // on a ledge of the cliff below the trail: the flattest spot between 10 and 60 m down
-      var ns = Math.random() < 0.5 ? -1 : 1, bu = null, bs = 1e9, W0 = pkTopW(nd);
+      // a ledge of the cliff below the trail, broken up into crags: around the flattest spot 10 to 55 m down
+      var ns = Math.random() < 0.5 ? -1 : 1, be = null, bs = 1e9, W0 = pkTopW(nd);
       for (var e = 3; e < 70; e += 0.5) {
-        var uu0 = ns * (W0 + e), hh = groundAt(uu0, nd), dep0 = TRAIL_Y - hh; if (dep0 < 10) continue; if (dep0 > 60) break;
+        var uu0 = ns * (W0 + e), dep0 = TRAIL_Y - groundAt(uu0, nd); if (dep0 < 10) continue; if (dep0 > 55) break;
         var sl = Math.abs(groundAt(uu0 + ns * 0.8, nd) - groundAt(uu0 - ns * 0.8, nd)) / 1.6 + Math.abs(groundAt(uu0, nd + 1) - groundAt(uu0, nd - 1)) / 2;
-        if (sl < bs) { bs = sl; bu = uu0; }
+        if (sl < bs) { bs = sl; be = e; }
       }
-      if (bu === null) continue;
-      c.nests.push({ x: toWorldX(bu, nd), y: groundAt(bu, nd) + 0.15, z: -nd, d: nd, ang: ns > 0 ? Math.PI / 2 : -Math.PI / 2, s: rand(1.0, 1.3), cliff: true, shelf: bs > 0.5 });
+      if (be === null) continue;
+      var cn = { d: nd, ang: ns > 0 ? Math.PI / 2 : -Math.PI / 2, slots: [], crags: [], spires: [], cliff: true };
+      for (var k2 = 0; k2 < 10; k2++) {
+        var dk = nd + (k2 - 4.5) * 1.5, Wk = pkTopW(dk), bk = be, bsk = 1e9;
+        for (var e2 = Math.max(2, be - 5); e2 < be + 5; e2 += 0.5) {
+          var u2 = ns * (Wk + e2), s2 = Math.abs(groundAt(u2 + ns * 0.8, dk) - groundAt(u2 - ns * 0.8, dk)) / 1.6;
+          if (s2 < bsk) { bsk = s2; bk = e2; }
+        }
+        var uk = ns * (Wk + bk), gx = toWorldX(uk, dk), gy = groundAt(uk, dk), top2 = gy;
+        if (bsk > 0.35 || Math.random() < 0.5) top2 = Math.max(gy, crag(cn, gx + ns * 0.3, gy - 0.75, -dk, rand(0.8, 1.2), rand(0.55, 0.85), rand(0, 6.28)));
+        if (Math.random() < 0.25) cn.spires.push({ x: gx + ns * rand(-1, 1.5), y: gy - 0.3, z: -dk + rand(-0.7, 0.7), s: rand(0.8, 1.3), tall: rand(1.6, 3.2), d: dk });
+        cn.slots.push({ x: gx, y: top2 + 0.45, z: -dk, yaw: cn.ang + rand(-0.4, 0.4) });
+      }
+      c.nests.push(cn);
     }
-    c.nests.forEach(function (n) { c.spots.push({ kind: 'nest', u: uOf(n.x, n.d), d: n.d, nest: n, fits: ['ptero'] }); });
+    c.nests.forEach(function (n) {
+      var x = 0, y = 0, z = 0; n.slots.forEach(function (s) { x += s.x; y += s.y; z += s.z; });
+      n.x = x / n.slots.length; n.y = y / n.slots.length; n.z = z / n.slots.length;
+      c.spots.push({ kind: 'nest', u: uOf(n.x, n.d), d: n.d, nest: n, fits: ['ptero'] });
+    });
     // ---- along the edges of the trail: knobbly limestone, moss, grass and ferns, bushes, and pines clinging on ----
     for (var ed = d0; ed < d1; ed += rand(0.8, 1.9)) {
       [-1, 1].forEach(function (s) {
@@ -3885,11 +3916,11 @@ window.RubenLB = (function () {
     pPine.forEach(function (list, i) { instance(GEO.pkPineLo[i], MAT.veg, list, placeP); });       // (the pillars are all some way off: the plainer ones do)
     pClump.forEach(function (list, i) { instance(GEO.pkClumpLo[i], MAT.veg, list, placeP); });
     // ---- the nests ----
-    instance(GEO.pkNest, MAT.veg, c.nests, function (n) { return placeM(n.x, n.y, n.z, 0, n.ang, 0, n.s, n.s, n.s); });
-    // a shelf of stone under the nests that need one
-    instance(GEO.pkRock[1], MAT.rock, c.nests.filter(function (n) { return n.shelf; }), function (n) {
-      return placeM(n.x - Math.sin(n.ang) * 0.6, n.y - 0.55, n.z - Math.cos(n.ang) * 0.6, 0, n.ang, 0, n.s * 1.9, n.s * 0.55, n.s * 1.9);
-    });
+    // ---- the roosts: crags of stone for the flocks to sit on ----
+    var crags = [[], [], []], rspires = [];
+    c.nests.forEach(function (n) { n.crags.forEach(function (q, i) { crags[i % 3].push(q); }); rspires = rspires.concat(n.spires); });
+    crags.forEach(function (list, i) { instance(GEO.pkRock[i], MAT.rock, list, function (q) { return placeM(q.x, q.y, q.z, rand(-0.1, 0.1), q.ry, rand(-0.1, 0.1), q.s, q.sy, q.s * rand(0.8, 1.2)); }); });
+    instance(GEO.pkSpire, MAT.rock, rspires, function (q) { return placeM(q.x, q.y, q.z, rand(-0.15, 0.15), rand(0, 6.28), rand(-0.15, 0.15), q.s, q.tall, q.s); });
     // ---- the ridge: rocks, spires, moss, grass, ferns, bushes, pines on the edges and down the cliffs ----
     var rocks = [[], [], []]; c.rocks.forEach(function (r) { rocks[Math.floor(Math.random() * 3)].push(r); });
     rocks.forEach(function (list, i) { instance(GEO.pkRock[i], MAT.rock, list, function (it) { return placeM(toWorldX(it.u, it.d), it.y - it.s * 0.2, -it.d, rand(-0.2, 0.2), rand(0, 6.28), rand(-0.2, 0.2), it.s, it.s * it.tall * 0.7, it.s * rand(0.8, 1.2)); }); });
@@ -6205,7 +6236,11 @@ window.RubenLB = (function () {
       var crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.6, 6), new THREE.MeshPhongMaterial({ color: 0xa83a22 })); crest.position.set(0, 0.1, -0.3); crest.rotation.x = -1.9; head.add(crest);
       var jaw = grp('jaw', 0, -0.05, 0.05); head.add(jaw);
       jaw.add(mesh(loft([[0, 0, 0, 0.06, 0.03], [0, -0.01, 0.3, 0.04, 0.02], [0, 0, 0.62, 0.005, 0.005]], { back: 0xd19a5e, belly: 0xd19a5e })));
-      eyes(head, 0.07, 0.05, 0.05, 0.022);
+      [-1, 1].forEach(function (s) {                              // big amber eyes with slit pupils, glinting even in the mist
+        var e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 9), pteroEyeMat()); e.position.set(s * 0.078, 0.045, 0.06); head.add(e);
+        var pu = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: 0x080604 })); pu.scale.set(0.35, 1, 0.5); pu.position.set(s * 0.1, 0.045, 0.068); head.add(pu);
+        var br = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), skinMat); br.scale.set(1.1, 0.35, 1.3); br.position.set(s * 0.07, 0.085, 0.06); br.rotation.z = s * 0.4; head.add(br);   // (a heavy brow over each)
+      });
       [-1, 1].forEach(function (s) {
         var w = grp(s < 0 ? 'wingL' : 'wingR', s * 0.12, 0.06, 0.15); body.add(w);
         w.add(mesh(loft([[0, 0, 0, 0.04, 0.04], [s * 0.6, 0.05, 0.05, 0.03, 0.03], [s * 1.2, 0.08, 0.1, 0.025, 0.025]], skin)));
@@ -6742,6 +6777,8 @@ window.RubenLB = (function () {
       mouth: ['head', 0, -0.04, 0.44] };
   };
   var TEMPLATES = {};
+  var _pteroEye = null;
+  function pteroEyeMat() { return _pteroEye || (_pteroEye = new THREE.MeshPhongMaterial({ color: 0xffb21e, emissive: 0x7a3c00, shininess: 140, specular: 0xffffff })); }
   function makeDino(type) {
     dinoMats();
     if (!TEMPLATES[type]) { var t = BUILD[type](); TEMPLATES[type] = t; t.root.traverse(function (o) { if (o.geometry) o.userData.keepGeo = true; }); }
@@ -7204,37 +7241,45 @@ window.RubenLB = (function () {
     return H;
   }
 
-  // ---- level 11: a flock of pterodactyls. It bursts out of a nest on a cliff or a pillar, one after another, gathers
-  // into a loose bunch and circles round you, high up; then one by one they peel off and dive at you. Bunched up as
-  // they are, a well-placed rocket can catch several at once. ----
+  // ---- level 11: a flock of 5 to 10 pterodactyls. They sit together on a crag, a ledge or the side of a pillar; then
+  // they take off one after another, gather into a bunch and wheel round you, far out; then they come for you, the
+  // whole flock together, on long swooping curves that tighten as they close in (only now and then straight at you).
+  // The bunch keeps changing: tight one moment, strung out the next. Far out they move slowly across your view and a
+  // miss costs little; close in they whip round fast, and when they get to you they all strike at once. ----
   var flocks = [];
+  var FLOCK_PATS = ['spiral', 'spiral', 'swoop', 'swoop', 'reverse', 'direct'];
   function spawnFlock(n) {
     var behind = Math.random() < (L.behind || 0), cam = camera.position;
     function ok(sp, back) {
-      if (sp.kind !== 'nest' || (sp.usedT && now - sp.usedT < 30)) return false;
+      if (sp.kind !== 'nest' || (sp.usedT && now - sp.usedT < 40)) return false;
       var dd = sp.d - P.d, nx = sp.nest.x - cam.x, nz = sp.nest.z - cam.z, dist = Math.hypot(nx, nz);
-      return dist > 40 && dist < (back ? 95 : 125) && (back ? dd < -15 && dd > -90 : dd > 25 && dd < 125 && sp.d < C.len - 20);
+      return dist > 45 && dist < (back ? 100 : 130) && (back ? dd < -15 && dd > -95 : dd > 25 && dd < 130 && sp.d < C.len - 20);
     }
     var cands = C.spots.filter(function (sp) { return ok(sp, behind); });
     if (!cands.length) cands = C.spots.filter(function (sp) { return ok(sp, !behind); });
     if (!cands.length) return null;
     var spot = pick(cands), nest = spot.nest; spot.usedT = now;
-    var F = { n: n, members: [], t: 0, nest: nest, grp: ++groupN, dir: Math.random() < 0.5 ? -1 : 1, R: rand(24, 32), alt: rand(9, 16), peelT: 99, maxT: rand(14, 17),
-      ang: 0, cx: 0, cz: 0 };
-    F.ang = Math.atan2(nest.x - cam.x, nest.z - cam.z);
-    for (var i = 0; i < n; i++) {
-      var d = makeDino('ptero'), oa = i / n * 6.28 + rand(-0.4, 0.4), orr = i ? rand(2, 4.5) : 0;
-      d.root.scale.setScalar(1.25 * rand(0.92, 1.12));
-      d.x = nest.x + rand(-0.4, 0.4); d.z = nest.z + rand(-0.4, 0.4); d.y = nest.y + 0.5; d.yaw = nest.ang + rand(-0.3, 0.3);
+    n = Math.min(n, nest.slots.length);
+    var pat = pick(FLOCK_PATS), v = 12.5 * (L.speedMul || 1);
+    var F = { n: n, members: [], t: 0, nest: nest, grp: ++groupN, phase: 'perch', pat: pat, v: v, dir: Math.random() < 0.5 ? -1 : 1,
+      perchT: rand(1.6, 2.6), R0: rand(58, 78), alt0: rand(16, 28), gatherT: rand(3, 5.5), strikeR: rand(11, 15),
+      close: rand(3.6, 5.2), sw: rand(0.35, 0.6), sph: rand(0, 6.28), flipAt: rand(4, 8), tw: rand(0.25, 0.5), tph: rand(0, 6.28), tight: 1, vx: 0, vy: 0, vz: 0 };
+    F.R = Math.hypot(nest.x - cam.x, nest.z - cam.z); F.th = Math.atan2(nest.x - cam.x, nest.z - cam.z); F.alt = nest.y - cam.y;
+    F.gx = nest.x; F.gy = nest.y; F.gz = nest.z;
+    var order = nest.slots.map(function (s, i) { return i; }).sort(function (a, b) { return Math.abs(a - 4.5) - Math.abs(b - 4.5); }).slice(0, n);
+    order.forEach(function (si, i) {
+      var sl = nest.slots[si], d = makeDino('ptero');
+      d.root.scale.setScalar(1.25 * rand(0.9, 1.12));
+      d.x = sl.x; d.y = sl.y; d.z = sl.z; d.yaw = sl.yaw; d.perch = sl;
       d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
-      d.flock = F; d.slot = { x: Math.sin(oa) * orr, y: rand(-1.8, 1.8), z: Math.cos(oa) * orr, ph: rand(0, 6.28) };
-      d.spot = spot; d.grp = F.grp; d.state = 'emerge'; d.t = -i * rand(0.3, 0.55); d.vy = 0;
+      var oa = rand(0, 6.28), orr = i ? Math.sqrt(Math.random()) * 3.6 + 0.6 : 0;
+      d.flock = F; d.slot = { x: Math.sin(oa) * orr, y: rand(-1.6, 1.6), z: Math.cos(oa) * orr, ph: rand(0, 6.28) };
+      d.spot = spot; d.grp = F.grp; d.state = 'emerge'; d.t = -(F.perchT + i * rand(0.12, 0.3)); d.vy = 0;
       F.members.push(d); dinos.push(d); stats.seen++;
-    }
+    });
     flocks.push(F);
     roar(F.members[0]);
-    setTimeout(function () { var m = F.members[n - 1]; if (m && m.state === 'emerge') roar(m); }, 700);
-    burst(nest.x, nest.y + 0.6, nest.z, 18, 0x7a6040, 2.2);             // (sticks and feathers flying as they go)
+    setTimeout(function () { var m = F.members[n - 1]; if (m && m.state === 'emerge') roar(m); }, 600);
     return F;
   }
   function updateFlocks(dt) {
@@ -7243,41 +7288,62 @@ window.RubenLB = (function () {
       var F = flocks[i], live = F.members.filter(function (d) { return d.state === 'emerge' && dinos.indexOf(d) >= 0; });
       if (!live.length) { flocks.splice(i, 1); continue; }
       F.t += dt;
-      // the centre they circle: over the trail a little ahead of you
-      var fx = trailDX(P.d + 15), fl = Math.hypot(fx, 1);
-      F.cx = lerp(F.cx || cam.x, cam.x + fx / fl * 12, Math.min(1, dt)); F.cz = lerp(F.cz || cam.z, cam.z - 12 / fl, Math.min(1, dt));
-      F.ang += F.dir * 11 * L.speedMul / F.R * dt;
-      F.gx = F.cx + Math.sin(F.ang) * F.R; F.gz = F.cz + Math.cos(F.ang) * F.R; F.gy = cam.y + F.alt + Math.sin(F.t * 0.7) * 2.5;
-      // once they've gathered overhead, one by one they peel off and dive at you
-      var up = live.filter(function (d) { return d.t > 2.2; });
-      if (!F.formed && up.length && up.every(function (d) { return Math.hypot(d.x - F.cx, d.z - F.cz) < F.R + 14; })) { F.formed = true; F.peelT = F.t + rand(2.2, 3.6); }
-      if (up.length && ((F.formed && F.t > F.peelT) || F.t > F.maxT)) {
-        var d = pick(up); d.state = 'charge'; d.t = 0; d.dive = false; roar(d, true);
-        F.peelT = F.t + rand(2.2, 3.6) / (L.speedMul || 1);
+      var v = F.v, vr = 0, alt;
+      if (F.phase === 'perch') { if (F.t > F.perchT) F.phase = 'gather'; }
+      else if (F.phase === 'gather') {
+        // out and up to wheel round you at a distance
+        vr = clamp((F.R0 - F.R) * 0.6, -v * 0.7, v * 0.7);
+        F.alt = lerp(F.alt, F.alt0 + Math.sin(F.t * 0.6) * 3, Math.min(1, dt * 0.6));
+        if (F.t > F.perchT + 2.5 + F.gatherT && Math.abs(F.R - F.R0) < 15) { F.phase = 'attack'; F.at = F.t; roar(live[0], true); }
+      } else {
+        // the attack: in on long, swooping curves, tightening as they come
+        var at = F.t - F.at;
+        if (F.pat === 'direct') vr = -v * 0.8;
+        else if (F.pat === 'swoop') vr = -F.close * (1 + 1.7 * Math.sin(at * F.sw + F.sph));                    // (big passes in, out and in again)
+        else vr = -F.close * (1 + 0.4 * Math.sin(at * F.sw * 1.4 + F.sph));
+        if (F.pat === 'reverse' && !F.flipped && at > F.flipAt) { F.flipped = true; F.dir = -F.dir; }
+        if (F.R > F.R0 + 12 && vr > 0) vr = 0;
+        var ta = Math.min(F.alt0, F.R * 0.32) + Math.sin(at * 0.9 + F.sph) * Math.min(5, F.R * 0.08);        // (dropping as they close, in swoops)
+        F.alt = lerp(F.alt, Math.max(0.3, ta), Math.min(1, dt * 1.2));
       }
+      vr = clamp(vr, -v * 0.95, v * 0.95);
+      if (F.phase !== 'perch') {
+        var vt = Math.sqrt(Math.max(0, v * v - vr * vr)) * (F.pat === 'direct' && F.phase === 'attack' ? 0.35 : 1);
+        F.dth = lerp(F.dth || 0, F.dir * vt / Math.max(F.R, 6), Math.min(1, dt * 1.5));      // (a change of direction is a wide turn, not a snap)
+        F.th += F.dth * dt; F.R = Math.max(0, F.R + vr * dt);
+      }
+      var nx = cam.x + Math.sin(F.th) * F.R, nz = cam.z + Math.cos(F.th) * F.R, ny = cam.y + F.alt;
+      if (F.phase !== 'perch') { F.vx = (nx - F.gx) / dt; F.vy = (ny - F.gy) / dt; F.vz = (nz - F.gz) / dt; F.gx = nx; F.gy = ny; F.gz = nz; }
+      // how bunched up they are: it keeps changing
+      F.tight = 0.45 + 1.9 * (0.5 + 0.5 * Math.sin(F.t * F.tw + F.tph)) * (0.7 + 0.3 * Math.sin(F.t * 0.17 + 1));
+      // when they reach you, they all strike
+      if (F.phase === 'attack') live.forEach(function (d) {
+        if (F.R < F.strikeR * 0.6 || Math.hypot(d.x - cam.x, d.z - cam.z, d.y - cam.y) < F.strikeR) { d.state = 'charge'; d.t = 0; d.dive = true; d.perch = null; }
+      });
     }
   }
-  // a flock member: still on the nest, taking off, or circling with the rest
+  // a flock member: sitting with the rest, taking off, or flying in the bunch
   function flockFly(d, dt) {
-    var F = d.flock, n = F.nest;
-    if (d.t < 0) { d.y = n.y + 0.5; return 0; }                                       // (waiting its turn on the nest)
-    if (d.t < 1.8) {                                                                  // launching out from the rock, flapping hard and climbing
-      turnToward(d, n.x + Math.sin(n.ang) * 40, n.z + Math.cos(n.ang) * 40, 1.4, dt);
-      d.vy = lerp(d.vy, 5, Math.min(1, dt * 2)); d.y += d.vy * dt;
-      return d.speed * lerp(0.5, 1, d.t / 1.8);
+    var F = d.flock;
+    if (d.t < 0 && d.perch) { var s = d.perch; d.x = s.x; d.y = s.y; d.z = s.z; d.yaw = s.yaw; return 0; }      // (on the rock, wings folded)
+    if (d.perch) { var s2 = d.perch; d.perch = null; d.launch = { x: Math.sin(s2.yaw), z: Math.cos(s2.yaw) }; d.vy = 2; }
+    if (d.t < 1.2 && d.launch) {                                                    // pushing off and out, flapping hard
+      turnToward(d, d.x + d.launch.x * 30, d.z + d.launch.z * 30, 2.5, dt);
+      d.vy = lerp(d.vy, 4, Math.min(1, dt * 2)); d.y += d.vy * dt;
+      return d.speed * lerp(0.5, 1.1, d.t / 1.2);
     }
-    var sl = d.slot, ty = F.gy + sl.y + Math.sin(now * 0.9 + sl.ph) * 1.2;
-    var tx = F.gx + sl.x + Math.sin(F.ang + F.dir * 0.4) * 6 * F.dir, tz = F.gz + sl.z + Math.cos(F.ang + F.dir * 0.4) * 6 * F.dir;
+    var sl = d.slot, k = F.tight, la = 0.55;
+    var tx = F.gx + sl.x * k + F.vx * la, tz = F.gz + sl.z * k + F.vz * la, ty = F.gy + sl.y * k + Math.sin(now * 0.9 + sl.ph) * 0.8;
     var gap = Math.hypot(tx - d.x, tz - d.z);
-    turnToward(d, tx, tz, 2.4, dt);
-    d.vy = lerp(d.vy, clamp((ty - d.y) * 0.9, -9, 9), Math.min(1, dt * 2)); d.y += d.vy * dt;
-    return d.speed * clamp(0.9 + (gap - 3) / 14, 0.75, 1.8);
+    turnToward(d, tx, tz, 3.2, dt);
+    d.vy = lerp(d.vy, clamp((ty - d.y) * 1.4, -12, 12), Math.min(1, dt * 3)); d.y += d.vy * dt;
+    return F.v * clamp(0.85 + (gap - 2.5) / 9, 0.6, 1.9);
   }
   // flyers never fly into the stone (level 11's pillars and the ridge)
   function keepOffStone(d) {
     var pn = pillarNear(d.x, d.y, d.z, 3.5);
-    if (pn && pn.gap < 3.5) { var p = pn.p, dx = d.x - p.x, dz = d.z - p.z, l = Math.hypot(dx, dz) || 1, r = pillarR(p, d.y) * 0.96 + 3.5; d.x = p.x + dx / l * r; d.z = p.z + dz / l * r; }
-    if (d.state !== 'attack' && d.state !== 'eat') { var g = groundW(d.x, d.z) + 1.8; if (d.y < g) { d.y = g; if (d.vy < 0) d.vy = 0; } }
+    if (pn && pn.gap < 3.5) { var p = pn.p, dx = d.x - p.x, dz = d.z - p.z, l = Math.hypot(dx, dz) || 1, r = pillarR(p, d.y) * 0.96 + 3.5, kk = d.launch && d.t < 1.5 ? 0.12 : 1; d.x += (p.x + dx / l * r - d.x) * kk; d.z += (p.z + dz / l * r - d.z) * kk; }
+    if (d.state !== 'attack' && d.state !== 'eat') { var g = groundW(d.x, d.z) + 1.8; if (d.y < g) { d.y += (g - d.y) * (d.launch && d.t < 1.5 ? 0.12 : 1); if (d.vy < 0) d.vy = 0; } }
   }
   function updateHordes(dt) {
     var cam = camera.position;
@@ -7602,7 +7668,7 @@ window.RubenLB = (function () {
       var jx = d.x - cam.x, jz = d.z - cam.z, jl = Math.hypot(jx, jz);
       if (jl < 2.6 && jl > 1e-3) { d.x = cam.x + jx / jl * 2.6; d.z = cam.z + jz / jl * 2.6; }
     }
-    if (THEME === 'peaks' && d.fly && d.state !== 'eat') keepOffStone(d);
+    if (THEME === 'peaks' && d.fly && d.state !== 'eat' && !d.perch) keepOffStone(d);
     if (THEME === 'geyser' && d.state !== 'eat') {                                       // round the hot springs, never through them
       var pu = uOf(d.x, -d.z), pdd = -d.z, hp = geyserPoolAt(pu, pdd, 0.7);
       if (hp) { var qx = d.x - hp.x, qz = pdd - hp.d, ql = Math.hypot(qx, qz) || 1, rr2 = hp.r + 0.7; d.x = hp.x + qx / ql * rr2; d.z = -(hp.d + qz / ql * rr2); d.y = groundW(d.x, d.z); }
@@ -7891,7 +7957,15 @@ window.RubenLB = (function () {
     } else if (p.head) {
       p.head.rotation.set(-tilt * 0.8 - (d.state === 'emerge' ? 0.5 * smooth(d.t * 3) * (1 - smooth(d.t - 0.6)) : 0), look, 0);
     }
-    if (d.fly) {
+    if (d.fly && d.perch) {
+      // perched: wings folded back along the body; on a pillar's side it clings head-up to the stone
+      var br = Math.sin(now * 1.3 + d.phase) * 0.04, wl = p.wingL, wr = p.wingR;
+      wl.rotation.set(0, 0.55, 1.0 + br); wr.rotation.set(0, -0.55, -1.0 - br);           // (the arms down and a little forward, like front legs)
+      wl.getObjectByName('wingOut').rotation.set(0, 2.95, -0.25); wr.getObjectByName('wingOut').rotation.set(0, -2.95, 0.25);   // (the long wing finger folded back up along the arm)
+      p.body.rotation.x = d.perch.cling ? -1.15 : -0.3;
+      if (p.head) p.head.rotation.set(d.perch.cling ? 0.9 : 0.25, Math.sin(now * 0.7 + d.phase * 3) * 0.6, 0);
+    } else if (d.fly) {
+      if (d.type === 'ptero') { p.wingL.rotation.x = p.wingL.rotation.y = p.wingR.rotation.x = p.wingR.rotation.y = 0; p.wingL.getObjectByName('wingOut').rotation.y = 0; p.wingR.getObjectByName('wingOut').rotation.y = 0; }
       var flap = d.dive && d.state !== 'flee' ? 0.15 : 1, fa = Math.sin(d.t * 7.5) * 0.65 * flap;
       p.wingL.rotation.z = fa + (d.dive ? -0.35 : 0); p.wingR.rotation.z = -fa - (d.dive ? -0.35 : 0);
       p.wingL.getObjectByName('wingOut').rotation.z = fa * 0.4; p.wingR.getObjectByName('wingOut').rotation.z = -fa * 0.4;
@@ -8040,6 +8114,24 @@ window.RubenLB = (function () {
   }
 
   // a paintball hit: splat, yelp, and the dinosaur runs for it
+  // a painted flyer: splashed all over (body, head, both sides of both wings) and tinted yellow, so it stands out at once
+  function paintCoat(d) {
+    var p = d.parts;
+    if (p.body) { addSplat(p.body, new THREE.Vector3(0, 0.2, 0.05), new THREE.Vector3(0, 1, 0), 0.5); addSplat(p.body, new THREE.Vector3(0, -0.18, 0.1), new THREE.Vector3(0, -1, 0), 0.5); }
+    if (p.head) addSplat(p.head, new THREE.Vector3(0, 0.1, 0.15), new THREE.Vector3(0, 1, 0.3).normalize(), 0.3);
+    ['wingL', 'wingR'].forEach(function (w, i) {
+      var g = p[w]; if (!g) return; var s = i ? 1 : -1, wo = g.getObjectByName('wingOut');
+      addSplat(g, new THREE.Vector3(s * rand(0.5, 0.8), 0.07, rand(-0.15, 0)), new THREE.Vector3(0, 1, 0), rand(0.5, 0.7));
+      addSplat(g, new THREE.Vector3(s * rand(0.5, 0.8), 0.0, rand(-0.15, 0)), new THREE.Vector3(0, -1, 0), rand(0.5, 0.7));
+      if (wo) { addSplat(wo, new THREE.Vector3(s * rand(0.5, 0.9), 0.03, -0.2), new THREE.Vector3(0, 1, 0), 0.45); addSplat(wo, new THREE.Vector3(s * rand(0.5, 0.9), -0.04, -0.2), new THREE.Vector3(0, -1, 0), 0.45); }
+    });
+    d.root.traverse(function (o) {
+      if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial || o.userData.splat || o.material === MAT.splat) return;
+      if (!o.userData.ownMat) { o.material = o.material.clone(); o.material.userData = { own: true }; o.userData.ownMat = true; }
+      if (o.material.emissive) o.material.emissive.setHex(0x8a6a00);
+      if (o.material.color) o.material.color.lerp(new THREE.Color(0xffe060), 0.45);
+    });
+  }
   function hitDino(d, point, sphere, weight) {
     var o = sphere.o, local, center = sphere.off, r = sphere.r;
     if (d.snake && o.name.indexOf('seg') === 0) {
@@ -8057,7 +8149,8 @@ window.RubenLB = (function () {
     var need = L.tough && L.tough[d.type];
     if (need && d.splats < need) { d.curSpeed *= 0.85; return 0; }            // a big one shrugs off a little paint
     var close = d.state === 'attack';
-    d.state = 'flee'; d.t = 0; d.dive = false;
+    d.state = 'flee'; d.t = 0; d.dive = false; d.perch = null;
+    if (d.type === 'ptero' || d.type === 'pteranodon') paintCoat(d);
     yelp(d);
     return { close: close };
   }
@@ -8566,7 +8659,7 @@ window.RubenLB = (function () {
       if (!best || (d !== victim && bd > R)) return;
       if (d !== victim) { var blk = paintHit(at, best.c); if (blk && blk.point.distanceTo(best.c) > best.sp.r * sc + 0.3) return; }   // (not through stone)
       var pt = best.c.clone().add(at.clone().sub(best.c).setLength(best.sp.r * sc * 0.95));
-      _ballShot = g.shot; onHit(d, pt, best.sp, 99); _ballShot = 0;
+      onHit(d, pt, best.sp, 99);                                  // (every one it paints counts)
     });
   }
   // the firework's streaks: each spark is a line of dots flying out at slightly different speeds, so it draws a streak
@@ -8954,8 +9047,8 @@ window.RubenLB = (function () {
   // Run out with a predator still coming, and the run is over.
   // Level 10 is the exception: the packs are far too many to shoot one at a time, so the rifle gets only enough paint
   // for the odd straggler, and the grenades do the work.
-  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 100, 10: 14, 11: 90 };
-  var LEVEL_GRENADES = { 9: 6, 10: 80, 11: 40 };
+  var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 100, 10: 14, 11: 100 };
+  var LEVEL_GRENADES = { 9: 6, 10: 80, 11: 56 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
   function useAmmo() {
@@ -9163,13 +9256,13 @@ window.RubenLB = (function () {
           else if (active < L.maxActive) { spawnDino(t); spawnT = rand(L.gap[0], L.gap[1]); }
         }
       } else if (L.flocks) {
-        // level 11: flocks of 3 to 5; the next one comes a while after the last has been seen off (later on, two at once)
+        // level 11: flocks of 5 to 10, one at a time; the next comes a while after the last has been seen off
         updateFlocks(dt);
         var fg = {}; alive.forEach(function (d) { fg[d.grp] = 1; });
         var nf = Object.keys(fg).length;
         if (nf > 0 && nf >= L.maxActive) spawnT = Math.max(spawnT, L.gap[0] * 0.5);
         else if (spawnT <= 0 && P.d < C.len - 60) {
-          var fn = clamp(Math.round((L.flock || 4) + rand(-1, 1)), 3, 5);
+          var fn = clamp(Math.round((L.flock || 7) + rand(-1.5, 1.5)), 5, 10);
           if (spawnFlock(fn)) { pop('Pterodactyls! A flock of ' + fn, 'gold'); spawnT = rand(L.gap[0], L.gap[1]); } else spawnT = 1;
         }
       } else if (L.hordes) {
@@ -9259,7 +9352,7 @@ window.RubenLB = (function () {
     if (THEME === 'cave') setTimeout(function () { if (state === 'playing') pop('New: the paint grenade launcher!', 'gold'); }, 1900);
     if (THEME === 'geyser') setTimeout(function () { if (state === 'playing') pop('Packs of 10 to 20! Rockets first', 'gold'); }, 1900);
     if (THEME === 'peaks') setTimeout(function () { if (state === 'playing') pop('New: proximity rockets! They burst near anything', 'gold'); }, 1900);
-    hint(THEME === 'peaks' ? (isTouch ? 'Pterodactyls nest in the cliffs and pillars. A rocket bursts when it senses something close: fire into the flock! SWAP: rifle' : 'Pterodactyls nest in the cliffs and pillars. A rocket bursts when it senses something close: fire into the flock! · Space: rifle') :
+    hint(THEME === 'peaks' ? (isTouch ? 'Pterodactyls roost on the cliffs and pillars. Rockets burst near anything: watch the flock, then fire where it is going. Hit them far out! SWAP: rifle' : 'Pterodactyls roost on the cliffs and pillars. Rockets burst near anything: watch the flock, then fire where it is going. Hit them far out! · Space: rifle') :
       THEME === 'geyser' ? (isTouch ? 'Rockets fly straight and burst on impact: aim where the pack will be. SWAP: rifle' : 'Rockets fly straight and burst on impact: aim where the pack will be · Space: rifle') :
       THEME === 'cave' ? (isTouch ? 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade (tap SWAP)' : 'Only your headlamp lights the cave. Cave bear: 10 paintballs or 1 grenade · Space: switch weapon') :
       THEME === 'swamp' ? 'Danger from every side! Watch the radar, the bubbles, and the banks for snakes.' :
