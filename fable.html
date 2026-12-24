@@ -1397,13 +1397,13 @@ window.RubenLB = (function () {
   // assist: how strongly the bike's nose follows its flight path on its own (the rider still has to square it up)
   var LEVELS = {
     easy:   { jumpSpeed: [13, 15], vTop: 26, length: 1450, jumps: 7, drops: 1, rough: 6, clusterGap: 46, clusterSize: [2, 4], rollerGap: 75, coins: 10,
-              ringR: 3.2, ringOff: 2.0, pitchTol: 0.8, yawTol: 0.6, assist: 1.6, guide: true, speedGuide: true,
+              ringR: 3.2, ringOff: 2.0, pitchTol: 0.95, yawTol: 0.85, assist: 1.6, guide: true, speedGuide: true,
               note: 'Big rings, a jump-speed guide and an aiming dot.' },
     medium: { jumpSpeed: [14, 17.5], vTop: 29, length: 1750, jumps: 9, drops: 2, rough: 9, clusterGap: 34, clusterSize: [3, 5], rollerGap: 58, coins: 11,
-              ringR: 2.7, ringOff: 3.5, pitchTol: 0.62, yawTol: 0.5, assist: 0.9, guide: true, speedGuide: true,
+              ringR: 2.7, ringOff: 3.5, pitchTol: 0.78, yawTol: 0.75, assist: 0.9, guide: true, speedGuide: true,
               note: 'Hit each jump at the right speed.' },
     hard:   { jumpSpeed: [15.5, 20], vTop: 32, length: 2000, jumps: 11, drops: 3, rough: 12, clusterGap: 26, clusterSize: [3, 6], rollerGap: 46, coins: 12,
-              ringR: 2.3, ringOff: 4.5, pitchTol: 0.48, yawTol: 0.4, assist: 0.4, guide: false, speedGuide: false,
+              ringR: 2.3, ringOff: 4.5, pitchTol: 0.62, yawTol: 0.65, assist: 0.4, guide: false, speedGuide: false,
               note: 'Fast, small rings, no speed guide.' }
   };
   var LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -3818,6 +3818,9 @@ window.RubenLB = (function () {
     // A clean landing is a landing; a scrappy one still rides away down the hill (but loses the trail's points)
     var rough = false;
     if (from === 'big' && (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24) && Math.abs(pitchErr) < 1.35 && Math.abs(yawErr) < 1.45 && impact < 42) rough = true;
+    // a little past the limit (nose a bit high or low, a bit crossed up) the rider wrestles it and rides away, but it
+    // costs speed and the trick
+    if (!rough && (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24) && Math.abs(pitchErr) < pTol + 0.28 && Math.abs(yawErr) < yTol + 0.25 && impact < 30) rough = true;
     if (!rough && (Math.abs(pitchErr) > pTol || Math.abs(yawErr) > yTol || impact > 24)) {
       crash(Math.abs(yawErr) > yTol ? '!You landed sideways' : pitchErr > 0 ? '!You landed on the back wheel and looped out' : '!You landed on the front wheel and went over the bars');
       return;
@@ -3826,7 +3829,7 @@ window.RubenLB = (function () {
     var along = (P.vu * hx + P.vd * hz + P.vy * sF) / Math.sqrt(1 + sF * sF);
     var keep = 1 - clamp((impact - 6) / 26, 0, 0.3) - clamp((Math.abs(pitchErr) - 0.3) * 0.5, 0, 0.25);
     var msgTxt = null, gained = 0, names = [], bonus = true;
-    if (rough) { msgTxt = ['Sketchy landing!', 'small bad']; keep *= 0.6; bonus = false; P.pending = []; yawNow = velYaw; hx = Math.sin(yawNow); hz = Math.cos(yawNow); sF = sl.u * hx + sl.d * hz;
+    if (rough) { msgTxt = ['Sketchy landing!', 'small bad']; keep *= 0.6; bonus = false; if (from === 'big') P.pending = []; yawNow = velYaw; hx = Math.sin(yawNow); hz = Math.cos(yawNow); sF = sl.u * hx + sl.d * hz;
       along = Math.hypot(P.vu, P.vd) * 0.8; }
     // a double: where along the landing you touched down
     if (jump) {
