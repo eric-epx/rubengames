@@ -1581,10 +1581,10 @@ window.RubenLB = (function () {
     // then peel off one at a time and dive at you. The paint rockets have a proximity fuse: they burst in a ball of
     // paint as soon as they sense something close (a flyer, the rock), painting every flyer within reach; the rifle
     // finishes off any that get through. The level ends at a grassy summit, where a helicopter waits.
-    11: { n: 11, theme: 'peaks', title: 'Pillar Ridge', walk: 3.0, length: 700, yaw: null, pitchMin: -1.12, pitchMax: 1.45, gun: 'marker', grenades: true, rockets: true, prox: true, flocks: true, fireGap: 0.6, grenR: 8.5,
+    11: { n: 11, theme: 'peaks', title: 'Pillar Ridge', walk: 3.0, length: 700, yaw: null, pitchMin: -1.12, pitchMax: 1.45, gun: 'marker', grenades: true, rockets: true, prox: true, flocks: true, fireGap: 0.6, grenR: 6.5,
          ramp: {
-           from: { gap: [12, 15], maxActive: 1, pack: 0, speedMul: 0.92, hitMul: 1.35, behind: 0.15, flock: 6, weights: { ptero: 1 } },
-           to:   { gap: [9, 12], maxActive: 1, pack: 0, speedMul: 1.06, hitMul: 1.25, behind: 0.3, flock: 9, weights: { ptero: 1 } } },
+           from: { gap: [8, 10.5], maxActive: 1, pack: 0, speedMul: 0.92, hitMul: 1.35, behind: 0.15, flock: 6, weights: { ptero: 1 } },
+           to:   { gap: [5, 7.5], maxActive: 1, pack: 0, speedMul: 1.06, hitMul: 1.25, behind: 0.3, flock: 9, weights: { ptero: 1 } } },
          note: 'Pterodactyl flocks! Rockets burst near anything.' }
   };
   var LEVEL_KEY = 'jurassicPaintLvl', SOUND_KEY = 'jurassicPaintSound';
@@ -7272,7 +7272,7 @@ window.RubenLB = (function () {
       d.root.scale.setScalar(1.25 * rand(0.9, 1.12));
       d.x = sl.x; d.y = sl.y; d.z = sl.z; d.yaw = sl.yaw; d.perch = sl;
       d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
-      var oa = rand(0, 6.28), orr = i ? Math.sqrt(Math.random()) * 3.6 + 0.6 : 0;
+      var oa = rand(0, 6.28), orr = i ? Math.sqrt(Math.random()) * 4.2 + 1.3 : 0;
       d.flock = F; d.slot = { x: Math.sin(oa) * orr, y: rand(-1.6, 1.6), z: Math.cos(oa) * orr, ph: rand(0, 6.28) };
       d.spot = spot; d.grp = F.grp; d.state = 'emerge'; d.t = -(F.perchT + i * rand(0.12, 0.3)); d.vy = 0;
       F.members.push(d); dinos.push(d); stats.seen++;
@@ -7315,7 +7315,7 @@ window.RubenLB = (function () {
       var nx = cam.x + Math.sin(F.th) * F.R, nz = cam.z + Math.cos(F.th) * F.R, ny = cam.y + F.alt;
       if (F.phase !== 'perch') { F.vx = (nx - F.gx) / dt; F.vy = (ny - F.gy) / dt; F.vz = (nz - F.gz) / dt; F.gx = nx; F.gy = ny; F.gz = nz; }
       // how bunched up they are: it keeps changing
-      F.tight = 0.45 + 1.9 * (0.5 + 0.5 * Math.sin(F.t * F.tw + F.tph)) * (0.7 + 0.3 * Math.sin(F.t * 0.17 + 1));
+      F.tight = 0.8 + 1.6 * (0.5 + 0.5 * Math.sin(F.t * F.tw + F.tph)) * (0.7 + 0.3 * Math.sin(F.t * 0.17 + 1));
       // when they reach you, they all strike
       if (F.phase === 'attack') live.forEach(function (d) {
         if (F.R < F.strikeR * 0.6 || Math.hypot(d.x - cam.x, d.z - cam.z, d.y - cam.y) < F.strikeR) { d.state = 'charge'; d.t = 0; d.dive = true; d.perch = null; }
@@ -8114,22 +8114,23 @@ window.RubenLB = (function () {
   }
 
   // a paintball hit: splat, yelp, and the dinosaur runs for it
-  // a painted flyer: splashed all over (body, head, both sides of both wings) and tinted yellow, so it stands out at once
+  // a painted flyer: splattered on its body, head and both sides of both wings, so you can see at a glance it's out of the fight
   function paintCoat(d) {
-    var p = d.parts;
-    if (p.body) { addSplat(p.body, new THREE.Vector3(0, 0.2, 0.05), new THREE.Vector3(0, 1, 0), 0.5); addSplat(p.body, new THREE.Vector3(0, -0.18, 0.1), new THREE.Vector3(0, -1, 0), 0.5); }
-    if (p.head) addSplat(p.head, new THREE.Vector3(0, 0.1, 0.15), new THREE.Vector3(0, 1, 0.3).normalize(), 0.3);
+    var p = d.parts, V = THREE.Vector3;
+    if (p.body) {
+      addSplat(p.body, new V(rand(-0.05, 0.05), 0.19, rand(-0.2, 0.25)), new V(0, 1, 0), rand(0.55, 0.68));
+      addSplat(p.body, new V(rand(-0.05, 0.05), -0.17, rand(-0.25, 0.2)), new V(0, -1, 0), rand(0.55, 0.68));
+      addSplat(p.body, new V(0.16, 0, rand(-0.2, 0.2)), new V(1, 0, 0), 0.4);
+    }
+    if (p.head && Math.random() < 0.7) addSplat(p.head, new V(0, 0.1, rand(0.1, 0.3)), new V(0, 1, 0.3).normalize(), 0.34);
     ['wingL', 'wingR'].forEach(function (w, i) {
-      var g = p[w]; if (!g) return; var s = i ? 1 : -1, wo = g.getObjectByName('wingOut');
-      addSplat(g, new THREE.Vector3(s * rand(0.5, 0.8), 0.07, rand(-0.15, 0)), new THREE.Vector3(0, 1, 0), rand(0.5, 0.7));
-      addSplat(g, new THREE.Vector3(s * rand(0.5, 0.8), 0.0, rand(-0.15, 0)), new THREE.Vector3(0, -1, 0), rand(0.5, 0.7));
-      if (wo) { addSplat(wo, new THREE.Vector3(s * rand(0.5, 0.9), 0.03, -0.2), new THREE.Vector3(0, 1, 0), 0.45); addSplat(wo, new THREE.Vector3(s * rand(0.5, 0.9), -0.04, -0.2), new THREE.Vector3(0, -1, 0), 0.45); }
-    });
-    d.root.traverse(function (o) {
-      if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial || o.userData.splat || o.material === MAT.splat) return;
-      if (!o.userData.ownMat) { o.material = o.material.clone(); o.material.userData = { own: true }; o.userData.ownMat = true; }
-      if (o.material.emissive) o.material.emissive.setHex(0x8a6a00);
-      if (o.material.color) o.material.color.lerp(new THREE.Color(0xffe060), 0.45);
+      var g = p[w]; if (!g) return; var s = i ? 1 : -1, wo = g.getObjectByName('wingOut'), n = Math.random() < 0.6 ? 2 : 1;
+      for (var k = 0; k < n; k++) {
+        var x = s * rand(0.35, 1.0), z = rand(-0.25, 0.02);
+        addSplat(g, new V(x, 0.07, z), new V(0, 1, 0), rand(0.48, 0.66));
+        addSplat(g, new V(x, 0.0, z), new V(0, -1, 0), rand(0.48, 0.66));
+      }
+      if (wo && Math.random() < 0.75) { var x2 = s * rand(0.4, 1.1); addSplat(wo, new V(x2, 0.03, -0.22), new V(0, 1, 0), rand(0.4, 0.52)); addSplat(wo, new V(x2, -0.04, -0.22), new V(0, -1, 0), rand(0.4, 0.52)); }
     });
   }
   function hitDino(d, point, sphere, weight) {
@@ -8605,7 +8606,7 @@ window.RubenLB = (function () {
   // ---- level 11: the proximity rocket's burst. A deep boom, a flash, and paint thrown out evenly in every direction like
   // a yellow firework, with a fine yellow mist hanging where it went off. Every flyer within reach is painted (unless
   // there's stone between it and the burst). ----
-  var PROX_R = 5, PROX_PAINT = 8.5, proxFlash = [];
+  var PROX_R = 4.5, PROX_PAINT = 6.5, proxFlash = [];
   function proxBoom(g, at, victim) {
     g.mesh.visible = false; g.state = null;
     var R = L.grenR || PROX_PAINT;
@@ -9048,7 +9049,7 @@ window.RubenLB = (function () {
   // Level 10 is the exception: the packs are far too many to shoot one at a time, so the rifle gets only enough paint
   // for the odd straggler, and the grenades do the work.
   var LEVEL_PAINT = { 1: 70, 2: 80, 3: 76, 4: 91, 5: 157, 6: 53, 7: 98, 8: 74, 9: 100, 10: 14, 11: 100 };
-  var LEVEL_GRENADES = { 9: 6, 10: 80, 11: 56 };
+  var LEVEL_GRENADES = { 9: 6, 10: 80, 11: 60 };
   function levelPaint(n) { return LEVEL_PAINT[n] || 60; }
   var dryT = 0;
   function useAmmo() {
