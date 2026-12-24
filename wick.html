@@ -73,6 +73,8 @@
   button:disabled { opacity: .5; cursor: default; }
   button.alt { background: #e0322f; box-shadow: 0 4px 0 #9a1d1a, 0 8px 20px rgba(224,50,47,0.3); }
   button.ghost { background: rgba(255,255,255,0.85); color: #1d5fbf; border: 2px solid #b8c9e2; box-shadow: none; font-size: 18px; padding: 7px 22px; }
+  #choiceRow[hidden], #joinBox[hidden] { display: none; }
+  .joinAsk { margin: 0 0 8px; font-size: 18px; }
   .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 0 0 14px; }
   #joinRow input { font: inherit; font-size: 22px; width: 6.2em; text-align: center; letter-spacing: 4px; padding: 8px 12px; border-radius: 999px;
     border: 2px solid #b8c9e2; outline: none; background: #fff; color: #2b2118; }
@@ -1364,9 +1366,13 @@ window.RubenLB = (function () {
     <p id="msg">Motocross in deep sand. Tricks cut your time!<br>
       <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">↓</span> wheelie &nbsp;·&nbsp; <span class="keys">↑</span> <span class="keys">↓</span> tilt in the air</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button><button id="hostBtn" class="alt" type="button">👥 Start a group race</button></div>
-    <div class="row" id="joinRow"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Group race code">
-      <button id="joinBtn" class="ghost" type="button">Join a group race</button></div>
+    <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" class="alt" type="button">👥 Start a group race</button><button id="joinOpenBtn" class="alt" type="button">🔑 Join a group race</button></div>
+    <div id="joinBox" hidden>
+      <p class="joinAsk">Enter your friend's 5-digit game code</p>
+      <div class="row" id="joinRow"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Group race code">
+        <button id="joinBtn" type="button">Join</button><button id="joinBack" class="ghost" type="button">Back</button></div>
+    </div>
     <p id="netMsg"></p>
     <div id="me"></div>
     <div id="lb"></div>
@@ -4036,8 +4042,20 @@ window.RubenLB = (function () {
   function blurBtn(e) { if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur(); }
   $('soloBtn').addEventListener('click', function (e) { blurBtn(e); $('netMsg').textContent = ''; startRace('solo'); });
   $('hostBtn').addEventListener('click', function (e) { blurBtn(e); audio(); $('netMsg').textContent = ''; hostRace(); });
-  $('joinBtn').addEventListener('click', function (e) { blurBtn(e); audio(); joinRace(); });
+  // Join first asks for the code; Back (or Esc) goes back to the choices
+  function showJoin(on) {
+    $('choiceRow').hidden = on; $('joinBox').hidden = !on; $('netMsg').textContent = '';
+    if (on) { $('code').value = ''; setTimeout(function () { $('code').focus(); }, 0); }
+  }
+  function tryJoin() { audio(); joinRace(); if (!$('netMsg').textContent) { $('choiceRow').hidden = false; $('joinBox').hidden = true; } }
+  $('joinOpenBtn').addEventListener('click', function (e) { blurBtn(e); audio(); showJoin(true); });
+  $('joinBack').addEventListener('click', function (e) { blurBtn(e); showJoin(false); });
+  $('joinBtn').addEventListener('click', function (e) { blurBtn(e); tryJoin(); });
   $('code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 5); });
+  $('code').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); tryJoin(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); showJoin(false); }
+  });
   $('startRace').addEventListener('click', function (e) { blurBtn(e); hostStart(); });
   $('leaveBtn').addEventListener('click', function (e) { blurBtn(e); netClose(); state = 'menu'; showPanel('menu'); });
   $('resAgain').addEventListener('click', function (e) { blurBtn(e); clearRiders(); startRace('solo'); });

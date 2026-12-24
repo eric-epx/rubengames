@@ -83,13 +83,15 @@
   h2 { font-family: 'Black Ops One', 'Fredoka', sans-serif; font-weight: 400; font-size: 38px; margin: 0 0 6px; letter-spacing: 2px; }
   #msg { font-size: 18px; margin: 10px 0 14px; line-height: 1.6; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
   .keys { display: inline-block; padding: 0 7px; border-radius: 6px; background: rgba(255,255,255,0.92); color: #1d2a1c; font-weight: 600; font-size: 15px; line-height: 1.5; }
+  #choiceRow[hidden], #joinBox[hidden] { display: none; }
+  .joinAsk { margin: 6px 0 0; font-size: 17px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
   button { font: 600 20px 'Fredoka', sans-serif; border: 0; border-radius: 999px; padding: 11px 26px; cursor: pointer; background: #5c8a2e; color: #fff; box-shadow: 0 4px 0 #2f4a16; }
   button:hover { filter: brightness(1.08); } button:active { transform: translateY(2px); box-shadow: 0 2px 0 #2f4a16; }
   button:disabled { opacity: .5; cursor: default; }
   button.ghost { background: rgba(255,255,255,0.14); box-shadow: none; border: 1px solid rgba(255,255,255,0.4); }
   #sndBtn { font-size: 15px; padding: 5px 14px; background: rgba(255,255,255,0.14); box-shadow: none; }
-  #hostBtn { font-size: 24px; padding: 13px 34px; }
+  #hostBtn, #joinOpenBtn { font-size: 24px; padding: 13px 34px; }
   #code { font: 600 22px 'Fredoka', sans-serif; width: 120px; text-align: center; letter-spacing: 4px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.3); color: #fff; padding: 8px 10px; }
   #netMsg { color: #ffb199; min-height: 1.2em; margin: 6px 0; }
   #codeBig { font-family: 'Black Ops One', 'Fredoka', sans-serif; font-size: 54px; letter-spacing: 10px; color: #ffd319; text-shadow: 0 3px 0 #3a2f1a; }
@@ -1337,8 +1339,11 @@ window.RubenLB = (function () {
     <p id="msg">Capture the flag with paintball. Grab the other team's flag and bring it home!<br>
       <span id="howto"><span class="keys">↑</span> <span class="keys">↓</span> <span class="keys">←</span> <span class="keys">→</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> aim &amp; shoot &nbsp;·&nbsp; <span class="keys">Space</span> crouch &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row"><button id="hostBtn" type="button">🎯 Start Game</button></div>
-    <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Game code"><button id="joinBtn" class="ghost" type="button">Join</button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Start Game</button><button id="joinOpenBtn" type="button">🔑 Join Game</button></div>
+    <div id="joinBox" hidden>
+      <p class="joinAsk">Enter your friend's 5-digit game code</p>
+      <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Game code"><button id="joinBtn" type="button">Join</button><button id="joinBack" class="ghost" type="button">Back</button></div>
+    </div>
     <p id="netMsg"></p>
     <div id="me"></div>
     <div id="lb"></div>
@@ -3874,8 +3879,19 @@ window.RubenLB = (function () {
   // =====================================================================
   var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
-  $('joinBtn').addEventListener('click', function () { audio(); joinGame(); });
-  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinGame(); } });
+  // Join Game first asks for the code; Back (or Esc) goes back to the two choices
+  function showJoin(on) {
+    $('choiceRow').hidden = on; $('joinBox').hidden = !on; $('netMsg').textContent = '';
+    if (on) { $('code').value = ''; setTimeout(function () { $('code').focus(); }, 0); }
+  }
+  function tryJoin() { audio(); joinGame(); if (!$('netMsg').textContent) { $('choiceRow').hidden = false; $('joinBox').hidden = true; } }
+  $('joinOpenBtn').addEventListener('click', function () { audio(); showJoin(true); });
+  $('joinBack').addEventListener('click', function () { showJoin(false); });
+  $('joinBtn').addEventListener('click', tryJoin);
+  $('code').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); tryJoin(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); showJoin(false); }
+  });
   $('playBtn').addEventListener('click', function () { audio(); hostPlay(); });
   $('leaveBtn').addEventListener('click', leaveLobby);
   $('resLobby').addEventListener('click', backToLobby);
@@ -3895,7 +3911,7 @@ window.RubenLB = (function () {
   } catch (e) {
     if (window.console) console.error('Opex 3D:', e);
     renderer = null;
-    glFailed(e, [$('hostBtn'), $('joinBtn')], msgEl);
+    glFailed(e, [$('hostBtn'), $('joinOpenBtn'), $('joinBtn')], msgEl);
   }
   resize();
   showPanel('menu');
