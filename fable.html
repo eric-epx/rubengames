@@ -1383,7 +1383,7 @@ window.RubenLB = (function () {
   var FLIP_RATE = 7.6, FLIP_ACC = 90;    // (FLIP_ACC: it's up to full flip speed within a tenth of a second)
   // wheelies (gas + ↓ on the ground): ↓ hauls the front up, gravity pulls it back down, until it's past the balance
   // point and starts pulling it over backward
-  var W_LIFT = 7.5, W_PUSH = 7, W_G = 5, W_BAL = 1.25, W_DAMP = 2.3, W_MAX = 1.5, WHEELIE_SECS = 5;    // ↑ ↓ in the air: rotating it end over end
+  var W_LIFT = 7.5, W_PUSH = 7, W_G = 5, W_BAL = 1.25, W_DAMP = 2.3, W_MAX = 1.95, WHEELIE_SECS = 5;    // ↑ ↓ in the air: rotating it end over end
   var CLIFF_LEN = 2.2;       // a drop-off falls away over this many metres
   var FINISH_RUNOUT = 150;   // past the finish line: the bowl opens up around the lodge
   var POINTS = { perfect: 150, ring: 100, sky: 300, skyPerfect: 500, land: 25, sweet: 75, coin: 25, finish: 100, pump: 15, loop: 600, loopCoins: 150, bigAir: 100, trail: 800, trailPerfect: 1200, wheelie: 300 };
@@ -1739,18 +1739,38 @@ window.RubenLB = (function () {
     }
     c.rough.sort(function (a, b) { return a.d0 - b.d0; });
     c.pumps.sort(function (a, b) { return a.d0 - b.d0; });
+    // ---- where riders come out of a feature, still carrying its speed (off a landing, out of a loop, past a set of
+    // pumps, down a drop): no rocks along that line for a good few seconds of riding ----
+    function runoutFree(u, d, pad) {
+      for (var k = 0; k < c.ramps.length; k++) {
+        var rp = c.ramps[k], e0 = rp.lip, e1 = rp.lip + ((rp.m ? rp.m.e : 0) + 80) * rp.cs;
+        if (d < e0 - pad || d > e1 + pad) continue;
+        var cuR = rp.u + (d - rp.d0) * rp.sn / rp.cs, hw = rp.W / 2 + 7 + (d - e0) * 0.06;      // (widening as riders spread out)
+        if (Math.abs(u - cuR) < hw + pad) return false;
+      }
+      for (k = 0; k < c.loops.length; k++) {
+        var lq = c.loops[k];
+        if (d > lq.d - pad && d < lq.d + lq.R + 80 + pad && Math.abs(u - lq.u - lq.shift) < 10 + (d - lq.d) * 0.06 + pad) return false;
+      }
+      for (k = 0; k < c.pumps.length; k++) {
+        var pq = c.pumps[k];
+        if (d > pq.d1 - pad && d < pq.d1 + 45 + pad && Math.abs(u - pq.u) < pq.W / 2 + 7 + pad) return false;
+      }
+      for (k = 0; k < c.cliffs.length; k++) { var cq = c.cliffs[k]; if (d > cq.d - pad && d < cq.d + 80 + pad && Math.abs(u) < 14 + pad) return false; }
+      return true;
+    }
     // ---- boulders: big lumps of granite on the floor and the lower walls, alone or tumbled together ----
     var lastClusters = [];
     for (d = 75; d < len - 60; d += cfg.clusterGap * rand(0.5, 1.0)) {
       for (tries = 0; tries < 24; tries++) {
         var cu = rand(-17, 17), cdd = d + rand(-5, 5);
-        if (!isClear(cu, cdd, 6) || Math.abs(cu - streamU(cdd)) < 3.5) continue;
+        if (!isClear(cu, cdd, 6) || !runoutFree(cu, cdd, 6) || Math.abs(cu - streamU(cdd)) < 3.5) continue;
         if (lastClusters.some(function (q) { return Math.abs(q.d - cdd) < 22 && Math.abs(q.u - cu) < 16; })) continue;
         var nb = Math.round(rand(cfg.clusterSize[0], cfg.clusterSize[1])), rad = rand(2.5, 5);
         for (var m = 0; m < nb; m++) {
           var a2 = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * rad, ou = clamp(cu + Math.cos(a2) * rr, -19, 19), od = cdd + Math.sin(a2) * rr * 1.3;
           var rs = Math.random() < 0.35 ? rand(0.7, 1.1) : rand(1.2, 2.3);
-          if (c.obs.some(function (o) { return Math.hypot(o.u - ou, o.d - od) < 2.2; }) || Math.abs(ou - streamU(od)) < rs + 1.2) continue;
+          if (c.obs.some(function (o) { return Math.hypot(o.u - ou, o.d - od) < 2.2; }) || Math.abs(ou - streamU(od)) < rs + 1.2 || !runoutFree(ou, od, rs + 0.5)) continue;
           c.obs.push({ type: 'rock', u: ou, d: od, r: rs * 0.95, h: rs * 0.85, s: rs });
         }
         lastClusters.push({ u: cu, d: cdd });
@@ -1761,9 +1781,9 @@ window.RubenLB = (function () {
     // ---- boulders tumbled along both edges of the dirt, resting on the grass at the foot of the walls: big lone
     // granite lumps the glaciers left, and heaps of smaller ones ----
     function rockFree(u, d, r) {
-      if (!isClear(u, d, 2.5) || shelfMask(u, d) > 0 || Math.abs(u - streamU(d)) < r + 1.4) return false;
+      if (!isClear(u, d, 2.5) || !runoutFree(u, d, r + 0.5) || shelfMask(u, d) > 0 || Math.abs(u - streamU(d)) < r + 1.4) return false;
       if (c.walls.some(function (W) { return d > W.d0 + W.len - 4 && d < W.d0 + W.len + 70 && u * W.side > 0; })) return false;   // (the trail's landing)
-      if (c.ramps.some(function (r) { return d > r.d0 - 70 && d < r.d0 + 2 && Math.abs(u - (r.u + (d - r.d0) * r.sn / r.cs)) < r.W / 2 + r + 3.5; })) return false;   // (a jump's run-in)
+      if (c.ramps.some(function (rp) { return d > rp.d0 - 70 && d < rp.d0 + 2 && Math.abs(u - (rp.u + (d - rp.d0) * rp.sn / rp.cs)) < rp.W / 2 + r + 3.5; })) return false;   // (a jump's run-in)
       if (c.loops.some(function (lp) { return d > lp.d - 115 && d < lp.d + lp.R + 25 && Math.abs(u - lp.u) < 11; })) return false;   // (its run-up)
       return !c.obs.some(function (o) { return Math.hypot(o.u - u, o.d - d) < o.r + r + 0.6; });
     }
