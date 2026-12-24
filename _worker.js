@@ -88,8 +88,10 @@ const GAMES = [
   }
 ];
 const LB_GAMES = {
-  // Opex: 10 points a tag, 50 for bringing the flag home, 25 for a win. A match lasts at most 10 minutes.
+  // Opex: no leaderboard (it's a team game, not a points game). Its matches are still counted as plays; any scores
+  // saved before are kept but no longer shown, and no new ones are taken.
   "opex": {
+    "noScores": true,
     "maxPerSecond": 6,
     "maxScore": 1500,
     "minSeconds": 15
@@ -329,6 +331,7 @@ const API = {
   /** A game starts: count the play, and hand back a one-time ticket for saving its score. */
   async lbStartRun(c, token, game, level) {
     const cfg = checkGame(game);
+    if (cfg.noScores) throw oops('This game has no leaderboard.');
     const s = await c.session(token);
     if (cfg.levels) {
       // a level can only be played for the leaderboard once the one before it has been completed
@@ -366,6 +369,7 @@ const API = {
   /** A game ends: check the score is possible, save it, and return the updated Top 10. */
   async lbSubmitScore(c, token, game, runId, score, outcome) {
     const cfg = checkGame(game);
+    if (cfg.noScores) throw oops('This game has no leaderboard.');
     const s = await c.session(token);
     const bad = oops('This game could not be verified, so the score was not saved.');
     if (!runId) throw bad;
@@ -644,6 +648,7 @@ class Ctx {
   }
 
   async board(game, level, id, scoreId) {
+    if (LB_GAMES[game].noScores) return { level, lowerIsBetter: false, rows: [], best: null, rank: null, total: 0 };
     const lower = !!LB_GAMES[game].lowerIsBetter, ord = lower ? 'ASC' : 'DESC', beats = lower ? '<' : '>';
     const [top, me] = await this.db.batch([
       this.stmt('SELECT COALESCE(p.display_name, \'Player\') AS name, b.score, b.played_at, b.player_id = ? AS mine, b.score_id = ? AS latest ' +

@@ -1346,7 +1346,6 @@ window.RubenLB = (function () {
     </div>
     <p id="netMsg"></p>
     <div id="me"></div>
-    <div id="lb"></div>
   </div>
   <div class="panel" id="lobbyPanel" hidden>
     <h2>Game code</h2>
@@ -3083,7 +3082,7 @@ window.RubenLB = (function () {
   function showPanel(which) {
     $('menuPanel').hidden = which !== 'menu'; $('lobbyPanel').hidden = which !== 'lobby'; $('resPanel').hidden = which !== 'results';
     $('resLobby').hidden = !(NET.ws); $('resAgain').hidden = !!NET.ws;
-    $('lb').hidden = which !== 'menu'; $('me').hidden = which === 'lobby';
+    $('me').hidden = which === 'lobby';
   }
   function leaveMatch() {
     if (mode === 'client' || mode === 'offline') { quitToMenu(); return; }
@@ -3465,7 +3464,7 @@ window.RubenLB = (function () {
     $('hud').hidden = false; $('mini').hidden = false; $('jailBox').hidden = true; $('feed').innerHTML = '';
     if (ME) { ME.yaw = ME.team ? 0 : Math.PI; ME.pitch = -0.05; }
     if (!isTouch && lookMode === 'lock') requestLock();
-    lb.beginRun();
+    lb.funPlay();                  // (counted as a game played; Opex keeps no scores)
     audio(); sfxBeep(false);
     drawMiniBase();
   }
@@ -3480,10 +3479,6 @@ window.RubenLB = (function () {
     if (capSlot >= 0 && PEOPLE[capSlot]) { var c = PEOPLE[capSlot]; FLAG[1 - c.team].state = 'home'; FLAG[1 - c.team].carrier = -1; }
     var won = ME && winner === ME.team;
     sfxFanfare(winner === 2 ? null : won);
-    if (ME) {
-      var score = ME.tags * 10 + (capSlot === ME.slot ? 50 : 0) + (won ? 25 : 0);
-      if (score > 0) lb.finishRun(score, 'match'); else lb.cancelRun();
-    }
     setTimeout(showResults, 1600);
     try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
   }
@@ -3501,7 +3496,7 @@ window.RubenLB = (function () {
     showPanel('results');
   }
   function quitToMenu() {
-    if (state === 'playing' || state === 'countdown') lb.cancelRun();
+
     state = 'menu'; clearPeople(); netClose();
     overlay.hidden = false; document.body.classList.remove('playing'); $('hud').hidden = true; $('mini').hidden = true; $('jailBox').hidden = true;
     showPanel('menu');
@@ -3877,7 +3872,7 @@ window.RubenLB = (function () {
   // =====================================================================
   // Starting up
   // =====================================================================
-  var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {} };
+  var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {}, funPlay: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
   // Join Game first asks for the code; Back (or Esc) goes back to the two choices
   function showJoin(on) {
@@ -3919,7 +3914,8 @@ window.RubenLB = (function () {
   var _startMatch = startMatch;
   startMatch = function (roster, mine) { var team = mine < TEAM_N ? 0 : 1; try { buildViewGun(team); } catch (e) {} _startMatch(roster, mine); };
   try {
-    lb = RubenLB.create({ game: 'opex', column: 'Points', level: 'easy', oneMode: true, corner: true, meEl: $('me'), boardEl: $('lb') });
+    // (just the "Playing as" badge: Opex has no leaderboard, so the board goes nowhere)
+    lb = RubenLB.create({ game: 'opex', column: 'Points', level: 'easy', oneMode: true, corner: true, meEl: $('me'), boardEl: document.createElement('div') });
   } catch (e) {}
   if (window.RubenAuth && RubenAuth.onUser) RubenAuth.onUser(function () { try { if (state === 'lobby') renderLobby(); } catch (e) {} });
 
