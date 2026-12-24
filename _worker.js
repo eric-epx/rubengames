@@ -81,6 +81,12 @@ const GAMES = [
     "color": "#5a8f29"
   },
   {
+    "id": "sherman",
+    "title": "Sherman",
+    "emoji": "🎖️",
+    "color": "#5b6a3a"
+  },
+  {
     "id": "opex",
     "title": "Opex",
     "emoji": "🎯",
@@ -109,6 +115,13 @@ const LB_GAMES = {
   "fable": {
     "maxPerSecond": 200,
     "maxScore": 25000
+  },
+  // Sherman: the score is enemy tanks destroyed in a campaign (530 in all 100 missions; a co-op player could take more
+  // than their share of the 20 missions' 122). Tanks go one at a time, a few seconds apiece at the very least.
+  "sherman": {
+    "maxPerSecond": 1,
+    "maxScore": 700,
+    "minSeconds": 8
   },
   "south": {
     "maxPerSecond": 50,
@@ -208,7 +221,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
