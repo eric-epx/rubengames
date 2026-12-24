@@ -94,6 +94,10 @@
   #netMsg { color: #ffb199; min-height: 1.2em; margin: 6px 0; }
   #codeBig { font-family: 'Black Ops One', 'Fredoka', sans-serif; font-size: 54px; letter-spacing: 10px; color: #ffd319; text-shadow: 0 3px 0 #3a2f1a; }
   #lobbyNote { font-size: 16px; opacity: .92; margin: 6px auto 12px; max-width: 520px; }
+  .sizePick { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 4px 0 10px; font-size: 17px; }
+  .sizePick button { padding: 6px 14px; font-size: 17px; border-radius: 999px; background: rgba(10,14,10,0.55); color: #fff; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; }
+  .sizePick button.on { background: #f0c84a; color: #1b1b1b; border-color: #f0c84a; font-weight: 700; }
+  .sizePick.ro button { cursor: default; } .sizePick.ro button:not(.on) { opacity: .45; }
   .teams { display: flex; gap: 14px; justify-content: center; }
   .teams > div { flex: 1; max-width: 270px; background: rgba(10,14,10,0.55); border-radius: 14px; padding: 10px 12px; border-top: 5px solid; }
   .teams > div:first-child { border-color: #e5403a; } .teams > div:last-child { border-color: #3f7cf0; }
@@ -1342,6 +1346,7 @@ window.RubenLB = (function () {
   <div class="panel" id="lobbyPanel" hidden>
     <h2>Game code</h2>
     <div id="codeBig">·····</div>
+    <div id="sizePick" class="sizePick"><span>Teams of</span><button type="button" data-n="2">2 v 2</button><button type="button" data-n="3">3 v 3</button><button type="button" data-n="4">4 v 4</button></div>
     <p id="lobbyNote"></p>
     <div class="teams">
       <div><h3>🔴 Red</h3><ul id="teamR"></ul></div>
@@ -2517,7 +2522,7 @@ window.RubenLB = (function () {
     var tank = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), M.metal); tank.rotation.z = Math.PI / 2; tank.position.set(-0.16, -0.03, 0); gun.add(tank);
     obj.scale.setScalar(BODY_SCALE);
     obj.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-    return { obj: obj, body: body, hips: hips, torso: torso, head: headG, legs: legs, arms: arms, gun: gun, splats: splats, HIP: HIP, ph: 0, amp: 0, lean: 0, legYaw: 0 };
+    return { obj: obj, body: body, hips: hips, torso: torso, head: headG, legs: legs, arms: arms, gun: gun, splats: splats, splatM: splatM, hitSplats: [], HIP: HIP, ph: 0, amp: 0, lean: 0, legYaw: 0 };
   }
   // ---- the pose, from how they're moving: legs run the way they're going (forwards, backwards or sideways) ----
   var LEG_W = 0.62;
@@ -2552,6 +2557,7 @@ window.RubenLB = (function () {
       A0.sh.rotation.set(-A0.s * 0.05, -0.55, 1.25 + aim * 0.9 + bob); A0.elbow.rotation.set(0, 0, 0.62);
     }
     R.gun.visible = !out; R.splats[0].visible = R.splats[1].visible = out;
+    if (!out && R.hitSplats.length) { R.hitSplats.forEach(function (m) { if (m.parent) m.parent.remove(m); }); R.hitSplats = []; }   // (washed off on release)
     R.gun.rotation.set(0, 0, aim - down);
     R.gun.position.set(0.27, 0.36 - (aim < 0 ? aim * 0.05 : 0) - down * 0.12, 0.06);
     // body: the hips turn to the legs, the chest back to the aim; crouching drops the hips
@@ -2564,6 +2570,25 @@ window.RubenLB = (function () {
     R.body.rotation.set(-R.lean, 0, 0);
     R.obj.position.set(o.x, o.y, o.z);
     R.obj.rotation.y = o.yaw;
+  }
+  // ---- paint where the ball hit: a big splat on the body right there, staying until they're out of jail ----
+  var HIT_PLANE = null, HIT_BLOB = null;
+  function paintHit(p, at) {
+    var R = p.R; if (!R) return;
+    if (!HIT_PLANE) { HIT_PLANE = new THREE.PlaneGeometry(0.5, 0.5); HIT_BLOB = new THREE.SphereGeometry(0.1, 10, 8); }
+    if (!R.hitM) { R.hitM = R.splatM.clone(); R.hitM.emissive = R.splatM.color.clone().multiplyScalar(0.45); R.hitM.polygonOffset = true; R.hitM.polygonOffsetFactor = -2; }
+    R.obj.updateMatrixWorld(true);
+    var hy = at[1] - p.y, part = hy > 1.32 ? R.head : hy < 0.72 ? R.hips : R.torso, rr = hy > 1.32 ? 0.13 : hy < 0.72 ? 0.17 : 0.2;
+    // out from the middle of the body toward where it struck, and sat on the surface
+    var nx = at[0] - p.x, nz = at[2] - p.z, nl = Math.hypot(nx, nz);
+    if (nl < 1e-3) { nx = -Math.sin(p.yaw); nz = -Math.cos(p.yaw); nl = 1; }
+    nx /= nl; nz /= nl;
+    var w = new THREE.Vector3(p.x + nx * rr, at[1], p.z + nz * rr);
+    var sp = new THREE.Mesh(HIT_PLANE, R.hitM), bl = new THREE.Mesh(HIT_BLOB, R.hitM);
+    [sp, bl].forEach(function (m) { part.add(m); m.position.copy(part.worldToLocal(w.clone())); });
+    sp.lookAt(w.x + nx, w.y, w.z + nz); sp.rotateZ(Math.random() * 6.28); sp.scale.setScalar(rand(0.9, 1.2));
+    bl.lookAt(w.x + nx, w.y, w.z + nz); bl.scale.set(1, 1, 0.4);
+    R.hitSplats.push(sp, bl);
   }
   // a name over each head (teammates always; opponents only up close)
   function nameTag(name, team) {
@@ -2646,20 +2671,23 @@ window.RubenLB = (function () {
     // ---- eyes: who can I see? ----
     B.lookT -= dt;
     if (B.lookT <= 0) {
-      B.lookT = 0.15;
+      B.lookT = 0.1;
       var ex = me.x, ey = eyeOf(me), ez = me.z, best2 = null, bestD = 1e9, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
+      var guarding = B.role === 'defend' || dist2(me, home) < 26 * 26;
       PEOPLE.forEach(function (p) {
         if (!p || p.team === me.team || p.jailT > 0 || !p.active) return;
         var dx = p.x - ex, dz = p.z - ez, d = Math.hypot(dx, dz);
         if (d > 60) return;
-        var inFront = (dx * fx + dz * fz) / (d || 1) > -0.2 || d < 10;
+        // (in front of me; or close enough to hear; or anywhere near the flag I'm minding)
+        var inFront = (dx * fx + dz * fz) / (d || 1) > -0.2 || d < 7 || (guarding && Math.hypot(p.x - home.x, p.z - home.z) < 22);
         if (!inFront) return;
         if (!canSee(ex, ey, ez, p.x, p.y + 1.1 * (1 - (p.crouchK || 0) * 0.3), p.z) && !canSee(ex, ey, ez, p.x, eyeOf(p), p.z)) return;
         B.seen[p.slot] = now;
+        if (!B.calledT || B.calledT < now) { B.calledT = now + 1.5; callout(me, p); }
         var score = d - (theirFlag.carrier === p.slot ? 0 : 0) - (myFlag.carrier === p.slot ? 25 : 0);
         if (score < bestD) { bestD = score; best2 = p; }
       });
-      if (best2 && (!B.target || B.target !== best2.slot)) { B.target = best2.slot; B.react = now + lerp(0.95, 0.28, B.skill) + Math.random() * 0.25; }
+      if (best2 && (!B.target || B.target !== best2.slot)) { B.target = best2.slot; B.react = now + lerp(0.55, 0.18, B.skill) + Math.random() * 0.15; }
       if (!best2) { if (B.target !== null && B.lostT === 0) B.lostT = now; if (B.lostT && now - B.lostT > 1.2) { B.target = null; B.lostT = 0; } }
       else B.lostT = 0;
     }
@@ -2688,19 +2716,43 @@ window.RubenLB = (function () {
     // ---- looking and shooting ----
     var yawT, pitchT = 0;
     if (fighting) {
-      var ax = tgt.x + (tgt.vx || 0) * 0.25, az = tgt.z + (tgt.vz || 0) * 0.25, ay = tgt.y + 1.05 * (1 - (tgt.crouchK || 0) * 0.3);
+      // lead the target by the ball's time of flight (the better shots judge it better)
+      var hd0 = Math.hypot(tgt.x - me.x, tgt.z - me.z), lead = hd0 / BALL_SPEED * lerp(0.6, 1, B.skill);
+      var ax = tgt.x + (tgt.vx || 0) * lead, az = tgt.z + (tgt.vz || 0) * lead, ay = tgt.y + 1.05 * (1 - (tgt.crouchK || 0) * 0.3);
       var hx = ax - me.x, hz = az - me.z, hd = Math.hypot(hx, hz), tFly = hd / BALL_SPEED;
       yawT = Math.atan2(-hx, -hz); pitchT = Math.atan2(ay - eyeOf(me) + 0.5 * BALL_G * tFly * tFly, hd);
-    } else if (wl > 0.2) { yawT = Math.atan2(-me.vx, -me.vz); pitchT = 0; }
-    else yawT = me.yaw;
-    var turn = (fighting ? 5 + 5 * B.skill : 6) * dt;
+    } else if (B.alert && B.alert.until > now) {                    // (heard something: look that way)
+      yawT = Math.atan2(-(B.alert.x - me.x), -(B.alert.z - me.z)); pitchT = 0;
+    } else if (wl > 0.2 && Math.hypot(me.vx, me.vz) > 1.5) { yawT = Math.atan2(-me.vx, -me.vz); pitchT = 0; }
+    else {
+      // standing: watch the way trouble comes from (out toward the other team's side), looking side to side
+      var wx0 = (away.x - home.x) * 0.15 - me.x * 0.3, wz0 = away.z - me.z;
+      if (B.role === 'defend' || B.goal && B.goal.why === 'guard') { wx0 = -me.x * 0.4; wz0 = (away.z > home.z ? 1 : -1) * 30; }
+      yawT = Math.atan2(-wx0, -wz0) + Math.sin(now * 0.9 + me.slot * 1.7) * 0.75; pitchT = 0;
+    }
+    var turn = (fighting ? 7 + 6 * B.skill : B.alert && B.alert.until > now ? 7 : 3.5) * dt;
     me.yaw += clamp(wrapAngle(yawT - me.yaw), -turn, turn); me.pitch += clamp(pitchT - me.pitch, -turn, turn);
     B.fireT -= dt;
-    if (fighting && now > B.react && B.fireT <= 0 && Math.abs(wrapAngle(yawT - me.yaw)) < 0.25) {
-      B.fireT = lerp(0.75, 0.3, B.skill) + Math.random() * 0.2;
-      var hd2 = Math.hypot(tgt.x - me.x, tgt.z - me.z), err = (1 - B.skill) * 0.085 + 0.008 + hd2 * 0.0009;
+    if (fighting && now > B.react && B.fireT <= 0 && Math.abs(wrapAngle(yawT - me.yaw)) < 0.12) {
+      B.fireT = lerp(0.6, 0.26, B.skill) + Math.random() * 0.15;
+      var hd2 = Math.hypot(tgt.x - me.x, tgt.z - me.z), err = (1 - B.skill) * 0.05 + 0.004 + hd2 * 0.0006;
       shoot(me, me.yaw + rand(-err, err), me.pitch + rand(-err, err) * 0.7);
     }
+  }
+  // a bot that spots someone tells teammates close by where they are
+  function callout(me, p) {
+    PEOPLE.forEach(function (q) {
+      if (!q || !q.bot || q === me || q.team !== me.team || !q.active || q.jailT > 0) return;
+      if (dist2(q, me) < 35 * 35) { q.bot.seen[p.slot] = now; if (q.bot.target === null) q.bot.alert = { x: p.x, z: p.z, until: now + 1.6 }; }
+    });
+  }
+  // a shot fired, or a paintball landing close: the bots near it turn to look where it came from
+  function botsHear(x, z, team, fromX, fromZ, r) {
+    PEOPLE.forEach(function (q) {
+      if (!q || !q.bot || q.team === team || !q.active || q.jailT > 0 || q.bot.target !== null) return;
+      var d = Math.hypot(q.x - x, q.z - z);
+      if (d < r && Math.random() < 0.85 - d / r * 0.5) q.bot.alert = { x: fromX + rand(-2, 2), z: fromZ + rand(-2, 2), until: now + rand(1.6, 2.6) };
+    });
   }
   function dist2(a, b) { var dx = a.x - b.x, dz = a.z - b.z; return dx * dx + dz * dz; }
   function newBotBrain(skill, role) {
@@ -2719,6 +2771,23 @@ window.RubenLB = (function () {
   // =====================================================================
   var NET = { ws: null, open: false, you: '', others: {}, code: '', host: false, hostId: '', hostSeen: 0, opened: 0, sendT: 0, beaconT: 0, slots: null, phase: 0 };
   var LOBBY = [], pendingShots = [];
+  // how many a side: 2, 3 or 4 (the organizer picks; the places stay numbered 0-3 for Red and 4-7 for Blue, and the
+  // ones past the team size are simply left out of the game)
+  var TEAM_SIZE = 4;
+  try { TEAM_SIZE = clamp(+localStorage.getItem('opexTeamSize') || 4, 2, 4); } catch (e) {}
+  function teamSize() { return mode === 'client' ? (NET.teamSize || 4) : TEAM_SIZE; }
+  function setTeamSize(n) {
+    if (mode === 'client' || n === TEAM_SIZE) return;
+    var people = LOBBY.filter(Boolean);
+    if (people.length > n * 2) { pop('There are too many players for ' + n + ' v ' + n, 'small'); return; }
+    // keep everyone, moving anyone who no longer fits on their team over to the other one
+    var teams = [LOBBY.slice(0, TEAM_N).filter(Boolean), LOBBY.slice(TEAM_N).filter(Boolean)];
+    for (var t = 0; t < 2; t++) while (teams[t].length > n) teams[1 - t].push(teams[t].pop());
+    for (var i = 0; i < TEAM_N * 2; i++) LOBBY[i] = null;
+    teams.forEach(function (tm, t2) { tm.forEach(function (e, j) { LOBBY[t2 * TEAM_N + j] = e; }); });
+    TEAM_SIZE = n; try { localStorage.setItem('opexTeamSize', String(n)); } catch (e) {}
+    renderLobby(); beacon();
+  }
   function hashId(id) { var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
   function myName() { var u = window.RubenAuth && RubenAuth.user && RubenAuth.user(); return (u && (u.name || u.displayName)) || 'You'; }
   function r2(v) { return Math.round(v * 100) / 100; }
@@ -2765,13 +2834,13 @@ window.RubenLB = (function () {
   // ---- the lobby: two teams of four; empty places become bots ----
   function lobbyPlace(entry) {            // a newcomer goes on the team with fewer people
     var r = LOBBY.slice(0, TEAM_N).filter(Boolean).length, b = LOBBY.slice(TEAM_N).filter(Boolean).length, from = r <= b ? 0 : TEAM_N;
-    for (var k = 0; k < 2; k++) { for (var i = from; i < from + TEAM_N; i++) if (!LOBBY[i]) { LOBBY[i] = entry; return true; } from = from ? 0 : TEAM_N; }
+    for (var k = 0; k < 2; k++) { for (var i = from; i < from + TEAM_SIZE; i++) if (!LOBBY[i]) { LOBBY[i] = entry; return true; } from = from ? 0 : TEAM_N; }
     return false;
   }
   function switchTeam(slot) {             // the organizer clicks a name: they move to the other team (if there's room)
     var e = LOBBY[slot]; if (!e) return;
     var to = slot < TEAM_N ? TEAM_N : 0;
-    for (var i = to; i < to + TEAM_N; i++) if (!LOBBY[i]) { LOBBY[i] = e; LOBBY[slot] = null; compactLobby(); renderLobby(); beacon(); return; }
+    for (var i = to; i < to + TEAM_SIZE; i++) if (!LOBBY[i]) { LOBBY[i] = e; LOBBY[slot] = null; compactLobby(); renderLobby(); beacon(); return; }
     pop('That team is full', 'small');
   }
   function compactLobby() {
@@ -2788,14 +2857,18 @@ window.RubenLB = (function () {
     });
   }
   function renderLobby() {
-    var slots = lobbySlots(), host = mode !== 'client';
+    var slots = lobbySlots(), host = mode !== 'client', size = teamSize();
+    Array.prototype.forEach.call(document.querySelectorAll('#sizePick button'), function (b) {
+      var n = +b.getAttribute('data-n'); b.classList.toggle('on', n === size); b.disabled = !host;
+    });
+    $('sizePick').classList.toggle('ro', !host);
     $('codeBig').textContent = NET.code || '—';
     $('lobbyNote').innerHTML = mode === 'offline' ? 'Friends can only join on the live arcade (signed in). Press <b>Play</b> to take on the bots.'
       : host ? 'Friends pick <b>Join</b> on the Opex screen and type this code. Click a name to move them to the other team. Empty places are filled with bots.'
-      : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
+      : !NET.hostSeen ? 'Looking for the game…' : NET.slots && NET.you && NET.slots.indexOf(hashId(NET.you)) < 0 && NET.phase !== 1 ? 'The teams are full. Ask the organizer to pick a bigger game.' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
     [0, 1].forEach(function (t) {
       var html = '';
-      for (var i = t * TEAM_N; i < t * TEAM_N + TEAM_N; i++) {
+      for (var i = t * TEAM_N; i < t * TEAM_N + size; i++) {
         var s = slots[i];
         html += s ? '<li data-slot="' + i + '" class="' + (host && !s.me ? 'move' : '') + '"><canvas class="head" width="60" height="60" data-slot="' + i + '"></canvas><span>' + esc(s.me ? s.name + ' (you)' : s.name) + '</span>' + (s.host ? ' <small>⭐</small>' : '') + '</li>'
           : '<li class="bot"><i>🤖</i><span>Bot</span></li>';
@@ -2811,31 +2884,36 @@ window.RubenLB = (function () {
   document.addEventListener('click', function (e) {
     var li = e.target.closest && e.target.closest('#lobbyPanel li.move');
     if (li && state === 'lobby' && mode !== 'client') switchTeam(+li.getAttribute('data-slot'));
+    var sb = e.target.closest && e.target.closest('#sizePick button');
+    if (sb && state === 'lobby' && mode !== 'client') setTeamSize(+sb.getAttribute('data-n'));
   });
   function beacon() {
     if (!NET.host || !NET.open) return;
     NET.beaconT = 1;
-    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(LOBBY.map(function (e) { return e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0; })).join(','));
+    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(LOBBY.map(function (e) { return e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0; }), [TEAM_SIZE]).join(','));
   }
   // ---- the organizer starts the game ----
   function hostPlay() {
     if (mode === 'client') return;
     compactLobby();
     var skills = [], roster = LOBBY.map(function (e, i) {
+      if (i % TEAM_N >= TEAM_SIZE) { skills[i] = 0; return { kind: 'none' }; }          // (a place past the team size)
       if (e) return { kind: e.kind === 'me' ? 'me' : 'human', id: e.id, hash: e.kind === 'me' ? hashId(NET.you || 'me') : e.hash, name: e.name, av: e.av };
-      var sk = clamp(0.38 + Math.random() * 0.55, 0, 0.95); skills[i] = sk; return { kind: 'bot', skill: sk };
+      var sk = clamp(0.55 + Math.random() * 0.4, 0, 0.95); skills[i] = sk; return { kind: 'bot', skill: sk };
     });
     var mine = 0; LOBBY.forEach(function (e, i) { if (e && e.kind === 'me') mine = i; });
     if (NET.open) {
-      var msg = 's' + [3, 1].concat(LOBBY.map(function (e, i) { return e ? 0 : Math.round(skills[i] * 100); }), roster.map(function (r) { return r.kind === 'bot' ? 0 : r.hash; })).join(',');
+      var msg = 's' + [3, TEAM_SIZE].concat(LOBBY.map(function (e, i) { return e ? 0 : Math.round(skills[i] * 100); }), roster.map(function (r) { return r.kind === 'bot' ? 0 : r.hash; })).join(',');
       netSend(msg); setTimeout(function () { netSend(msg); }, 200);
     }
     startMatch(roster, mine);
     beacon();
   }
   function clientStart(d) {
-    var skills = d.slice(2, 10), hashes = d.slice(10, 18), mine = hashId(NET.you), slot = -1;
+    var skills = d.slice(2, 10), hashes = d.slice(10, 18), mine = hashId(NET.you), slot = -1, size = d[1] >= 2 && d[1] <= 4 ? d[1] : 4;
+    NET.teamSize = size;
     var roster = hashes.map(function (h, i) {
+      if (i % TEAM_N >= size) return { kind: 'none' };
       if (!h) return { kind: 'bot', skill: skills[i] / 100 };
       if (h === mine) { slot = i; return { kind: 'me', id: NET.you, hash: h, name: myName(), av: myAvatar() }; }
       for (var id in NET.others) if (hashId(id) === h) return { kind: 'human', id: id, hash: h, name: NET.others[id].name, av: NET.others[id].av };
@@ -2892,7 +2970,7 @@ window.RubenLB = (function () {
       if (!d.every(isFinite)) return;
       var type = d[0], fromHost = id === NET.hostId, inGame = state === 'playing' || state === 'countdown' || state === 'over';
       if (type === 2) {
-        if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 10); if (state === 'lobby') renderLobby(); } }
+        if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 10); NET.teamSize = d[10] >= 2 && d[10] <= 4 ? d[10] : 4; if (state === 'lobby') renderLobby(); } }
       } else if (type === 3 && fromHost && state === 'lobby') clientStart(d);
       else if (type === 1 && inGame) { var p = personById(id); if (p && p !== ME && d.length >= 12) pushSnap(p, d, 2, senderTime(id, d[11])); }
       else if (type === 8 && fromHost && inGame) {
@@ -3069,19 +3147,22 @@ window.RubenLB = (function () {
       var p = { slot: slot, team: team, kind: r.kind, id: r.id || '', hash: r.hash || 0, name: r.name, av: r.av || null, active: true,
                 x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, vx: 0, vy: 0, vz: 0, yaw: team ? 0 : Math.PI, pitch: 0, crouchK: 0, onGround: true,
                 jailT: 0, safeT: 0, tags: 0, caps: 0, snaps: [], lastT: -9, bot: null };
+      if (r.kind === 'none') { p.active = false; p.name = ''; p.kind = 'none'; p.y = -50; }         // (a place past the team size: not in this game)
       if (r.kind === 'bot') { botN++; p.name = r.name || ('BOT' + botN); p.bot = newBotBrain(r.skill || 0.6, 'mid'); p.av = botAvatar(slot); }
       p.R = buildPerson(p.av || AV_DEF, team); scene.add(p.R.obj);
       p.tag = nameTag(p.name, team); scene.add(p.tag);
       return p;
     });
+    PEOPLE.forEach(function (p) { if (p.kind === 'none') { p.R.obj.visible = false; p.tag.visible = false; } });
     ME = PEOPLE[mySlot] || null;
     if (ME) { ME.R.obj.visible = false; ME.tag.visible = false; }
     assignRoles();
   }
   function assignRoles() {
     [0, 1].forEach(function (t) {
-      var bots = PEOPLE.filter(function (p) { return p.team === t && p.bot; }), humans = TEAM_N - bots.length;
-      var roles = humans === 0 ? ['attack', 'attack', 'mid', 'defend'] : humans === 1 ? ['attack', 'mid', 'defend'] : humans === 2 ? ['attack', 'defend'] : ['defend'];
+      // (by how many bots the team has: someone always minds the flag, the next goes after theirs)
+      var bots = PEOPLE.filter(function (p) { return p.team === t && p.bot; }), n = bots.length;
+      var roles = n >= 4 ? ['attack', 'defend', 'attack', 'mid'] : n === 3 ? ['attack', 'defend', 'mid'] : n === 2 ? ['attack', 'defend'] : ['defend'];
       bots.sort(function (a, b) { return b.bot.skill - a.bot.skill; }).forEach(function (b, i) { b.bot.role = roles[i % roles.length]; });
     });
   }
@@ -3156,6 +3237,7 @@ window.RubenLB = (function () {
   // everyone: show a tag
   function onTagged(v, s, at) {
     var vic = PEOPLE[v], sh = PEOPLE[s]; if (!vic) return;
+    if (at) paintHit(vic, at);
     if (at) { burst(at[0], at[1], at[2], 22, PAINT_COL[sh ? sh.team : 0], 2.2); sfxSplat({ x: at[0], y: at[1], z: at[2] }, 1); }
     feed((sh ? '<b style="color:' + TEAM_CSS[sh.team] + '">' + esc(sh.name) + '</b>' : '?') + ' 🎯 <b style="color:' + TEAM_CSS[vic.team] + '">' + esc(vic.name) + '</b>');
     if (vic === ME) { if (!isHost()) { vic.jailT = JAIL_SECS; sendToJail(vic); } $('jailBox').hidden = false; $('jailBy').textContent = sh ? sh.name : ''; sfxWhistle(); keys.fire = false; }
@@ -3175,10 +3257,11 @@ window.RubenLB = (function () {
   }
   function spawnBall(slot, ox, oy, oz, vx, vy, vz, auth) {
     var p = PEOPLE[slot], b = freeBall(), team = p ? p.team : 0;
-    b.on = true; b.slot = slot; b.team = team; b.auth = auth; b.life = 2.2;
+    b.on = true; b.slot = slot; b.team = team; b.auth = auth; b.life = 2.2; b.whizz = false; b.near = 1e9;
     b.pos = new THREE.Vector3(ox, oy, oz); b.vel = new THREE.Vector3(vx, vy, vz);
     b.mesh.material = b.mesh.userData.mats[team]; b.mesh.visible = true; b.mesh.position.copy(b.pos);
     if (p && p !== ME) sfxShot({ x: ox, y: oy, z: oz });
+    if (isHost() && p) botsHear(ox, oz, team, ox, oz, 22);
   }
   var _dir = new THREE.Vector3();
   // fire one ball from a person along yaw/pitch (the local player, or a bot on the organizer's game)
@@ -3197,6 +3280,12 @@ window.RubenLB = (function () {
       var b = balls[i]; if (!b.on) continue;
       _p0.copy(b.pos); b.vel.y -= BALL_G * dt; b.pos.addScaledVector(b.vel, dt); b.life -= dt;
       var hit = segHit(_p0.x, _p0.y, _p0.z, b.pos.x, b.pos.y, b.pos.z), tHit = hit ? hit.t : 1.01, who = null, wp = null;
+      // (the other team's paint going close past your head: you hear it go by)
+      if (ME && b.team !== ME.team && !b.whizz && ME.jailT <= 0 && state === 'playing') {
+        var nd = segPointDist(_p0, b.pos, ME.x, eyeOf(ME), ME.z);
+        if (nd < 1.8 && nd > b.near + 0.01) { b.whizz = true; sfxWhizz(b.pos, 1 - nd / 1.8); }
+        b.near = Math.min(b.near, nd);
+      }
       // the people on the other team (the jail and the just-released are safe)
       for (var k = 0; k < PEOPLE.length; k++) {
         var p = PEOPLE[k];
@@ -3217,11 +3306,20 @@ window.RubenLB = (function () {
         var hp = _sv.set(lerp(_p0.x, b.pos.x, hit.t), lerp(_p0.y, b.pos.y, hit.t), lerp(_p0.z, b.pos.z, hit.t));
         if (inStream(hp.x) && hp.y <= WATER_Y + 0.05) burst(hp.x, WATER_Y + 0.05, hp.z, 8, 0xd8f0ff, 1.2);
         else { addSplat(world, hp, new THREE.Vector3(hit.nx, hit.ny, hit.nz), 0.42, b.team); burst(hp.x, hp.y, hp.z, 8, PAINT_COL[b.team], 1.4); }
-        if (camera.position.distanceToSquared(hp) < 900) sfxSplat(hp, 0.35);
+        // a hit close to you, from the other team: a sharp, unmistakable crack (you're being shot at)
+        var dMe = ME ? Math.hypot(hp.x - ME.x, hp.y - eyeOf(ME), hp.z - ME.z) : 1e9;
+        if (ME && b.team !== ME.team && dMe < 14) sfxThwack(hp, 1 - dMe / 14);
+        else if (camera.position.distanceToSquared(hp) < 900) sfxSplat(hp, 0.35);
+        if (isHost()) { var shr = PEOPLE[b.slot]; if (shr) botsHear(hp.x, hp.z, b.team, shr.x, shr.z, 5); }
         b.on = false; b.mesh.visible = false; continue;
       }
       if (b.life <= 0) { b.on = false; b.mesh.visible = false; } else b.mesh.position.copy(b.pos);
     }
+  }
+  function segPointDist(p0, p1, x, y, z) {         // how close the segment p0-p1 comes to a point
+    var dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z, L = dx * dx + dy * dy + dz * dz;
+    var t = L > 1e-9 ? clamp(((x - p0.x) * dx + (y - p0.y) * dy + (z - p0.z) * dz) / L, 0, 1) : 0;
+    return Math.hypot(p0.x + dx * t - x, p0.y + dy * t - y, p0.z + dz * t - z);
   }
   function segSphereT(p0, p1, s) {           // where along p0-p1 (0..1) it first comes within s[3] of the sphere's middle
     var dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z, fx = p0.x - s[0], fy = p0.y - s[1], fz = p0.z - s[2];
@@ -3389,7 +3487,7 @@ window.RubenLB = (function () {
     var w = endInfo.winner, c = PEOPLE[endInfo.cap];
     var head = w === 2 ? 'Time\'s up! It\'s a draw.' : '<span style="color:' + TEAM_CSS[w] + '">' + TEAM_NAME[w] + ' wins!</span>';
     var sub = c ? esc(c.name) + ' brought the ' + TEAM_NAME[1 - c.team] + ' flag home.' : '';
-    var rows = PEOPLE.slice().sort(function (a, b) { return b.caps - a.caps || b.tags - a.tags; }).map(function (p) {
+    var rows = PEOPLE.filter(function (p) { return p.kind !== 'none'; }).sort(function (a, b) { return b.caps - a.caps || b.tags - a.tags; }).map(function (p) {
       return '<tr' + (p === ME ? ' class="me"' : '') + '><td><i class="dot" style="background:' + TEAM_CSS[p.team] + '"></i>' + esc(p === ME ? p.name + ' (you)' : p.name) + '</td><td>' + p.tags + '</td><td>' + (p.caps ? '🚩' : '') + '</td></tr>';
     }).join('');
     $('resHead').innerHTML = head; $('resSub').textContent = sub;
@@ -3601,7 +3699,7 @@ window.RubenLB = (function () {
   function showBoard(on) {
     var b = $('board'); b.hidden = !on; if (!on) return;
     b.innerHTML = [0, 1].map(function (t) {
-      return '<div><h4 style="color:' + TEAM_CSS[t] + '">' + TEAM_NAME[t] + '</h4>' + PEOPLE.filter(function (p) { return p.team === t; }).map(function (p) {
+      return '<div><h4 style="color:' + TEAM_CSS[t] + '">' + TEAM_NAME[t] + '</h4>' + PEOPLE.filter(function (p) { return p.team === t && p.kind !== 'none'; }).map(function (p) {
         return '<p>' + esc(p.name) + (p === ME ? ' (you)' : '') + '<b>' + p.tags + '</b></p>'; }).join('') + '</div>';
     }).join('');
   }
@@ -3746,6 +3844,20 @@ window.RubenLB = (function () {
     if (!audio()) return; var sp = spatial(pos), t = actx.currentTime; if (sp.g * vol < 0.03) return;
     var n = noise(), f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
     var g = actx.createGain(); n.connect(f); f.connect(g); g.connect(out(0.6 * sp.g * vol, sp.pan)); env(g, t, 0.004, 0.8, 0.09); n.start(t); n.stop(t + 0.14);
+  }
+  function sfxThwack(pos, k) {                 // paint smacking into wood or stone close by: crack, then the wet splat
+    if (!audio()) return; var sp = spatial(pos), t = actx.currentTime, g0 = 0.35 + 0.65 * k;
+    var n = noise(), hf = actx.createBiquadFilter(); hf.type = 'highpass'; hf.frequency.value = 2200;
+    var g = actx.createGain(); n.connect(hf); hf.connect(g); g.connect(out(0.9 * g0, sp.pan)); env(g, t, 0.001, 0.9, 0.03); n.start(t); n.stop(t + 0.06);
+    var o = actx.createOscillator(), og = actx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.06);
+    o.connect(og); og.connect(out(0.55 * g0, sp.pan)); env(og, t, 0.001, 0.9, 0.07); o.start(t); o.stop(t + 0.1);
+    var n2 = noise(), lf = actx.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 1300;
+    var g2 = actx.createGain(); n2.connect(lf); lf.connect(g2); g2.connect(out(0.6 * g0, sp.pan)); env(g2, t + 0.012, 0.004, 0.8, 0.12); n2.start(t); n2.stop(t + 0.2);
+  }
+  function sfxWhizz(pos, k) {                  // a paintball going past your ear
+    if (!audio()) return; var sp = spatial(pos), t = actx.currentTime;
+    var n = noise(), f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(3400, t); f.frequency.exponentialRampToValueAtTime(1100, t + 0.2);
+    var g = actx.createGain(); n.connect(f); f.connect(g); g.connect(out(0.3 + 0.4 * k, sp.pan)); env(g, t, 0.03, 0.8, 0.18); n.start(t); n.stop(t + 0.26);
   }
   function sfxStep() {
     if (!audio()) return; var t = actx.currentTime, n = noise(), f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
