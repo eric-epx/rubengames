@@ -1793,6 +1793,7 @@ window.RubenLB = (function () {
         break;
       }
     }
+    if (ROBO_SPH.length) { var rh = robotHit(ax, ay, az, bx, by, bz, Math.min(best, 1)); if (rh) return rh; }      // (the builder robots stop paint too)
     return best <= 1 ? { t: best, nx: nx, ny: ny, nz: nz } : null;
   }
   function canSee(ax, ay, az, bx, by, bz) { return !segHit(ax, ay, az, bx, by, bz, false, true); }
@@ -2483,9 +2484,8 @@ window.RubenLB = (function () {
     pod(42, -18, 5.2, ['w', 's', 'n'], mz); prop('telescope', 42, -18, mz, { y: 2.7 });
     prop('bigDish', 33.5, -13, mz); mbox(32.9, 34.1, -0.3, 4.2, -13.6, -12.4, 'hidden', mz);
     // robots, switched off where they stood (good to crouch behind)
-    [[14, -54, 0.4, 0], [-20, -66, 2.2, 1], [34, -50, -0.8, 2], [-2, -50, 3.0, 1], [23, -30, 1.4, 0], [-44, -20, -2.0, 2]].forEach(function (q) {
-      prop('robot', q[0], q[1], mz, { rot: q[2], v: q[3] }); mbox(q[0] - 0.75, q[0] + 0.75, -0.3, q[3] === 2 ? 1.1 : 1.75, q[1] - 0.75, q[1] + 0.75, 'hidden', mz); cover(q[0] + 1.3, q[1], mz);
-    });
+    // the builder robots walk their loads between piles of materials (where they walk is worked out once the map is built)
+    [[-20, -30, 2, -56], [21, -46, 38, -28], [-40, -56, -8, -66]].forEach(function (q) { robotRoute(q[0], q[1], q[2], q[3], mz); });
     // hovercraft and flying cars, parked
     prop('hover', -30, -16, mz, { rot: 0 }); mbox(-31.4, -28.6, -0.3, 1.7, -18.6, -13.4, 'hidden', mz);
     prop('hover', 12, -10, mz, { rot: Math.PI / 2 }); mbox(9.4, 14.6, -0.3, 1.7, -11.4, -8.6, 'hidden', mz);
@@ -2506,6 +2506,7 @@ window.RubenLB = (function () {
     [[-14, 6, 0xff4ae0], [14, -6, 0x46f0ff]].forEach(function (q) { metalWall(q[0] - 4, q[1], q[0] + 4, q[1], 2.2, [{ a: 3.2, b: 4.8, y0: 0.9, y1: 1.6 }], 1, 0x9aa0ae, q[2]); });
     pod(-30, 4, 5.2, ['n', 's', 'e', 'w'], 1); pod(30, -4, 5.2, ['n', 's', 'e', 'w'], 1);
     [[-20, -14], [20, 14], [-8, 16], [8, -16]].forEach(function (q, i) { crate(q[0], q[1], 0.75, 1.3, 1, [0x46f0ff, 0xff4ae0][i % 2]); });    screen(-46, 0, 'e', 1); screen(46, 0, 'w', 1);
+    robotRoute(-22, 8, 22, -8, 1);
     // flying cars and a hovercraft cruising overhead (out of reach)
     for (var f = 0; f < 7; f++) PROPS.push({ k: 'flyer', x: 0, z: 0, rot: 0, R: 30 + f * 9, h: 14 + (f % 4) * 4.5, sp: (f % 2 ? 1 : -1) * (0.12 + f * 0.015), ph: f * 1.7, ex: 0.55 + (f % 3) * 0.12, c: [0xff4ae0, 0x46c8ff, 0xffd84a, 0xa6ff4a, 0xffffff, 0xff7a2a, 0x8a6aff][f] });
   }
@@ -2536,6 +2537,14 @@ window.RubenLB = (function () {
     lowBox(cx - 2.2, cx - 0.8, cz - 0.5, cz + 0.5, 0.95, 'cargo', mz); prop('console', cx - 1.5, cz, mz, { rot: 0, w: 1.2 });
     lowBox(cx + 0.8, cx + 2.2, cz - 0.5, cz + 0.5, 0.95, 'cargo', mz); prop('console', cx + 1.5, cz, mz, { rot: 0, w: 1.2 });
   }
+  // a robot's beat: from a pile of materials at one end to a pile at the other
+  function robotRoute(ax, az, bx, bz, mz) {
+    PROPS.push({ k: 'roboRoute', x: 0, z: 0, rot: 0, ax: ax, az: MZ(az, mz), bx: bx, bz: MZ(bz, mz) });
+    [[ax, az], [bx, bz]].forEach(function (q, i) {
+      var offs = [[1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]];
+      for (var k = 0; k < 4; k++) { var px = q[0] + offs[k][0], pz = q[1] + offs[k][1]; if (clearOf(px, pz, 0.9)) { lowBox(px - 0.55, px + 0.55, pz - 0.45, pz + 0.45, 0.8, 'cargo', mz); prop('pile', px, pz, mz, { v: i }); break; } }
+    });
+  }
   // a big screen on two legs (bottom edge 2.6 m up), facing 'e' or 'w'
   function screen(x, z, face, mz) {
     var W = 8.5, y0 = 2.6, y1 = 7.2;
@@ -2549,7 +2558,7 @@ window.RubenLB = (function () {
     // the plain beyond: rocks, far-off domes and towers, the mountains of another world (scenery)
     var out = seeded(41);
     for (var n = 0; n < 60; n++) { var sx = (out() * 2 - 1) * 170, sz = (out() * 2 - 1) * 210; if (Math.abs(sx) < HALF_W + 6 && Math.abs(sz) < HALF_L + 6) continue; PROPS.push({ k: out() < 0.7 ? 'boulder' : 'crystal', x: sx, z: sz, r: 1 + out() * 5, s: 1 + out() * 3, c: 0x46f0ff, rot: 0 }); }
-    [[-200, 120, 80, 60], [190, -100, 90, 70], [40, 260, 110, 80], [-60, -260, 100, 70]].forEach(function (q) { PROPS.push({ k: 'peak', x: q[0], z: q[1], r: q[2], h: q[3], rot: 0 }); });
+    PROPS.push({ k: 'futureCity', x: 0, z: 0, rot: 0 });
   }
   MAPS[3] = { key: 'space', name: 'Final Frontier', blurb: 'An outpost on another world: pods, craters and neon', w: 50, l: 105, jail: { x: 0, z: 0, hw: 3.2 }, jailH: 2.9, spawnZ: 85,
     respawn: [[7, 82], [-8, 84], [0, 94], [18, 86]], height: heightSci, build: buildFinalFrontier, cage: true, cagePillar: 'panel', glowBars: true };
@@ -3189,7 +3198,7 @@ window.RubenLB = (function () {
     0: { bg: 0xbcd3e2, fog: [0xc4d6d8, 38, 175], sky: [0xd6e4ea, 0x6e9ccc], hemi: [0xdcecff, 0x5a5236, 0.82], sun: [0xfff0d0, 1.1], exp: 1.08 },
     1: { bg: 0x6fa3dc, fog: [0xd6d3cc, 70, 330], sky: [0xd4e0ea, 0x2f6cc4], hemi: [0xe8f0ff, 0x8a5a3c, 0.78], sun: [0xfff0d8, 1.25], exp: 1.05 },
     2: { bg: 0xc89a6a, fog: [0xc99a62, 24, 250], sky: [0xf2c27a, 0x4e5470], hemi: [0xffe2b8, 0x5a4232, 0.86], sun: [0xffc477, 1.15], exp: 1.1 },
-    3: { bg: 0x0a0c1c, fog: [0x2a2848, 60, 320], sky: [0x3a2c5a, 0x02030a], hemi: [0xc0ccff, 0x4a4060, 0.95], sun: [0xe8f0ff, 1.2], exp: 1.12 }
+    3: { bg: 0x05060e, fog: [0x14162a, 150, 620], sky: [0x3a2c5a, 0x02030a], hemi: [0xc0ccff, 0x4a4060, 0.95], sun: [0xe8f0ff, 1.2], exp: 1.12 }
   };
   var FIRES = [], SMOKE = null, MAPFX = [];
   function makeMapTextures() {
@@ -3313,13 +3322,9 @@ window.RubenLB = (function () {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     var st = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false }));
     st.renderOrder = -1; scene.userData.sky.add(st); scene.userData.stars = st;
-    // a ringed planet and a small moon hanging in the sky
-    var pl = new THREE.Mesh(new THREE.SphereGeometry(38, 32, 20), new THREE.MeshBasicMaterial({ map: canvasTex(256, 128, function (gg, w, h) { for (var y = 0; y < h; y++) { var v = Math.sin(y / h * 22) * 0.5 + 0.5; gg.fillStyle = 'rgb(' + (170 + v * 60 | 0) + ',' + (110 + v * 50 | 0) + ',' + (150 + v * 40 | 0) + ')'; gg.fillRect(0, y, w, 1); } }, false), fog: false }));
-    pl.position.set(-150, 150, -180); scene.userData.sky.add(pl);
-    var ring = new THREE.Mesh(new THREE.RingGeometry(48, 70, 48), new THREE.MeshBasicMaterial({ color: 0xd8c0e0, transparent: true, opacity: 0.45, side: THREE.DoubleSide, fog: false, depthWrite: false }));
-    ring.position.copy(pl.position); ring.rotation.set(1.2, 0.3, 0.4); scene.userData.sky.add(ring);
-    var moon = new THREE.Mesh(new THREE.SphereGeometry(9, 20, 14), new THREE.MeshBasicMaterial({ color: 0xbfc6d8, fog: false })); moon.position.set(170, 110, 120); scene.userData.sky.add(moon);
-    [st, pl, ring, moon].forEach(function (o) { o.userData.space = true; });
+    // the Earth, big and blue over the hills
+    var E = buildEarth(scene.userData.sky);
+    [st, E[0], E[1]].forEach(function (o) { o.userData.space = true; });
   }
   function showSpace(on) { var s = scene.userData.sky; if (s) s.children.forEach(function (o) { if (o.userData.space) o.visible = on; }); }
   function mapGroundColor(x, z, h) {
@@ -3480,7 +3485,7 @@ window.RubenLB = (function () {
     if (!MAT.concreteV && TEX.concrete) MAT.concreteV = new THREE.MeshLambertMaterial({ map: TEX.concrete, vertexColors: true });
     var W = MAT.woodV, P = MAT.plain, S = MAT.metalS, GL = MAT.glowP, rng = seeded(101);
     FIRES = [];
-    var screens = [], flyers = [], bushes = [], cactus = TREES.filter(function (t) { return t.kind === 'cactus'; });
+    var routes = [], screens = [], flyers = [], bushes = [], cactus = TREES.filter(function (t) { return t.kind === 'cactus'; });
     PROPS.forEach(function (p) {
       var k = p.k, s, i;
       switch (k) {
@@ -3649,12 +3654,11 @@ window.RubenLB = (function () {
           bakeAt(p, MAT.panel, G.box, 0, 1.08, -0.6, 1.8, 0.62, 2.0, 0xffd84a); bakeAt(p, MAT.glassB || P, G.box, 0, 1.2, -1.62, 1.6, 0.45, 0.05, 0x3aa8ff);
           bakeAt(p, S, G.torus, 0, 1.7, 2.0, 2.0, 2.0, 2.0, 0x5a6070); bakeAt(p, GL, G.cyl, 0, -0.02, 0, 2.95, 0.08, 5.1, 0x46c8ff); break;
         }
-        case 'fcar': {                          // a flying car, parked: a sleek body with glowing lift pads
-          var fc = new THREE.Color(p.c);
-          bakeAt(p, MAT.shiny, G.sph, 0, 0.75, 0, 1.9, 0.9, 4.3, fc); bakeAt(p, MAT.glassB || P, G.sph, 0, 1.05, -0.3, 1.3, 0.7, 1.9, 0x3aa8ff);
-          [[-1.0, -1.4], [1.0, -1.4], [-1.0, 1.4], [1.0, 1.4]].forEach(function (c) { bakeAt(p, S, G.cyl, c[0], 0.2, c[1], 0.8, 0.3, 0.8, 0x3a3e48); bakeAt(p, GL, G.cyl, c[0], 0.14, c[1], 0.62, 0.05, 0.62, 0x46f0ff); }); break;
-        }
+        case 'fcar': { var fm = flyerModel(p.c); fm.position.set(p.x, heightAt(p.x, p.z) + 0.75, p.z); fm.rotation.y = p.rot; world.add(fm); break; }
         case 'screen': screens.push(p); break;
+        case 'roboRoute': routes.push(p); break;
+        case 'futureCity': buildFutureCity(); break;
+        case 'pile': if (p.v) { for (i = 0; i < 4; i++) bakeAt(p, S, G.box, -0.3 + (i % 2) * 0.6, 0.8 + Math.floor(i / 2) * 0.22, 0, 0.12, 0.2, 2.6, 0x9aa0ae); } else { bakeAt(p, MAT.panel, G.box, -0.2, 0.8, 0, 0.5, 0.42, 0.42, 0x5a6070); bakeAt(p, GL, G.box, -0.2, 0.98, 0, 0.52, 0.05, 0.44, 0x46f0ff); } break;
         case 'flyer': flyers.push(p); break;
         case 'grass': {                         // a tuft of grass blades, green to straw
           var gc = new THREE.Color().setHSL(lerp(0.2, 0.12, p.dry), lerp(0.45, 0.35, p.dry), lerp(0.36, 0.55, p.dry));
@@ -3733,7 +3737,7 @@ window.RubenLB = (function () {
       }
     });
     bakeEnd();
-    buildFireFx(); buildScreens(screens); buildFlyers(flyers);
+    buildFireFx(); buildScreens(screens); buildFlyers(flyers); buildRobots(routes);
   }
   // ---- southern Utah: sandstone monoliths, banded buttes, and the far blue plateaus ----
   var UT_BANDS = [0xb0532e, 0xbe6036, 0xa44a2a, 0xc86c3e, 0xb65a32, 0xac502c, 0xc26638];
@@ -3853,14 +3857,8 @@ window.RubenLB = (function () {
   var FLYERS = [];
   function buildFlyers(list) {
     FLYERS = [];
-    list.forEach(function (p) {
-      var g = new THREE.Group(), c = new THREE.Color(p.c);
-      var body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshPhongMaterial({ color: c, shininess: 80, specular: 0x888888 })); body.scale.set(0.95, 0.45, 2.15); g.add(body);
-      var cab = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), new THREE.MeshPhongMaterial({ color: 0x3aa8ff, emissive: 0x0a3a7a, transparent: true, opacity: 0.7, shininess: 120 })); cab.scale.set(0.65, 0.36, 0.95); cab.position.set(0, 0.3, -0.3); g.add(cab);
-      [[-0.95, -1.2], [0.95, -1.2], [-0.95, 1.2], [0.95, 1.2]].forEach(function (q) { var pd = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.12, 12), new THREE.MeshBasicMaterial({ color: 0x46f0ff })); pd.position.set(q[0], -0.3, q[1]); g.add(pd); });
-      var tl = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: p.c, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); tl.scale.setScalar(2.2); tl.position.set(0, -0.2, 2.2); g.add(tl);
-      world.add(g); FLYERS.push({ g: g, p: p });
-    });
+    if (list.length) for (var k = 0; k < 14; k++) list.push({ R: 70 + k * 7, h: 38 + (k % 5) * 12, sp: (k % 2 ? 1 : -1) * (0.05 + k * 0.004), ph: k * 2.3, ex: 0.9 + (k % 3) * 0.1, c: [0xe8eaf0, 0x2a2e38, 0xff4ae0, 0x46c8ff, 0xffd84a][k % 5] });
+    list.forEach(function (p) { var g = flyerModel(p.c); world.add(g); FLYERS.push({ g: g, p: p }); });
   }
   function animateFlyers(dt) {
     FLYERS.forEach(function (F) {
@@ -3885,7 +3883,7 @@ window.RubenLB = (function () {
     });
   }
   function animateMap(dt) {
-    animateScreens(dt); animateFlyers(dt);
+    animateScreens(dt); animateFlyers(dt); animateRobots(dt); animateTraffic(dt);
     if (!FIRES.length || !SMOKE) return;
     FIRES.forEach(function (f) {
       if (f.meshes) f.meshes.forEach(function (m, i) { var s = 0.8 + Math.sin(now * (9 + i * 3) + i) * 0.2 + Math.random() * 0.1; m.scale.set(s, 0.8 + Math.sin(now * (7 + i * 2)) * 0.25 + Math.random() * 0.15, s); m.rotation.y += dt * (1 + i); });
@@ -3912,7 +3910,7 @@ window.RubenLB = (function () {
       o.traverse(function (q) { if (q.geometry && !(GEO && Object.keys(GEO).some(function (k) { return GEO[k] === q.geometry; }))) q.geometry.dispose(); if (q.material && q.material.map && q.material.map.userData && q.material.map.userData.sign) q.material.map.dispose(); });
     });
     if (FLAG) FLAG.forEach(function (f) { scene.remove(f.g); });
-    FIRES = []; SMOKE = null;
+    FIRES = []; SMOKE = null; clearRobots();
   }
   function switchMap(id) {
     if (renderer && MAP_ID === id && world.children.length) return false;
@@ -4257,6 +4255,329 @@ window.RubenLB = (function () {
     var m = a.clone().lerp(b, 0.5); m.y -= a.distanceTo(b) * 0.08 + 0.4;
     var tube = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.035, 5, false);
     bake(P, tube, 0, 0, 0, 0, 1, 1, 1, 0x141210);
+  }
+  // =====================================================================
+  // Final Frontier, the city round it: a big blue Earth in the black sky, tall new towers of shining blue glass,
+  // glass-domed districts and white habitat domes, elevated highways looping and crossing with traffic streaming
+  // along them, sleek flying cars, and the robots that build the outpost, walking their loads from pile to pile.
+  // =====================================================================
+  // ---- Earth, hanging over the grey hills ----
+  var EARTH_TEX = null;
+  function earthTex() {
+    if (EARTH_TEX) return EARTH_TEX;
+    var W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'), img = g.createImageData(W, H), d = img.data;
+    for (var y = 0; y < H; y++) {
+      var lat = (y / H - 0.5) * Math.PI, cl = Math.cos(lat);
+      for (var x = 0; x < W; x++) {
+        var lon = x / W * Math.PI * 2, px = Math.cos(lon) * cl, py = Math.sin(lat), pz = Math.sin(lon) * cl;
+        var land = fbm(px * 1.4 + 5 + pz * 0.6, py * 1.6 + pz * 1.3 + 3) + (vnoise(px * 5 + 1, py * 5 + pz * 4) - 0.5) * 0.18 + (vnoise(px * 17 + 3, py * 17 + pz * 11) - 0.5) * 0.08;
+        var cloud = fbm(px * 3.1 + pz * 2.3 + 11, py * 5 + 2 + px), i = (y * W + x) * 4, r, gg, b;
+        if (land > 0.565) { var k = clamp((land - 0.565) * 6, 0, 1); r = lerp(60, 140, k); gg = lerp(105, 115, k); b = lerp(45, 70, k); if (Math.abs(lat) < 0.5 && Math.abs(lat) > 0.15 && land > 0.62) { r = 196; gg = 168; b = 112; } }   // (green lowlands, brown highlands, deserts)
+        else { var dp = clamp((0.565 - land) * 5, 0, 1); r = lerp(40, 10, dp); gg = lerp(130, 55, dp); b = lerp(200, 140, dp); }
+        if (Math.abs(lat) > 1.2) { r = gg = b = 235; }                                         // (ice caps)
+        var cl2 = vnoise(px * 9 + pz * 4 + 7, py * 14 + 1) * 0.5 + cloud * 0.5, c = smooth((cl2 - 0.6) * 9) * 0.85 + (Math.abs(lat) > 0.2 && Math.abs(lat) < 0.5 ? smooth((cloud - 0.55) * 6) * 0.2 : 0);
+        d[i] = lerp(r, 255, c); d[i + 1] = lerp(gg, 255, c); d[i + 2] = lerp(b, 255, c); d[i + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    EARTH_TEX = new THREE.CanvasTexture(cv); return EARTH_TEX;
+  }
+  function buildEarth(sky) {
+    var dir = new THREE.Vector3(0.5, 0.55, -0.72).normalize(), R = 82, pos = dir.clone().multiplyScalar(270);
+    var earth = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.MeshPhongMaterial({ map: earthTex(), shininess: 25, specular: 0x334466, emissive: 0x08101a, fog: false }));
+    earth.position.copy(pos); earth.rotation.set(0.35, 2.2, 0.1); sky.add(earth);
+    var halo = canvasTex(128, 128, function (gg, w, h) { var gr = gg.createRadialGradient(64, 64, 40, 64, 64, 64); gr.addColorStop(0, 'rgba(120,180,255,0)'); gr.addColorStop(0.72, 'rgba(120,180,255,0.55)'); gr.addColorStop(1, 'rgba(120,180,255,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); }, false);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    glow.scale.setScalar(R * 2 * 1.38); glow.position.copy(pos); sky.add(glow);
+    return [earth, glow];
+  }
+  // ---- shining glass ----
+  var GLASS_T = null;
+  function glassTex() {                           // a curtain wall: deep blue glass, bright mullions, floor lines, some lit rooms, a sky-sheen
+    if (GLASS_T) return GLASS_T;
+    GLASS_T = canvasTex(256, 256, function (g, w, h) {
+      var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1a3a6a'); gr.addColorStop(0.5, '#2a6ab0'); gr.addColorStop(1, '#14305a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var q = Math.random(); if (q < 0.18) { g.fillStyle = q < 0.06 ? 'rgba(255,220,160,0.7)' : 'rgba(170,230,255,0.55)'; g.fillRect(c * 32 + 2, r * 32 + 3, 28, 25); } }
+      g.fillStyle = 'rgba(220,240,255,0.75)'; for (var x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h); for (var y = 0; y < h; y += 32) g.fillRect(0, y, w, 3);
+      var sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0.2, 'rgba(255,255,255,0)'); sh.addColorStop(0.35, 'rgba(255,255,255,0.22)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(0, 0, w, h);
+    }, true);
+    return GLASS_T;
+  }
+  function glassMat() { return MAT.glassT || (MAT.glassT = new THREE.MeshPhongMaterial({ map: glassTex(), vertexColors: true, shininess: 90, specular: 0xaaccff, emissive: 0x06122a })); }
+  function uvScale(geo, su, sv) { var g = geo.clone(), U = g.attributes.uv; for (var i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * su, U.getY(i) * sv); return g; }
+  function glassBox(x, y, z, w, h, d, ry, col) {     // a glass block, its windows to scale
+    var g = uvScale(new THREE.BoxGeometry(w, h, d), Math.max(w, d) / 25, h / 25); g.translate(0, h / 2, 0);
+    bake(glassMat(), g, x, y, z, ry || 0, 1, 1, 1, col || 0xffffff);
+  }
+  function glassCyl(x, y, z, r0, r1, h, seg, col) {
+    var g = uvScale(new THREE.CylinderGeometry(r1, r0, h, seg, 1, true), Math.PI * 2 * Math.max(r0, r1) / 25, h / 25); g.translate(0, h / 2, 0);
+    bake(glassMat(), g, x, y, z, 0, 1, 1, 1, col || 0xffffff);
+  }
+  // ---- the towers ----
+  function futureTower(x, z, h, type, rng) {
+    var G = propGeos(), W = MAT.panel, GL = MAT.glowP, y0 = heightAt(x, z) - 1, s = 0.8 + rng() * 0.5;
+    if (type === 0) {                              // the needle: a podium, a tall tapering glass shaft ringed in white, a crown and a spire
+      bake(W, G.box, x, y0, z, 0, 34 * s, 9, 30 * s, 0xe4e6ec);
+      glassCyl(x, y0 + 9, z, 9 * s, 6.5 * s, h * 0.55, 12); glassCyl(x, y0 + 9 + h * 0.55, z, 6.5 * s, 4 * s, h * 0.3, 12);
+      [0.3, 0.55, 0.85].forEach(function (k) { bake(W, G.cyl, x, y0 + 9 + h * k * 0.85, z, 0, 2 * lerp(9, 4, k) * s + 0.8, 1.4, 2 * lerp(9, 4, k) * s + 0.8, 0xf2f4f8); });
+      bake(W, G.cone, x, y0 + 9 + h * 0.85, z, 0, 8 * s, h * 0.12, 8 * s, 0xf2f4f8); bake(MAT.metalS, G.cyl8, x, y0 + 9 + h * 0.95, z, 0, 0.7, h * 0.25, 0.7, 0xdfe2ea);
+      bake(GL, G.sph, x, y0 + 9 + h * 1.2, z, 0, 1.2, 1.2, 1.2, 0xff4a4a);
+      [-1, 1].forEach(function (sd) { glassCyl(x + sd * 10 * s, y0 + 9, z + 6 * s, 3.5 * s, 3 * s, h * 0.42, 10); bake(W, G.cyl, x + sd * 10 * s, y0 + 9 + h * 0.42, z + 6 * s, 0, 7.6 * s, 1.2, 7.6 * s, 0xf2f4f8); });
+    } else if (type === 1) {                       // stepped blades: a cluster of glass slabs at different heights, each topped with a sloped crown
+      var n = 3 + Math.floor(rng() * 3);
+      for (var i = 0; i < n; i++) {
+        var bw = (8 + rng() * 8) * s, bd = (8 + rng() * 6) * s, bh = h * (0.45 + rng() * 0.55), bx = x + (i - (n - 1) / 2) * 9 * s, bz = z + (rng() - 0.5) * 10;
+        glassBox(bx, y0, bz, bw, bh, bd, 0, new THREE.Color(1, 1, 1).multiplyScalar(0.85 + rng() * 0.3));
+        bake(W, G.box, bx, y0 + bh, bz, 0, bw + 0.6, 1.2, bd + 0.6, 0xeef0f4);
+        bake(glassMat(), G.box, bx - bw * 0.2, y0 + bh + 1.2, bz, 0, bw * 0.6, bh * 0.08, bd * 0.8, 0xffffff, 0, 0, 0.35);
+        bake(GL, G.box, bx + bw / 2 + 0.05, y0 + 4, bz, 0, 0.15, bh - 6, 0.6, i % 2 ? 0x46f0ff : 0xff4ae0);
+      }
+    } else if (type === 2) {                       // the twist: floor upon floor, each turned a little further, white plates between
+      var fl = Math.floor(h / 4.2), bs = 16 * s;
+      for (var f = 0; f < fl; f++) {
+        var k2 = f / fl, sz2 = bs * (1 - k2 * 0.35), yy = y0 + f * 4.2, rot = f * 0.055;
+        glassBox(x, yy, z, sz2, 3.8, sz2 * 0.72, rot);
+        bake(W, G.box, x, yy + 3.8, z, rot, sz2 + 0.5, 0.4, sz2 * 0.72 + 0.5, 0xf2f4f8);
+      }
+      bake(MAT.metalS, G.cyl8, x, y0 + fl * 4.2, z, 0, 0.5, 18, 0.5, 0xdfe2ea); bake(GL, G.sph, x, y0 + fl * 4.2 + 18, z, 0, 0.8, 0.8, 0.8, 0xff4a4a);
+    } else if (type === 3) {                       // a district under a glass dome: little towers, glowing streets
+      var R = 26 * s;
+      bake(W, G.cyl, x, y0, z, 0, R * 2 + 2, 2.2, R * 2 + 2, 0xdfe2e8); bake(GL, G.cyl, x, y0 + 2.2, z, 0, R * 2 + 2.2, 0.15, R * 2 + 2.2, 0x46f0ff);
+      for (var t = 0; t < 7; t++) { var a = t * 0.9 + rng(), rr = R * 0.55 * Math.sqrt(rng()), th = 8 + rng() * R * 0.8; glassBox(x + Math.cos(a) * rr, y0 + 2, z + Math.sin(a) * rr, 3 + rng() * 4, th, 3 + rng() * 4, a); }
+      glassCyl(x, y0 + 2, z, 2.4, 1.2, R * 0.85, 10);
+      for (var l = 0; l < 4; l++) bake(GL, G.box, x, y0 + 2.25, z, l * 0.785, R * 1.8, 0.05, 0.4, 0x46c8ff);
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), MAT.domeGlass || (MAT.domeGlass = new THREE.MeshPhongMaterial({ color: 0xa8d8ff, transparent: true, opacity: 0.22, shininess: 120, specular: 0xffffff, depthWrite: false, side: THREE.DoubleSide })));
+      dome.position.set(x, y0 + 2.2, z); dome.renderOrder = 2; world.add(dome);
+      var frame = new THREE.Mesh(new THREE.SphereGeometry(R + 0.05, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), MAT.domeFrame || (MAT.domeFrame = new THREE.MeshBasicMaterial({ color: 0xdfe8f0, wireframe: true, transparent: true, opacity: 0.35 })));
+      frame.position.copy(dome.position); world.add(frame);
+    } else {                                       // a cluster of white habitat domes, glowing windows round them, tubes between
+      var nd = 3 + Math.floor(rng() * 3), centres = [];
+      for (var j = 0; j < nd; j++) {
+        var a2 = j / nd * 6.283 + rng(), r2 = j ? 9 + rng() * 6 : 0, cx = x + Math.cos(a2) * r2, cz = z + Math.sin(a2) * r2, dr = (j ? 4 + rng() * 3 : 8) * s;
+        bake(W, G.cyl, cx, y0, cz, 0, dr * 2, 2.6, dr * 2, 0xe8eaee);
+        bake(W, new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), cx, y0 + 2.6, cz, 0, dr, dr * 0.75, dr, 0xf0f2f6);
+        bake(GL, G.cyl, cx, y0 + 1.3, cz, 0, dr * 2 + 0.08, 0.5, dr * 2 + 0.08, 0xffd890);
+        centres.push([cx, cz, dr]);
+      }
+      for (var c2 = 1; c2 < centres.length; c2++) { var A = centres[0], B = centres[c2], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz); bake(W, G.cyl, (A[0] + B[0]) / 2, y0 + 1.6, (A[1] + B[1]) / 2, Math.atan2(dx, dz), 1.6, L, 1.6, 0xdcdfe6, Math.PI / 2); }
+      bake(MAT.metalS, G.cyl8, x + 3, y0, z - 3, 0, 0.4, 14, 0.4, 0xdfe2ea); bake(GL, G.sph, x + 3, y0 + 14, z - 3, 0, 0.5, 0.5, 0.5, 0xff4a4a);
+    }
+  }
+  // ---- the highways: loops round the outpost and roads out to the city, up on pylons, with traffic ----
+  var ROADS = [], TRAFFIC = null, TCARS = [];
+  function roadCurves() {
+    var C = [], loop = function (rx, rz, y, amp, f, ph) { var pts = []; for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(a) * rx, y + Math.sin(a * f + ph) * amp, Math.cos(a) * rz)); } return new THREE.CatmullRomCurve3(pts, true); };
+    C.push(loop(80, 145, 12, 3, 2, 0)); C.push(loop(128, 195, 28, 6, 3, 1));
+    for (var k = 0; k < 6; k++) {                    // ramps from the inner loop up to the outer one
+      var a0 = k / 6 * Math.PI * 2 + 0.3, a1 = a0 + 0.45;
+      C.push(new THREE.CatmullRomCurve3([new THREE.Vector3(Math.sin(a0) * 80, 12 + Math.sin(a0 * 2) * 3, Math.cos(a0) * 145), new THREE.Vector3(Math.sin(a0 + 0.22) * 104, 20, Math.cos(a0 + 0.22) * 172), new THREE.Vector3(Math.sin(a1) * 128, 28 + Math.sin(a1 * 3 + 1) * 6, Math.cos(a1) * 195)]));
+    }
+    [-1, 1].forEach(function (sd) {                  // an overpass sweeping across each end, high over the inner loop
+      C.push(new THREE.CatmullRomCurve3([new THREE.Vector3(-175, 22, sd * 60), new THREE.Vector3(-90, 30, sd * 150), new THREE.Vector3(0, 36, sd * 168), new THREE.Vector3(90, 30, sd * 150), new THREE.Vector3(175, 22, sd * 60)]));
+    });
+    for (var r = 0; r < 4; r++) {                    // and roads away into the city
+      var a = r / 4 * Math.PI * 2 + 0.785;
+      C.push(new THREE.CatmullRomCurve3([new THREE.Vector3(Math.sin(a) * 128, 28, Math.cos(a) * 195), new THREE.Vector3(Math.sin(a + 0.1) * 175, 40, Math.cos(a + 0.1) * 235), new THREE.Vector3(Math.sin(a + 0.15) * 205, 52, Math.cos(a + 0.15) * 262)]));
+    }
+    return C;
+  }
+  function inField(x, z, m) { return Math.abs(x) < HALF_W + m && Math.abs(z) < HALF_L + m; }
+  function buildRoads() {
+    ROADS = roadCurves(); var G = propGeos(), W = MAT.panel, GL = MAT.glowP, deck = MAT.roadM || (MAT.roadM = new THREE.MeshLambertMaterial({ vertexColors: true }));
+    ROADS.forEach(function (C, ci) {
+      var L = C.getLength(), N = Math.max(12, Math.round(L / 3)), pos = [], col = [], up = new THREE.Vector3(0, 1, 0), wd = 3.6, th = 0.8;
+      var P = C.getSpacedPoints(N), T = [], S = [];
+      for (var i = 0; i <= N; i++) { var t = C.getTangentAt(Math.min(1, i / N)).normalize(); T.push(t); S.push(new THREE.Vector3().crossVectors(t, up).normalize()); }
+      var quad = function (a, b, c, d, cl) { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z); for (var q = 0; q < 6; q++) col.push(cl[0], cl[1], cl[2]); };
+      var v = function (i, sx, sy) { return P[i].clone().addScaledVector(S[i], sx).add(new THREE.Vector3(0, sy, 0)); };
+      for (var j = 0; j < N; j++) {
+        quad(v(j, -wd, 0), v(j, wd, 0), v(j + 1, wd, 0), v(j + 1, -wd, 0), [0.32, 0.33, 0.37]);             // (the road surface)
+        quad(v(j, wd, -th), v(j, -wd, -th), v(j + 1, -wd, -th), v(j + 1, wd, -th), [0.55, 0.57, 0.62]);     // (underneath)
+        quad(v(j, -wd, -th), v(j, -wd, 0.5), v(j + 1, -wd, 0.5), v(j + 1, -wd, -th), [0.86, 0.88, 0.92]);   // (the white sides, up to a low wall)
+        quad(v(j, wd, 0.5), v(j, wd, -th), v(j + 1, wd, -th), v(j + 1, wd, 0.5), [0.86, 0.88, 0.92]);
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+      var m = new THREE.Mesh(g, deck); m.material.side = THREE.DoubleSide; world.add(m);
+      // the glowing edge strips and lane line
+      var strip = function (off, y, c) { var gp = []; for (var j2 = 0; j2 < N; j2++) { var a = v(j2, off, y), b = v(j2 + 1, off, y), a2 = v(j2, off + (off > 0 ? -0.12 : 0.12), y), b2 = v(j2 + 1, off + (off > 0 ? -0.12 : 0.12), y); gp.push(a.x, a.y, a.z, b.x, b.y, b.z, b2.x, b2.y, b2.z, a.x, a.y, a.z, b2.x, b2.y, b2.z, a2.x, a2.y, a2.z); } var sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); var sm = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })); world.add(sm); };
+      strip(-wd + 0.05, 0.52, 0x46f0ff); strip(wd - 0.05, 0.52, 0x46f0ff); strip(0.06, 0.03, 0xe8e8f0);
+      // pylons down to the ground, flared under the deck (never inside the course)
+      for (var pI = 0; pI <= N; pI += Math.max(1, Math.round(26 / (L / N)))) {
+        var pp = P[pI], gy = heightAt(pp.x, pp.z); if (inField(pp.x, pp.z, 4) || pp.y - th - gy < 3) continue;
+        bake(W, G.cyl, pp.x, gy - 1, pp.z, 0, 1.8, pp.y - th - gy - 1.2, 1.8, 0xd8dce4);
+        bake(W, G.cone, pp.x, pp.y - th - 2.2, pp.z, 0, 4.8, 2.2, 4.8, 0xd8dce4, Math.PI, 0, 0);
+        bake(GL, G.cyl, pp.x, gy + 3, pp.z, 0, 1.86, 0.3, 1.86, 0x46c8ff);
+      }
+      C.table = C.getSpacedPoints(Math.round(L / 1.5)); C.len = L;
+    });
+    // the traffic: little glowing cars streaming both ways
+    var nCars = 0; ROADS.forEach(function (C) { nCars += Math.round(C.len / 22); });
+    var geo = new THREE.BoxGeometry(1.4, 0.7, 3.2), mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    TRAFFIC = new THREE.InstancedMesh(geo, mat, nCars); world.add(TRAFFIC); TCARS = [];
+    var cols = [0xfff4d8, 0xff4a4a, 0x46f0ff, 0xffd84a, 0xff4ae0], c3 = new THREE.Color(), rng = seeded(97);
+    ROADS.forEach(function (C, ci) { var n = Math.round(C.len / 22); for (var i = 0; i < n; i++) { var dir = rng() < 0.5 ? 1 : -1; TCARS.push({ c: C, u: rng(), sp: (10 + rng() * 9) / C.len * dir, lane: dir * (1.4 + (rng() < 0.5 ? 0 : 1.0)) }); TRAFFIC.setColorAt(TCARS.length - 1, c3.setHex(cols[Math.floor(rng() * cols.length)])); } });
+    if (TRAFFIC.instanceColor) TRAFFIC.instanceColor.needsUpdate = true;
+  }
+  var _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tw = new THREE.Vector3(), _ts = new THREE.Vector3(1, 1, 1), _tup = new THREE.Vector3(0, 1, 0), _tl = new THREE.Matrix4();
+  function animateTraffic(dt) {
+    if (!TRAFFIC || !TCARS.length) return;
+    for (var i = 0; i < TCARS.length; i++) {
+      var T = TCARS[i], tb = T.c.table, n = tb.length - 1, closed = T.c.closed;
+      T.u += T.sp * dt; if (closed) T.u = ((T.u % 1) + 1) % 1; else if (T.u > 1 || T.u < 0) T.u = T.u > 1 ? 0 : 1;
+      var f = T.u * n, k = Math.min(n - 1, Math.floor(f)), fr = f - k, a = tb[k], b = tb[k + 1];
+      _tv.set(lerp(a.x, b.x, fr), lerp(a.y, b.y, fr), lerp(a.z, b.z, fr)); _tw.subVectors(b, a).normalize();
+      var sx = -_tw.z, sz = _tw.x, sl = Math.hypot(sx, sz) || 1; _tv.x += sx / sl * T.lane; _tv.z += sz / sl * T.lane; _tv.y += 0.6;
+      _tl.lookAt(_tv, _tv.clone().addScaledVector(_tw, T.sp > 0 ? 1 : -1), _tup); _tq.setFromRotationMatrix(_tl);
+      _tm.compose(_tv, _tq, _ts); TRAFFIC.setMatrixAt(i, _tm);
+    }
+    TRAFFIC.instanceMatrix.needsUpdate = true;
+  }
+  // ---- the grey hills of the moon all round, two ridges ----
+  function buildLunarRidge() {
+    var rng = seeded(71);
+    [[312, 10, 34, 0x8a8a94, 0xb8b8c2], [270, 5, 20, 0x5e5e68, 0x8a8a94]].forEach(function (L, li) {
+      var N = 360, R = L[0], hs = [];
+      for (var i = 0; i < N; i++) hs.push(L[1] + (fbm(i / N * 9 + li * 3, li) * 0.7 + vnoise(i / N * 30, 2 + li) * 0.3) * (L[2] - L[1]));
+      var pos = [], col = [], lo = new THREE.Color(L[3]), hi = new THREE.Color(L[4]), c = new THREE.Color();
+      for (var j = 0; j < N; j++) {
+        var a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, h0 = hs[j], h1 = hs[(j + 1) % N];
+        var x0 = Math.sin(a0) * R, z0 = Math.cos(a0) * R, x1 = Math.sin(a1) * R, z1 = Math.cos(a1) * R;
+        pos.push(x0, -20, z0, x1, -20, z1, x1, h1, z1, x0, -20, z0, x1, h1, z1, x0, h0, z0);
+        [0, 0, 1, 0, 1, 1].forEach(function (t) { c.copy(lo).lerp(hi, t); col.push(c.r, c.g, c.b); });
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.renderOrder = -1 + li; world.add(m);
+    });
+  }
+  function buildFutureCity() {
+    var rng = seeded(53);
+    buildRoads(); buildLunarRidge();
+    var near = function (x, z, m) { for (var c = 0; c < ROADS.length; c++) { var tb = ROADS[c].table; for (var i = 0; i < tb.length; i += 3) if (Math.hypot(tb[i].x - x, tb[i].z - z) < m) return true; } return false; };
+    var placed = [];
+    var put = function (x, z, h, type, rad) {
+      if (inField(x, z, rad + 6) || near(x, z, rad + 5)) return;
+      for (var i = 0; i < placed.length; i++) if (Math.hypot(placed[i][0] - x, placed[i][1] - z) < placed[i][2] + rad + 4) return;
+      placed.push([x, z, rad]); futureTower(x, z, h, type, rng);
+    };
+    for (var n = 0; n < 220 && placed.length < 46; n++) {        // the tall glass towers, further out
+      var a = rng() * 6.283, d = 150 + rng() * 105, x = Math.sin(a) * d * 0.9, z = Math.cos(a) * d * 1.1, type = [0, 1, 2, 1, 2, 3][Math.floor(rng() * 6)];
+      put(x, z, 60 + rng() * 140, type, type === 3 ? 30 : 16);
+    }
+    for (var m = 0; m < 160 && placed.length < 72; m++) {        // white habitat domes and lower towers nearer in
+      var a2 = rng() * 6.283, d2 = 85 + rng() * 70, x2 = Math.sin(a2) * d2 * 0.85, z2 = Math.cos(a2) * d2 * 1.1, t2 = rng() < 0.6 ? 4 : 1;
+      put(x2, z2, 22 + rng() * 40, t2, t2 === 4 ? 18 : 12);
+    }
+  }
+
+  // ---- the robots: sleek and white, black-visored, walking their loads from one pile to the next ----
+  var ROBOTS = [], ROBO_SPH = [];
+  function robotModel(v) {
+    var g = new THREE.Group(), white = new THREE.MeshPhongMaterial({ color: 0xf2f4f7, shininess: 110, specular: 0xffffff }), dark = new THREE.MeshPhongMaterial({ color: 0x1c1f26, shininess: 60, specular: 0x666a70 });
+    var visor = new THREE.MeshPhongMaterial({ color: 0x05070c, shininess: 140, specular: 0x8899bb }), eye = new THREE.MeshBasicMaterial({ color: 0x46c8ff });
+    var body = new THREE.Group(); body.position.y = 1.02; g.add(body);
+    var mesh = function (geo, mat, x, y, z, sx, sy, sz, par) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; (par || body).add(m); return m; };
+    var sph = new THREE.SphereGeometry(1, 18, 12), cyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+    mesh(sph, white, 0, 0.42, 0, 0.25, 0.32, 0.17);            // chest shell
+    mesh(sph, dark, 0, 0.12, 0, 0.15, 0.2, 0.12);              // waist
+    mesh(sph, white, 0, -0.06, 0, 0.19, 0.12, 0.14);           // hips
+    mesh(sph, eye, 0.09, 0.5, -0.155, 0.025, 0.025, 0.02);     // a status light
+    var neck = mesh(cyl, dark, 0, 0.78, 0, 0.05, 0.12, 0.05);
+    var head = new THREE.Group(); head.position.set(0, 0.95, 0); body.add(head);
+    mesh(sph, white, 0, 0, 0, 0.16, 0.17, 0.17, head);
+    var vz = mesh(new THREE.SphereGeometry(1, 18, 12, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.25, Math.PI * 0.45), visor, 0, 0, 0, 0.165, 0.175, 0.175, head); vz.rotation.y = Math.PI;
+    mesh(sph, eye, 0.0, 0.02, -0.17, 0.04, 0.04, 0.01, head);
+    var limb = function (side, isArm) {                          // a two-part limb: white shells, dark joints
+      var root = new THREE.Group(); root.position.set(side * (isArm ? 0.3 : 0.11), isArm ? 0.58 : -0.1, 0); body.add(root);
+      mesh(sph, dark, 0, 0, 0, 0.075, 0.075, 0.075, root);
+      mesh(sph, white, 0, -0.17, 0, isArm ? 0.065 : 0.085, 0.17, isArm ? 0.065 : 0.085, root);
+      var low = new THREE.Group(); low.position.y = -0.36; root.add(low);
+      mesh(sph, dark, 0, 0, 0, 0.06, 0.06, 0.06, low);
+      mesh(sph, white, 0, -0.18, 0, isArm ? 0.055 : 0.075, 0.18, isArm ? 0.055 : 0.075, low);
+      if (!isArm) mesh(new THREE.BoxGeometry(0.13, 0.06, 0.24), dark, 0, -0.42, -0.04, 1, 1, 1, low); else mesh(sph, dark, 0, -0.38, 0, 0.05, 0.06, 0.05, low);
+      return { root: root, low: low };
+    };
+    var R = { g: g, body: body, head: head, armL: limb(-1, true), armR: limb(1, true), legL: limb(-1, false), legR: limb(1, false) };
+    // the load: a steel beam on the shoulder, or a crate carried in front
+    var load = new THREE.Group(); body.add(load); R.load = load;
+    if (v % 2) { var beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 3.2), new THREE.MeshPhongMaterial({ color: 0xc8ccd6, shininess: 80 })); beam.position.set(0.26, 0.98, -0.3); beam.castShadow = true; load.add(beam); R.beam = true; }
+    else { var crate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.45), new THREE.MeshPhongMaterial({ color: 0x5a6070, shininess: 40 })); crate.position.set(0, 0.32, -0.4); crate.castShadow = true; load.add(crate); var st = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.06, 0.47), new THREE.MeshBasicMaterial({ color: 0x46f0ff })); st.position.copy(crate.position); load.add(st); }
+    return R;
+  }
+  function buildRobots(routes) {
+    ROBOTS = []; ROBO_SPH.length = 0;
+    routes.forEach(function (rt, i) {
+      var path = findPath(rt.ax, rt.az, rt.bx, rt.bz); if (!path || path.length < 2) return;
+      var pts = path.map(function (q) { return { x: q.x, z: q.z }; }), L = 0, seg = [0];
+      for (var k = 1; k < pts.length; k++) { L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z); seg.push(L); }
+      var R = robotModel(i); world.add(R.g);
+      ROBOTS.push({ R: R, pts: pts, seg: seg, L: L, s: (i * 7.3) % L, dir: 1, wait: 0, phase: 0, carry: true });
+      for (var q = 0; q < 3; q++) ROBO_SPH.push({ x: 0, y: -99, z: 0, r: 0.3, obj: R.g });
+    });
+  }
+  function roboAt(rb, s) {
+    var k = 1; while (k < rb.seg.length - 1 && rb.seg[k] < s) k++;
+    var a = rb.pts[k - 1], b = rb.pts[k], f = clamp((s - rb.seg[k - 1]) / Math.max(0.001, rb.seg[k] - rb.seg[k - 1]), 0, 1);
+    return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), yaw: Math.atan2(-(b.x - a.x), -(b.z - a.z)) };
+  }
+  function animateRobots(dt) {
+    for (var i = 0; i < ROBOTS.length; i++) {
+      var rb = ROBOTS[i], R = rb.R, moving = rb.wait <= 0;
+      if (!moving) { rb.wait -= dt; if (rb.wait <= 0) { rb.dir = -rb.dir; rb.carry = rb.dir > 0; } }
+      else {
+        rb.s += rb.dir * 0.72 * dt; rb.phase += dt * 4.2;
+        if (rb.s >= rb.L || rb.s <= 0) { rb.s = clamp(rb.s, 0, rb.L); rb.wait = 2.6; }
+      }
+      var at = roboAt(rb, rb.s), yaw = at.yaw + (rb.dir < 0 ? Math.PI : 0);
+      R.g.position.set(at.x, heightAt(at.x, at.z), at.z);
+      var dy = yaw - R.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.g.rotation.y += dy * Math.min(1, dt * 4);
+      var w = moving ? Math.sin(rb.phase) : 0, w2 = moving ? Math.cos(rb.phase) : 0;
+      R.legL.root.rotation.x = w * 0.42; R.legR.root.rotation.x = -w * 0.42;
+      R.legL.low.rotation.x = -Math.max(0, -w2) * 0.6 - 0.05; R.legR.low.rotation.x = -Math.max(0, w2) * 0.6 - 0.05;
+      R.body.position.y = 1.02 - Math.abs(w) * 0.025; R.body.rotation.z = w * 0.025;
+      R.load.visible = rb.carry && moving || (rb.wait > 0 && rb.carry);
+      var holding = R.load.visible;
+      if (holding && R.beam) { R.armR.root.rotation.set(2.6, 0, -0.2); R.armR.low.rotation.x = 0.9; R.armL.root.rotation.set(w * 0.3, 0, 0.08); R.armL.low.rotation.x = 0.3; }
+      else if (holding) { R.armL.root.rotation.set(0.9, 0, 0.25); R.armR.root.rotation.set(0.9, 0, -0.25); R.armL.low.rotation.x = 0.75; R.armR.low.rotation.x = 0.75; }
+      else { R.armL.root.rotation.set(-w * 0.35, 0, 0.08); R.armR.root.rotation.set(w * 0.35, 0, -0.08); R.armL.low.rotation.x = 0.25; R.armR.low.rotation.x = 0.25; }
+      R.head.rotation.y = Math.sin(now * 0.4 + i) * 0.25;
+      var gx = R.g.position.x, gy = R.g.position.y, gz = R.g.position.z, S = ROBO_SPH;
+      S[i * 3].x = gx; S[i * 3].y = gy + 1.4; S[i * 3].z = gz; S[i * 3].r = 0.32;
+      S[i * 3 + 1].x = gx; S[i * 3 + 1].y = gy + 2.0; S[i * 3 + 1].z = gz; S[i * 3 + 1].r = 0.2;
+      S[i * 3 + 2].x = gx; S[i * 3 + 2].y = gy + 0.6; S[i * 3 + 2].z = gz; S[i * 3 + 2].r = 0.28;
+    }
+  }
+  // (paint stops on a robot: where along a->b the first robot is hit, or null)
+  function robotHit(ax, ay, az, bx, by, bz, best) {
+    var dx = bx - ax, dy = by - ay, dz = bz - az, a = dx * dx + dy * dy + dz * dz, hit = null;
+    for (var i = 0; i < ROBO_SPH.length; i++) {
+      var s = ROBO_SPH[i]; if (s.y < -50) continue;
+      var fx = ax - s.x, fy = ay - s.y, fz = az - s.z, b = 2 * (fx * dx + fy * dy + fz * dz), c = fx * fx + fy * fy + fz * fz - s.r * s.r, disc = b * b - 4 * a * c;
+      if (disc < 0) continue; var t = (-b - Math.sqrt(disc)) / (2 * a); if (t < 0 || t > best) continue;
+      best = t; var px = ax + dx * t, py = ay + dy * t, pz = az + dz * t, nl = s.r || 1;
+      hit = { t: t, nx: (px - s.x) / nl, ny: (py - s.y) / nl, nz: (pz - s.z) / nl, obj: s.obj };
+    }
+    return hit;
+  }
+  function clearRobots() { ROBOTS = []; ROBO_SPH.length = 0; TRAFFIC = null; TCARS = []; }
+
+  // ---- the flying cars: long and sleek, swept fins, a light strip round them, blue thrusters ----
+  function flyerModel(c) {
+    var g = new THREE.Group(), shell = new THREE.MeshPhongMaterial({ color: c, shininess: 120, specular: 0xffffff }), dark = new THREE.MeshPhongMaterial({ color: 0x0c0e14, shininess: 140, specular: 0x8899cc, transparent: true, opacity: 0.85 });
+    var sph = new THREE.SphereGeometry(1, 24, 14);
+    var body = new THREE.Mesh(sph, shell); body.scale.set(1.0, 0.42, 2.7); g.add(body);
+    var can = new THREE.Mesh(sph, dark); can.scale.set(0.72, 0.4, 1.5); can.position.set(0, 0.22, -0.4); g.add(can);
+    var strip = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 6, 40), new THREE.MeshBasicMaterial({ color: 0xff3a4a })); strip.rotation.x = Math.PI / 2; strip.scale.set(1.01, 2.72, 1); strip.position.y = -0.02; g.add(strip);
+    var wingGeo = new THREE.BufferGeometry(); wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.6, 2.4, 0, 1.6, 0.4, 0, 1.9, 0, 0.06, -0.6, 2.4, 0.06, 1.6, 0.4, 0.06, 1.9], 3)); wingGeo.setIndex([0, 1, 2, 3, 5, 4, 0, 3, 4, 0, 4, 1]); wingGeo.computeVertexNormals();
+    [-1, 1].forEach(function (sd) {
+      var wg = new THREE.Mesh(wingGeo, shell); wg.scale.x = sd; wg.position.set(sd * 0.6, -0.08, 0); g.add(wg);
+      var fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.7, 0.9), shell); fin.position.set(sd * 0.55, 0.45, 2.2); fin.rotation.set(-0.5, 0, sd * 0.25); g.add(fin);
+      var th = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.7, 14), new THREE.MeshPhongMaterial({ color: 0x3a3e48, shininess: 80 })); th.rotation.x = Math.PI / 2; th.position.set(sd * 0.55, -0.02, 2.6); g.add(th);
+      var fl = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), new THREE.MeshBasicMaterial({ color: 0x46c8ff })); fl.position.set(sd * 0.55, -0.02, 2.96); g.add(fl);
+      var flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.dot, color: 0x46a8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); flame.scale.set(1.2, 1.2, 1); flame.position.set(sd * 0.55, -0.02, 3.4); g.add(flame);
+    });
+    var hl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(0, -0.02, -2.68); g.add(hl);
+    g.scale.setScalar(1.15);
+    return g;
   }
   // =====================================================================
   // People: everyone in the game wears their team's shirt and helmet (with their own face, skin and hair from
@@ -5237,6 +5558,7 @@ window.RubenLB = (function () {
       if (hit) {
         var hp = _sv.set(lerp(_p0.x, b.pos.x, hit.t), lerp(_p0.y, b.pos.y, hit.t), lerp(_p0.z, b.pos.z, hit.t));
         if (inStream(hp.x) && hp.y <= WATER_Y + 0.05) burst(hp.x, WATER_Y + 0.05, hp.z, 8, 0xd8f0ff, 1.2);
+        else if (hit.obj) { hit.obj.updateMatrixWorld(true); var lq = hit.obj.getWorldQuaternion(new THREE.Quaternion()).invert(); addSplat(hit.obj, hit.obj.worldToLocal(hp.clone()), new THREE.Vector3(hit.nx, hit.ny, hit.nz).applyQuaternion(lq), 0.32, b.team); burst(hp.x, hp.y, hp.z, 8, PAINT_COL[b.team], 1.4); }
         else { addSplat(world, hp, new THREE.Vector3(hit.nx, hit.ny, hit.nz), 0.42, b.team); burst(hp.x, hp.y, hp.z, 8, PAINT_COL[b.team], 1.4); }
         // a hit close to you, from the other team: a sharp, unmistakable crack (you're being shot at)
         var dMe = ME ? Math.hypot(hp.x - ME.x, hp.y - eyeOf(ME), hp.z - ME.z) : 1e9;
