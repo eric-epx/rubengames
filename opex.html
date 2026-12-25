@@ -1916,17 +1916,30 @@ window.RubenLB = (function () {
       var P = o.porch, y = 0.3, ax0, ax1, az0, az1;
       if (o.front === 'e') { ax0 = x1; ax1 = x1 + P; az0 = z0; az1 = z1; } else if (o.front === 'w') { ax0 = x0 - P; ax1 = x0; az0 = z0; az1 = z1; }
       else if (o.front === 'n') { ax0 = x0; ax1 = x1; az0 = z0 - P; az1 = z0; } else { ax0 = x0; ax1 = x1; az0 = z1; az1 = z1 + P; }
-      mbox(ax0, ax1, -0.3, y, az0, az1, 'deck', mz);
-      mbox(ax0, ax1, 2.8, 2.92, az0, az1, 'roof', mz, o.roofC);
-      var alongX = o.front === 'n' || o.front === 's', L = alongX ? ax1 - ax0 : az1 - az0, n = Math.max(2, Math.round(L / 3.2));
+      var arc = !!o.arcade, pw = arc ? 0.2 : 0.07, pk = arc ? 'adobe' : 'post', pc = arc ? c : undefined, top = arc ? 3.1 : 2.8;
+      if (arc) y = 0.12;
+      mbox(ax0, ax1, -0.3, y, az0, az1, arc ? 'ftile' : 'deck', mz);
+      mbox(ax0 - (arc ? 0.15 : 0), ax1 + (arc ? 0.15 : 0), top, top + 0.14, az0 - (arc ? 0.15 : 0), az1 + (arc ? 0.15 : 0), arc ? 'tile' : 'roof', mz, o.roofC);
+      var alongX = o.front === 'n' || o.front === 's', L = alongX ? ax1 - ax0 : az1 - az0, n = Math.max(2, Math.round(L / (arc ? 3.0 : 3.2))), posts = [];
       for (var i = 0; i <= n; i++) {
         var u = i / n;
-        if (alongX) { var px = lerp(ax0 + 0.1, ax1 - 0.1, u), pz = o.front === 'n' ? az0 + 0.1 : az1 - 0.1; mbox(px - 0.07, px + 0.07, y, 2.8, pz - 0.07, pz + 0.07, 'post', mz); }
-        else { var pz2 = lerp(az0 + 0.1, az1 - 0.1, u), px2 = o.front === 'w' ? ax0 + 0.1 : ax1 - 0.1; mbox(px2 - 0.07, px2 + 0.07, y, 2.8, pz2 - 0.07, pz2 + 0.07, 'post', mz); }
+        if (alongX) { var px = lerp(ax0 + pw + 0.03, ax1 - pw - 0.03, u), pz = o.front === 'n' ? az0 + pw : az1 - pw; mbox(px - pw, px + pw, y, top, pz - pw, pz + pw, pk, mz, pc); posts.push([px, pz]); }
+        else { var pz2 = lerp(az0 + pw + 0.03, az1 - pw - 0.03, u), px2 = o.front === 'w' ? ax0 + pw : ax1 - pw; mbox(px2 - pw, px2 + pw, y, top, pz2 - pw, pz2 + pw, pk, mz, pc); posts.push([px2, pz2]); }
+      }
+      if (arc) for (var j = 0; j < posts.length - 1; j++) {           // round arches between the columns
+        var a0 = posts[j], a1 = posts[j + 1], gap = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) - pw * 2;
+        prop('archTop', (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, mz, { rot: alongX ? 0 : Math.PI / 2, w: gap, top: top, t: pw * 2, c: c });
       }
     }
     if (o.sign) prop('sign', o.sign.x, o.sign.z, mz, { text: o.sign.text, face: o.sign.face, y: o.sign.y, w: o.sign.w, col: o.sign.col, ink: o.sign.ink });
   }
+  // the round top of an arched doorway (just for looks: the way through is the doorway's full width)
+  function archDoor(x, z, along, w, top, t, mz, c) { prop('archTop', x, z, mz, { rot: along === 'x' ? 0 : Math.PI / 2, w: w, top: top, t: t + 0.04, c: c }); }
+  // a ceramic pot with something growing in it (v: 0 agave, 1 lavender, 2 olive tree, 3 flowers), solid
+  function pot(x, z, v, s, mz) { s = s || 1; mbox(x - 0.33 * s, x + 0.33 * s, -0.3, 0.75 * s, z - 0.33 * s, z + 0.33 * s, 'hidden', mz); prop('pot', x, z, mz, { v: v, s: s, rot: (x * 3.1 + z) % 6.28 }); }
+  // a sago palm: a stubby trunk and a fountain of stiff, feathery fronds
+  function sago(x, z, s, mz) { mbox(x - 0.25 * s, x + 0.25 * s, -0.3, 0.9 * s, z - 0.25 * s, z + 0.25 * s, 'hidden', mz); prop('sago', x, z, mz, { s: s, rot: (x * 1.7 + z * 2.3) % 6.28 }); }
+  function tiles(x0, z0, x1, z1, mz) { prop('floorTile', 0, 0, mz, { x0: x0, z0: z0, x1: x1, z1: z1, mz: mz }); }
   // a little furniture: anything low enough to crouch behind
   function lowBox(x0, x1, z0, z1, h, k, mz, c) { mbox(x0, x1, -0.2, h, z0, z1, k, mz, c); }
   function boundary(k, h) {                  // round the field (just for looks: nobody can go past the edge anyway)
@@ -1976,8 +1989,19 @@ window.RubenLB = (function () {
     wallRun(-22, zb, 22, zb, -SINK, H + SINK, T, 'adobe', [BD(33, 2.4)], mz, 0xe9dcc0);                                         // the back
     wallRun(-22, zb, -22, zf, -SINK, H + SINK, T, 'adobe', [BD(13, 2.4), BD(23, 2.0)], mz, 0xe9dcc0);                          // the sides
     wallRun(22, zb, 22, zf, -SINK, H + SINK, T, 'adobe', [BD(9, 2.0), BD(19, 2.4)], mz, 0xe9dcc0);
-    [[-22, zf], [22, zf], [-22, zb], [22, zb]].forEach(function (c) { mbox(c[0] - 0.7, c[0] + 0.7, -0.3, H + 0.5, c[1] - 0.7, c[1] + 0.7, 'adobe', mz, 0xdccfb2); });
+    [[-22, zf], [22, zf], [-22, zb], [22, zb]].forEach(function (c) { mbox(c[0] - 0.7, c[0] + 0.7, -0.3, H + 0.5, c[1] - 0.7, c[1] + 0.7, 'adobe', mz, 0xdccfb2); mbox(c[0] - 0.85, c[0] + 0.85, H + 0.5, H + 0.68, c[1] - 0.85, c[1] + 0.85, 'tile', mz); });
+    // a cap of clay tiles along the tops of the walls
+    [[-22, zf - 0.42, 22, zf + 0.42], [-22, zb - 0.42, 22, zb + 0.42], [-22.42, zb, -21.58, zf], [21.58, zb, 22.42, zf]].forEach(function (q) { mbox(q[0], q[2], H, H + 0.16, q[1], q[3], 'tile', mz); });
+    // the main gate: two tall piers and a round arch between them, with a little tiled roof
+    mbox(-3.1, -1.9, -0.3, 4.1, zf - 0.55, zf + 0.55, 'adobe', mz, 0xe6d8bc); mbox(1.9, 3.1, -0.3, 4.1, zf - 0.55, zf + 0.55, 'adobe', mz, 0xe6d8bc);
+    mbox(-3.1, 3.1, 3.4, 4.1, zf - 0.4, zf + 0.4, 'adobe', mz, 0xe6d8bc); mbox(-3.4, 3.4, 4.1, 4.32, zf - 0.65, zf + 0.65, 'tile', mz);
+    archDoor(0, zf, 'x', 3.8, 3.4, 0.8, mz, 0xe6d8bc);
+    // the churchyard: terracotta tiles in front of the church and along the paths, pots and sago palms
+    tiles(-19, -82.6, -5, -78, mz); tiles(-2.2, -78, 2.2, -71.3, mz); tiles(-5, -80.2, 4.5, -77.8, mz); tiles(5, -89.2, 18.5, -86.4, mz);
+    [[-6.2, -81.6, 0], [-17.8, -81.6, 2], [-2.8, -72.4, 3], [2.8, -72.4, 3]].forEach(function (q) { pot(q[0], q[1], q[2], 1.1, mz); });
+    [[-20, -74, 1.3], [19, -74, 1.4], [-3, -96, 1.1], [20, -96, 1.2]].forEach(function (q) { sago(q[0], q[1], q[2], mz); });
     // the church: front doors toward the yard, a side door and a door behind the altar
+    archDoor(-12, -83.25, 'x', 2.2, 3.0, 0.5, mz, 0xefe4cc);
     house(-19, -97.5, -5, -83, { h: 5.4, t: 0.5, k: 'adobe', c: 0xefe4cc, roof: 'tile', roofC: 0xb0583a,
       holes: { s: [BD(7, 2.2, 3.0), BW(3, 0.9, 2.2, 3.6), BW(11, 0.9, 2.2, 3.6)], w: [BW(4, 0.9, 2.0, 3.4), BD(9, 1.8)], e: [BD(4, 1.8), BW(10, 0.9, 2.0, 3.4)], n: [BD(10, 1.6)] } }, mz);
     mbox(-12.6, -11.4, 5.4, 7.6, -83.2, -82.9, 'adobe', mz, 0xefe4cc);                                    // (the curved gable over the doors)
@@ -1991,7 +2015,8 @@ window.RubenLB = (function () {
     // pews inside, to duck behind
     for (var r = 0; r < 4; r++) { lowBox(-17.6, -13.2, -93 + r * 2, -92.5 + r * 2, 0.85, 'board', mz, SB_C.brown); lowBox(-10.8, -6.4, -93 + r * 2, -92.5 + r * 2, 0.85, 'board', mz, SB_C.brown); }
     // the padre's house, a door each end
-    house(5, -97.5, 18.5, -89.5, { h: 3.0, t: 0.45, k: 'adobe', c: 0xe2d2b2, roof: 'tile', roofC: 0xa45238, holes: { w: [BD(4, 1.6)], e: [BD(4, 1.6)], s: [BW(4), BW(9.5), BD(7, 1.6)] } }, mz);
+    house(5, -97.5, 18.5, -89.5, { h: 3.4, t: 0.45, k: 'adobe', c: 0xe2d2b2, roof: 'tile', roofC: 0xa45238, front: 's', porch: 2.6, arcade: true, holes: { w: [BD(4, 1.6)], e: [BD(4, 1.6)], s: [BW(4), BW(9.5), BD(7, 1.6, 2.5)] } }, mz);
+    archDoor(12, -89.73, 'x', 1.6, 2.5, 0.45, mz, 0xe2d2b2);
     // a well and a cart in the yard
     prop('well', 10, -80, mz); mbox(9, 11, -0.3, 0.9, -81, -79, 'adobe', mz, 0xcfc0a2);
     prop('cart', -6, -76, mz, { rot: 0.3 }); mbox(-7.2, -4.8, -0.3, 1.1, -76.8, -75.2, 'hidden', mz);
@@ -2000,22 +2025,25 @@ window.RubenLB = (function () {
     var W = [   // [z0, z1, name, colour, tall front, depth]
       [-18, -27, 'GENERAL STORE', SB_C.red, 5.0], [-30, -44, 'SALOON', SB_C.green, 6.4], [-47, -56, 'BANK', SB_C.blue, 5.4], [-59, -66, 'BARBER', SB_C.white, 4.6]];
     var E = [[-18, -26, 'ASSAY OFFICE', SB_C.yellow, 4.8], [-29, -41, 'HOTEL', SB_C.white, 6.6], [-56, -66, 'FEED & SEED', SB_C.brown, 4.8]];
+    var STUCCO = { 'BANK': 0xf2ead8, 'BARBER': 0xf0dcc4, 'HOTEL': 0xf4eee2, 'ASSAY OFFICE': 0xeedcc0 };
     W.forEach(function (b, i) {
-      var z0 = b[1], z1 = b[0], d = z1 - z0, x0 = -21, x1 = -9, isSal = b[2] === 'SALOON';
-      house(x0, z0, x1, z1, { h: 3.4, k: 'board', c: b[3], front: 'e', facade: b[4], porch: 2.2,
-        holes: { e: isSal ? [BD(d / 2, 2.4), BW(1.8), BW(d - 1.8)] : [BD(d / 2 + 1, 1.8), BW(1.6)], w: [BD(d - 2, 1.6), BW(2.5)], n: [BD(4, 1.6), BW(8.5)], s: [BD(7, 1.6), BW(3)] },
-        sign: { x: x1 + 0.12, z: (z0 + z1) / 2, face: 'e', y: 3.9, w: Math.min(d - 1, b[2].length * 0.55 + 1), text: b[2] } }, mz);
+      var z0 = b[1], z1 = b[0], d = z1 - z0, x0 = -21, x1 = -9, isSal = b[2] === 'SALOON', st = STUCCO[b[2]];
+      house(x0, z0, x1, z1, { h: 3.4, k: st ? 'adobe' : 'board', c: st || b[3], front: 'e', facade: st ? b[4] - 0.4 : b[4], porch: st ? 2.6 : 2.2, arcade: !!st, roof: st ? 'tile' : undefined, roofC: st ? 0xb0583a : undefined,
+        holes: { e: isSal ? [BD(d / 2, 2.4), BW(1.8), BW(d - 1.8)] : [BD(d / 2 + 1, 1.8, st ? 2.5 : 2.3), BW(1.6)], w: [BD(d - 2, 1.6), BW(2.5)], n: [BD(4, 1.6), BW(8.5)], s: [BD(7, 1.6), BW(3)] },
+        sign: { x: x1 + 0.12, z: (z0 + z1) / 2, face: 'e', y: st ? 3.75 : 3.9, w: Math.min(d - 1, b[2].length * 0.55 + 1), text: b[2], col: st ? '#f6efe0' : undefined, ink: st ? '#7a2a14' : undefined } }, mz);
+      if (st) { archDoor(x1 - 0.125, z0 + d / 2 + 1, 'z', 1.8, 2.5, 0.25, mz, st); mbox(x1 - 0.35, x1 + 0.15, b[4] - 0.4, b[4] - 0.4 + 0.16, z0 - 0.45, z1 + 0.45, 'tile', mz); pot(x1 + 1.3, z0 + 0.9, i % 4, 1, mz); pot(x1 + 1.3, z1 - 0.9, (i + 2) % 4, 0.9, mz); }
       if (isSal) {                                              // the bar, the piano and the card tables
         lowBox(-20, -18.8, -42, -33, 1.1, 'board', mz, SB_C.brown); lowBox(-15, -14, -39.2, -37.8, 1.3, 'board', mz, 0x3a2a1c);
         [[-14, -34.5], [-12, -40.5], [-16.5, -42.2]].forEach(function (t) { lowBox(t[0] - 0.6, t[0] + 0.6, t[1] - 0.6, t[1] + 0.6, 0.8, 'board', mz, SB_C.brown); });
         prop('swingDoors', x1, (z0 + z1) / 2, mz);
       } else lowBox(-19.5, -17, z0 + 1.2, z0 + 2.2, 1.0, 'board', mz, SB_C.brown);            // (a counter)
     });
-    E.forEach(function (b) {
-      var z0 = b[1], z1 = b[0], d = z1 - z0, x0 = 9, x1 = 21;
-      house(x0, z0, x1, z1, { h: 3.4, k: 'board', c: b[3], front: 'w', facade: b[4], porch: 2.2,
-        holes: { w: [BD(d / 2, 1.8), BW(1.6), BW(d - 1.6)], e: [BD(2, 1.6), BW(d - 2.5)], n: [BD(8, 1.6), BW(3)], s: [BD(4, 1.6), BW(8.5)] },
-        sign: { x: x0 - 0.12, z: (z0 + z1) / 2, face: 'w', y: 3.9, w: Math.min(d - 1, b[2].length * 0.55 + 1), text: b[2] } }, mz);
+    E.forEach(function (b, i) {
+      var z0 = b[1], z1 = b[0], d = z1 - z0, x0 = 9, x1 = 21, st = STUCCO[b[2]];
+      house(x0, z0, x1, z1, { h: 3.4, k: st ? 'adobe' : 'board', c: st || b[3], front: 'w', facade: st ? b[4] - 0.4 : b[4], porch: st ? 2.6 : 2.2, arcade: !!st, roof: st ? 'tile' : undefined, roofC: st ? 0xb0583a : undefined,
+        holes: { w: [BD(d / 2, 1.8, st ? 2.5 : 2.3), BW(1.6), BW(d - 1.6)], e: [BD(2, 1.6), BW(d - 2.5)], n: [BD(8, 1.6), BW(3)], s: [BD(4, 1.6), BW(8.5)] },
+        sign: { x: x0 - 0.12, z: (z0 + z1) / 2, face: 'w', y: st ? 3.75 : 3.9, w: Math.min(d - 1, b[2].length * 0.55 + 1), text: b[2], col: st ? '#f6efe0' : undefined, ink: st ? '#7a2a14' : undefined } }, mz);
+      if (st) { archDoor(x0 + 0.125, z0 + d / 2, 'z', 1.8, 2.5, 0.25, mz, st); mbox(x0 - 0.15, x0 + 0.35, b[4] - 0.4, b[4] - 0.4 + 0.16, z0 - 0.45, z1 + 0.45, 'tile', mz); pot(x0 - 1.3, z0 + 0.9, (i + 1) % 4, 1, mz); pot(x0 - 1.3, z1 - 0.9, (i + 3) % 4, 0.9, mz); }
       lowBox(17.5, 20, z0 + 1.2, z0 + 2.2, 1.0, 'board', mz, SB_C.brown);
     });
     // the blacksmith's: open to the street, a roof on posts, the forge and the anvil
@@ -2058,7 +2086,7 @@ window.RubenLB = (function () {
     });
     // barrels, crates, a trough and hitching rails along the street
     [[-7.4, -21], [7.6, -32], [-7.4, -50], [7.4, -62], [-24, -46], [24, -52], [-25, -32]].forEach(function (q) { mbox(q[0] - 0.4, q[0] + 0.4, -0.3, 1.05, q[1] - 0.4, q[1] + 0.4, 'hidden', mz); prop('barrel', q[0], q[1], mz); });
-    [[6.6, -24], [-6.8, -44.5], [-24, -58], [25, -26]].forEach(function (q) { mbox(q[0] - 0.55, q[0] + 0.55, -0.3, 1.1, q[1] - 0.55, q[1] + 0.55, 'crate', mz); });
+    [[5.5, -24.2], [-6.8, -44.5], [-24, -58], [25, -26]].forEach(function (q) { mbox(q[0] - 0.55, q[0] + 0.55, -0.3, 1.1, q[1] - 0.55, q[1] + 0.55, 'crate', mz); });
     [[-7.6, -27.8, -7.4, -24], [7.5, -46, 7.7, -42]].forEach(function (q) { lowBox(q[0] - 0.4, q[2] + 0.4, q[1], q[3], 0.75, 'board', mz, SB_C.brown); prop('trough', (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, mz); });
     // cactus and big bushes behind the buildings (the bushes you can hide in)
     for (var k = 0; k < 64; k++) {
@@ -2075,6 +2103,8 @@ window.RubenLB = (function () {
     }
     // tumbleweeds and scrub (just for looks)
     for (var q2 = 0; q2 < 30; q2++) prop('scrub', (rng() * 2 - 1) * (HALF_W - 2), -8 - rng() * 92, mz, { s: 0.4 + rng() * 0.5 });
+    [[-24.5, -27.5, 1.2], [24.5, -45, 1.0], [-24.5, -54, 1.3], [24, -17, 1.1]].forEach(function (q) { if (clearOf(q[0], q[1], 1.2)) sago(q[0], q[1], q[2], mz); });
+    [[-23.6, -46.6, 2], [23.6, -27.6, 0], [-7.6, -46.5, 1]].forEach(function (q, i) { if (clearOf(q[0], q[1], 0.6)) pot(q[0], q[1], q[2], 1, mz); });
     // the litter of the ground (just for looks): rocks, sagebrush, sticks, old bones, and patches of grass where
     // feet don't often go (away from Main Street and the churchyard paths)
     var quiet = function (x, z) {                       // 0 on Main Street, up to 1 out behind the buildings
@@ -2113,13 +2143,18 @@ window.RubenLB = (function () {
     [[x0, z0 + L * 0.27], [x0, z0 + L * 0.73], [x1, z0 + L * 0.27], [x1, z0 + L * 0.73]].forEach(function (c) { addBox(c[0] - 0.05, c[0] + 0.05, 0.8, 2.2, c[1] - 0.7, c[1] + 0.7, 'barsVis'); });
     PROPS.push({ k: 'sign', x: j.x, z: z0 - 0.42, face: 'n', y: h + 0.8, w: 3.2, text: 'JAIL', rot: 0 });
     PROPS.push({ k: 'sign', x: j.x, z: z1 + 0.42, face: 's', y: h + 0.8, w: 3.2, text: 'JAIL', rot: 0 });
-    // the plaza: a well, hitching rails, a wagon or two, the town's fountain
+    // the plaza: tiled all round the jailhouse, with pots and sago palms; a well, hitching rails, a wagon or two
+    PROPS.push({ k: 'floorTile', x: 0, z: 0, rot: 0, x0: -10.5, z0: -9, x1: 10.5, z1: 9, mz: 1 });
+    [[-9, -7.5, 0], [9, 7.5, 0], [-9, 7.5, 2], [9, -7.5, 2]].forEach(function (q) { pot(q[0], q[1], q[2], 1.3, 1); });
+    [[-6, 0, 3], [6, 0, 3]].forEach(function (q) { pot(q[0], q[1], q[2], 0.9, 1); });
+    [[-17, -10, 1.4], [17, 10, 1.4], [-22, 12, 1.2], [22, -12, 1.2]].forEach(function (q) { sago(q[0], q[1], q[2], 1); });
     addBox(-13, -11.5, -0.3, 0.95, -6, 6, 'board', true, SB_C.brown); addBox(11.5, 13, -0.3, 0.95, -6, 6, 'board', true, SB_C.brown);
     PROPS.push({ k: 'well', x: -14, z: 10, rot: 0 }); addBox(-15, -13, -0.3, 0.9, 9, 11, 'adobe', true, 0xcfc0a2);
     PROPS.push({ k: 'well', x: 14, z: -10, rot: 0 }); addBox(13, 15, -0.3, 0.9, -11, -9, 'adobe', true, 0xcfc0a2);
     [[-20, 0], [20, 0]].forEach(function (q) { PROPS.push({ k: 'wagon', x: q[0], z: q[1], rot: 0 }); addBox(q[0] - 0.85, q[0] + 0.85, -0.3, 2.65, q[1] - 2, q[1] + 2, 'hidden'); });
     // the little church of the town (on the east side of the plaza), and the stagecoach office on the west
-    house(26, -6, 38, 6, { h: 4.2, k: 'adobe', c: 0xeadfc8, roof: 'tile', roofC: 0xa45238, holes: { w: [BD(6, 2.0)], e: [BD(6, 1.8)], n: [BW(4), BD(8, 1.6)], s: [BW(8), BD(4, 1.6)] } }, 1);
+    house(26, -6, 38, 6, { h: 4.2, k: 'adobe', c: 0xeadfc8, roof: 'tile', roofC: 0xa45238, holes: { w: [BD(6, 2.0, 2.8)], e: [BD(6, 1.8)], n: [BW(4), BD(8, 1.6)], s: [BW(8), BD(4, 1.6)] } }, 1);
+    archDoor(26.125, 0, 'z', 2.0, 2.8, 0.25, 1, 0xeadfc8); tiles(23.5, -3, 26, 3, 1);
     PROPS.push({ k: 'cross', x: 25.8, z: 0, y: 5.0, rot: Math.PI / 2 });
     house(-38, -5, -26, 5, { h: 3.4, k: 'board', c: SB_C.blue, front: 'e', facade: 5.0, holes: { e: [BD(5, 1.8)], w: [BD(5, 1.8)], n: [BD(6, 1.6)], s: [BD(6, 1.6)] },
       sign: { x: -25.88, z: 0, face: 'e', y: 4.2, w: 6, text: 'STAGE LINE' } }, 1);
@@ -3068,14 +3103,35 @@ window.RubenLB = (function () {
         g.fillStyle = 'rgba(30,20,10,0.6)'; g.beginPath(); g.arc(i * 32 + 16, 20 + Math.random() * 30, 1.6, 0, 7); g.arc(i * 32 + 16, 210 + Math.random() * 20, 1.6, 0, 7); g.fill();
       }
     }, true);
-    TEX.adobe = canvasTex(256, 256, function (g, w, h) {
-      g.fillStyle = '#e6e0d6'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2600, 'rgba(120,90,60,0.12)', 'rgba(255,255,255,0.18)', 3);
-      for (var i = 0; i < 18; i++) { g.fillStyle = 'rgba(140,100,70,' + (0.05 + Math.random() * 0.08) + ')'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 30, 6 + Math.random() * 16, Math.random() * 3, 0, 7); g.fill(); }
-      g.fillStyle = 'rgba(120,80,50,0.18)'; g.fillRect(0, h - 18, w, 18);
+    TEX.adobe = canvasTex(512, 512, function (g, w, h) {                     // white stucco, worn through here and there to old red brick
+      g.fillStyle = '#f2eee6'; g.fillRect(0, 0, w, h); speckle(g, w, h, 7000, 'rgba(120,100,80,0.1)', 'rgba(255,255,255,0.22)', 3);
+      for (var i = 0; i < 26; i++) { var gr0 = g.createRadialGradient(0, 0, 1, 0, 0, 40); g.save(); g.translate(Math.random() * w, Math.random() * h); g.scale(1, 0.4 + Math.random() * 0.6); gr0.addColorStop(0, 'rgba(150,120,90,0.12)'); gr0.addColorStop(1, 'rgba(150,120,90,0)'); g.fillStyle = gr0; g.fillRect(-40, -40, 80, 80); g.restore(); }   // (trowel marks, weathering)
+      for (var pch = 0; pch < 2; pch++) {                 // patches where the plaster has fallen away
+        var cx = 60 + Math.random() * (w - 120), cy = 60 + Math.random() * (h - 120), R = 18 + Math.random() * 26, pts = [];
+        for (var k = 0; k < 14; k++) { var a = k / 14 * 6.283, rr = R * (0.55 + Math.random() * 0.6); pts.push([cx + Math.cos(a) * rr * 1.3, cy + Math.sin(a) * rr]); }
+        g.save(); g.beginPath(); pts.forEach(function (q, j) { if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.clip();
+        g.fillStyle = '#c9b8a4'; g.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4);
+        for (var by = cy - R * 2; by < cy + R * 2; by += 11) for (var bx = cx - R * 2 - ((by / 11 | 0) % 2) * 12; bx < cx + R * 2; bx += 24) { var v = Math.random(); g.fillStyle = 'rgb(' + (170 + v * 50 | 0) + ',' + (70 + v * 40 | 0) + ',' + (45 + v * 25 | 0) + ')'; g.fillRect(bx + 1, by + 1, 22, 9); }
+        g.restore();
+        g.strokeStyle = 'rgba(110,90,70,0.5)'; g.lineWidth = 2; g.beginPath(); pts.forEach(function (q, j) { if (j) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke();
+      }
+      g.fillStyle = 'rgba(120,90,60,0.16)'; g.fillRect(0, h - 26, w, 26);
     }, true);
-    TEX.tile = canvasTex(256, 256, function (g, w, h) {
-      g.fillStyle = '#d0d0d0'; g.fillRect(0, 0, w, h);
-      for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) { var x = c * 32 + (r % 2) * 16, y = r * 32; var gr = g.createLinearGradient(x, 0, x + 32, 0); gr.addColorStop(0, '#9a9a9a'); gr.addColorStop(0.5, '#f0f0f0'); gr.addColorStop(1, '#8a8a8a'); g.fillStyle = gr; g.fillRect(x + 1, y, 30, 30); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + 29, 32, 3); }
+    TEX.tile = canvasTex(256, 256, function (g, w, h) {                     // barrel tiles: rows of half-round clay tiles, each overlapping the one below
+      g.fillStyle = '#6a5a52'; g.fillRect(0, 0, w, h);
+      for (var r = 0; r < 6; r++) for (var c = 0; c < 8; c++) {
+        var x = c * 32, y = r * 43 - 4, v = 0.82 + Math.random() * 0.3, gr = g.createLinearGradient(x, 0, x + 32, 0);
+        var lo = 'rgb(' + (120 * v | 0) + ',' + (118 * v | 0) + ',' + (116 * v | 0) + ')', hi = 'rgb(' + Math.min(255, 245 * v) + ',' + Math.min(255, 240 * v) + ',' + Math.min(255, 234 * v) + ')';
+        gr.addColorStop(0, lo); gr.addColorStop(0.45, hi); gr.addColorStop(1, lo); g.fillStyle = gr;
+        g.beginPath(); g.moveTo(x + 1, y); g.lineTo(x + 31, y); g.lineTo(x + 30, y + 46); g.quadraticCurveTo(x + 16, y + 52, x + 2, y + 46); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 2, y + 44, 28, 4);
+        if (Math.random() < 0.25) { g.fillStyle = 'rgba(40,30,20,0.18)'; g.fillRect(x + 4, y + 10, 24, 30); }
+      }
+    }, true);
+    TEX.ftile = canvasTex(256, 256, function (g, w, h) {                     // a terracotta tile floor
+      g.fillStyle = '#d8cfc0'; g.fillRect(0, 0, w, h);
+      for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) { var v = Math.random(); g.fillStyle = 'rgb(' + (178 + v * 40 | 0) + ',' + (92 + v * 30 | 0) + ',' + (58 + v * 22 | 0) + ')'; g.fillRect(c * 64 + 3, r * 64 + 3, 58, 58); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(c * 64 + 3, r * 64 + 3, 58, 6); }
+      speckle(g, w, h, 1800, 'rgba(60,30,10,0.14)', 'rgba(255,230,200,0.12)', 2);
     }, true);
     TEX.sheet = canvasTex(256, 256, function (g, w, h) {                    // corrugated sheet iron, rusting
       for (var x = 0; x < w; x++) { var v = 150 + Math.sin(x / 256 * Math.PI * 32) * 50; g.fillStyle = 'rgb(' + Math.floor(v) + ',' + Math.floor(v * 0.97) + ',' + Math.floor(v * 0.94) + ')'; g.fillRect(x, 0, 1, h); }
@@ -3120,7 +3176,7 @@ window.RubenLB = (function () {
   function mapMats() {
     if (MAT.board) return;
     var L = function (o) { o.vertexColors = true; return new THREE.MeshLambertMaterial(o); };
-    MAT.board = L({ map: TEX.board }); MAT.adobe = L({ map: TEX.adobe }); MAT.tile = L({ map: TEX.tile }); MAT.sheet = L({ map: TEX.sheet });
+    MAT.board = L({ map: TEX.board }); MAT.adobe = L({ map: TEX.adobe }); MAT.ftile = L({ map: TEX.ftile }); MAT.tile = L({ map: TEX.tile }); MAT.sheet = L({ map: TEX.sheet });
     MAT.container = L({ map: TEX.container }); MAT.brick = L({ map: TEX.brick }); MAT.concrete = L({ map: TEX.concrete });
     MAT.panel = new THREE.MeshPhongMaterial({ map: TEX.panel, vertexColors: true, shininess: 50, specular: 0x6a7080 });
     MAT.plain = L({}); MAT.shiny = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x777777 });
@@ -3220,7 +3276,7 @@ window.RubenLB = (function () {
     var byKind = {}; BOXES.forEach(function (b) { (byKind[b.k] = byKind[b.k] || []).push(b); });
     var hex = function (c, def, vary, b) { var col = new THREE.Color(c === undefined ? def : c); if (vary) { var v = 1 - vary / 2 + hash2(b.x0 * 1.7 + b.y0, b.z0 * 2.3) * vary; col.multiplyScalar(v); } return col; };
     var put = function (kind, mat, tile, def, vary, shadow) { if (byKind[kind]) meshOf(boxGeo(byKind[kind], tile, function (b) { return hex(b.c, def, vary, b); }), mat, shadow); };
-    put('adobe', MAT.adobe, 3, 0xe6d8bc, 0.06); put('board', MAT.board, 2.6, 0xb39a78, 0.12); put('roof', MAT.sheet, 2.2, 0x7a6a5a, 0.1); put('tile', MAT.tile, 1.4, 0xb0583a, 0.06);
+    put('adobe', MAT.adobe, 6, 0xe6d8bc, 0.04); put('board', MAT.board, 2.6, 0xb39a78, 0.12); put('roof', MAT.sheet, 2.2, 0x7a6a5a, 0.1); put('tile', MAT.tile, 1.6, 0xb0583a, 0.08); put('ftile', MAT.ftile, 1.4, 0xffffff, 0.04);
     put('deck', MAT.wood, 2.5, 0x9a8466, 0.1); put('post', MAT.wood, 2.5, 0x8a7458, 0.1); put('rail', MAT.wood, 2.5, 0x9a8466, 0.15); put('bound', MAT.wood, 2.5, 0x8a7458, 0.15);
     put('logs', MAT.wood, 1.5, 0x8a6a44, 0.1); put('crate', MAT.wood, 1.1, 0xa88a5a, 0.1); put('seat', MAT.plain, 1, 0x4a3a30, 0.1); put('hay', MAT.board, 1.2, 0xd8c070, 0.08);
     put('brick', MAT.brick, 2.4, 0x8a7a68, 0.06); put('concrete', MAT.concrete, 3, 0x8a8a84, 0.08); put('sheet', MAT.sheet, 2.2, 0x9a8a74, 0.18); put('rust', MAT.sheet, 2, 0x7a4a2a, 0.1);
@@ -3288,6 +3344,28 @@ window.RubenLB = (function () {
     GEO.wheel.rotateZ(Math.PI / 2); GEO.cyl.translate(0, 0.5, 0); GEO.cyl8.translate(0, 0.5, 0); GEO.cone.translate(0, 0.5, 0); GEO.box.translate(0, 0.5, 0); GEO.mesa.translate(0, 0.5, 0);
     GEO.hood.rotateX(-Math.PI / 2);                                  // (half a tube along z, open side down: a wagon's cover)
     return GEO;
+  }
+  // the shape over an arched doorway: the wall above a half-round opening, as thick as the wall
+  var ARCH_GEO = {};
+  function archGeo(w, t) {
+    var key = w.toFixed(2) + '_' + t.toFixed(2); if (ARCH_GEO[key]) return ARCH_GEO[key];
+    var r = w / 2, top = r + 0.22, sh = new THREE.Shape();
+    sh.moveTo(-r, 0); sh.lineTo(-r, top); sh.lineTo(r, top); sh.lineTo(r, 0); sh.absarc(0, 0, r, 0, Math.PI, false);
+    var g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 14 }); g.translate(0, 0, -t / 2);
+    var U = g.attributes.uv, P2 = g.attributes.position; for (var i = 0; i < U.count; i++) U.setXY(i, P2.getX(i) / 4.5, P2.getY(i) / 4.5);
+    return (ARCH_GEO[key] = g);
+  }
+  var POT_GEO = null, FROND_GEO = null;
+  function potGeo() {                     // a terracotta urn: a foot, a round belly, a rolled lip
+    if (POT_GEO) return POT_GEO;
+    var pr = [[0, 0], [0.2, 0], [0.22, 0.05], [0.3, 0.2], [0.34, 0.38], [0.31, 0.55], [0.26, 0.64], [0.3, 0.68], [0.31, 0.74], [0.27, 0.75], [0.25, 0.7]].map(function (q) { return new THREE.Vector2(q[0], q[1]); });
+    return (POT_GEO = new THREE.LatheGeometry(pr, 16));
+  }
+  function frondGeo() {                   // one frond: a long narrow leaf, comb-like, lying along +x
+    if (FROND_GEO) return FROND_GEO;
+    var g = new THREE.BoxGeometry(1, 0.02, 0.2); g.translate(0.5, 0, 0);
+    var P3 = g.attributes.position; for (var i = 0; i < P3.count; i++) { var x = P3.getX(i); P3.setZ(i, P3.getZ(i) * (1 - x * 0.75)); P3.setY(i, P3.getY(i) + Math.abs(P3.getZ(i)) * 0.4); }
+    g.computeVertexNormals(); return (FROND_GEO = g);
   }
   function signTex(text, col, ink) {
     return canvasTex(512, 96, function (g, w, h) {
@@ -3503,6 +3581,37 @@ window.RubenLB = (function () {
           [-1, 1].forEach(function (sd) { bakeAt(p, P, G.cone, sd * 0.18, 0.2, 0.08, 0.08, 0.5, 0.08, 0xd8cfb8, 0, 0, -sd * 1.2); bakeAt(p, P, G.sph, sd * 0.09, 0.14, -0.08, 0.07, 0.07, 0.07, 0x2a2520); });
           for (i = 0; i < 7; i++) bakeAt(p, P, G.cyl8, 0.8 + i * 0.16, 0.04, 0.5 + (i % 2) * 0.1, 0.035, 0.5 + (i % 3) * 0.1, 0.035, bone, 0.3, Math.PI / 2 - 0.1, 0.2);
           bakeAt(p, P, G.cyl8, -0.9, 0.05, 0.6, 0.06, 0.8, 0.06, bone, 1.2, Math.PI / 2); if (p.v) bakeAt(p, P, G.cyl8, 0.3, 0.05, 1.3, 0.06, 0.7, 0.06, bone, 2.4, Math.PI / 2); break;
+        }
+        case 'archTop': bakeAt(p, MAT.adobe, archGeo(p.w, p.t), 0, p.top - p.w / 2 - 0.22, 0, 1, 1, 1, new THREE.Color(p.c || 0xe6d8bc)); break;
+        case 'pot': {                           // a clay pot (or a glazed one) with something growing in it
+          var ps = p.s, v = p.v, potC = v === 3 ? 0x2a6aa8 : [0xb8603a, 0xc4703e, 0xa85230][Math.floor(rng() * 3)];
+          bakeAt(p, v === 3 ? MAT.shiny : P, potGeo(), 0, 0, 0, ps, ps, ps, potC);
+          if (v === 0) for (i = 0; i < 9; i++) { var aa = i / 9 * 6.283; bakeAt(p, P, G.cone, Math.cos(aa) * 0.08 * ps, 0.62 * ps, Math.sin(aa) * 0.08 * ps, 0.16 * ps, 0.8 * ps, 0.05 * ps, 0x6a8a78, -aa, 0, -(0.6 + (i % 3) * 0.2)); }       // agave
+          else if (v === 1) { bakeAt(p, P, G.blob2, 0, 0.82 * ps, 0, 0.36 * ps, 0.26 * ps, 0.36 * ps, 0x7a8a70); for (i = 0; i < 14; i++) { var a3 = rng() * 6.283, r3 = rng() * 0.28 * ps; bakeAt(p, P, G.cyl8, Math.cos(a3) * r3, 0.88 * ps, Math.sin(a3) * r3, 0.035 * ps, 0.28 * ps, 0.035 * ps, 0x8a5ab8, 0, (rng() - 0.5) * 0.4, (rng() - 0.5) * 0.4); } }   // lavender
+          else if (v === 2) { bakeAt(p, W, G.cyl8, 0, 0.6 * ps, 0, 0.07 * ps, 1.1 * ps, 0.07 * ps, 0x6a5440, 0, 0.05); bakeAt(p, P, G.blob2, 0, 1.75 * ps, 0, 0.55 * ps, 0.45 * ps, 0.55 * ps, 0x7a8a5a); bakeAt(p, P, G.blob2, 0.2 * ps, 1.95 * ps, 0.1 * ps, 0.35 * ps, 0.3 * ps, 0.35 * ps, 0x8a9a6a); }   // a little olive tree
+          else { bakeAt(p, P, G.blob2, 0, 0.8 * ps, 0, 0.34 * ps, 0.24 * ps, 0.34 * ps, 0x4a7a3a); for (i = 0; i < 10; i++) { var a4 = rng() * 6.283, r4 = rng() * 0.26 * ps; bakeAt(p, P, G.sph, Math.cos(a4) * r4, 0.95 * ps, Math.sin(a4) * r4, 0.09 * ps, 0.09 * ps, 0.09 * ps, [0xe83a5a, 0xffd34a, 0xff8a3a, 0xf0f0f0][i % 4]); } }   // flowers
+          break;
+        }
+        case 'sago': {                          // a sago palm: a stubby scaly trunk and a fountain of stiff feathery fronds
+          var ss = p.s, th = 0.7 * ss;
+          bakeAt(p, P, G.cyl8, 0, -0.1, 0, 0.42 * ss, th + 0.1, 0.42 * ss, 0x5a4634); bakeAt(p, P, G.sph, 0, th, 0, 0.42 * ss, 0.22 * ss, 0.42 * ss, 0x6a5238);
+          for (i = 0; i < 18; i++) {
+            var fa = i / 18 * 6.283 + rng() * 0.2, lift = 0.35 + (i % 3) * 0.25, L1 = (0.75 + rng() * 0.25) * ss, gcol = new THREE.Color(0.2 + rng() * 0.05, 0.36 + rng() * 0.08, 0.14);
+            var ex = Math.cos(fa), ez = Math.sin(fa), cl = Math.cos(lift), sl = Math.sin(lift);
+            bakeAt(p, P, frondGeo(), ex * 0.1, th + 0.05, ez * 0.1, L1, L1, L1, gcol, -fa, 0, lift);
+            bakeAt(p, P, frondGeo(), ex * (0.1 + cl * L1), th + 0.05 + sl * L1, ez * (0.1 + cl * L1), L1 * 0.9, L1 * 0.9, L1 * 0.9, gcol.clone().multiplyScalar(0.92), -fa, 0, lift - 0.75);
+          }
+          break;
+        }
+        case 'floorTile': {                     // terracotta tiles laid on the ground
+          var fx0 = p.x0, fx1 = p.x1, fz0 = MZ(p.z0, p.mz), fz1 = MZ(p.z1, p.mz);
+          if (fz0 > fz1) { var tq = fz0; fz0 = fz1; fz1 = tq; }
+          var nx = Math.max(1, Math.round((fx1 - fx0) / 1.5)), nz = Math.max(1, Math.round((fz1 - fz0) / 1.5));
+          var fg = new THREE.PlaneGeometry(fx1 - fx0, fz1 - fz0, nx, nz); fg.rotateX(-Math.PI / 2); fg.translate((fx0 + fx1) / 2, 0, (fz0 + fz1) / 2);
+          var FP = fg.attributes.position, FU = fg.attributes.uv;
+          for (var fi = 0; fi < FP.count; fi++) { var vx = FP.getX(fi), vz = FP.getZ(fi); FP.setY(fi, heightAt(vx, vz) + 0.035); FU.setXY(fi, vx / 1.4, vz / 1.4); }
+          fg.computeVertexNormals();
+          var fm = new THREE.Mesh(fg, MAT.ftileF || (MAT.ftileF = new THREE.MeshLambertMaterial({ map: TEX.ftile, polygonOffset: true, polygonOffsetFactor: -2 }))); fm.receiveShadow = true; world.add(fm); break;
         }
         case 'peak': p.gy = -5; bakeAt(p, MAT.farL, G.cone, 0, 0, 0, p.r, p.h, p.r * 0.8, 0x6a6488); break;
       }
@@ -3774,9 +3883,14 @@ window.RubenLB = (function () {
     // the team helmet and the goggle mask (the face is behind the lens)
     var helm = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.2, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M.helmet); helm.scale.set(1.04, 1.1, 1.02); helm.position.y = HR * 0.12; headG.add(helm);
     var brim = new THREE.Mesh(new THREE.CylinderGeometry(HR * 1.22, HR * 1.26, 0.03, 18), M.helmet); brim.position.y = HR * 0.18; headG.add(brim);
-    var mask = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.08, 16, 10, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.32, Math.PI * 0.5), M.black); mask.scale.set(1.05, 1.08, 1.02); headG.add(mask);
-    var goggle = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.12, 16, 8, -Math.PI * 0.36, Math.PI * 0.72, Math.PI * 0.34, Math.PI * 0.18), M.lens); headG.add(goggle);
-    var strap = new THREE.Mesh(new THREE.TorusGeometry(HR * 1.08, 0.014, 6, 20), M.black); strap.rotation.x = Math.PI / 2; strap.position.y = HR * 0.12; headG.add(strap);
+    // the face (+x): a vented mouth guard, and big wraparound goggles with a mirrored lens
+    var FACE = Math.PI;                                 // (a sphere's phi = pi is its +x side)
+    var mask = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.09, 18, 8, FACE - Math.PI * 0.3, Math.PI * 0.6, Math.PI * 0.62, Math.PI * 0.22), M.black); mask.scale.set(1.08, 1.08, 1.02); headG.add(mask);
+    for (var vI = -1; vI <= 1; vI++) { var vent = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.05), M.gunT[team]); vent.position.set(HR * 1.13, -HR * 0.6 - Math.abs(vI) * 0.012, vI * 0.03); headG.add(vent); }
+    var frame = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.2, 24, 6, FACE - Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.46, Math.PI * 0.18), M.black); frame.scale.set(1.04, 1.06, 1.02); headG.add(frame);
+    var lens = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.24, 24, 6, FACE - Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.475, Math.PI * 0.14), gogLens()); lens.scale.set(1.04, 1.06, 1.02); headG.add(lens);
+    var trim = new THREE.Mesh(new THREE.SphereGeometry(HR * 1.235, 24, 2, FACE - Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.455, Math.PI * 0.02), M.gunT[team]); trim.scale.set(1.04, 1.06, 1.02); headG.add(trim);
+    var strap = new THREE.Mesh(new THREE.TorusGeometry(HR * 1.16, 0.022, 6, 24), M.black); strap.rotation.x = Math.PI / 2; strap.position.y = -HR * 0.2; strap.scale.set(1.04, 1.02, 1); headG.add(strap);
     // arms, posed to hold the marker
     var arms = [];
     [-1, 1].forEach(function (s) {
@@ -3787,8 +3901,8 @@ window.RubenLB = (function () {
       var glove = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 7), M.black); glove.scale.set(0.045, 0.062, 0.04); glove.position.y = -FA - 0.04; fore.add(glove);
       arms.push({ sh: sh, elbow: elbow, s: s });
     });
-    // the marker, held at the chest, pointing where they aim
-    var gun = new THREE.Group(); gun.position.set(0.26, 0.36, 0.06); torso.add(gun);
+    // the marker, shouldered on the right, pointing where they aim
+    var gun = new THREE.Group(); gun.position.set(0.17, 0.47, 0.1); torso.add(gun);
     var gb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.05), M.gunT[team]); gb.position.x = 0.04; gun.add(gb);
     var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.36, 8), M.metal); barrel.rotation.z = Math.PI / 2; barrel.position.set(0.34, 0.015, 0); gun.add(barrel);
     var grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.04), M.gun); grip.position.set(-0.03, -0.08, 0); grip.rotation.z = 0.25; gun.add(grip);
@@ -3827,13 +3941,15 @@ window.RubenLB = (function () {
       A1.sh.rotation.set(-A1.s * 0.3, 0, 2.75 + bob); A1.elbow.rotation.set(0, 0, 0.45);
       A0.sh.rotation.set(-A0.s * 0.3, 0, 2.75 - bob); A0.elbow.rotation.set(0, 0, 0.45);
     } else {
-      A1.sh.rotation.set(-A1.s * 0.35, 0.3, 0.7 + aim * 0.8 + bob); A1.elbow.rotation.set(0, 0, 1.55);
-      A0.sh.rotation.set(-A0.s * 0.05, -0.55, 1.25 + aim * 0.9 + bob); A0.elbow.rotation.set(0, 0, 0.62);
+      // the hands go where the marker is: the right on the grip, the left out along the barrel
+      var gy0 = 0.47 + bob * 0.5 - (aim < 0 ? aim * 0.04 : 0), ca = Math.cos(aim), sa = Math.sin(aim);
+      R.gun.position.set(0.17, gy0, 0.1);
+      armTo(A1, 0.17 + (-0.03 * ca + 0.09 * sa), gy0 + (-0.03 * sa - 0.09 * ca), 0.1, 1);
+      armTo(A0, 0.17 + (0.27 * ca + 0.04 * sa), gy0 + (0.27 * sa - 0.04 * ca), 0.085, -1);
     }
     R.gun.visible = !out; R.splats[0].visible = R.splats[1].visible = out;
     if (!out && R.hitSplats.length) { R.hitSplats.forEach(function (m) { if (m.parent) m.parent.remove(m); }); R.hitSplats = []; }   // (washed off on release)
     R.gun.rotation.set(0, 0, aim - down);
-    R.gun.position.set(0.27, 0.36 - (aim < 0 ? aim * 0.05 : 0) - down * 0.12, 0.06);
     // body: the hips turn to the legs, the chest back to the aim; crouching drops the hips
     var lift = air ? 0.05 : 0;
     R.hips.position.y = R.HIP - crouch * 0.42 + Math.cos(R.ph * 2) * 0.03 * walk * (1 - crouch) - 0.02 * walk + lift;
@@ -3844,6 +3960,28 @@ window.RubenLB = (function () {
     R.body.rotation.set(-R.lean, 0, 0);
     R.obj.position.set(o.x, o.y, o.z);
     R.obj.rotation.y = o.yaw;
+  }
+  // two-bone reach: the shoulder group turned and the elbow bent so the hand lands on (tx, ty, tz) (in the chest's frame),
+  // with the elbow hanging down and out to the side
+  var _S = new THREE.Vector3(), _T = new THREE.Vector3(), _D = new THREE.Vector3(), _E = new THREE.Vector3(), _F = new THREE.Vector3(), _pole = new THREE.Vector3(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3(), _M4 = new THREE.Matrix4();
+  function armTo(A, tx, ty, tz, side) {
+    var a = 0.29, b = 0.27 + 0.045;
+    _S.copy(A.sh.position); _T.set(tx, ty, tz); _D.subVectors(_T, _S);
+    var d = Math.min(_D.length(), (a + b) * 0.995), cosA = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
+    _D.normalize();
+    _pole.set(-0.25, -1, side * 0.55); _pole.addScaledVector(_D, -_pole.dot(_D)).normalize();
+    _E.copy(_S).addScaledVector(_D, cosA * a).addScaledVector(_pole, sinA * a);
+    var U = _Y.subVectors(_S, _E).normalize();                       // the shoulder group's +y points back up the upper arm
+    _F.copy(_T).sub(_E).normalize();
+    _X.copy(_F).addScaledVector(U, -_F.dot(U)).normalize();          // its +x: the way the forearm bends
+    _Z.crossVectors(_X, U);
+    _M4.makeBasis(_X, U, _Z); A.sh.quaternion.setFromRotationMatrix(_M4);
+    A.elbow.rotation.set(0, 0, Math.acos(clamp(-U.dot(_F), -1, 1)));
+  }
+  var GOG_TEX = null;
+  function gogLens() {                       // a mirrored, iridescent lens (each avatar its own material, so a cloak can fade it)
+    if (!GOG_TEX) GOG_TEX = canvasTex(128, 32, function (g, w, h) { var gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ff7a1a'); gr.addColorStop(0.3, '#e83a8a'); gr.addColorStop(0.55, '#5a3aff'); gr.addColorStop(0.8, '#1ac8ff'); gr.addColorStop(1, '#ff7a1a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); var g2 = g.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, 'rgba(255,255,255,0.55)'); g2.addColorStop(0.45, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(0,0,0,0.35)'); g.fillStyle = g2; g.fillRect(0, 0, w, h); }, false);
+    return new THREE.MeshPhongMaterial({ map: GOG_TEX, shininess: 160, specular: 0xffffff, emissive: 0x1a1030 });
   }
   // ---- paint where the ball hit: a big splat on the body right there, staying until they're out of jail ----
   var HIT_PLANE = null, HIT_BLOB = null;
@@ -3857,12 +3995,19 @@ window.RubenLB = (function () {
     var nx = at[0] - p.x, nz = at[2] - p.z, nl = Math.hypot(nx, nz);
     if (nl < 1e-3) { nx = -Math.sin(p.yaw); nz = -Math.cos(p.yaw); nl = 1; }
     nx /= nl; nz /= nl;
-    var w = new THREE.Vector3(p.x + nx * rr, at[1], p.z + nz * rr);
+    var O = R.obj.position, w = new THREE.Vector3(O.x + nx * rr, O.y + hy, O.z + nz * rr);      // (on the body as it's drawn, which can lag a hair behind)
     var sp = new THREE.Mesh(HIT_PLANE, R.hitM), bl = new THREE.Mesh(HIT_BLOB, R.hitM);
     [sp, bl].forEach(function (m) { part.add(m); m.position.copy(part.worldToLocal(w.clone())); });
     sp.lookAt(w.x + nx, w.y, w.z + nz); sp.rotateZ(Math.random() * 6.28); sp.scale.setScalar(rand(0.9, 1.2));
     bl.lookAt(w.x + nx, w.y, w.z + nz); bl.scale.set(1, 1, 0.4);
     R.hitSplats.push(sp, bl);
+  }
+  // caught in a rocket's burst: paint all down the side that faced it (head to boots), until they're out of jail
+  function paintBurst(p, at) {
+    var bx = at[4] - p.x, bz = at[6] - p.z, base = Math.atan2(bz, bx);
+    if (!isFinite(base)) base = 0;
+    var spots = [[1.5, 0], [1.2, -0.5], [1.15, 0.55], [0.95, 0.1], [0.85, -0.9], [0.8, 0.9], [0.55, -0.3], [0.45, 0.4], [0.2, -0.2], [0.25, 0.3], [1.6, 0.7]];
+    spots.forEach(function (q) { var a = base + q[1] + rand(-0.15, 0.15); paintHit(p, [p.x + Math.cos(a) * 0.5, p.y + q[0] + rand(-0.06, 0.06), p.z + Math.sin(a) * 0.5]); });
   }
   // a name over each head (teammates always; opponents only up close)
   function nameTag(name, team) {
@@ -4326,7 +4471,7 @@ window.RubenLB = (function () {
         var ns = d[k] || 0; k++;
         for (var j = 0; j < ns; j++, k += 7) if (d[k] !== mySlot) spawnBall(d[k], d[k + 1], d[k + 2], d[k + 3], d[k + 4], d[k + 5], d[k + 6], false);
       } else if (type === 5 && inGame) { if (d[1] !== mySlot) spawnBall(d[1], d[2], d[3], d[4], d[5], d[6], d[7], false); }
-      else if (type === 6 && NET.host && state === 'playing') { var sp = personById(id); if (sp && sp.slot === d[1]) tagPerson(d[2], d[1], [d[3], d[4], d[5]]); }
+      else if (type === 6 && NET.host && state === 'playing') { var sp = personById(id); if (sp && sp.slot === d[1]) tagPerson(d[2], d[1], d[6] ? [d[3], d[4], d[5], 1, d[7], d[8], d[9]] : [d[3], d[4], d[5]]); }
       else if (type === 7 && fromHost && inGame) applyTag(d);
       else if (type === 11 && inGame) {                 // a grenade or a rocket, fired by someone else
         if (d[1] !== mySlot && (d[2] === 1 || d[2] === 2)) { launchArm(d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], false); var lp = PEOPLE[d[1]]; if (NET.host && lp && lp.ammo) lp.ammo[d[2]] = Math.max(0, lp.ammo[d[2]] - 1); }
@@ -4373,7 +4518,7 @@ window.RubenLB = (function () {
     var v = PEOPLE[d[1]]; if (!v) return;
     v.jailT = JAIL_SECS; var sh = PEOPLE[d[2]]; if (sh) sh.tags++;
     FLAG.forEach(function (f) { if (f.state === 'carried' && f.carrier === d[1]) { f.state = 'dropped'; f.carrier = -1; f.x = v.x; f.z = v.z; f.y = v.y; } });
-    onTagged(d[1], d[2], [d[3], d[4], d[5]]);
+    onTagged(d[1], d[2], d[6] ? [d[3], d[4], d[5], 1, d[7], d[8], d[9]] : [d[3], d[4], d[5]]);
   }
   function applyState(d) {
     matchT = d[1];
@@ -4406,8 +4551,8 @@ window.RubenLB = (function () {
     var arr = [slot, r2(ox), r2(oy), r2(oz), r2(vx), r2(vy), r2(vz)];
     if (NET.host) pendingShots.push(arr); else netSend('s' + [5].concat(arr).join(','));
   }
-  function netClaim(shooter, victim, at) { netSend('s' + [6, shooter, victim, r2(at[0]), r2(at[1]), r2(at[2])].join(',')); }
-  function netTag(v, s, at) { if (NET.host) netSend('s' + [7, v, s, r2(at[0]), r2(at[1]), r2(at[2])].join(',')); }
+  function netClaim(shooter, victim, at) { netSend('s' + [6, shooter, victim, r2(at[0]), r2(at[1]), r2(at[2])].concat(at[3] ? [1, r2(at[4]), r2(at[5]), r2(at[6])] : []).join(',')); }
+  function netTag(v, s, at) { if (NET.host) netSend('s' + [7, v, s, r2(at[0]), r2(at[1]), r2(at[2])].concat(at[3] ? [1, r2(at[4]), r2(at[5]), r2(at[6])] : []).join(',')); }
   function netEnd(w, cap) { if (NET.host && NET.open) { var m = 's' + [10, w, cap].join(','); netSend(m); setTimeout(function () { netSend(m); }, 250); } }
   function poseArr(p) { return [r2(p.x), r2(p.y), r2(p.z), r2(p.yaw), r2(p.pitch), r2(p.vx), r2(p.vz), r2(p.crouchK), p.onGround ? 1 : 0]; }
   function netTick(dt) {
@@ -4591,7 +4736,7 @@ window.RubenLB = (function () {
   // everyone: show a tag
   function onTagged(v, s, at) {
     var vic = PEOPLE[v], sh = PEOPLE[s]; if (!vic) return;
-    if (at) paintHit(vic, at);
+    if (at && at[3]) paintBurst(vic, at); else if (at) paintHit(vic, at);
     if (at) { burst(at[0], at[1], at[2], 22, PAINT_COL[sh ? sh.team : 0], 2.2); sfxSplat({ x: at[0], y: at[1], z: at[2] }, 1); }
     feed((sh ? '<b style="color:' + TEAM_CSS[sh.team] + '">' + esc(sh.name) + '</b>' : '?') + ' 🎯 <b style="color:' + TEAM_CSS[vic.team] + '">' + esc(vic.name) + '</b>');
     if (vic === ME) { if (!isHost()) { vic.jailT = JAIL_SECS; sendToJail(vic); } $('jailBox').hidden = false; $('jailBy').textContent = sh ? sh.name : ''; sfxWhistle(); keys.fire = false; }
@@ -5264,7 +5409,7 @@ window.RubenLB = (function () {
   var GREN_SPEED = 26, GREN_G = 15, GREN_FUSE = 1.6, GREN_R = 4.4, GREN_GAP = 0.75;
   var ROCKET_SPEED = 34, ROCKET_GAP = 0.9, ROCKET_LIFE = 3.2, ROCKET_R = 3.6;
   var ARMS = [], armMeshes = { 1: [], 2: [] };
-  var PICKS = [], PICK_SET = [[1, 1], [2, 1], [1, 1], [2, 1], [1, 1], [2, 1], [1, 1], [2, 1], [1, 1], [2, 1], [3, 1]];    // [kind, shots]: five grenades, five rockets, one invisibility cloak
+  var PICKS = [], PICK_SET = [[2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [2, 1], [3, 1]];    // [kind, shots]: ten rockets, one invisibility cloak (no grenades)
   var pickSendT = 0, pickMeshes = [];
 
   // ---- the things that fly: grenade cans and rockets (in each team's colour) ----
@@ -5403,7 +5548,7 @@ window.RubenLB = (function () {
         var k = d > 0.01 ? Math.max(0, 1 - (c[3] * 0.8) / d) : 0;
         if (d < 0.6 || !segHit(x, y, z, lerp(x, c[0], k), lerp(y, c[1], k), lerp(z, c[2], k))) hitIt = c;
       }
-      if (hitIt) { var at = [hitIt[0], hitIt[1], hitIt[2]]; if (isHost()) tagPerson(p.slot, a.slot, at); else netClaim(a.slot, p.slot, at); }
+      if (hitIt) { var at = [hitIt[0], hitIt[1], hitIt[2], 1, x, y, z]; if (isHost()) tagPerson(p.slot, a.slot, at); else netClaim(a.slot, p.slot, at); }
     });
   }
   var rings = [];
@@ -5442,7 +5587,7 @@ window.RubenLB = (function () {
     if (state !== 'playing' && state !== 'countdown') return;
     var c = e.code || e.key;
     if (c === 'KeyQ' || c === 'KeyE' || c === 'Tab') { e.preventDefault(); nextArm(); }
-    else if (c === 'Digit1') setArm(0); else if (c === 'Digit2') setArm(1); else if (c === 'Digit3') setArm(2);
+    else if (c === 'Digit1') setArm(0); else if (c === 'Digit2' || c === 'Digit3') setArm(2);
   });
   (function () {
     var b = $('swapBtn'); if (!b) return;
@@ -5466,7 +5611,7 @@ window.RubenLB = (function () {
   function armHud(flash) {
     var el = $('arms'); if (!el || !ME) return;
     var am = ME.ammo || [0, 0, 0], html = '';
-    for (var i = 0; i < 3; i++) html += '<span class="' + (i === ARM ? 'on' : '') + (i && am[i] < 1 ? ' empty' : '') + '"><i>' + ARM_ICON[i] + '</i>' + (i ? '<b>' + am[i] + '</b>' : '<b>∞</b>') + '</span>';
+    for (var i = 0; i < 3; i++) if (i !== 1 || am[1] > 0) html += '<span class="' + (i === ARM ? 'on' : '') + (i && am[i] < 1 ? ' empty' : '') + '"><i>' + ARM_ICON[i] + '</i>' + (i ? '<b>' + am[i] + '</b>' : '<b>∞</b>') + '</span>';
     if (ME.cloakT > 0) html += '<span class="cloak live"><i>🫥</i><b>' + Math.ceil(ME.cloakT) + 's</b></span>';
     else if (am[3] > 0) html += '<span class="cloak"><i>🫥</i><b>' + am[3] + '</b><small>C</small></span>';
     var cb = $('cloakBtn'); if (cb) cb.hidden = !(am[3] > 0) || ME.cloakT > 0;
