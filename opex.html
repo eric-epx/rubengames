@@ -2094,10 +2094,23 @@ window.RubenLB = (function () {
   function buildSingingBush() {
     buildSingingHalf(-1); buildSingingHalf(1); buildSingingMiddle();
     boundary('bound', 1.3); flagsAt(84); coverFromBoxes();
-    // the desert beyond: mesas far off, saguaros nearer (scenery)
-    var out = seeded(17);
-    for (var n = 0; n < 140; n++) { var sx = (out() * 2 - 1) * 150, sz = (out() * 2 - 1) * 200; if (Math.abs(sx) < HALF_W + 4 && Math.abs(sz) < HALF_L + 4) continue; TREES.push({ x: sx, z: sz, r: 0.25, h: 4 + out() * 5, kind: 'cactus', rot: out() * 6.28, arms: Math.floor(out() * 3), s: out(), scenery: true }); }
-    [[-190, -60, 34, 48], [180, 40, 42, 56], [-160, 170, 38, 40], [140, -190, 46, 50], [10, 250, 56, 46], [-60, -250, 50, 44], [215, -70, 30, 62], [-210, 60, 28, 52]].forEach(function (q) { PROPS.push({ k: 'mesa', x: q[0], z: q[1], r: q[2], h: q[3], rot: 0 }); });
+    // the country beyond: southern Utah. Red sand and grey clay hills, junipers and sage, sandstone monoliths like
+    // Cathedral Valley's, banded buttes and mesas, and far off the pale blue line of the plateaus (scenery)
+    var out = seeded(17), outside = function (x, z, m) { return Math.abs(x) > HALF_W + m || Math.abs(z) > HALF_L + m; };
+    // the monoliths: tall fluted temples of red rock, some in groups
+    [[150, -30, 16, 62, 0.62, 0.4], [170, 4, 10, 44, 0.8, 1.2], [128, 30, 7, 30, 1, 2.0], [196, 40, 19, 70, 0.55, 2.6],
+     [-140, -120, 14, 56, 0.6, 1.0], [-162, -96, 8, 36, 0.9, 0.2], [-118, 150, 15, 52, 0.66, 2.2], [-96, 172, 7, 28, 1, 0.7],
+     [60, -205, 13, 50, 0.6, 1.5], [96, 198, 18, 64, 0.58, 0.3], [-205, 30, 12, 48, 0.7, 2.9]].forEach(function (q, i) {
+      PROPS.push({ k: 'monolith', x: q[0], z: q[1], r: q[2], h: q[3], sz: q[4], rot: q[5], seed: i * 7.3 + 1, cap: i % 3 === 0 });
+    });
+    // the buttes and mesas: flat-topped, banded, with scree slopes
+    [[-190, -40, 38, 34], [210, -120, 30, 40], [-60, -228, 44, 30], [200, 150, 34, 28], [-210, 120, 26, 44], [30, 232, 46, 26], [-150, -190, 30, 24], [160, -200, 26, 34]].forEach(function (q, i) {
+      PROPS.push({ k: 'butte', x: q[0], z: q[1], r: q[2], h: q[3], rot: i * 1.3, seed: i * 3.1 + 2 });
+    });
+    // junipers and pinyons dotted about, sagebrush nearer
+    for (var n = 0; n < 220; n++) { var a = out() * 6.283, d = 60 + Math.pow(out(), 0.7) * 170, jx = Math.sin(a) * d * 0.8, jz = Math.cos(a) * d * 1.05; if (!outside(jx, jz, 5)) continue; PROPS.push({ k: 'juniper', x: jx, z: jz, s: 0.9 + out() * 1.8, rot: out() * 6.28 }); }
+    for (var n2 = 0; n2 < 260; n2++) { var sx = (out() * 2 - 1) * (HALF_W + 70), sz = (out() * 2 - 1) * (HALF_L + 70); if (!outside(sx, sz, 2)) continue; PROPS.push({ k: 'sage', x: sx, z: sz, s: 0.35 + out() * 0.5, rot: out() * 6.28 }); }
+    PROPS.push({ k: 'farRange', x: 0, z: 0, rot: 0 });
   }
   MAPS[1] = { key: 'bush', name: 'Singing Bush', blurb: 'A wild west town: saloon, stores, wagons and a jailhouse', w: 48, l: 105, jail: { x: 0, z: 0, hw: 3.2 }, jailH: 3.4, spawnZ: 80,
     respawn: [[3, 78], [-9, 79], [16, 84], [-2, 93]], height: heightWest, build: buildSingingBush, cage: false };
@@ -2940,7 +2953,7 @@ window.RubenLB = (function () {
   // =====================================================================
   var LOOK = {
     0: { bg: 0xbcd3e2, fog: [0xc4d6d8, 38, 175], sky: [0xd6e4ea, 0x6e9ccc], hemi: [0xdcecff, 0x5a5236, 0.82], sun: [0xfff0d0, 1.1], exp: 1.08 },
-    1: { bg: 0xcfe0ee, fog: [0xe9dcc6, 55, 300], sky: [0xf1e2c8, 0x4f8fd0], hemi: [0xe8f0ff, 0x8a6a44, 0.78], sun: [0xfff0d8, 1.25], exp: 1.05 },
+    1: { bg: 0x6fa3dc, fog: [0xd6d3cc, 70, 330], sky: [0xd4e0ea, 0x2f6cc4], hemi: [0xe8f0ff, 0x8a5a3c, 0.78], sun: [0xfff0d8, 1.25], exp: 1.05 },
     2: { bg: 0xb8a48a, fog: [0xa89a86, 30, 190], sky: [0xd8b88e, 0x6e6a70], hemi: [0xe0d0b8, 0x4a4036, 0.8], sun: [0xffd8a8, 1.0], exp: 1.08 },
     3: { bg: 0x0a0c1c, fog: [0x2a2848, 60, 320], sky: [0x3a2c5a, 0x02030a], hemi: [0xc0ccff, 0x4a4060, 0.95], sun: [0xe8f0ff, 1.2], exp: 1.12 }
   };
@@ -3056,14 +3069,20 @@ window.RubenLB = (function () {
   function showSpace(on) { var s = scene.userData.sky; if (s) s.children.forEach(function (o) { if (o.userData.space) o.visible = on; }); }
   function mapGroundColor(x, z, h) {
     var n = fbm(x * 0.09 + 11, z * 0.09), n2 = vnoise(x * 0.35, z * 0.35), c;
-    if (MAP_ID === 1) {
-      c = [0.7 + n * 0.08, 0.57 + n * 0.07, 0.41 + n * 0.05];                                         // sand
+    if (MAP_ID === 1 && (Math.abs(x) > HALF_W + 1.5 || Math.abs(z) > HALF_L + 1.5)) {     // (outside the fence: red Utah sand and grey clay hills)
+      var edge = smooth((Math.max(Math.abs(x) - HALF_W, Math.abs(z) - HALF_L) - 1.5) / 12), clay = smooth((vnoise(x * 0.06 + 4, z * 0.06) - 0.5) * 6) * 0.8;
+      c = [0.62 + n * 0.1, 0.31 + n * 0.06, 0.18 + n * 0.04];
+      c = [lerp(c[0], 0.5, clay), lerp(c[1], 0.46, clay), lerp(c[2], 0.42, clay)];
+      var gr = smooth((n2 - 0.62) * 6) * 0.35; c = [lerp(c[0], 0.5, gr), lerp(c[1], 0.5, gr), lerp(c[2], 0.32, gr)];
+      var inn = [0.56 + n * 0.08, 0.43 + n * 0.06, 0.3 + n * 0.05]; c = [lerp(inn[0], c[0], edge), lerp(inn[1], c[1], edge), lerp(inn[2], c[2], edge)];
+    } else if (MAP_ID === 1) {
+      c = [0.56 + n * 0.08, 0.43 + n * 0.06, 0.3 + n * 0.05];                                         // sand
       var street = 1 - smooth((Math.abs(x) - 6.5 + n2 * 0.8) / 1.5);                                  // Main Street: packed dirt, wheel ruts
       var plaza = 1 - smooth((Math.hypot(x / 1.6, z) - 16) / 3);
-      var t = Math.max(street, plaza); c = [lerp(c[0], 0.6, t), lerp(c[1], 0.47, t), lerp(c[2], 0.35, t)];
+      var t = Math.max(street, plaza); c = [lerp(c[0], 0.52, t), lerp(c[1], 0.4, t), lerp(c[2], 0.29, t)];
       if (street > 0.5 && Math.abs(Math.abs(x) - 1.6) < 0.35) c = [c[0] * 0.9, c[1] * 0.88, c[2] * 0.86];
       var scrub = smooth((n - 0.55) * 6) * 0.4 * (1 - t); c = [lerp(c[0], 0.66, scrub), lerp(c[1], 0.62, scrub), lerp(c[2], 0.42, scrub)];
-      if (Math.abs(z) > 70 && Math.abs(x) < 22) c = [0.74 + n2 * 0.06, 0.65 + n2 * 0.05, 0.52];         // (the churchyard: raked gravel)
+      if (Math.abs(z) > 70 && Math.abs(x) < 22) c = [0.64 + n2 * 0.06, 0.56 + n2 * 0.05, 0.45];         // (the churchyard: raked gravel)
     } else if (MAP_ID === 2) {
       c = [0.42 + n * 0.08, 0.41 + n * 0.08, 0.4 + n * 0.08];                                         // broken asphalt
       var dirt = smooth((n - 0.5) * 4) * 0.8; c = [lerp(c[0], 0.56, dirt), lerp(c[1], 0.48, dirt), lerp(c[2], 0.38, dirt)];
@@ -3085,7 +3104,7 @@ window.RubenLB = (function () {
       var P = g.attributes.position, U = g.attributes.uv, col = [];
       for (var i = 0; i < P.count; i++) {
         var x = P.getX(i), z = P.getZ(i), h = heightAt(x, z);
-        if (Math.abs(x) > HALF_W + 0.5 || Math.abs(z) > HALF_L + 0.5) { var far = smooth((Math.max(Math.abs(x) - HALF_W, Math.abs(z) - HALF_L) - 4) / 40); h = h * 0.6 + (fbm(x * 0.03, z * 0.03) - 0.5) * (MAP_ID === 3 ? 5 : 3) * far; }
+        if (Math.abs(x) > HALF_W + 0.5 || Math.abs(z) > HALF_L + 0.5) { var far = smooth((Math.max(Math.abs(x) - HALF_W, Math.abs(z) - HALF_L) - 4) / 40); h = h * 0.6 + (fbm(x * 0.03, z * 0.03) - 0.5) * (MAP_ID === 3 ? 5 : MAP_ID === 1 ? 7 : 3) * far + (MAP_ID === 1 ? Math.pow(Math.max(0, vnoise(x * 0.06 + 4, z * 0.06) - 0.45), 1.5) * 9 * far : 0); }
         P.setY(i, h); U.setXY(i, x / 6, z / 6);
         var c = mapGroundColor(x, z, h); col.push(c[0], c[1], c[2]);
       }
@@ -3129,9 +3148,11 @@ window.RubenLB = (function () {
   function bake(mat, geo, x, y, z, ry, sx, sy, sz, color, rx, rz) {
     _be.set(rx || 0, ry || 0, rz || 0, 'YXZ'); _bq.setFromEuler(_be); _bm.compose(_bv.set(x, y, z), _bq, _bs.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz));
     var g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(_bm);
-    var n = g.attributes.position.count, col = new Float32Array(n * 3), c = color instanceof THREE.Color ? color : new THREE.Color(color === undefined ? 0xffffff : color);
-    for (var i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (color !== 'keep' || !g.attributes.color) {
+      var n = g.attributes.position.count, col = new Float32Array(n * 3), c = color instanceof THREE.Color ? color : new THREE.Color(color === undefined || color === 'keep' ? 0xffffff : color);
+      for (var i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
     var key = mat.uuid; (BAKE[key] = BAKE[key] || { mat: mat, list: [] }).list.push(g);
   }
   // in a prop's own frame: (lx, ly, lz) from its middle, turned with it
@@ -3149,7 +3170,7 @@ window.RubenLB = (function () {
       });
       var G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      var m = new THREE.Mesh(G, B.mat); var see = B.mat.transparent || B.mat === MAT.glowP || B.mat === MAT.farL; m.castShadow = !see; m.receiveShadow = !see; if (B.mat.transparent) m.renderOrder = 2; world.add(m);
+      var m = new THREE.Mesh(G, B.mat); var see = B.mat.transparent || B.mat === MAT.glowP || B.mat === MAT.farL || B.mat === MAT.rockF; m.castShadow = !see; m.receiveShadow = !see; if (B.mat.transparent) m.renderOrder = 2; world.add(m);
     });
     BAKE = null;
   }
@@ -3174,7 +3195,7 @@ window.RubenLB = (function () {
   }
   function buildProps() {
     var G = propGeos(); bakeStart();
-    if (!MAT.glowP) { MAT.glowP = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.farL = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.metalS = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x8a8a90 }); MAT.woodV = new THREE.MeshLambertMaterial({ map: TEX.wood, vertexColors: true }); }
+    if (!MAT.glowP) { MAT.glowP = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.farL = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.metalS = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x8a8a90 }); MAT.woodV = new THREE.MeshLambertMaterial({ map: TEX.wood, vertexColors: true }); MAT.rockF = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); }
     var W = MAT.woodV, P = MAT.plain, S = MAT.metalS, GL = MAT.glowP, rng = seeded(101);
     FIRES = [];
     var bushes = [], cactus = TREES.filter(function (t) { return t.kind === 'cactus'; });
@@ -3314,6 +3335,16 @@ window.RubenLB = (function () {
         case 'dish': bakeAt(p, S, G.cyl8, 0, -0.2, 0, 0.3, 2.6, 0.3, 0x9aa0ae); bakeAt(p, MAT.panel, new THREE.SphereGeometry(1.4, 16, 6, 0, Math.PI * 2, 0, 1.0), 0, 3.6, 0, 1, 0.5, 1, 0xe8eaf0, 0, -2.4); break;
         case 'boulder': bakeAt(p, P, G.blob, 0, p.r * 0.3, 0, p.r * 1.0, p.r * 1.0, p.r * 0.8, new THREE.Color(0.48, 0.47, 0.5).multiplyScalar(0.85 + rng() * 0.3), rng() * 3); break;
         case 'crystal': for (i = 0; i < 3; i++) bakeAt(p, GL, G.oct, (i - 1) * 0.35 * p.s, p.s * 0.7, (rng() - 0.5) * 0.4, p.s * 0.45, p.s * (1.6 + rng()), p.s * 0.45, new THREE.Color(p.c).multiplyScalar(0.75 + rng() * 0.3), rng() * 3, (rng() - 0.5) * 0.5, (rng() - 0.5) * 0.5); break;
+        case 'monolith': p.gy = 0; bakeAt(p, MAT.rockF, monolithGeo(p), 0, 0, 0, 1, 1, 1, 'keep'); break;
+        case 'butte': p.gy = 0; bakeAt(p, MAT.rockF, butteGeo(p), 0, 0, 0, 1, 1, 1, 'keep'); break;
+        case 'juniper': {
+          var jc = new THREE.Color(0.2 + rng() * 0.06, 0.3 + rng() * 0.06, 0.17 + rng() * 0.04);
+          bakeAt(p, MAT.farL, G.cyl8, 0, -0.1, 0, 0.18 * p.s, 0.6 * p.s, 0.18 * p.s, 0x5a4634);
+          bakeAt(p, MAT.farL, G.blob, 0, p.s * 1.0, 0, p.s * 0.75, p.s * 0.85, p.s * 0.7, jc, rng() * 3);
+          bakeAt(p, MAT.farL, G.blob, p.s * 0.35, p.s * 0.7, p.s * 0.1, p.s * 0.5, p.s * 0.55, p.s * 0.5, jc.clone().multiplyScalar(0.9), rng() * 3); break;
+        }
+        case 'sage': bakeAt(p, MAT.farL, G.blob, 0, p.s * 0.25, 0, p.s, p.s * 0.6, p.s, new THREE.Color(0.52 + rng() * 0.08, 0.56 + rng() * 0.06, 0.46), rng() * 3); break;
+        case 'farRange': buildFarRange(); break;
         case 'peak': p.gy = -5; bakeAt(p, MAT.farL, G.cone, 0, 0, 0, p.r, p.h, p.r * 0.8, 0x6a6488); break;
       }
     });
@@ -3336,6 +3367,82 @@ window.RubenLB = (function () {
     });
     bakeEnd();
     buildFireFx();
+  }
+  // ---- southern Utah: sandstone monoliths, banded buttes, and the far blue plateaus ----
+  var UT_BANDS = [0xb0532e, 0xbe6036, 0xa44a2a, 0xc86c3e, 0xb65a32, 0xac502c, 0xc26638];
+  function utColor(hy, x, z, H, cap, ny) {
+    var bw = H / 11, w = hy + (vnoise(x * 0.05, z * 0.05) - 0.5) * bw * 1.2, b = Math.floor(w / bw);
+    var c = new THREE.Color(UT_BANDS[((b % 7) + 7) % 7]);
+    if (cap && hy > H * 0.8) c.set(hy > H * 0.86 ? 0x7e7c62 : 0x8a7a5c);                 // a pale grey-green cap band
+    if (ny > 0.75) c.set(0xb87a50);
+    return c.multiplyScalar(0.62 + vnoise(x * 0.5 + z * 0.5, hy * 0.03) * 0.45);                 // streaks down the walls
+  }
+  function colorGeo(g, fn) {
+    g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals();
+    var P = g.attributes.position, N = g.attributes.normal, col = [];
+    for (var i = 0; i < P.count; i++) { var c = fn(P.getX(i), P.getY(i), P.getZ(i), N.getY(i)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+  }
+  function monolithGeo(m) {                       // a tall, fluted temple of rock, wider at the foot, with a ragged crown
+    var H = m.h, R = m.r, seed = m.seed, gy = heightAt(m.x, m.z) - 3;
+    var g = new THREE.CylinderGeometry(1, 1, 1, 26, 16), P = g.attributes.position, v = new THREE.Vector3();
+    for (var i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i); var t = v.y + 0.5, a = Math.atan2(v.z, v.x);
+      var prof = lerp(1, 0.66, Math.pow(t, 1.8)) * (t > 0.86 ? lerp(1, 0.72, (t - 0.86) / 0.14) : 1);
+      var flute = 1 + (Math.abs(Math.sin(a * 9 + seed)) - 0.5) * 0.2 + (vnoise(a * 5 + seed, t * 3) - 0.5) * 0.4;
+      var y = t * H; if (t > 0.97) y = H * (0.9 + vnoise(a * 3 + seed, 1) * 0.12);
+      P.setXYZ(i, v.x * R * prof * flute, y, v.z * R * prof * flute * m.sz);
+    }
+    var skirt = new THREE.CylinderGeometry(1, 1.9, 1, 22, 2, true), S = skirt.attributes.position;
+    for (var j = 0; j < S.count; j++) { v.fromBufferAttribute(S, j); var a2 = Math.atan2(v.z, v.x), k = 1 + (vnoise(a2 * 3 + seed, 2) - 0.5) * 0.4; S.setXYZ(j, v.x * R * k, (v.y + 0.5) * H * 0.16, v.z * R * k * lerp(m.sz, 1, 0.4)); }
+    var A = colorGeo(g, function (x, y, z, ny) { return utColor(y, x, z, H, m.cap, ny); }), B2 = colorGeo(skirt, function (x, y, z) { return new THREE.Color(0xc87a48).lerp(new THREE.Color(0xd9a070), Math.random() * 0.6).multiplyScalar(0.8 + Math.random() * 0.2); });
+    return mergeColored([A, B2], gy);
+  }
+  function butteGeo(m) {                          // a flat-topped butte: an irregular footprint, banded cliffs, a cap rock, scree below
+    var H = m.h, R = m.r, seed = m.seed, gy = heightAt(m.x, m.z) - 3;
+    var g = new THREE.CylinderGeometry(1, 1.05, 1, 30, 8), P = g.attributes.position, v = new THREE.Vector3();
+    for (var i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); var a = Math.atan2(v.z, v.x), k = 0.72 + fbm(Math.cos(a) * 2 + seed, Math.sin(a) * 2) * 0.62 + vnoise(a * 9 + seed, v.y * 4) * 0.07; P.setXYZ(i, v.x * R * k, (v.y + 0.5) * H + (v.y > 0.49 ? (vnoise(a * 5, seed) - 0.5) * 1.5 : 0), v.z * R * k * 0.8); }
+    var sk = new THREE.CylinderGeometry(1, 1.45, 1, 40, 2, true), S = sk.attributes.position;
+    for (var j = 0; j < S.count; j++) { v.fromBufferAttribute(S, j); var a2 = Math.atan2(v.z, v.x), k2 = 0.72 + fbm(Math.cos(a2) * 2 + seed, Math.sin(a2) * 2) * 0.62; S.setXYZ(j, v.x * R * k2, (v.y + 0.5) * H * 0.3, v.z * R * k2 * 0.8); }
+    var A = colorGeo(g, function (x, y, z, ny) { return utColor(y, x, z, H, true, ny); }), B2 = colorGeo(sk, function () { return new THREE.Color(0xb4583a).lerp(new THREE.Color(0xd08a5a), Math.random() * 0.6).multiplyScalar(0.78 + Math.random() * 0.2); });
+    return mergeColored([A, B2], gy);
+  }
+  function mergeColored(list, dy) {
+    var n = 0; list.forEach(function (g) { n += g.attributes.position.count; });
+    var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), o = 0;
+    list.forEach(function (g) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); });
+    for (var i = 1; i < pos.length; i += 3) pos[i] += dy;
+    var G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return G;
+  }
+  // the plateaus on the far horizon, all the way round: flat tops, steep steps, in two layers of pale blue haze
+  function buildFarRange() {
+    var rng = seeded(61);
+    [[305, 16, 46, 0x93a9c6, 0xa3b7d0], [268, 9, 30, 0x8094b2, 0x8fa2be]].forEach(function (L, li) {
+      var N = 540, R = L[0], hs = [], i = 0;
+      while (i < N) {                                   // runs of flat-topped mesa, with steep steps between
+        var w = 6 + Math.floor(rng() * (li ? 30 : 46)), h = rng() < 0.18 ? L[1] * 0.4 : L[1] + rng() * (L[2] - L[1]);
+        for (var k = 0; k < w && i < N; k++, i++) hs.push(h + (rng() - 0.5) * 0.4);
+      }
+      for (var s = 0; s < 3; s++) { var sm = hs.slice(); for (var q = 0; q < N; q++) sm[q] = (hs[(q + N - 1) % N] + hs[q] * 2 + hs[(q + 1) % N]) / 4; hs = sm; }    // (soften the steps a little)
+      for (var b2 = 0; b2 < (li ? 3 : 5); b2++) { var c0 = Math.floor(rng() * N), bw = 2 + Math.floor(rng() * 3), bh = (li ? 26 : 40) + rng() * 20; for (var q2 = -bw; q2 <= bw; q2++) hs[(c0 + q2 + N) % N] = Math.max(hs[(c0 + q2 + N) % N], bh * (1 - Math.abs(q2) / (bw + 1) * 0.3)); }   // (a lone butte or spire here and there)
+      var pos = [], col = [], lo = new THREE.Color(L[3]), hi = new THREE.Color(L[4]), c = new THREE.Color();
+      for (var j = 0; j < N; j++) {
+        var a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, h0 = hs[j], h1 = hs[(j + 1) % N];
+        var x0 = Math.sin(a0) * R, z0 = Math.cos(a0) * R, x1 = Math.sin(a1) * R, z1 = Math.cos(a1) * R, y0 = -20;
+        pos.push(x0, y0, z0, x1, y0, z1, x1, h1, z1, x0, y0, z0, x1, h1, z1, x0, h0, z0);
+        [0, 0, 1, 0, 1, 1].forEach(function (t) { c.copy(lo).lerp(hi, t); col.push(c.r, c.g, c.b); });
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+      m.renderOrder = -1 + li; world.add(m);
+    });
+    // a few fair-weather clouds over the plateaus
+    var ct = canvasTex(256, 128, function (gg, w, h) { for (var k = 0; k < 26; k++) { var x = 30 + Math.random() * (w - 60), y = 50 + Math.random() * 40, r = 14 + Math.random() * 26, gr = gg.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gg.fillStyle = gr; gg.fillRect(x - r, y - r, r * 2, r * 2); } }, false);
+    for (var cI = 0; cI < 14; cI++) {
+      var ca = rng() * 6.283, cd = 240 + rng() * 40, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, opacity: 0.8 + rng() * 0.2, fog: false, depthWrite: false }));
+      sp.scale.set(90 + rng() * 80, 30 + rng() * 20, 1); sp.position.set(Math.sin(ca) * cd, 70 + rng() * 60, Math.cos(ca) * cd); sp.renderOrder = -1; world.add(sp);
+    }
   }
   // ---- fires and smoke: flickering flames and rising smoke, on every burning pile (and the forge's chimney) ----
   function buildFireFx() {
