@@ -115,6 +115,7 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
   #resHead { font-family: 'Black Ops One', 'Fredoka', sans-serif; font-size: 44px; margin: 0; }
   #home { display: inline-block; margin-top: 16px; color: #e9e4cf; }
+#lockHint { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; padding: 12px 20px; border-radius: 12px; background: rgba(0,0,0,0.62); color: #fff; font: 700 18px system-ui, sans-serif; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1329,6 +1330,7 @@ window.RubenLB = (function () {
 <div id="jailBox" hidden><h3>Tagged!</h3><p>by <b id="jailBy"></b> · off to jail</p><p><span id="jailSecs">10</span></p></div>
 <div id="pops"></div>
 <div id="board" hidden></div>
+<div id="lockHint" hidden>🖱️ Click to aim with the mouse</div>
 <div id="pause" hidden>⏸ Click to keep playing<small>(the game goes on without you!) · Esc to leave</small><button id="pauseQuit" type="button">Leave the game</button></div>
 <button id="fireBtn" class="tbtn" type="button">FIRE</button>
 <button id="duckBtn" class="tbtn" type="button">DUCK</button>
@@ -3633,13 +3635,25 @@ window.RubenLB = (function () {
   }
 
   // ---- pointer lock, mouse and keys ----
-  function requestLock() {
+  // (a game started by another player over the network starts without a click of yours, and the browser refuses to
+  // lock the mouse without one: that's not a reason to give up on it. Only if it refuses even straight after a click,
+  // twice, do we fall back to dragging to look)
+  var lockFails = 0, lockByClick = false;
+  function requestLock(byClick) {
     if (!canvas.requestPointerLock) { lookMode = 'drag'; return; }
-    try { var r = canvas.requestPointerLock(); if (r && r.catch) r.catch(function () { lookMode = 'drag'; }); } catch (e) { lookMode = 'drag'; }
+    lockByClick = !!byClick;
+    function failed() { if (lockByClick && ++lockFails >= 2) lookMode = 'drag'; lockHint(); }
+    try { var r = canvas.requestPointerLock(); if (r && r.catch) r.catch(failed); } catch (e) { failed(); }
   }
+  function lockHint() {
+    var h = $('lockHint'); if (!h) return;
+    h.hidden = !(lookMode === 'lock' && !locked && !isTouch && (state === 'playing' || state === 'countdown') && $('pause').hidden);
+  }
+  setInterval(lockHint, 300);
   document.addEventListener('pointerlockchange', function () {
     locked = document.pointerLockElement === canvas;
-    if (locked) { $('pause').hidden = true; return; }
+    lockHint();
+    if (locked) { $('pause').hidden = true; lockFails = 0; drag = null; return; }
     if ((state === 'playing' || state === 'countdown') && lookMode === 'lock') {
       // the mouse was let go. With the page still in front that was Esc (the browser keeps that key to free the
       // mouse, so the page never sees it): leave the game, as Esc does everywhere. Otherwise (switched away) wait.
@@ -3650,8 +3664,8 @@ window.RubenLB = (function () {
       }, 150);
     }
   });
-  document.addEventListener('pointerlockerror', function () { lookMode = 'drag'; });
-  $('pause').addEventListener('click', function () { if (lookMode === 'lock') requestLock(); $('pause').hidden = true; });
+  document.addEventListener('pointerlockerror', function () { if (lockByClick && ++lockFails >= 2) lookMode = 'drag'; lockHint(); });
+  $('pause').addEventListener('click', function () { if (lookMode === 'lock') requestLock(true); $('pause').hidden = true; });
   $('pauseQuit').addEventListener('click', function (e) { e.stopPropagation(); $('pause').hidden = true; leaveMatch(); });
   var drag = null;
   window.addEventListener('mousemove', function (e) {
@@ -3661,8 +3675,10 @@ window.RubenLB = (function () {
   canvas.addEventListener('mousedown', function (e) {
     if ((state !== 'playing' && state !== 'countdown') || e.button !== 0 || isTouch) return;
     if (locked) keys.fire = true;
-    else if (lookMode === 'lock') requestLock();
-    else { drag = { x: e.clientX, y: e.clientY }; keys.fire = true; }
+    else {
+      if (lookMode === 'lock') requestLock(true);
+      drag = { x: e.clientX, y: e.clientY };            // (and until the lock takes, you can still drag to look)
+    }
   });
   window.addEventListener('mouseup', function () { keys.fire = false; drag = null; });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
