@@ -1193,23 +1193,51 @@ window.RubenAuth = (function () {
         '<g fill="#fff8e2"><rect x="120" y="36" width="22" height="3"/><rect x="258" y="36" width="22" height="3"/></g></svg>';
     },
     // The Wick — a deep-sand motocross track: woods, a big berm, a rider flying a tabletop
+    // Opex — paintball capture the flag on four courses: a slice of each (castle, western town, junkyard, space outpost)
     opex: function () {
-      return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
-        '<linearGradient id="ox-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb0dc"/><stop offset="1" stop-color="#dbe9f1"/></linearGradient></defs>' +
-        '<rect width="400" height="160" fill="url(#ox-sky)"/>' +
-        tree(14, 112, 74, '#2f5a2c') + tree(44, 110, 60, '#3a6b33') + tree(356, 112, 70, '#2f5a2c') + tree(388, 114, 62, '#3a6b33') +
-        '<rect x="0" y="112" width="400" height="48" fill="#b99766"/>' +
-        '<path d="M188 160 Q200 132 204 112 L214 112 Q212 134 214 160Z" fill="#9c7a4c"/>' +
-        '<g fill="#8d9096" stroke="#6b6e74" stroke-width="1.5"><rect x="74" y="64" width="86" height="50"/><rect x="66" y="48" width="24" height="66"/><rect x="146" y="48" width="24" height="66"/>' +
-        '<rect x="252" y="64" width="86" height="50"/><rect x="244" y="48" width="24" height="66"/><rect x="324" y="48" width="24" height="66"/></g>' +
-        '<g fill="#8d9096">' + [66, 80, 146, 160, 244, 258, 324, 338].map(function (x) { return '<rect x="' + x + '" y="40" width="7" height="9"/>'; }).join('') +
-        [96, 110, 124, 138, 274, 288, 302, 316].map(function (x) { return '<rect x="' + x + '" y="57" width="7" height="8"/>'; }).join('') + '</g>' +
-        '<path d="M106 114 v-22 a11 11 0 0 1 22 0 v22Z" fill="#3a2a1c"/><path d="M284 114 v-22 a11 11 0 0 1 22 0 v22Z" fill="#3a2a1c"/>' +
-        '<line x1="117" y1="64" x2="117" y2="22" stroke="#555" stroke-width="2"/><path d="M117 22 l24 7 l-24 7Z" fill="#d32f2a"/>' +
-        '<line x1="295" y1="64" x2="295" y2="22" stroke="#555" stroke-width="2"/><path d="M295 22 l24 7 l-24 7Z" fill="#2a5fd3"/>' +
-        '<circle cx="152" cy="92" r="6" fill="#22d3ff"/><circle cx="161" cy="98" r="3" fill="#22d3ff"/><circle cx="262" cy="86" r="6" fill="#ff7a1a"/><circle cx="253" cy="80" r="3" fill="#ff7a1a"/>' +
-        '<circle cx="196" cy="84" r="4" fill="#ff7a1a"/><circle cx="216" cy="76" r="3.5" fill="#22d3ff"/>' +
-        '</svg>';
+      var band = function (i, x0) { return '<clipPath id="ox-c' + i + '"><path d="M' + x0 + ' 0 H' + (x0 + 122) + ' L' + (x0 + 98) + ' 160 H' + (x0 - 24) + 'Z"/></clipPath>'; };
+      var splat = function (x, y, r, c) { var p = ''; for (var k = 0; k < 7; k++) { var a = k / 7 * 6.28 + r, d = r * (1.1 + (k % 3) * 0.35); p += '<circle cx="' + (x + Math.cos(a) * d).toFixed(1) + '" cy="' + (y + Math.sin(a) * d).toFixed(1) + '" r="' + (r * (0.28 + (k % 2) * 0.16)).toFixed(1) + '"/>'; } return '<g fill="' + c + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>' + p + '</g>'; };
+      return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' + '<clipPath id="ox-c1"><path d="M-60 0 H122 L98 160 H-60Z"/></clipPath>' + band(2, 98) + band(3, 196) + '<clipPath id="ox-c4"><path d="M318 0 H460 V160 H294Z"/></clipPath>' +
+        '<linearGradient id="ox-s1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb0dc"/><stop offset="1" stop-color="#dbe9f1"/></linearGradient>' +
+        '<linearGradient id="ox-s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8fd0"/><stop offset="1" stop-color="#f1d9b0"/></linearGradient>' +
+        '<linearGradient id="ox-s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e6a70"/><stop offset="1" stop-color="#d8b88e"/></linearGradient>' +
+        '<linearGradient id="ox-s4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05061a"/><stop offset="1" stop-color="#4a3470"/></linearGradient></defs>' +
+        '<rect width="400" height="160" fill="#b99766"/><g transform="translate(40 0) scale(0.8 1)">' +
+        // Flesh Wound: pines and a stone tower
+        '<g clip-path="url(#ox-c1)"><rect x="-60" width="200" height="160" fill="url(#ox-s1)"/>' + tree(-22, 120, 70, '#3a6b33') + tree(18, 120, 76, '#2f5a2c') + tree(98, 118, 62, '#3a6b33') +
+        '<g fill="#8d9096" stroke="#6b6e74" stroke-width="1.5"><rect x="40" y="52" width="34" height="70"/><rect x="74" y="74" width="34" height="48"/></g>' +
+        '<g fill="#8d9096"><rect x="40" y="44" width="8" height="9"/><rect x="53" y="44" width="8" height="9"/><rect x="66" y="44" width="8" height="9"/></g>' +
+        '<path d="M50 122 v-18 a7 7 0 0 1 14 0 v18Z" fill="#3a2a1c"/><rect x="-60" y="120" width="200" height="40" fill="#b99766"/></g>' +
+        // Singing Bush: a mesa, a false-fronted saloon, a saguaro
+        '<g clip-path="url(#ox-c2)"><rect x="70" width="160" height="160" fill="url(#ox-s2)"/><path d="M150 96 L160 62 H214 L226 96Z" fill="#c07a4e"/><path d="M156 76 H220" stroke="#a85a3a" stroke-width="4"/>' +
+        '<rect x="104" y="58" width="62" height="64" fill="#6e8c58"/><rect x="104" y="58" width="62" height="5" fill="#556e44"/><rect x="112" y="64" width="46" height="11" fill="#efe2c0"/>' +
+        '<text x="135" y="72.5" font-family="Georgia, serif" font-size="9" font-weight="700" fill="#3a2414" text-anchor="middle">SALOON</text>' +
+        '<rect x="100" y="88" width="70" height="4" fill="#7a5636"/><rect x="104" y="92" width="3" height="30" fill="#7a5636"/><rect x="163" y="92" width="3" height="30" fill="#7a5636"/>' +
+        '<path d="M128 122 v-20 h14 v20Z" fill="#3a2414"/><rect x="70" y="120" width="160" height="40" fill="#d6b07c"/>' +
+        '<g fill="#3f7a3a"><rect x="186" y="78" width="9" height="46" rx="4.5"/><path d="M186 100 h-8 v-14 a4 4 0 0 1 8 0Z"/><path d="M195 94 h8 v-16 a4 4 0 0 0 -8 0Z"/></g></g>' +
+        // Boneyard: dead towers, a burning junk pile, a rusted school bus
+        '<g clip-path="url(#ox-c3)"><rect x="170" width="160" height="160" fill="url(#ox-s3)"/>' +
+        '<g fill="#8a8680"><rect x="214" y="34" width="22" height="90"/><rect x="242" y="50" width="18" height="74"/><rect x="290" y="40" width="24" height="84"/></g>' +
+        '<g fill="#2a2a2e">' + [0, 1, 2, 3, 4, 5].map(function (r) { return '<rect x="218" y="' + (40 + r * 12) + '" width="5" height="5"/><rect x="227" y="' + (40 + r * 12) + '" width="5" height="5"/><rect x="295" y="' + (46 + r * 12) + '" width="5" height="5"/><rect x="304" y="' + (46 + r * 12) + '" width="5" height="5"/>'; }).join('') + '</g>' +
+        '<g fill="#4a4440" opacity=".7"><circle cx="270" cy="62" r="10"/><circle cx="276" cy="48" r="12"/><circle cx="284" cy="32" r="14"/></g>' +
+        '<path d="M256 118 q6 -26 14 -14 q4 -16 10 -2 q6 -10 8 6 Z" fill="#ff8a2a"/><path d="M262 118 q4 -14 8 -8 q4 -8 6 2 Z" fill="#ffd34a"/>' +
+        '<rect x="196" y="96" width="62" height="24" rx="3" fill="#d8a83a"/><rect x="196" y="106" width="62" height="2.5" fill="#1a1a1a"/>' +
+        [0, 1, 2, 3, 4].map(function (k) { return '<rect x="' + (200 + k * 11) + '" y="99" width="8" height="6" fill="#2a2a2a"/>'; }).join('') +
+        '<g fill="#7a3a1a" opacity=".55"><circle cx="214" cy="114" r="4"/><circle cx="240" cy="100" r="3"/></g><circle cx="206" cy="121" r="5" fill="#1a1a1a"/><circle cx="246" cy="121" r="5" fill="#1a1a1a"/>' +
+        '<rect x="170" y="122" width="160" height="38" fill="#6a645c"/><path d="M180 140 h12 M232 136 h10 M286 146 h9" stroke="#d9d4c8" stroke-width="2"/></g>' +
+        // Final Frontier: stars, a ringed planet, a habitat dome with neon trim
+        '<g clip-path="url(#ox-c4)"><rect x="266" width="200" height="160" fill="url(#ox-s4)"/>' +
+        '<g fill="#fff">' + [[300, 14], [322, 30], [350, 12], [388, 22], [372, 44], [312, 52], [396, 60], [340, 40], [414, 18], [438, 40], [426, 70], [450, 10]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.1"/>'; }).join('') + '</g>' +
+        '<circle cx="364" cy="38" r="15" fill="#c890b0"/><ellipse cx="364" cy="38" rx="27" ry="6" fill="none" stroke="#e6cde8" stroke-width="2.5" transform="rotate(-18 364 38)"/>' +
+        '<path d="M298 122 v-14 a32 24 0 0 1 64 0 v14Z" fill="#dfe3ea"/><rect x="298" y="104" width="64" height="3" fill="#46f0ff"/><path d="M322 122 v-12 h16 v12Z" fill="#1a2238"/><rect x="320" y="107" width="20" height="2.5" fill="#ff4ae0"/>' +
+        '<path d="M380 122 l4 -16 l4 16Z" fill="#46f0ff" opacity=".85"/><rect x="266" y="120" width="200" height="40" fill="#8a8aa0"/><path d="M420 122 l5 -20 l5 20Z" fill="#ff4ae0" opacity=".8"/><ellipse cx="300" cy="140" rx="12" ry="3.5" fill="#6a6a80"/></g>' +
+        '<g stroke="#fff" stroke-width="3" opacity=".9"><path d="M122 0 L98 160"/><path d="M220 0 L196 160"/><path d="M318 0 L294 160"/></g>' +
+        // the game itself: a flag at each end, paint flying across
+        '<line x1="28" y1="150" x2="28" y2="96" stroke="#444" stroke-width="2.5"/><path d="M28 96 l26 8 l-26 8Z" fill="#d32f2a"/>' +
+        '<line x1="374" y1="150" x2="374" y2="96" stroke="#444" stroke-width="2.5"/><path d="M374 96 l-26 8 l26 8Z" fill="#2a5fd3"/>' +
+        '<path d="M60 128 Q200 70 330 112" stroke="#ff7a1a" stroke-width="2" stroke-dasharray="3 7" fill="none"/><path d="M344 132 Q210 96 82 126" stroke="#22d3ff" stroke-width="2" stroke-dasharray="3 7" fill="none"/>' +
+        splat(150, 108, 6, '#22d3ff') + splat(262, 84, 6.5, '#ff7a1a') + splat(330, 112, 4.5, '#ff7a1a') + splat(80, 128, 4.5, '#22d3ff') +
+        '</g></svg>';
     },
     wick: function () {
       return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
