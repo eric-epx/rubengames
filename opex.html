@@ -116,6 +116,12 @@
   #resHead { font-family: 'Black Ops One', 'Fredoka', sans-serif; font-size: 44px; margin: 0; }
   #home { display: inline-block; margin-top: 16px; color: #e9e4cf; }
 #lockHint { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; padding: 12px 20px; border-radius: 12px; background: rgba(0,0,0,0.62); color: #fff; font: 700 18px system-ui, sans-serif; }
+#lobbyPanel li.drag { cursor: grab; touch-action: none; user-select: none; }
+#lobbyPanel li.dragging { opacity: 0.35; }
+#lobbyPanel li.dropOn { outline: 3px solid #ffd23a; outline-offset: -2px; }
+#lobbyPanel ul.dropOn { outline: 3px dashed #ffd23a; outline-offset: 3px; border-radius: 10px; }
+.lobGhost { position: fixed; z-index: 99; pointer-events: none; transform: translate(-50%, -50%) rotate(-3deg); list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: rgba(30,34,40,0.92); color: #fff; font: 600 15px system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.lobGhost canvas { width: 30px; height: 30px; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -2849,6 +2855,17 @@ window.RubenLB = (function () {
     for (var i = to; i < to + TEAM_SIZE; i++) if (!LOBBY[i]) { LOBBY[i] = e; LOBBY[slot] = null; compactLobby(); renderLobby(); beacon(); return; }
     pop('That team is full', 'small');
   }
+  // the organizer drags a name onto the other team (or onto someone, to swap the two of them)
+  function moveSlot(from, to) {
+    var e = LOBBY[from]; if (!e || from === to) return;
+    var o = LOBBY[to]; LOBBY[to] = e; LOBBY[from] = o || null;
+    compactLobby(); renderLobby(); beacon();
+  }
+  function dropOnTeam(from, t) {
+    if ((from < TEAM_N ? 0 : 1) === t) return;
+    for (var i = t * TEAM_N; i < t * TEAM_N + TEAM_SIZE; i++) if (!LOBBY[i]) { moveSlot(from, i); return; }
+    pop('That team is full: drop them on someone to swap', 'small');
+  }
   function compactLobby() {
     [0, TEAM_N].forEach(function (s0) { var team = LOBBY.slice(s0, s0 + TEAM_N).filter(Boolean); for (var i = 0; i < TEAM_N; i++) LOBBY[s0 + i] = team[i] || null; });
   }
@@ -2870,14 +2887,14 @@ window.RubenLB = (function () {
     $('sizePick').classList.toggle('ro', !host);
     $('codeBig').textContent = NET.code || '—';
     $('lobbyNote').innerHTML = mode === 'offline' ? 'Friends can only join on the live arcade (signed in). Press <b>Play</b> to take on the bots.'
-      : host ? 'Friends pick <b>Join</b> on the Opex screen and type this code. Click a name to move them to the other team. Empty places are filled with bots.'
+      : host ? 'Friends pick <b>Join</b> on the Opex screen and type this code. Drag a name to the other team (or onto someone to swap them), or click a name to move it across. Empty places are filled with bots.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.slots && NET.you && NET.slots.indexOf(hashId(NET.you)) < 0 && NET.phase !== 1 ? 'The teams are full. Ask the organizer to pick a bigger game.' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
     [0, 1].forEach(function (t) {
       var html = '';
       for (var i = t * TEAM_N; i < t * TEAM_N + size; i++) {
         var s = slots[i];
-        html += s ? '<li data-slot="' + i + '" class="' + (host && !s.me ? 'move' : '') + '"><canvas class="head" width="60" height="60" data-slot="' + i + '"></canvas><span>' + esc(s.me ? s.name + ' (you)' : s.name) + '</span>' + (s.host ? ' <small>⭐</small>' : '') + '</li>'
-          : '<li class="bot"><i>🤖</i><span>Bot</span></li>';
+        html += s ? '<li data-slot="' + i + '" class="' + (host ? 'drag ' : '') + (host && !s.me ? 'move' : '') + '"><canvas class="head" width="60" height="60" data-slot="' + i + '"></canvas><span>' + esc(s.me ? s.name + ' (you)' : s.name) + '</span>' + (s.host ? ' <small>⭐</small>' : '') + '</li>'
+          : '<li class="bot" data-empty="' + i + '"><i>🤖</i><span>Bot</span></li>';
       }
       $(t ? 'teamB' : 'teamR').innerHTML = html;
     });
@@ -2887,7 +2904,51 @@ window.RubenLB = (function () {
     });
     $('playBtn').hidden = !host; $('playBtn').disabled = host && mode === 'host' && !NET.you && !!NET.ws;
   }
+  // dragging names between the teams (mouse or touch)
+  var lobDrag = null, lobDragged = 0;
+  document.addEventListener('pointerdown', function (e) {
+    var li = e.target.closest && e.target.closest('#lobbyPanel li.drag');
+    if (!li || state !== 'lobby' || mode === 'client' || e.button > 0) return;
+    lobDrag = { slot: +li.getAttribute('data-slot'), li: li, x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId };
+  });
+  function lobTarget(x, y, dr) {
+    var el = document.elementFromPoint(x, y), li = el && el.closest && el.closest('#lobbyPanel li'), ul = el && el.closest && el.closest('#teamR, #teamB');
+    Array.prototype.forEach.call(document.querySelectorAll('#lobbyPanel .dropOn'), function (q) { q.classList.remove('dropOn'); });
+    if (li && li !== dr.li) { li.classList.add('dropOn'); return { li: li }; }
+    if (!ul) { var col = el && el.closest && el.closest('#lobbyPanel .teams > div'); ul = col && col.querySelector('ul'); }
+    if (ul) { ul.classList.add('dropOn'); return { team: ul.id === 'teamB' ? 1 : 0 }; }
+    return null;
+  }
+  document.addEventListener('pointermove', function (e) {
+    if (!lobDrag || e.pointerId !== lobDrag.id) return;
+    if (!lobDrag.ghost) {
+      if (Math.hypot(e.clientX - lobDrag.x, e.clientY - lobDrag.y) < 6) return;
+      var gh = lobDrag.li.cloneNode(true); gh.className = 'lobGhost';
+      var src = lobDrag.li.querySelector('canvas'), dst = gh.querySelector('canvas'); if (src && dst) dst.getContext('2d').drawImage(src, 0, 0);
+      document.body.appendChild(gh); lobDrag.ghost = gh; lobDrag.li.classList.add('dragging');
+    }
+    lobDrag.ghost.style.left = e.clientX + 'px'; lobDrag.ghost.style.top = e.clientY + 'px';
+    lobTarget(e.clientX, e.clientY, lobDrag); e.preventDefault();
+  });
+  function lobEnd(e, cancel) {
+    if (!lobDrag || (e && e.pointerId !== lobDrag.id)) return;
+    var dr = lobDrag; lobDrag = null;
+    if (!dr.ghost) return;                                    // (just a click)
+    var tg = cancel ? null : lobTarget(e.clientX, e.clientY, dr);
+    dr.ghost.remove(); dr.li.classList.remove('dragging');
+    Array.prototype.forEach.call(document.querySelectorAll('#lobbyPanel .dropOn'), function (q) { q.classList.remove('dropOn'); });
+    lobDragged = Date.now();
+    if (!tg || state !== 'lobby') return;
+    if (tg.li) {
+      var to = tg.li.hasAttribute('data-slot') ? +tg.li.getAttribute('data-slot') : +tg.li.getAttribute('data-empty');
+      if ((to < TEAM_N) === (dr.slot < TEAM_N) && !LOBBY[to]) return;      // (an empty place on your own team: nothing to do)
+      moveSlot(dr.slot, to);
+    } else dropOnTeam(dr.slot, tg.team);
+  }
+  document.addEventListener('pointerup', function (e) { lobEnd(e, false); });
+  document.addEventListener('pointercancel', function (e) { lobEnd(e, true); });
   document.addEventListener('click', function (e) {
+    if (Date.now() - lobDragged < 300) return;                // (the end of a drag isn't a click)
     var li = e.target.closest && e.target.closest('#lobbyPanel li.move');
     if (li && state === 'lobby' && mode !== 'client') switchTeam(+li.getAttribute('data-slot'));
     var sb = e.target.closest && e.target.closest('#sizePick button');
