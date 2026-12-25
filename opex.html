@@ -1412,7 +1412,7 @@ window.RubenLB = (function () {
   var BALL_SPEED = 70, BALL_G = 9.8, FIRE_GAP = 0.2;
   var JAIL_SECS = 10, SAFE_SECS = 2.5, MATCH_SECS = 600, TEAM_N = 4;
   var TEAM_COL = [0xd32f2a, 0x2a5fd3], TEAM_CSS = ['#e5403a', '#3f7cf0'], TEAM_NAME = ['Red', 'Blue'];
-  var PAINT_COL = [0xff7a1a, 0x22d3ff];       // Red's paint is orange, Blue's is cyan (easy to tell apart on any shirt)
+  var PAINT_COL = [0xff1e1e, 0x1a62ff];       // Red shoots red paint, Blue shoots blue
   var SOUND_KEY = 'opexSound';
   var CASTLE_Z = 52, GATE_Z = 41, FLAG_Z = 50;   // (as distances from the middle of the field)
   // ---- the courses: Flesh Wound (the castles) and the others in 015_maps.js. MAP is the one being played ----
@@ -2190,7 +2190,16 @@ window.RubenLB = (function () {
   // burning and smoking; rubbish everywhere. Each base is a compound walled with containers and scrap.
   // =====================================================================
   var CT_COL = [0x9b3b2a, 0x2f5f7a, 0x55703a, 0xb07a2a, 0x7a3a5a, 0x6a6a64, 0x3a4a6a];
-  function heightJunk(x, z) { return (fbm(x * 0.05 + 3, Math.abs(z) * 0.05 + 1) - 0.5) * 0.25; }
+  // old blast craters, blackened (the same each end of the field): [x, distance from the middle, radius]
+  var BONE_CRATERS = [[0, 42, 3], [-20, 46, 2.8], [-31, 10.5, 2.6], [9, 12, 2.4], [-36, 57, 3], [38, 70, 2.8], [-20, 5, 2.6], [22, 48, 2.5], [-1, 80, 2.2]];
+  function heightJunk(x, z) {
+    var az = Math.abs(z), h = (fbm(x * 0.05 + 3, az * 0.05 + 1) - 0.5) * 0.25;
+    for (var i = 0; i < BONE_CRATERS.length; i++) {
+      var c = BONE_CRATERS[i], d = Math.hypot(x - c[0], az - c[1]) / c[2];
+      if (d < 1.5) h += d < 1 ? -0.55 * (1 - d * d) * (c[2] / 3) : 0.22 * Math.sin((d - 1) / 0.5 * Math.PI) * (c[2] / 3);
+    }
+    return h;
+  }
   function container(x, z, along, y, c, open, mz) {                 // a 6 m container, along z (or x); open: no doors (a tunnel)
     var L = 6.1, W = 2.45, H = 2.6, t = 0.12, y0 = y || -0.2;
     if (open) {                                       // walls and a roof only: you can run straight through
@@ -2205,8 +2214,13 @@ window.RubenLB = (function () {
   function car(x, z, along, c, mz) {                                // a rusted-out car: a body you can hide behind
     if (along) { mbox(x - 0.9, x + 0.9, -0.2, 0.95, z - 2.1, z + 2.1, 'hidden', mz); mbox(x - 0.8, x + 0.8, 0.95, 1.4, z - 1.0, z + 0.9, 'hidden', mz); }
     else { mbox(x - 2.1, x + 2.1, -0.2, 0.95, z - 0.9, z + 0.9, 'hidden', mz); mbox(x - 1.0, x + 0.9, 0.95, 1.4, z - 0.8, z + 0.8, 'hidden', mz); }
-    prop('car', x, z, mz, { rot: along ? 0 : Math.PI / 2, c: c, v: Math.floor(Math.abs(x * 7.3 + z * 3.1)) % 3 });
+    prop('car', x, z, mz, { rot: (along ? 0 : Math.PI / 2) + (Math.abs(x * 3.7 + z) % 1 < 0.5 ? Math.PI : 0), c: c, v: Math.floor(Math.abs(x * 7.3 + z * 3.1)) % 3, w: Math.floor(Math.abs(x * 1.3 + z * 5.7)) % 4 });
     cover(x + (along ? 1.6 : 0), z + (along ? 0 : 1.6), mz); cover(x - (along ? 1.6 : 0), z - (along ? 0 : 1.6), mz);
+  }
+  function armored(x, z, along, mz) {                              // a burned-out armoured truck: big, boxy, tall wheels
+    if (along) mbox(x - 1.25, x + 1.25, -0.2, 2.55, z - 2.9, z + 2.9, 'hidden', mz); else mbox(x - 2.9, x + 2.9, -0.2, 2.55, z - 1.25, z + 1.25, 'hidden', mz);
+    prop('armored', x, z, mz, { rot: along ? 0 : Math.PI / 2, v: Math.floor(Math.abs(x + z)) % 2 });
+    cover(x + (along ? 2 : 0), z + (along ? 0 : 2), mz); cover(x - (along ? 2 : 0), z - (along ? 0 : 2), mz);
   }
   function bus(x, z, along, mz) {                                   // a school bus: get in by the front door or the back, windows all along
     var L = 11, W = 2.5, t = 0.1, H = 2.9, y0 = 0.3, wins = [];
@@ -2224,6 +2238,7 @@ window.RubenLB = (function () {
       wallRun(x + L / 2, z - W / 2, x + L / 2, z + W / 2, y0, H - y0, t, 'bus', [{ a: 0.55, b: 1.95, y0: -1, y1: 2.0 }], mz);
       mbox(x - L / 2, x + L / 2, H - 0.05, H + 0.08, z - W / 2, z + W / 2, 'bus', mz); mbox(x - L / 2, x + L / 2, 0.05, 0.3, z - W / 2, z + W / 2, 'deck', mz);
     }
+    if (along) mbox(x - 1.1, x + 1.1, -0.2, 1.5, z - L / 2 - 1.7, z - L / 2, 'hidden', mz); else mbox(x - L / 2 - 1.7, x - L / 2, -0.2, 1.5, z - 1.1, z + 1.1, 'hidden', mz);
     prop('bus', x, z, mz, { rot: along ? 0 : Math.PI / 2, L: L });
     for (var s = 0; s < 3; s++) lowBox(along ? x - 1.1 : x - 3 + s * 2.4, along ? x - 0.3 : x - 2.3 + s * 2.4, along ? z - 3 + s * 2.4 : z - 1.1, along ? z - 2.3 + s * 2.4 : z - 0.3, 0.95, 'seat', mz);
   }
@@ -2255,16 +2270,25 @@ window.RubenLB = (function () {
     // ---- the streets: cars and buses, containers, barricades, burning piles, burned-out buildings ----
     ruin(-30, -66, -20, -54, 0x7a5848, { e: [BD(6, 1.8), BW(2.2), BW(10)], s: [BW(3), BW(7)], n: [BD(5, 1.6)], w: [BW(6)] }, 3.3, mz);
     ruin(20, -64, 32, -52, 0x8a7a68, { w: [BD(6, 1.8), BW(2.2), BW(10)], n: [BW(4), BW(8)], s: [BD(7, 1.6)], e: [BD(4, 1.6)] }, 3.5, mz);
-    ruin(-36, -42, -24, -30, 0x6a5a5a, { e: [BD(6, 1.8), BW(2.5), BW(9.5)], n: [BW(5)], s: [BD(4, 1.6), BW(9)], w: [BW(6)] }, 3.0, mz);
-    ruin(24, -44, 36, -32, 0x7a6a50, { w: [BD(5, 1.8), BW(9)], n: [BD(8, 1.6), BW(3)], s: [BW(6)], e: [BD(6, 1.6)] }, 3.3, mz);
+    armored(-20, -24, false, mz); armored(37.6, -50, true, mz);
+    // what's left of the city that was: a glass-and-steel tower broken off above its second floor, and a domed hall
+    // with its saucer roof half fallen in
+    techTower(-36, -42, -24, -30, mz); domeHall(30, -38, mz);
+    // the elevated railway that ran along the east side, its deck snapped and fallen across the street
+    railway(mz);
+    // the city's own adverts for the arcade, torn and sprayed over; and the graffiti
+    poster(-19.97, -57.8, 'e', 1.7, mz, 0); poster(-30.03, -63.5, 'w', 1.8, mz, 1, 1.2); poster(-25, -53.97, 's', 1.7, mz, 3); poster(19.97, -56, 'w', 1.6, mz, 2); poster(26, -64.03, 'n', 1.7, mz, 3);
+    poster(-5.97, -48, 'e', 1.6, mz, 1); poster(29.97, -22, 'w', 1.7, mz, 0); poster(-23.97, -36.9, 'e', 1.75, mz, 2, 1.8);
+    poster(-17.5, -65.93, 's', 1.5, mz, 3); poster(15.0, -47.93, 's', 1.4, mz, 0);
+    [[-28, -66.03, 'n'], [-30.03, -56.5, 'w'], [32.03, -56.5, 'e'], [-14.03, -48, 'w'], [12.8, -70.77, 's'], [-40.5, -35.93, 's'], [19, -48.06, 'n'], [32, -13.97, 's']].forEach(function (q, i) { prop('graffiti', q[0], q[1], mz, { face: q[2], v: i, y: 1.1 }); });
     ruin(-14, -50, -6, -40, 0x6e5f52, { e: [BD(5, 1.6), BW(8)], w: [BD(5, 1.6)], n: [BW(4)], s: [BW(4)] }, 3.0, mz);
     ruin(30, -24, 40, -14, 0x7c6650, { w: [BD(5, 1.6), BW(8)], s: [BW(5)], n: [BD(3, 1.6)] }, 3.2, mz);
-    bus(0, -50, false, mz); bus(-40, -20, true, mz); bus(15, -30, true, mz);
-    [[-6, -62, true, 0x7a3a2a], [7, -40, false, 0x3a4a5a], [-20, -24, false, 0x5a5a3a], [27, -70, true, 0x6a6a6a], [-34, -78, true, 0x7a4a2a], [-4, -26, true, 0x4a3a3a], [20, -14, false, 0x8a6a3a],
-     [-16, -12, true, 0x6a5040], [38, -50, true, 0x5a3a2a], [-42, -50, false, 0x6a6a5a], [8, -66, false, 0x9a5a3a]].forEach(function (c) { car(c[0], c[1], c[2], c[3], mz); });
+    bus(2.5, -50, false, mz); bus(-40, -20, true, mz); bus(15, -30, true, mz);
+    [[-6, -62, true, 0x7a3a2a], [7, -40, false, 0x3a4a5a], [27, -70, true, 0x6a6a6a], [-34, -78, true, 0x7a4a2a], [-4, -26, true, 0x4a3a3a], [20, -14, false, 0x8a6a3a],
+     [-16, -12, true, 0x6a5040], [-42, -50, false, 0x6a6a5a], [8, -66, false, 0x9a5a3a]].forEach(function (c) { car(c[0], c[1], c[2], c[3], mz); });
     // a maze of containers across the middle third, a few open (to run through) and some stacked
     container(-24, -18, false, 0, CT_COL[2], false, mz); container(-24, -18, false, 2.6, CT_COL[4], false, mz);
-    container(-8, -34, true, 0, CT_COL[0], true, mz); container(4, -20, false, 0, CT_COL[5], false, mz); container(30, -40, false, 0, CT_COL[1], true, mz);
+    container(-8, -34, true, 0, CT_COL[0], true, mz); container(4, -20, false, 0, CT_COL[5], false, mz); container(31, -29, false, 0, CT_COL[1], true, mz);
     container(-30, -50, false, 0, CT_COL[3], false, mz); container(10, -56, true, 0, CT_COL[6], false, mz); container(10, -56, true, 2.6, CT_COL[2], false, mz);
     // sheet-metal barricades across the gaps, with holes to shoot through
     barricade(-18, -66, -10, -66, 2.4, [{ a: 3, b: 4.2, y0: 0.9, y1: 1.6 }], mz); barricade(14, -48, 20, -48, 2.4, [{ a: 2, b: 3.4, y0: -1, y1: 2.1 }], mz);
@@ -2273,6 +2297,12 @@ window.RubenLB = (function () {
     junkFire(-12, -58, 1.8, mz); junkFire(26, -30, 1.5, mz); junkFire(-40, -64, 2.0, mz); junkFire(18, -6, 1.4, mz);
     [[-28, -72], [34, -76], [-2, -16], [40, -8]].forEach(function (q) { mbox(q[0] - 0.7, q[0] + 0.7, -0.3, 1.1, q[1] - 0.7, q[1] + 0.7, 'hidden', mz); prop('tyres', q[0], q[1], mz); });
     [[-10, -72.8], [11, -72.6], [42, -30], [-44, -8], [0, -36]].forEach(function (q) { mbox(q[0] - 0.4, q[0] + 0.4, -0.3, 1.0, q[1] - 0.4, q[1] + 0.4, 'hidden', mz); prop('drum', q[0], q[1], mz); });
+    // power and data cables strung across the streets between the ruins (just for looks)
+    [[-20, -54, 3.3, 20, -56, 3.5], [-24, -42, 6.5, -14, -46, 3.0], [-6, -44, 3.0, 24, -40, 6], [-30, -66, 3.3, -20, -54, 3.3], [30, -24, 3.2, 36, -32, 5.5], [-24, -30, 7, -24, -18, 5.2], [41, -36, 8, 32, -52, 3.5], [41, -64, 8, 32, -60, 3.5]].forEach(function (q) {
+      PROPS.push({ k: 'cable', x: 0, z: 0, rot: 0, a: [q[0], q[2], MZ(q[1], mz)], b: [q[3], q[5], MZ(q[4], mz)] });
+    });
+    // blackened blast craters, and the scorched rubble round them
+    BONE_CRATERS.forEach(function (c) { if (c[1] > 9) prop('crater', c[0], -c[1], mz, { r: c[2] }); });
     // rubbish everywhere (just for looks)
     for (var t2 = 0; t2 < 260; t2++) prop('trash', (rng() * 2 - 1) * (HALF_W - 1), -1 - rng() * (HALF_L - 2), mz, { s: rng(), v: Math.floor(rng() * 6), rot: rng() * 6.28 });
   }
@@ -2284,16 +2314,64 @@ window.RubenLB = (function () {
     PROPS.push({ k: 'sign', x: -27.85, z: 0, face: 'e', y: 3.9, w: 5.2, text: 'GAS', col: '#e8d24a', ink: '#5a1a12', rot: 0 });
     house(28, -5, 38, 5, { h: 3.0, k: 'sheet', c: 0x8a7a62, roof: 'sheet', holes: { w: [BD(5, 1.8)], e: [BD(5, 1.6)], n: [BW(5)], s: [BW(5)] } }, 1);
     junkFire(-18, 12, 1.4, 1); junkFire(19, -12, 1.4, 1);
+    BONE_CRATERS.forEach(function (c) { if (c[1] <= 9) { PROPS.push({ k: 'crater', x: c[0], z: -c[1], r: c[2], rot: 0 }); PROPS.push({ k: 'crater', x: c[0], z: c[1], r: c[2], rot: 1.3 }); } });
+    PROPS.push({ k: 'poster', x: -27.98, z: -2.15, face: 'e', y: 1.7, s: 1, v: 2, rot: 0 }); PROPS.push({ k: 'poster', x: 27.98, z: -2.6, face: 'w', y: 1.7, s: 1, v: 0, rot: 0 });
+  }
+  // ---- the ruined city ----
+  function poster(x, z, face, y, mz, v, s) { prop('poster', x, z, mz, { face: face, y: y, v: v, s: s || 1 }); }
+  // a glass-and-steel tower, broken off: a ground floor you can run through, a cracked slab over it, and above that just
+  // stubs of wall, bare girders and a few panes of glass left in the frames
+  function techTower(x0, z0, x1, z1, mz) {
+    var H = 3.6, t = 0.35;
+    house(x0, z0, x1, z1, { h: H, t: t, k: 'concrete', c: 0xa8a8a2, roof: false,
+      holes: { n: [BD(2.5, 2.2, 2.8), BW(6.5, 3.2, 0.8, 3.0), BD(10, 1.8, 2.8)], s: [BW(2.8, 3.0, 0.8, 3.0), BD(7, 2.4, 2.8), BW(10.2, 1.8, 0.8, 3.0)],
+               w: [BW(3, 3.4, 0.8, 3.0), BD(8, 2.0, 2.8)], e: [BD(3, 2.2, 2.8), BW(8.5, 3.6, 0.6, 3.0)] } }, mz);
+    // the floor above (cracked through in one corner) and the stubs of the walls of the floors above that
+    mbox(x0, x1, H, H + 0.3, z0, z1 - 4.5, 'concrete', mz, 0x9a9a94); mbox(x0, x1 - 5, H, H + 0.3, z1 - 4.5, z1, 'concrete', mz, 0x9a9a94);
+    var stub = [[x0, z0, x1, z0 + t, [3.2, 6.8, 2.4]], [x0, z1 - t, x1, z1, [1.6, 2.2, 0]], [x0, z0, x0 + t, z1, [5.5, 2.5, 4]], [x1 - t, z0, x1, z1, [2.2, 7.5, 0.8]]];
+    stub.forEach(function (q) {                       // (jagged: each third of each wall a different height)
+      var alongX = q[2] - q[0] > q[3] - q[1], L = alongX ? q[2] - q[0] : q[3] - q[1];
+      for (var k = 0; k < 3; k++) { var hh = q[4][k]; if (hh <= 0) continue; if (alongX) mbox(q[0] + L * k / 3, q[0] + L * (k + 1) / 3, H + 0.3, H + 0.3 + hh, q[1], q[3], 'concrete', mz, 0xa8a8a2); else mbox(q[0], q[2], H + 0.3, H + 0.3 + hh, q[1] + L * k / 3, q[1] + L * (k + 1) / 3, 'concrete', mz, 0xa8a8a2); }
+    });
+    // the dead neon strip round the first floor, a few lengths still lit
+    [[x0 - 0.06, x1 + 0.06, z0 - 0.08, z0 - 0.02], [x0 - 0.06, x1 + 0.06, z1 + 0.02, z1 + 0.08]].forEach(function (q, i) { mbox(q[0], q[1], H - 0.25, H - 0.12, q[2], q[3], 'neon', mz, i ? 0x1a4a50 : 0x2ad8e8); });
+    prop('techRuin', (x0 + x1) / 2, (z0 + z1) / 2, mz, { w: x1 - x0, d: z1 - z0, y: H + 0.3 });
+    lowBox(x0 + 2, x0 + 4.5, z0 + 3, z0 + 4, 1.1, 'concrete', mz, 0x8a8a84); lowBox(x1 - 4, x1 - 2.6, z1 - 3.5, z1 - 2, 1.0, 'cargo', mz);
+  }
+  // a domed hall on a round core: a saucer roof on top (half of it fallen in, lying in slabs), doorways all round the core
+  function domeHall(x, z, mz) {
+    var a = 3.4, h = 3.4;
+    ['n', 's', 'e', 'w'].forEach(function (sd) {
+      var hl = [{ a: a - 1.1, b: a + 1.1, y0: -1, y1: 2.6 }];
+      if (sd === 'n') wallRun(x - a, z - a, x + a, z - a, -0.3, h + 0.3, 0.4, 'concrete', hl, mz, 0xb0aca2);
+      if (sd === 's') wallRun(x - a, z + a, x + a, z + a, -0.3, h + 0.3, 0.4, 'concrete', hl, mz, 0xb0aca2);
+      if (sd === 'w') wallRun(x - a, z - a + 0.2, x - a, z + a - 0.2, -0.3, h + 0.3, 0.4, 'concrete', [{ a: a - 1.3, b: a + 0.9, y0: -1, y1: 2.6 }], mz, 0xb0aca2);
+      if (sd === 'e') wallRun(x + a, z - a + 0.2, x + a, z + a - 0.2, -0.3, h + 0.3, 0.4, 'concrete', [{ a: a - 1.3, b: a + 0.9, y0: -1, y1: 2.6 }], mz, 0xb0aca2);
+    });
+    mbox(x - a, x + a, h, h + 0.3, z - a, z + a, 'concrete', mz, 0x9a968c);
+    // fallen slabs of the saucer, lying tilted on the ground (good cover)
+    [[x - 6.4, z + 1, 2.6, 1.1], [x + 5.8, z - 3.4, 2.2, 1.3], [x - 1.5, z + 6.2, 2.4, 0.9]].forEach(function (q, i) { mbox(q[0] - q[2] / 2, q[0] + q[2] / 2, -0.3, q[3], q[1] - 1, q[1] + 1, 'hidden', mz); prop('slab', q[0], q[1], mz, { w: q[2], h: q[3], rot: i * 1.1 }); });
+    prop('saucer', x, z, mz, { y: h + 0.3, R: 7.5 });
+  }
+  // the elevated railway: square piers along the east side, the deck up on top, snapped in the middle with its end lying in the street
+  function railway(mz) {
+    var X = 41, Y = 7.4;
+    [-78, -64, -36, -22, -12].forEach(function (pz) { mbox(X - 0.6, X + 0.6, -0.3, Y, pz - 0.6, pz + 0.6, 'concrete', mz, 0x8e8a82); mbox(X - 1.6, X + 1.6, Y - 0.6, Y, pz - 0.8, pz + 0.8, 'concrete', mz, 0x8e8a82); });
+    mbox(X - 1.4, X + 1.4, Y, Y + 0.8, -84, -57, 'concrete', mz, 0x9a968e); mbox(X - 1.4, X + 1.4, Y, Y + 0.8, -42, -0.01, 'concrete', mz, 0x9a968e);
+    // the broken piece: one end still up on the deck, the other down in the street (stepped boxes to match it)
+    for (var k = 0; k < 6; k++) { var u = (k + 0.5) / 6, zz = lerp(-57, -45.5, u), yy = lerp(Y + 0.4, 0.4, u); mbox(X - 1.3, X + 1.3, Math.max(-0.3, yy - 0.5), yy + 0.4, zz - 1.0, zz + 1.0, 'hidden', mz); }
+    prop('rail', X, -57, mz, { y: Y, len: 23, mz: mz });
   }
   function buildBoneyard() {
     buildBoneHalf(-1); buildBoneHalf(1); buildBoneMiddle();
     boundary('chain', 2.6); flagsAt(85); coverFromBoxes();
     // the dead city beyond the fence (scenery)
     var out = seeded(29);
-    for (var n = 0; n < 70; n++) {
-      var sx = (out() * 2 - 1) * 180, sz = (out() * 2 - 1) * 220; if (Math.abs(sx) < HALF_W + 25 && Math.abs(sz) < HALF_L + 25) continue;
-      PROPS.push({ k: 'tower', x: sx, z: sz, w: 10 + out() * 16, d: 10 + out() * 16, h: 14 + out() * 50, s: out(), rot: 0 });
+    for (var n = 0; n < 60; n++) {                    // broken high-rises, taller further out
+      var a = out() * 6.283, dd = 125 + out() * 120, sx = Math.sin(a) * dd * 0.85, sz = Math.cos(a) * dd * 1.05; if (Math.abs(sx) < HALF_W + 22 && Math.abs(sz) < HALF_L + 22) continue;
+      PROPS.push({ k: 'ruinTower', x: sx, z: sz, w: 12 + out() * 18, d: 12 + out() * 16, h: 24 + Math.pow(out(), 0.9) * (dd - 80) * 0.7, s: out(), rot: out() * 0.5, spire: out() < 0.18, crane: out() < 0.07 });
     }
+    PROPS.push({ k: 'citySky', x: 0, z: 0, rot: 0 });
     for (var p2 = 0; p2 < 14; p2++) PROPS.push({ k: 'pole', x: (p2 % 2 ? 1 : -1) * (HALF_W + 4), z: -HALF_L + p2 * 15, rot: 0 });
   }
   MAPS[2] = { key: 'bone', name: 'Boneyard', blurb: 'A burned-out junk town: buses, containers and fires', w: 45, l: 100, jail: { x: 0, z: 0, hw: 3.2 }, jailH: 2.9, spawnZ: 84,
@@ -3088,7 +3166,7 @@ window.RubenLB = (function () {
   var LOOK = {
     0: { bg: 0xbcd3e2, fog: [0xc4d6d8, 38, 175], sky: [0xd6e4ea, 0x6e9ccc], hemi: [0xdcecff, 0x5a5236, 0.82], sun: [0xfff0d0, 1.1], exp: 1.08 },
     1: { bg: 0x6fa3dc, fog: [0xd6d3cc, 70, 330], sky: [0xd4e0ea, 0x2f6cc4], hemi: [0xe8f0ff, 0x8a5a3c, 0.78], sun: [0xfff0d8, 1.25], exp: 1.05 },
-    2: { bg: 0xb8a48a, fog: [0xa89a86, 30, 190], sky: [0xd8b88e, 0x6e6a70], hemi: [0xe0d0b8, 0x4a4036, 0.8], sun: [0xffd8a8, 1.0], exp: 1.08 },
+    2: { bg: 0xc89a6a, fog: [0xc99a62, 24, 250], sky: [0xf2c27a, 0x4e5470], hemi: [0xffe2b8, 0x5a4232, 0.86], sun: [0xffc477, 1.15], exp: 1.1 },
     3: { bg: 0x0a0c1c, fog: [0x2a2848, 60, 320], sky: [0x3a2c5a, 0x02030a], hemi: [0xc0ccff, 0x4a4060, 0.95], sun: [0xe8f0ff, 1.2], exp: 1.12 }
   };
   var FIRES = [], SMOKE = null, MAPFX = [];
@@ -3239,8 +3317,8 @@ window.RubenLB = (function () {
       var scrub = smooth((n - 0.55) * 6) * 0.4 * (1 - t); c = [lerp(c[0], 0.66, scrub), lerp(c[1], 0.62, scrub), lerp(c[2], 0.42, scrub)];
       if (Math.abs(z) > 70 && Math.abs(x) < 22) c = [0.64 + n2 * 0.06, 0.56 + n2 * 0.05, 0.45];         // (the churchyard: raked gravel)
     } else if (MAP_ID === 2) {
-      c = [0.42 + n * 0.08, 0.41 + n * 0.08, 0.4 + n * 0.08];                                         // broken asphalt
-      var dirt = smooth((n - 0.5) * 4) * 0.8; c = [lerp(c[0], 0.56, dirt), lerp(c[1], 0.48, dirt), lerp(c[2], 0.38, dirt)];
+      c = [0.25 + n * 0.07, 0.245 + n * 0.07, 0.24 + n * 0.06];                                         // broken asphalt, dusty
+      var dirt = smooth((n - 0.5) * 4) * 0.7; c = [lerp(c[0], 0.46, dirt), lerp(c[1], 0.39, dirt), lerp(c[2], 0.3, dirt)];
       if (Math.abs(x) < 0.2 && (Math.floor(z / 3) % 2 === 0) && Math.abs(z) < 70) c = [0.78, 0.7, 0.36];      // (the faded centre line)
       if (Math.abs(z) > 70 && Math.abs(x) < 24) c = [0.5 + n2 * 0.06, 0.46 + n2 * 0.05, 0.4];
     } else {
@@ -3280,7 +3358,7 @@ window.RubenLB = (function () {
     put('deck', MAT.wood, 2.5, 0x9a8466, 0.1); put('post', MAT.wood, 2.5, 0x8a7458, 0.1); put('rail', MAT.wood, 2.5, 0x9a8466, 0.15); put('bound', MAT.wood, 2.5, 0x8a7458, 0.15);
     put('logs', MAT.wood, 1.5, 0x8a6a44, 0.1); put('crate', MAT.wood, 1.1, 0xa88a5a, 0.1); put('seat', MAT.plain, 1, 0x4a3a30, 0.1); put('hay', MAT.board, 1.2, 0xd8c070, 0.08);
     put('brick', MAT.brick, 2.4, 0x8a7a68, 0.06); put('concrete', MAT.concrete, 3, 0x8a8a84, 0.08); put('sheet', MAT.sheet, 2.2, 0x9a8a74, 0.18); put('rust', MAT.sheet, 2, 0x7a4a2a, 0.1);
-    put('container', MAT.container, 2.6, 0x9b3b2a, 0.08); put('bus', MAT.sheet, 2.4, 0xd8a83a, 0.0);
+    put('container', MAT.container, 2.6, 0x9b3b2a, 0.08); if (byKind.bus) meshOf(boxGeo(byKind.bus, 3.0, function () { return new THREE.Color(1, 1, 1); }), vehMat(busTex()), true);
     put('panel', MAT.panel, 3, 0xc8ccd4, 0.04); put('podWall', MAT.panel, 2.6, 0xdfe2e8, 0.02); put('cargo', MAT.panel, 1.4, 0x6a7080, 0.12);
     if (byKind.glassB) {                               // (bright blue glass: see-through, glowing a little)
       if (!MAT.glassB) MAT.glassB = new THREE.MeshPhongMaterial({ color: 0x3aa8ff, emissive: 0x0a4a9a, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
@@ -3377,6 +3455,7 @@ window.RubenLB = (function () {
   function buildProps() {
     var G = propGeos(); bakeStart();
     if (!MAT.glowP) { MAT.glowP = new THREE.MeshBasicMaterial({ vertexColors: true }); MAT.farL = new THREE.MeshLambertMaterial({ vertexColors: true }); MAT.metalS = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x8a8a90 }); MAT.woodV = new THREE.MeshLambertMaterial({ map: TEX.wood, vertexColors: true }); MAT.rockF = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); }
+    if (!MAT.concreteV && TEX.concrete) MAT.concreteV = new THREE.MeshLambertMaterial({ map: TEX.concrete, vertexColors: true });
     var W = MAT.woodV, P = MAT.plain, S = MAT.metalS, GL = MAT.glowP, rng = seeded(101);
     FIRES = [];
     var screens = [], flyers = [], bushes = [], cactus = TREES.filter(function (t) { return t.kind === 'cactus'; });
@@ -3420,21 +3499,8 @@ window.RubenLB = (function () {
           });
           break;
         }
-        case 'car': {
-          var c = new THREE.Color(p.c), dark = c.clone().multiplyScalar(0.55), rust = new THREE.Color(0x6a3a1a);
-          bakeAt(p, MAT.sheet, G.box, 0, 0.32, 0, 1.78, 0.62, 4.15, c);
-          if (p.v === 2) { bakeAt(p, MAT.sheet, G.box, 0, 0.94, -0.45, 1.6, 0.52, 1.5, c); bakeAt(p, MAT.sheet, G.box, 0, 0.94, 1.2, 1.7, 0.2, 1.7, dark); }       // (a pickup: cab and an empty bed)
-          else { bakeAt(p, MAT.sheet, G.box, 0, 0.94, p.v ? -0.1 : 0, 1.6, 0.48, p.v ? 2.6 : 2.0, c); }
-          bakeAt(p, P, G.box, 0, 0.98, p.v === 2 ? -0.45 : 0, 1.64, 0.36, p.v === 2 ? 1.3 : 1.7, 0x141414);       // (the windows, all gone)
-          [[-0.8, 1.35], [0.8, 1.35], [-0.8, -1.35], [0.8, -1.35]].forEach(function (w, wi) { if ((wi + p.v) % 3 === 0) bakeAt(p, S, G.wheel, w[0], 0.25, w[1], 0.8, 0.5, 0.5, 0x3a2a20); else bakeAt(p, P, G.wheel, w[0], 0.3, w[1], 1.6, 0.62, 0.62, 0x1a1a1a); });
-          bakeAt(p, MAT.sheet, G.box, 0, 0.62, 2.02, 1.5, 0.12, 0.1, rust); break;
-        }
-        case 'bus': {
-          var Lb = p.L; bakeAt(p, P, G.box, 1.255, 0.9, 0, 0.03, 0.12, Lb, 0x1a1a1a); bakeAt(p, P, G.box, -1.255, 0.9, 0, 0.03, 0.12, Lb, 0x1a1a1a);
-          bakeAt(p, MAT.sheet, G.box, 0, 0.35, -Lb / 2 - 0.75, 2.2, 0.95, 1.5, 0xd8a83a); bakeAt(p, P, G.box, 0, 0.2, -Lb / 2 - 1.55, 2.4, 0.3, 0.2, 0x1a1a1a);
-          [[-1.15, -Lb / 2 + 0.6], [1.15, -Lb / 2 + 0.6], [-1.15, Lb / 2 - 2], [1.15, Lb / 2 - 2]].forEach(function (w) { bakeAt(p, P, G.wheel, w[0], 0.45, w[1], 1.3, 0.9, 0.9, 0x1a1a1a); });
-          bakeAt(p, P, G.box, -1.3, 1.1, -Lb / 2 + 2.6, 0.05, 0.5, 0.5, 0xb02020); break;
-        }
+        case 'car': bakeCar(p, P, G, rng); break;
+        case 'bus': bakeBus(p, P, G); break;
         case 'junkPile': {
           p.gy = heightAt(p.x, p.z); var r = p.r;
           bakeAt(p, P, G.blob, 0, r * 0.1, 0, r * 0.95, r * 0.8, r * 0.95, 0x3a3430);
@@ -3613,6 +3679,17 @@ window.RubenLB = (function () {
           fg.computeVertexNormals();
           var fm = new THREE.Mesh(fg, MAT.ftileF || (MAT.ftileF = new THREE.MeshLambertMaterial({ map: TEX.ftile, polygonOffset: true, polygonOffsetFactor: -2 }))); fm.receiveShadow = true; world.add(fm); break;
         }
+        case 'armored': bakeCar(p, P, G, rng); break;
+        case 'crater': crater(p, P, G, rng); break;
+        case 'poster': wallPlane(p, 1.1 * p.s, 1.6 * p.s, posterTex(p.v)); break;
+        case 'graffiti': wallPlane(p, 2.2, 1.1, grafTex(p.v)); break;
+        case 'techRuin': techRuin(p, P, G, rng); break;
+        case 'saucer': saucer(p, P, G); break;
+        case 'slab': slab(p, P, G, rng); break;
+        case 'rail': railProp(p, P, G); break;
+        case 'cable': cableProp(p, P, G); break;
+        case 'ruinTower': ruinTower(p, P, G, rng); break;
+        case 'citySky': buildCitySkyline(); break;
         case 'peak': p.gy = -5; bakeAt(p, MAT.farL, G.cone, 0, 0, 0, p.r, p.h, p.r * 0.8, 0x6a6488); break;
       }
     });
@@ -3819,11 +3896,326 @@ window.RubenLB = (function () {
     if (renderer && MAP_ID === id && world.children.length) return false;
     setMap(id); buildMap();
     if (!renderer) return true;
-    clearWorld(); applyMapLook(); showSpace(MAP_ID === 3);
+    clearWorld(); makeMapTextures(); mapMats(); applyMapLook(); showSpace(MAP_ID === 3);
     buildWorld(); buildCover(); buildFlags();
     if (typeof drawMiniBase === 'function') drawMiniBase();
     if (typeof resetPickups === 'function') resetPickups();
     return true;
+  }
+  // =====================================================================
+  // Boneyard, in detail: rusted-out cars, buses and armoured trucks that look like the real thing (shaped bodies,
+  // faded paint eaten through with rust, smashed glass, flat or missing tyres), blackened blast craters, the ruins of
+  // the city that was (a broken glass tower, a domed hall with its saucer roof fallen in, the snapped elevated railway),
+  // the arcade's own posters torn and sprayed over, and the skyline: broken towers in a golden haze.
+  // =====================================================================
+  var RUST_TEX = {}, CAR_GEO = {};
+  function rgbS(c, k) { var q = new THREE.Color(c).multiplyScalar(k); return 'rgb(' + (clamp(q.r, 0, 1) * 255 | 0) + ',' + (clamp(q.g, 0, 1) * 255 | 0) + ',' + (clamp(q.b, 0, 1) * 255 | 0) + ')'; }
+  function rustBlotch(g, x, y, r, heavy) {        // a patch of rust: dark pitted middle, orange edge, flaking
+    var gr = g.createRadialGradient(x, y, r * 0.1, x, y, r);
+    gr.addColorStop(0, heavy ? 'rgba(52,26,14,0.95)' : 'rgba(96,44,20,0.9)'); gr.addColorStop(0.55, 'rgba(140,62,24,0.8)'); gr.addColorStop(0.85, 'rgba(176,96,40,0.45)'); gr.addColorStop(1, 'rgba(176,96,40,0)');
+    g.fillStyle = gr; g.save(); g.translate(x, y); g.scale(1, 0.5 + Math.random() * 0.8); g.rotate(Math.random() * 3); g.beginPath();
+    for (var k = 0; k < 16; k++) { var a = k / 16 * 6.283, rr = r * (0.6 + Math.random() * 0.45); if (k) g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    g.closePath(); g.fill(); g.restore();
+    for (var p = 0; p < r * 1.5; p++) { g.fillStyle = 'rgba(40,18,8,' + (0.3 + Math.random() * 0.5) + ')'; g.fillRect(x + (Math.random() - 0.5) * r * 1.4, y + (Math.random() - 0.5) * r, 1 + Math.random() * 2, 1 + Math.random() * 2); }
+  }
+  function rustStreaks(g, w, h, n) { for (var i = 0; i < n; i++) { var x = Math.random() * w, y = Math.random() * h * 0.6, L = 20 + Math.random() * 90, gr = g.createLinearGradient(0, y, 0, y + L); gr.addColorStop(0, 'rgba(120,52,20,0.55)'); gr.addColorStop(1, 'rgba(120,52,20,0)'); g.fillStyle = gr; g.fillRect(x, y, 1.5 + Math.random() * 3, L); } }
+  // a car's (or truck's) side, laid out over its profile: u runs front to back, v bottom to top
+  // P: { x0, x1 (the profile's length span), H (its height), win: [polygons in profile coords], seams: [x...], belt: y, rocker: y }
+  function vehicleTex(key, paint, P) {
+    if (RUST_TEX[key]) return RUST_TEX[key];
+    var W = 512, Hh = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; var g = cv.getContext('2d');
+    var X = function (x) { return (x - P.x0) / (P.x1 - P.x0) * W; }, Y = function (y) { return (1 - y / P.H) * Hh; };
+    g.fillStyle = rgbS(paint, 1); g.fillRect(0, 0, W, Hh);
+    for (var i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,240,220,' + (Math.random() * 0.12) + ')'; g.beginPath(); g.ellipse(Math.random() * W, Math.random() * Hh * 0.6, 20 + Math.random() * 60, 8 + Math.random() * 20, 0, 0, 7); g.fill(); }   // (faded, sun-bleached)
+    var tg = g.createLinearGradient(0, 0, 0, Hh); tg.addColorStop(0, 'rgba(255,235,200,0.25)'); tg.addColorStop(0.35, 'rgba(255,235,200,0)'); tg.addColorStop(1, 'rgba(40,25,15,0.25)'); g.fillStyle = tg; g.fillRect(0, 0, W, Hh);
+    speckle(g, W, Hh, 4000, 'rgba(60,30,15,0.18)', 'rgba(255,255,255,0.06)', 2);
+    // rust: along the bottom, round the wheel arches, in blotches over everything; streaks running down
+    if (P.rocker) { var rg = g.createLinearGradient(0, Y(P.rocker + 0.25), 0, Y(0)); rg.addColorStop(0, 'rgba(120,54,22,0)'); rg.addColorStop(0.4, 'rgba(120,54,22,0.85)'); rg.addColorStop(1, 'rgba(60,28,12,1)'); g.fillStyle = rg; g.fillRect(0, Y(P.rocker + 0.25), W, Hh); }
+    (P.arches || []).forEach(function (a) { for (var k = 0; k < 9; k++) { var an = Math.PI * k / 8; rustBlotch(g, X(a[0] + Math.cos(an) * a[1] * 1.1), Y(0.32 + Math.sin(an) * a[1] * 1.1), 14 + Math.random() * 12, true); } });
+    for (var b = 0; b < (P.rust || 14) * 3; b++) rustBlotch(g, Math.random() * W, Math.random() * Hh, 14 + Math.random() * 46, Math.random() < 0.35);
+    rustStreaks(g, W, Hh, 30);
+    if (P.burnt) { for (var bb = 0; bb < 8; bb++) { var bx = Math.random() * W, by = Math.random() * Hh, br = 30 + Math.random() * 70, bgr = g.createRadialGradient(bx, by, 4, bx, by, br); bgr.addColorStop(0, 'rgba(18,14,12,0.9)'); bgr.addColorStop(1, 'rgba(18,14,12,0)'); g.fillStyle = bgr; g.fillRect(bx - br, by - br, br * 2, br * 2); } }
+    // panel seams, door handles, the trim line
+    g.strokeStyle = 'rgba(20,12,8,0.6)'; g.lineWidth = 2;
+    (P.seams || []).forEach(function (sx) { g.beginPath(); g.moveTo(X(sx), Y(P.belt + 0.02)); g.lineTo(X(sx), Y(P.rocker || 0.35)); g.stroke(); });
+    if (P.belt) { g.strokeStyle = 'rgba(20,12,8,0.35)'; g.beginPath(); g.moveTo(0, Y(P.belt)); g.lineTo(W, Y(P.belt)); g.stroke(); }
+    (P.handles || []).forEach(function (hx) { g.fillStyle = 'rgba(30,22,18,0.8)'; g.fillRect(X(hx) - 7, Y(P.belt - 0.08) - 2, 14, 4); });
+    // the windows: some gone (black inside), some crazed glass, the pillars between them in paint
+    (P.win || []).forEach(function (poly, wi) {
+      g.save(); g.beginPath(); poly.forEach(function (q, j) { if (j) g.lineTo(X(q[0]), Y(q[1])); else g.moveTo(X(q[0]), Y(q[1])); }); g.closePath(); g.clip();
+      var cx = X((poly[0][0] + poly[2][0]) / 2), cy = Y((poly[0][1] + poly[2][1]) / 2);
+      g.fillStyle = '#0e0d0c'; g.fillRect(0, 0, W, Hh);
+      if (Math.random() < 0.55) {                       // crazed glass, a hole knocked through it
+        g.fillStyle = 'rgba(150,165,170,0.55)'; g.fillRect(0, 0, W, Hh);
+        g.strokeStyle = 'rgba(230,240,240,0.55)'; g.lineWidth = 1;
+        for (var c = 0; c < 26; c++) { var a = Math.random() * 6.283, L = 10 + Math.random() * 60; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L * 0.6); g.stroke(); }
+        g.fillStyle = '#0e0d0c'; g.beginPath(); for (var k2 = 0; k2 < 10; k2++) { var a2 = k2 / 10 * 6.283, r2 = 6 + Math.random() * 14; if (k2) g.lineTo(cx + Math.cos(a2) * r2, cy + Math.sin(a2) * r2 * 0.7); else g.moveTo(cx + Math.cos(a2) * r2, cy + Math.sin(a2) * r2 * 0.7); } g.fill();
+      } else { g.fillStyle = 'rgba(90,96,98,0.35)'; for (var sh = 0; sh < 5; sh++) { g.beginPath(); var sx2 = Math.random() * W; g.moveTo(sx2, 0); g.lineTo(sx2 + 20, 0); g.lineTo(sx2 - 10, Hh); g.fill(); } }   // (just shards left in the frame)
+      g.restore();
+      g.strokeStyle = 'rgba(30,22,16,0.9)'; g.lineWidth = 3; g.beginPath(); poly.forEach(function (q, j) { if (j) g.lineTo(X(q[0]), Y(q[1])); else g.moveTo(X(q[0]), Y(q[1])); }); g.closePath(); g.stroke();
+    });
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+    return (RUST_TEX[key] = t);
+  }
+  function vehMat(tex) { var k = tex.uuid; if (!MAT['veh' + k]) MAT['veh' + k] = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true }); return MAT['veh' + k]; }
+  // the body: its side profile, pushed out to its width, edges rounded; texture coords laid out over the profile
+  var CAR_P = {
+    0: { pts: [[-2.1, 0.32], [-2.13, 0.7], [-2.0, 0.8], [-0.95, 0.92], [-0.42, 1.36], [0.72, 1.38], [1.38, 1.0], [2.02, 0.95], [2.13, 0.72], [2.1, 0.32]], ax: 1.35, W: 1.76, win: [[[-0.86, 0.96], [-0.42, 1.32], [0.12, 1.33], [0.12, 0.96]], [[0.24, 0.96], [0.24, 1.33], [0.7, 1.33], [1.28, 0.99]]], seams: [-0.92, 0.18, 1.25], handles: [-0.05, 1.05] },
+    1: { pts: [[-2.1, 0.32], [-2.13, 0.7], [-2.0, 0.8], [-0.98, 0.92], [-0.46, 1.38], [1.9, 1.39], [2.08, 1.02], [2.13, 0.72], [2.1, 0.32]], ax: 1.35, W: 1.78, win: [[[-0.88, 0.96], [-0.46, 1.34], [0.08, 1.35], [0.08, 0.96]], [[0.2, 0.96], [0.2, 1.35], [1.0, 1.35], [1.0, 0.96]], [[1.12, 0.96], [1.12, 1.35], [1.84, 1.35], [2.0, 1.0]]], seams: [-0.95, 0.14, 1.06], handles: [-0.1, 0.9] },
+    2: { pts: [[-2.15, 0.34], [-2.18, 0.76], [-2.0, 0.86], [-1.08, 0.98], [-0.62, 1.44], [0.42, 1.46], [0.48, 1.02], [2.12, 1.02], [2.16, 0.44], [2.12, 0.34]], ax: 1.42, W: 1.84, win: [[[-0.98, 1.02], [-0.62, 1.4], [0.36, 1.41], [0.36, 1.02]]], seams: [-1.02, 0.46], handles: [0.2] },
+    3: { pts: [[-2.9, 0.55], [-2.96, 1.32], [-2.62, 1.52], [-1.62, 1.64], [-1.22, 2.5], [2.72, 2.58], [2.92, 2.38], [2.95, 0.55]], ax: 1.95, W: 2.4, win: [[[-1.5, 1.72], [-1.24, 2.38], [-0.62, 2.4], [-0.62, 1.74]], [[-0.3, 1.74], [-0.3, 2.36], [0.4, 2.36], [0.4, 1.74]], [[1.4, 1.84], [1.4, 2.3], [1.9, 2.3], [1.9, 1.84]]], seams: [-0.7, 0.62, 2.4], handles: [-0.5, 0.75], big: true }
+  };
+  function carGeo(v) {
+    if (CAR_GEO[v]) return CAR_GEO[v];
+    var P = CAR_P[v], ax = P.ax, R = P.big ? 0.66 : 0.44, cy = P.big ? 0.55 : 0.32, sh = new THREE.Shape(), pts = P.pts, last = pts[pts.length - 1];
+    sh.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+    sh.lineTo(ax + R, cy); sh.absarc(ax, cy, R, 0, Math.PI, false); sh.lineTo(-ax + R, cy); sh.absarc(-ax, cy, R, 0, Math.PI, false); sh.lineTo(pts[0][0], pts[0][1]);
+    var bev = P.big ? 0.12 : 0.1, g = new THREE.ExtrudeGeometry(sh, { depth: P.W - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: P.big ? 0.06 : 0.08, bevelSegments: 2, curveSegments: 10 });
+    var Pp = g.attributes.position, U = g.attributes.uv, x0 = P.pts[0][0] - 0.1, x1 = last[0] + 0.12, Hm = P.big ? 2.7 : 1.5;
+    for (var k = 0; k < Pp.count; k++) U.setXY(k, (Pp.getX(k) - x0) / (x1 - x0), Pp.getY(k) / Hm);
+    g.translate(0, 0, -(P.W - bev * 2) / 2); g.rotateY(-Math.PI / 2); g.computeVertexNormals();
+    P.x0 = x0; P.x1 = x1; P.H = Hm;
+    return (CAR_GEO[v] = g);
+  }
+  function bakeCar(p, P, G, rng) {
+    var v = p.k === 'armored' ? 3 : p.v, C = CAR_P[v], paint = p.k === 'armored' ? (p.v ? 0x5a5a40 : 0x7a6a4a) : p.c, burnt = p.k === 'armored' || (p.w === 3);
+    carGeo(v);
+    var tex = vehicleTex('car' + v + '_' + paint + (burnt ? 'b' : ''), paint, { x0: C.x0, x1: C.x1, H: C.H, win: C.win, seams: C.seams, handles: C.handles, belt: C.big ? 1.66 : 0.94, rocker: C.big ? 0.7 : 0.45, arches: [[C.ax, C.big ? 0.66 : 0.44], [-C.ax, C.big ? 0.66 : 0.44]], rust: burnt ? 22 : 14, burnt: burnt });
+    var S = MAT.metalS, sag = p.w === 1 ? 0.12 : 0;                     // (on its rims: sat down low)
+    bakeAt(p, vehMat(tex), CAR_GEO[v], 0, -sag, 0, 1, 1, 1, 0xffffff, 0, 0, p.w === 2 ? 0.03 : 0);
+    var big = C.big, R = big ? 0.55 : 0.34, hw = C.W / 2 - (big ? 0.12 : 0.08);
+    [[-hw, -C.ax], [hw, -C.ax], [-hw, C.ax], [hw, C.ax]].forEach(function (wq, i) {
+      var gone = (i + p.w) % 4 === 0 && p.w > 0, flat = p.w === 1 || (i === 2 && p.w === 2);
+      if (gone) { bakeAt(p, S, G.wheel, wq[0], R * 0.55 - sag, wq[1], big ? 2.2 : 1.6, R * 1.3, R * 1.3, 0x4a2a18); return; }    // (just the brake drum, rusted)
+      bakeAt(p, P, G.wheel, wq[0], R * (flat ? 0.78 : 1) - sag, wq[1], big ? 3.6 : 2.2, R * 2, R * 2 * (flat ? 0.78 : 1), 0x1c1b1a);
+      bakeAt(p, S, G.wheel, wq[0] * 1.04, R * (flat ? 0.78 : 1) - sag, wq[1], big ? 3.7 : 2.3, R * 1.15, R * 1.15 * (flat ? 0.78 : 1), big ? 0x3a2a1e : 0x4a3022);
+    });
+    var f = big ? -2.98 : -2.16, rr = big ? 2.98 : 2.16, mat = vehMat(tex);
+    bakeAt(p, S, G.box, 0, big ? 0.5 : 0.36, f, C.W * 0.98, big ? 0.32 : 0.16, 0.12, big ? 0x3a2a1e : 0x5a3a22);                 // bumpers, rusted
+    bakeAt(p, S, G.box, 0, big ? 0.5 : 0.36, rr, C.W * 0.96, big ? 0.3 : 0.15, 0.12, 0x5a3a22);
+    [-1, 1].forEach(function (sd) { bakeAt(p, P, G.cyl8, sd * C.W * 0.33, big ? 1.12 : 0.66, f + 0.02, big ? 0.24 : 0.17, 0.05, big ? 0.24 : 0.17, 0x1a1714, Math.PI / 2, Math.PI / 2); });  // (the headlights, smashed out)
+    bakeAt(p, P, G.box, 0, big ? 0.85 : 0.6, f - 0.01, C.W * (big ? 0.5 : 0.4), big ? 0.55 : 0.14, 0.04, 0x15130f);                 // the grille
+    if (big) {                                         // the armoured truck: a winch, a roof rack, a spare tyre on the back, mirrors
+      bakeAt(p, S, G.box, 0, 0.62, f - 0.18, 0.7, 0.32, 0.3, 0x3a2a1e); bakeAt(p, S, G.box, 0, 2.62, 0.6, 2.0, 0.08, 3.2, 0x2a2420);
+      bakeAt(p, P, G.wheel, 0, 1.6, rr + 0.18, 0.4, 1.0, 1.0, 0x1c1b1a, Math.PI / 2); [-1, 1].forEach(function (sd) { bakeAt(p, S, G.box, sd * 1.32, 2.1, -1.4, 0.06, 0.3, 0.22, 0x2a2420); });
+    }
+    if (p.w === 3) bakeAt(p, P, G.blob, 0, big ? 2.3 : 1.2, 0.2, 0.5, 0.2, 0.7, 0x1a1512);         // (a scorch of soot on the roof)
+  }
+  // a school bus: shaped panels (yellow paint, faded and eaten through with rust), a rounded roof, a snub engine hood
+  function busTex() {                         // laid out by height (v = height / 3 m): rusty skirt, rub rails, the window band, the roof edge
+    if (RUST_TEX.bus) return RUST_TEX.bus;
+    var W = 512, Hh = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; var g = cv.getContext('2d');
+    var Y = function (v) { return (1 - v) * Hh; };
+    g.fillStyle = '#d2a038'; g.fillRect(0, 0, W, Hh);
+    for (var i = 0; i < 50; i++) { g.fillStyle = 'rgba(255,238,196,' + (Math.random() * 0.16) + ')'; g.beginPath(); g.ellipse(Math.random() * W, Math.random() * Hh, 30 + Math.random() * 70, 10 + Math.random() * 30, 0, 0, 7); g.fill(); }
+    speckle(g, W, Hh, 7000, 'rgba(70,40,15,0.2)', 'rgba(255,255,255,0.06)', 2);
+    g.fillStyle = 'rgba(205,150,60,0.6)'; g.fillRect(0, Y(0.72), W, Y(0.42) - Y(0.72));                     // (the window pillars: a deeper, more worn yellow)
+    for (var x = 0; x < W; x += 64) { g.fillStyle = 'rgba(40,24,12,0.35)'; g.fillRect(x, Y(0.95), 2, Y(0.1) - Y(0.95)); for (var rv = Y(0.92); rv < Y(0.12); rv += 14) { g.fillStyle = 'rgba(40,24,12,0.45)'; g.fillRect(x + 5, rv, 2, 2); } }   // (panel seams and rivets)
+    [[0.245, 0.27], [0.375, 0.4], [0.405, 0.42]].forEach(function (q) { g.fillStyle = '#16140f'; g.fillRect(0, Y(q[1]), W, Y(q[0]) - Y(q[1])); });   // (black rub rails, the band under the windows)
+    // rust: thick along the skirt and wheel wells, eating up from the bottom; blotches everywhere; streaks down from the roof seam
+    var rg = g.createLinearGradient(0, Y(0.3), 0, Y(0)); rg.addColorStop(0, 'rgba(120,54,22,0)'); rg.addColorStop(0.45, 'rgba(120,54,22,0.85)'); rg.addColorStop(1, 'rgba(40,20,10,1)'); g.fillStyle = rg; g.fillRect(0, Y(0.3), W, Hh);
+    for (var b = 0; b < 40; b++) rustBlotch(g, Math.random() * W, Y(0.1 + Math.random() * 0.25), 16 + Math.random() * 40, Math.random() < 0.5);
+    for (var b2 = 0; b2 < 34; b2++) rustBlotch(g, Math.random() * W, Math.random() * Hh, 10 + Math.random() * 40, Math.random() < 0.3);
+    var tg = g.createLinearGradient(0, 0, 0, Y(0.8)); tg.addColorStop(0, 'rgba(110,50,20,0.9)'); tg.addColorStop(0.5, 'rgba(110,50,20,0.45)'); tg.addColorStop(1, 'rgba(110,50,20,0)'); g.fillStyle = tg; g.fillRect(0, 0, W, Y(0.8));
+    for (var s2 = 0; s2 < 70; s2++) { var sx = Math.random() * W, L = 30 + Math.random() * 120, gr = g.createLinearGradient(0, Y(0.95), 0, Y(0.95) + L); gr.addColorStop(0, 'rgba(110,46,18,0.7)'); gr.addColorStop(1, 'rgba(110,46,18,0)'); g.fillStyle = gr; g.fillRect(sx, Y(0.95), 2 + Math.random() * 4, L); }
+    var t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4;
+    return (RUST_TEX.bus = t);
+  }
+  function bakeBus(p, P, G) {
+    var L = p.L, mat = vehMat(busTex()), S = MAT.metalS;
+    // the rounded roof, rust showing through where the paint has worn thinnest
+    var roof = new THREE.CylinderGeometry(1.27, 1.27, L, 18, 1, true, -Math.PI / 2, Math.PI); roof.rotateX(-Math.PI / 2);
+    var RP = roof.attributes.position, RU = roof.attributes.uv; for (var i = 0; i < RP.count; i++) RU.setXY(i, RP.getZ(i) / 2.4, RP.getX(i) / 2.4);
+    bakeAt(p, mat, roof, 0, 2.9, 0, 1, 0.26, 1, 0xd8b888);
+    bakeAt(p, mat, G.box, 0, 2.86, -L / 2, 2.5, 0.28, 0.12, 0xffffff); bakeAt(p, mat, G.box, 0, 2.86, L / 2, 2.5, 0.28, 0.12, 0xffffff);
+    // the engine hood out front: a box with rounded fenders, a grille, headlight sockets, a bumper
+    bakeAt(p, mat, G.box, 0, 0.55, -L / 2 - 0.82, 1.7, 0.92, 1.6, 0xffffff);
+    [-1, 1].forEach(function (sd) {
+      bakeAt(p, mat, G.sph, sd * 0.92, 0.9, -L / 2 - 0.95, 0.55, 0.62, 1.7, 0xffffff);
+      bakeAt(p, P, G.cyl8, sd * 0.55, 1.12, -L / 2 - 1.62, 0.26, 0.06, 0.26, 0x141210, 0, Math.PI / 2);
+    });
+    bakeAt(p, P, G.box, 0, 0.72, -L / 2 - 1.63, 0.8, 0.6, 0.04, 0x1a1714); bakeAt(p, S, G.box, 0, 0.3, -L / 2 - 1.72, 2.4, 0.26, 0.14, 0x4a3020);
+    // the black rub rails, the wheels (one gone, a flat), the stop arm
+    [[-1.2, -L / 2 + 0.9, 0], [1.2, -L / 2 + 0.9, 1], [-1.2, L / 2 - 2.2, 0], [1.2, L / 2 - 2.2, 2]].forEach(function (w) {
+      if (w[2] === 2) { bakeAt(p, S, G.wheel, w[0] * 1.05, 0.38, w[1], 1.2, 0.6, 0.6, 0x4a2a18); return; }
+      bakeAt(p, P, G.wheel, w[0] * 1.06, w[2] ? 0.36 : 0.46, w[1], 2.6, 0.92, w[2] ? 0.72 : 0.92, 0x1c1b1a); bakeAt(p, S, G.wheel, w[0] * 1.1, w[2] ? 0.36 : 0.46, w[1], 2.7, 0.5, 0.5 * (w[2] ? 0.8 : 1), 0x4a3022);
+    });
+    bakeAt(p, P, G.cyl8, -1.32, 1.5, -L / 2 + 2.4, 0.42, 0.04, 0.42, 0x8a2018, 0, 0, Math.PI / 2);
+    bakeAt(p, S, G.box, 1.45, 1.9, -L / 2 - 0.1, 0.06, 0.4, 0.25, 0x2a2420); bakeAt(p, S, G.box, -1.45, 1.9, -L / 2 - 0.1, 0.06, 0.4, 0.25, 0x2a2420);
+  }
+  // ---- blast craters: a scorched black stain, cracked, with rubble thrown round the rim ----
+  var CRATER_TEX = null;
+  function craterTex() {
+    if (CRATER_TEX) return CRATER_TEX;
+    var N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; var g = cv.getContext('2d'), c = N / 2;
+    var gr = g.createRadialGradient(c, c, 4, c, c, c);
+    gr.addColorStop(0, 'rgba(10,9,8,1)'); gr.addColorStop(0.35, 'rgba(22,19,16,0.97)'); gr.addColorStop(0.6, 'rgba(48,40,32,0.8)'); gr.addColorStop(0.82, 'rgba(70,60,48,0.35)'); gr.addColorStop(1, 'rgba(70,60,48,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, N, N);
+    g.strokeStyle = 'rgba(5,4,4,0.75)';
+    for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, r = c * (0.25 + Math.random() * 0.15); g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.moveTo(c + Math.cos(a) * r, c + Math.sin(a) * r); for (var k = 0; k < 5; k++) { r += 6 + Math.random() * 12; a += (Math.random() - 0.5) * 0.3; g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); } g.stroke(); }
+    for (var s = 0; s < 260; s++) { var a2 = Math.random() * 6.283, r2 = c * (0.4 + Math.pow(Math.random(), 0.7) * 0.55); g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '20,18,16' : '110,100,90') + ',' + (0.4 + Math.random() * 0.5) + ')'; g.fillRect(c + Math.cos(a2) * r2, c + Math.sin(a2) * r2, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+    CRATER_TEX = new THREE.CanvasTexture(cv); return CRATER_TEX;
+  }
+  function crater(p, P, G, rng) {
+    var R = p.r * 1.7, n = 14, geo = new THREE.PlaneGeometry(2 * R, 2 * R, n, n), Pp = geo.attributes.position, a = p.rot || rng() * 6.28, ca = Math.cos(a), sa = Math.sin(a);
+    for (var i = 0; i < Pp.count; i++) { var sx = Pp.getX(i), sy = Pp.getY(i), wx = p.x + sx * ca - sy * sa, wz = p.z + sx * sa + sy * ca; Pp.setXYZ(i, wx, heightAt(wx, wz) + 0.04, wz); }
+    geo.computeVertexNormals();
+    var m = new THREE.Mesh(geo, MAT.crater || (MAT.crater = new THREE.MeshLambertMaterial({ map: craterTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
+    m.renderOrder = 1; m.receiveShadow = true; world.add(m);
+    for (var k = 0; k < 14; k++) {                    // chunks of road and rubble thrown round the rim
+      var an = rng() * 6.283, d = p.r * (0.95 + rng() * 0.6), cx = Math.cos(an) * d, cz = Math.sin(an) * d, sz = 0.12 + rng() * 0.3;
+      bakeAt({ x: p.x + cx, z: p.z + cz, rot: rng() * 6 }, k % 3 ? P : MAT.concreteV, k % 3 ? G.blob : G.box, 0, k % 3 ? sz * 0.3 : 0, 0, sz * 1.4, sz * (k % 3 ? 0.7 : 0.35), sz, k % 3 ? 0x2a2622 : 0x6a6660, rng() * 3, (rng() - 0.5) * 0.6, (rng() - 0.5) * 0.6);
+    }
+  }
+  // ---- the arcade's posters, pasted up when the city was alive, now torn, faded and sprayed over ----
+  var GRAF_WORDS = ['RUBEN', 'OPEX', 'GG', 'BOOM', 'RG', 'ZAP', 'SPLAT', 'NOOB', '404', 'WINNER'];
+  function sprayText(g, text, x, y, size, col, rot) {
+    g.save(); g.translate(x, y); g.rotate(rot || 0); g.font = '900 ' + size + 'px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = size * 0.22; g.strokeStyle = 'rgba(15,15,15,0.9)'; g.strokeText(text, 0, 0); g.fillStyle = col; g.fillText(text, 0, 0);
+    g.lineWidth = size * 0.05; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.strokeText(text, -1, -1);
+    var w = g.measureText(text).width;
+    for (var d = 0; d < 5; d++) { var dx = (Math.random() - 0.5) * w, L = 6 + Math.random() * size * 0.6; g.fillStyle = col; g.fillRect(dx, size * 0.3, 2, L); g.beginPath(); g.arc(dx + 1, size * 0.3 + L, 2, 0, 7); g.fill(); }   // (drips)
+    g.restore();
+  }
+  function posterTex(v) {
+    var W = 256, H = 384, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+    var bgs = [['#ff6a2a', '#e8326e'], ['#14244a', '#2a5ab0'], ['#ffd23a', '#ff9a1a'], ['#0aa8a0', '#1a4a7a']][v % 4], gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, bgs[0]); gr.addColorStop(1, bgs[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    var big = function (t, y, s, col) { g.font = '900 ' + s + 'px "Arial Black", Impact, sans-serif'; g.lineWidth = s * 0.16; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(t, W / 2, y); g.fillStyle = col; g.fillText(t, W / 2, y); };
+    if (v % 4 === 0) {                                  // Opex: paintball splats and a flag
+      [['#22d3ff', 60, 120, 40], ['#ffffff', 190, 170, 26], ['#ffe14a', 120, 230, 34]].forEach(function (q) { g.fillStyle = q[0]; g.beginPath(); g.arc(q[1], q[2], q[3], 0, 7); g.fill(); for (var k = 0; k < 8; k++) { var a = k * 0.8; g.beginPath(); g.arc(q[1] + Math.cos(a) * q[3] * 1.3, q[2] + Math.sin(a) * q[3] * 1.3, q[3] * 0.25, 0, 7); g.fill(); } });
+      g.fillStyle = '#222'; g.fillRect(186, 210, 5, 90); g.fillStyle = '#ff2a2a'; g.beginPath(); g.moveTo(191, 212); g.lineTo(236, 230); g.lineTo(191, 248); g.fill();
+      big('OPEX', 52, 60, '#ffffff'); big('CAPTURE THE FLAG', 300, 20, '#ffe14a');
+    } else if (v % 4 === 1) {                           // Jurassic Paint: a big dinosaur silhouette
+      g.fillStyle = '#0a0f1a'; g.beginPath(); g.moveTo(40, 290); g.quadraticCurveTo(70, 200, 140, 190); g.lineTo(175, 130); g.quadraticCurveTo(205, 115, 230, 130); g.lineTo(225, 150); g.lineTo(196, 152); g.lineTo(185, 200); g.quadraticCurveTo(215, 240, 200, 300); g.lineTo(185, 300); g.lineTo(180, 260); g.lineTo(150, 262); g.lineTo(140, 300); g.lineTo(124, 300); g.lineTo(122, 255); g.quadraticCurveTo(80, 260, 40, 290); g.fill();
+      g.fillStyle = '#ff5a2a'; g.beginPath(); g.arc(205, 135, 5, 0, 7); g.fill();
+      big('JURASSIC', 46, 40, '#ffe14a'); big('PAINT', 90, 44, '#ff6a2a');
+    } else if (v % 4 === 2) {                           // two markers crossed
+      g.save(); g.translate(W / 2, 190); [-0.6, 0.6].forEach(function (a) { g.save(); g.rotate(a); g.fillStyle = '#222'; g.fillRect(-90, -9, 180, 18); g.fillStyle = '#d32f2a'; g.fillRect(-30, -16, 60, 32); g.restore(); }); g.restore();
+      big('PLAY', 60, 50, '#1a1a1a'); big('FREE!', 110, 50, '#d32f2a');
+    } else {                                            // the arcade's badge
+      g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(W / 2, 175, 78, 0, 7); g.fill(); g.fillStyle = '#1a4a7a'; g.beginPath(); g.arc(W / 2, 175, 64, 0, 7); g.fill();
+      big('R', 180, 96, '#ffffff'); big('ALL NEW', 50, 34, '#ffe14a');
+    }
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, H - 84, W, 84); big('RUBEN', H - 62, 34, '#ffffff'); big('GAMES', H - 26, 34, '#ffe14a');
+    // age: grime, damp stains, creases where it was folded
+    var dg = g.createLinearGradient(0, 0, 0, H); dg.addColorStop(0, 'rgba(60,45,25,0.18)'); dg.addColorStop(0.7, 'rgba(60,45,25,0.05)'); dg.addColorStop(1, 'rgba(50,35,20,0.45)'); g.fillStyle = dg; g.fillRect(0, 0, W, H);
+    speckle(g, W, H, 2200, 'rgba(40,30,20,0.25)', 'rgba(255,250,240,0.12)', 2);
+    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2 + 6); g.moveTo(W / 2, 0); g.lineTo(W / 2 - 4, H); g.stroke();
+    // graffiti over the top
+    sprayText(g, GRAF_WORDS[(v * 3 + 1) % GRAF_WORDS.length], W * (0.35 + Math.random() * 0.3), H * (0.35 + Math.random() * 0.3), 44 + Math.random() * 18, ['#39ff7a', '#ff3ad8', '#ffffff', '#3aa8ff'][v % 4], (Math.random() - 0.5) * 0.5);
+    // torn: a ragged piece ripped away from one corner and a strip down one side
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    var corner = Math.floor(Math.random() * 4), cx = corner % 2 ? W : 0, cy = corner < 2 ? 0 : H, sx = cx ? -1 : 1, sy = cy ? -1 : 1, R1 = 80 + Math.random() * 90, R2 = 100 + Math.random() * 120;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + sx * R1, cy);
+    for (var k = 1; k < 14; k++) { var u = k / 14; g.lineTo(cx + sx * R1 * (1 - u) + (Math.random() - 0.5) * 16, cy + sy * R2 * u + (Math.random() - 0.5) * 16); }
+    g.lineTo(cx, cy + sy * R2); g.closePath(); g.fill();
+    var side = Math.random() < 0.5 ? 0 : W; g.beginPath(); g.moveTo(side, H * 0.4); for (var j = 0; j <= 12; j++) g.lineTo(side + (side ? -1 : 1) * (8 + Math.random() * 26), H * 0.4 + j * H * 0.045); g.lineTo(side, H * 0.95); g.closePath(); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
+  function grafTex(v) {
+    var W = 256, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d');
+    var cols = ['#39ff7a', '#ff3ad8', '#ffe14a', '#3aa8ff', '#ff5a2a', '#ffffff'];
+    if (v % 3 === 2) { g.strokeStyle = cols[(v + 2) % 6]; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); for (var k = 0; k < 9; k++) { var x = 20 + k * 26, y = 64 + Math.sin(k * 1.7 + v) * 36; if (k) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); }
+    sprayText(g, GRAF_WORDS[v % GRAF_WORDS.length], W / 2, H / 2, 56 + (v % 3) * 6, cols[v % 6], (Math.random() - 0.5) * 0.3);
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
+  function wallPlane(p, w, h, tex) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.2, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.position.set(p.x, heightAt(p.x, p.z) + p.y, p.z); m.rotation.y = p.face === 'e' ? Math.PI / 2 : p.face === 'w' ? -Math.PI / 2 : p.face === 'n' ? Math.PI : 0;
+    m.receiveShadow = true; world.add(m); return m;
+  }
+  // ---- the ruins of the city ----
+  function techRuin(p, P, G, rng) {
+    var S = MAT.metalS, gy = heightAt(p.x, p.z), hw = p.w / 2, hd = p.d / 2;
+    p.gy = gy + p.y;
+    // bare steel girders standing up from the broken floor (some bent over), a few beams still across their tops
+    var cols = [[-hw + 0.3, -hd + 0.3, 8.5, 0], [hw - 0.3, -hd + 0.3, 6.2, 0.15], [-hw + 0.3, hd - 0.3, 3.2, 0], [hw - 0.3, hd - 0.3, 9.6, -0.1], [0, -hd + 0.3, 7.4, 0], [-hw + 0.3, 0, 5.8, 0.3], [hw - 0.3, 0, 4.4, 0]];
+    cols.forEach(function (c) { bakeAt(p, S, G.box, c[0], 0, c[1], 0.3, c[2], 0.3, 0x5a4a40, 0, c[3], c[3] * 0.5); bakeAt(p, S, G.box, c[0], 0, c[1], 0.12, c[2], 0.42, 0x4a3a32, 0, c[3], c[3] * 0.5); });
+    bakeAt(p, S, G.box, -hw / 2, 5.6, -hd + 0.3, hw, 0.28, 0.24, 0x5a4a40); bakeAt(p, S, G.box, hw - 0.3, 4.2, -hd / 2, 0.24, 0.28, hd, 0x5a4a40, 0, 0, 0.12);
+    bakeAt(p, S, G.box, 1.5, 3.1, -hd + 0.3, 3.6, 0.24, 0.24, 0x5a4a40, 0, 0, -0.5);          // (one beam hanging off, dangling)
+    for (var r = 0; r < 26; r++) { var rx = (rng() - 0.5) * p.w * 0.9, rz = (rng() - 0.5) * p.d * 0.9; if (Math.abs(rx) < hw - 1.4 && Math.abs(rz) < hd - 1.4 && rng() < 0.7) continue; bakeAt(p, S, G.cyl8, rx, 0, rz, 0.04, 0.5 + rng() * 1.6, 0.04, 0x4a2a18, rng() * 3, (rng() - 0.5) * 0.8, (rng() - 0.5) * 0.8); }   // (rebar)
+    // a few panes of blue glass left in the frames up top, the frame of a sign that once glowed
+    [[hw - 0.32, -hd / 2, 5.0], [-hw + 0.32, hd / 2 - 1, 3.6]].forEach(function (q) { bakeAt(p, MAT.glassB2 || (MAT.glassB2 = new THREE.MeshPhongMaterial({ color: 0x4a8ab0, emissive: 0x0a1a2a, transparent: true, opacity: 0.45, shininess: 120, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false })), G.box, q[0], q[2], q[1], 0.04, 1.6, 1.4, 0xffffff); });
+    bakeAt(p, S, G.box, 0, 7.6, -hd + 0.2, 4.2, 1.4, 0.12, 0x2a2a30); bakeAt(p, MAT.glowP, G.box, -1.2, 7.9, -hd + 0.12, 1.4, 0.18, 0.03, 0x1a5a6a); bakeAt(p, MAT.glowP, G.box, 0.8, 7.4, -hd + 0.12, 1.8, 0.14, 0.03, 0xff2a8a);
+  }
+  function saucer(p, P, G) {                     // half a disc still on its core, the broken edge jagged
+    p.gy = heightAt(p.x, p.z) + p.y;
+    var R = p.R, d = new THREE.CylinderGeometry(R, R * 0.9, 0.5, 40, 1, false, 0.4, Math.PI * 1.25);
+    bakeAt(p, MAT.panel, d, 0, 0.35, 0, 1, 1, 1, 0xe4e2dc);
+    for (var lI = 0; lI < 7; lI++) { var la = 0.6 + lI * 0.5; bakeAt(p, MAT.glowP, G.box, Math.sin(la) * R * 0.72, 0.08, Math.cos(la) * R * 0.72, 0.6, 0.04, 0.6, lI % 3 ? 0x2a3a40 : 0x9ae8ff); }
+    var top = new THREE.SphereGeometry(R * 0.55, 30, 6, 0.4, Math.PI * 1.25, 0, Math.PI / 2);
+    bakeAt(p, MAT.panel, top, 0, 0.7, 0, 1, 0.32, 1, 0xd8dce2);
+    bakeAt(p, MAT.glowP, new THREE.CylinderGeometry(R + 0.03, R + 0.03, 0.08, 40, 1, true, 0.4, Math.PI * 1.25), 0, 0.5, 0, 1, 1, 1, 0x1a3a40);
+    for (var k = 0; k < 8; k++) { var a = 0.4 + Math.PI * 1.25 + (k / 7) * (Math.PI * 0.75), rr = R * (0.45 + (k % 3) * 0.16); bakeAt(p, MAT.concreteV, G.box, Math.sin(a) * rr, 0.35, Math.cos(a) * rr, 1.2, 0.6, 0.9, 0xb8b4ac, a, 0.2, 0.1); }   // (jagged stubs where the rest broke away)
+    for (var c = 0; c < 6; c++) { var a2 = 0.6 + c * 0.6; bakeAt(p, MAT.metalS, G.cyl8, Math.sin(a2) * R * 0.75, -p.y + 0.0, Math.cos(a2) * R * 0.75, 0.3, p.y + 0.1, 0.3, 0x8a8a90); }    // (thin columns under the rim)
+  }
+  function slab(p, P, G, rng) { bakeAt(p, MAT.concreteV, G.box, 0, -0.2, 0, p.w, 0.55, 2.2, 0xb8b4ac, 0, 0.12, 0.35); bakeAt(p, MAT.metalS, G.cyl8, p.w * 0.45, p.h * 0.4, 0.5, 0.04, 0.9, 0.04, 0x4a2a18, 0, 0.5, -0.6); bakeAt(p, MAT.metalS, G.cyl8, p.w * 0.45, p.h * 0.4, -0.3, 0.04, 0.7, 0.04, 0x4a2a18, 0, -0.3, -0.8); }
+  function railProp(p, P, G) {                  // the rails on the deck, the fallen span lying in the street, a stranded maglev car
+    var S = MAT.metalS, Y = p.y, gy = heightAt(p.x, p.z); p.gy = 0;
+    [-0.6, 0.6].forEach(function (o) { bake(S, G.box, p.x + o, Y + 0.8, MZ(-70.5, p.mz || 1), 0, 0.12, 0.12, 27, 0x4a4a4c); bake(S, G.box, p.x + o, Y + 0.8, MZ(-21, p.mz || 1), 0, 0.12, 0.12, 42, 0x4a4a4c); });
+    var dz = 11.5, ang = Math.atan2(Y, dz), mz = p.mz || 1, mid = MZ(-51.25, mz);
+    bake(MAT.concreteV, G.box, p.x, Y / 2 + 0.2 - 0.4, mid, 0, 2.6, 0.8, Math.hypot(Y, dz) + 0.5, 0xa8a49c, mz > 0 ? ang : -ang);
+    // a maglev car still up on the deck, its nose hanging over the break
+    var car = MZ(-59.5, mz), dir = mz > 0 ? 1 : -1;
+    bake(MAT.panel, G.box, p.x, Y + 0.85, car, 0, 2.4, 2.4, 7.5, 0xdfe2e8); bake(MAT.glassB2 || MAT.panel, G.box, p.x, Y + 2.0, car, 0, 2.46, 0.7, 6.8, 0x4a8ab0);
+    bake(MAT.panel, G.sph, p.x, Y + 2.05, car + dir * 3.75, 0, 2.4, 2.4, 2.4, 0xdfe2e8); bake(MAT.glowP, G.box, p.x, Y + 1.0, car, 0, 2.44, 0.1, 7.5, 0x1a3a44);
+    for (var k = 0; k < 6; k++) bake(S, G.cyl8, p.x + (k - 2.5) * 0.4, Y + 0.5, MZ(-57, mz), 0, 0.03, 1.2 + (k % 3) * 0.5, 0.03, 0x4a2a18, 0, Math.PI - 0.2 * (k % 2), 0);   // (rebar hanging from the snapped end)
+  }
+  // ---- the skyline: ruined towers through the haze; behind them the silhouettes of the rest of the city ----
+  function ruinTower(p, P, G, rng) {
+    p.gy = -3; var w = p.w, d = p.d, h = p.h, body = h * (0.62 + p.s * 0.2), M = MAT.towerR || (MAT.towerR = new THREE.MeshLambertMaterial({ map: TEX.windows, vertexColors: true }));
+    var tone = new THREE.Color(0x6a625a).multiplyScalar(0.8 + p.s * 0.4);
+    bakeAt(p, M, G.box, 0, 0, 0, w, body, d, tone);
+    // the broken top: a few floors of bare frame, some slabs gone, jagged ends of wall
+    var floors = 3 + Math.floor(p.s * 6);
+    for (var f = 0; f < floors; f++) {
+      var y = body + f * 3.4, frac = 1 - f / floors;
+      if (rng() < 0.75) bakeAt(p, MAT.concreteV, G.box, (rng() - 0.5) * w * 0.2, y, (rng() - 0.5) * d * 0.2, w * (0.5 + frac * 0.5), 0.4, d * (0.4 + frac * 0.5), 0x5a5450);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c, ci) { if (rng() < 0.25 + (1 - frac) * 0.4) return; bakeAt(p, MAT.concreteV, G.box, c[0] * w * 0.45, y, c[1] * d * 0.45, 0.7, 3.4, 0.7, 0x5a5450); });
+    }
+    if (rng() < 0.6) { var wy = body - 0.5; bakeAt(p, M, G.box, -w * 0.3, wy, d * 0.1, w * 0.35, floors * 3.4 * rng() + 4, d * 0.5, tone); }
+    if (p.spire) { bakeAt(p, MAT.metalS, G.cyl8, w * 0.15, body + floors * 3.4 - 2, 0, 0.6, h * 0.25, 0.6, 0x3a3634, 0, 0.08, 0.06); }
+    if (p.crane) { bakeAt(p, MAT.metalS, G.box, w * 0.2, body + floors * 3.4, 0, 0.7, 14, 0.7, 0xa8742a); bakeAt(p, MAT.metalS, G.box, w * 0.2 + 7, body + floors * 3.4 + 13, 0, 22, 0.6, 0.6, 0xa8742a, 0.4, 0, -0.06); }
+  }
+  function buildCitySkyline() {
+    var rng = seeded(83);
+    [[305, 30, 110, 0xd9ae74, 0xe6c088], [262, 22, 80, 0xa88660, 0xb89470]].forEach(function (L, li) {
+      var N = 640, R = L[0], hs = [], i = 0;
+      while (i < N) {                                   // building after building: flat tops, setbacks, the odd spire, broken notches
+        var w = 3 + Math.floor(rng() * 9), h = L[1] + Math.pow(rng(), 1.6) * (L[2] - L[1]), gap = rng() < 0.12;
+        for (var k = 0; k < w && i < N; k++, i++) { var hh = gap ? L[1] * 0.4 : h; if (!gap && k === Math.floor(w / 2) && rng() < 0.15) hh = h + 18 + rng() * 30; if (!gap && rng() < 0.1) hh -= rng() * h * 0.4; hs.push(hh); }
+      }
+      var pos = [], col = [], lo = new THREE.Color(L[3]), hi = new THREE.Color(L[4]), c = new THREE.Color();
+      for (var j = 0; j < N; j++) {
+        var a0 = j / N * Math.PI * 2, a1 = (j + 1) / N * Math.PI * 2, h0 = hs[j];
+        var x0 = Math.sin(a0) * R, z0 = Math.cos(a0) * R, x1 = Math.sin(a1) * R, z1 = Math.cos(a1) * R, y0 = -20;
+        pos.push(x0, y0, z0, x1, y0, z1, x1, h0, z1, x0, y0, z0, x1, h0, z1, x0, h0, z0);   // (square-topped: every slice is a building's width)
+        [0, 0, 1, 0, 1, 1].forEach(function (t) { c.copy(lo).lerp(hi, t * 0.8); col.push(c.r, c.g, c.b); });
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.renderOrder = -1 + li; world.add(m);
+    });
+    // a heavy, glowing sky: banks of cloud lit gold and rose, the low sun burning through the haze
+    var ct = canvasTex(512, 192, function (gg, w, h) { gg.filter = 'blur(7px)'; for (var k = 0; k < 140; k++) { var x = 40 + Math.random() * (w - 80), y = 70 + Math.random() * 60 - Math.abs(x - w / 2) / w * 40, r = 10 + Math.random() * 30, gr = gg.createRadialGradient(x, y - r * 0.4, 1, x, y, r); gr.addColorStop(0, 'rgba(255,232,196,0.35)'); gr.addColorStop(0.6, 'rgba(214,150,124,0.2)'); gr.addColorStop(1, 'rgba(160,110,110,0)'); gg.fillStyle = gr; gg.fillRect(x - r, y - r, r * 2, r * 2); } }, false);
+    for (var cI = 0; cI < 18; cI++) {
+      var ca = rng() * 6.283, cd = 200 + rng() * 80, sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, opacity: 0.55 + rng() * 0.35, fog: false, depthWrite: false, color: new THREE.Color().setHSL(0.07 + rng() * 0.04, 0.6, 0.62 + rng() * 0.2) }));
+      sp.scale.set(170 + rng() * 150, 50 + rng() * 30, 1); sp.position.set(Math.sin(ca) * cd, 55 + rng() * 90, Math.cos(ca) * cd); sp.renderOrder = -1; world.add(sp);
+    }
+    var soft = canvasTex(128, 128, function (gg, w, h) { var gr = gg.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.15, 'rgba(255,255,255,0.6)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, w, h); }, false);
+    var sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xffd890, transparent: true, opacity: 0.9, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sun.scale.set(95, 95, 1); sun.material.opacity = 0.5; sun.position.set(-215, 34, -180); sun.renderOrder = -1; world.add(sun);
+    var core = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: 0xfff4d8, transparent: true, opacity: 1, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    core.scale.set(34, 34, 1); core.position.set(-215, 34, -180); core.renderOrder = -1; world.add(core);
+  }
+  // ---- cables strung between buildings: a sagging line ----
+  function cableProp(p, P, G) {
+    var a = new THREE.Vector3(p.a[0], heightAt(p.a[0], p.a[2]) + p.a[1], p.a[2]), b = new THREE.Vector3(p.b[0], heightAt(p.b[0], p.b[2]) + p.b[1], p.b[2]);
+    var m = a.clone().lerp(b, 0.5); m.y -= a.distanceTo(b) * 0.08 + 0.4;
+    var tube = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.035, 5, false);
+    bake(P, tube, 0, 0, 0, 0, 1, 1, 1, 0x141210);
   }
   // =====================================================================
   // People: everyone in the game wears their team's shirt and helmet (with their own face, skin and hair from
