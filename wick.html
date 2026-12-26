@@ -1240,7 +1240,11 @@ window.RubenAuth = (function () {
       return JSON.parse(v) || [];
     } catch (e) { return []; }
   })();
+  // For now any browser may set up a PIN for a player who doesn't have one yet (some kids couldn't reach the setup
+  // from the device they'd used before). Set CLAIM_ANYWHERE to false to allow it only on browsers that player has used.
+  var CLAIM_ANYWHERE = true;
   function canClaim(u) {
+    if (CLAIM_ANYWHERE) return true;
     u = String(u || '').toLowerCase();
     if (pendingOld && String(pendingOld.user || '').toLowerCase() === u) return true;
     return claimable.some(function (x) { return String(x).toLowerCase() === u; });
