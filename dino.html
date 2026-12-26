@@ -7333,7 +7333,7 @@ window.RubenLB = (function () {
   // a flyer that's coming for you is never allowed out of the tail gun's reach: it stays in the back half, from just
   // above level up to about 54 degrees (the gun covers level to 60), so it can always be shot. If its flying would carry
   // it past that edge, it slides along the edge instead.
-  var ARC_SIDE = 1.31, ARC_LO = 0.06, ARC_HI = 0.95;
+  var ARC_SIDE = 1.31, ARC_LO = 0.06, ARC_HI = 38 * Math.PI / 180;   // (never more than 38 degrees above the plane's nose: nothing comes from straight overhead)
   function keepInArc(d) {
     planeAxes(); var cam = camera.position; _axL.set(d.x - cam.x, d.y - cam.y, d.z - cam.z);
     var len = _axL.length();
@@ -7351,11 +7351,11 @@ window.RubenLB = (function () {
     d.z = cam.z + _axB.z * nb + _axR.z * nr + _axU.z * nu;
   }
   function spawnFlyer(force) {
-    // out of the mist behind the plane, 55-75 m away, from level up to about 50 degrees above
+    // out of the mist behind the plane, 55-75 m away, from level up to about 35 degrees above
     if (P.d + 380 > C.len) return;
     var type = force || pickType(), cam = camera.position;
     planeAxes();
-    var yo = rand(-1.25, 1.25), el = rand(0.12, 0.85), R = rand(55, 75);
+    var yo = rand(-1.25, 1.25), el = rand(0.12, 0.6), R = rand(55, 75);
     var hx = _axB.x * Math.cos(yo) + _axR.x * Math.sin(yo), hz = _axB.z * Math.cos(yo) + _axR.z * Math.sin(yo), hn = Math.hypot(hx, hz) || 1;
     var d = makeDino(type);
     d.spot = null; d.x = cam.x + hx / hn * R * Math.cos(el); d.z = cam.z + hz / hn * R * Math.cos(el); d.y = cam.y + R * Math.sin(el);
@@ -7800,13 +7800,13 @@ window.RubenLB = (function () {
     d.vy = lerp(d.vy, clamp((ty - d.y) * 1.4, -12, 12), Math.min(1, dt * 3)); d.y += d.vy * dt;
     return (THEME === 'valley' ? Math.max(F.v, Math.hypot(F.vx, F.vz)) : F.v) * clamp(0.85 + (gap - 2.5) / 9, 0.6, THEME === 'valley' ? 2.2 : 1.9);
   }
-  // level 12: a flyer never gets high overhead (straight down out of the sky is impossible to see coming, let alone
+  // every level: a flyer never gets high overhead (straight down out of the sky is impossible to see coming, let alone
   // shoot). It stays below a cone round you, no more than about 38 degrees up from where you sit: if it would rise
   // above it, it's nudged out and down onto it, half and half, so it slides along the edge rather than jumping, and
   // its final strike always comes in from the front or the side, near eye level.
-  var ZEN_TAN = Math.tan(38 * Math.PI / 180);
+  var ZEN_TAN = Math.tan(36 * Math.PI / 180);
   function keepOutOfZenith(d, cam) {
-    var dx = d.x - cam.x, dz = d.z - cam.z, hd = Math.hypot(dx, dz), e = d.y - cam.y - (hd * ZEN_TAN + 0.8);
+    var dx = d.x - cam.x, dz = d.z - cam.z, hd = Math.hypot(dx, dz), e = d.y - cam.y - (hd * ZEN_TAN + 0.3);
     if (e <= 0) return;
     if (hd < 0.05) { dx = Math.sin(d.yaw); dz = Math.cos(d.yaw); hd = 1; }
     var out = e * 0.5 / ZEN_TAN;
@@ -7846,7 +7846,7 @@ window.RubenLB = (function () {
     var B = bikeFrame(), sx = toWorldX(spot.u, spot.d), sz = -spot.d, rx0 = sx - cam.x, rz0 = sz - cam.z;
     var s0 = rx0 * B.fx + rz0 * B.fz, l0 = rx0 * B.rx + rz0 * B.rz, side = spot.side;
     var G = { type: type, n: n, members: [], t: 0, grp: ++groupN, spot: spot, where: where, side: side,
-      R: Math.hypot(s0, l0), th: Math.atan2(l0, s0),
+      R: Math.hypot(s0, l0), th: Math.atan2(l0, s0), fam: groupN + 1,
       // sweeping round: from ahead it comes round toward your side; from behind it comes up alongside; alongside, either way
       dir: where === 'front' ? (side > 0 ? 1 : -1) : where === 'back' ? (side > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1),
       sweep: rand(3.5, 7.5), close: rand(3.2, 5.0) * (where === 'side' ? 1.1 : 1), sw: rand(0.3, 0.6), sph: rand(0, 6.28), swAmp: Math.random() < 0.4 ? rand(0.8, 1.5) : rand(0.2, 0.5),
@@ -7859,7 +7859,7 @@ window.RubenLB = (function () {
       d.y = groundW(d.x, d.z); d.yaw = Math.atan2(-side * B.rx + B.fx, -side * B.rz + B.fz);
       d.root.scale.setScalar(type === 'raptor' ? rand(0.9, 1.12) : rand(0.9, 1.08));
       d.root.position.set(d.x, d.y, d.z); d.root.rotation.y = d.yaw;
-      d.vpack = G; d.slot = { x: Math.sin(a) * rr, z: Math.cos(a) * rr, ph: rand(0, 6.28) }; d.grp = G.grp; d.spot = spot; d.state = 'emerge'; d.t = -lag * 0.5;
+      d.vpack = G; d.slot = { x: Math.sin(a) * rr, z: Math.cos(a) * rr, ph: rand(0, 6.28) }; d.grp = G.grp; d.fam = G.fam; d.spot = spot; d.state = 'emerge'; d.t = -lag * 0.5;
       d.top = VP_TOP[type] * rand(0.94, 1.06) * (L.speedMul || 1);
       if (i >= 5) d.root.traverse(function (o) { if (o.isMesh) o.castShadow = false; });
       G.members.push(d); dinos.push(d); stats.seen++;
@@ -7901,6 +7901,41 @@ window.RubenLB = (function () {
         if (dd2 < gap0 * gap0 && dd2 > 1e-6) { var dl = Math.sqrt(dd2), push = (gap0 - dl) * 0.5; A.x -= dx / dl * push; A.z -= dz / dl * push; Bm.x += dx / dl * push; Bm.z += dz / dl * push; }
       }
     }
+    // the pieces of a raptor pack that split keep within about 30 degrees of each other round you (their raptors are
+    // held inside 45 by keepPacksInSlice)
+    var byFam = {};
+    vpacks.forEach(function (G) { if (G.type === 'raptor' && G.fam) (byFam[G.fam] = byFam[G.fam] || []).push(G); });
+    for (var f in byFam) {
+      var Q = byFam[f]; if (Q.length < 2) continue;
+      var sx = 0, sz = 0; Q.forEach(function (G) { sx += Math.sin(G.th); sz += Math.cos(G.th); }); var c = Math.atan2(sx, sz), H15 = 15 * Math.PI / 180;
+      Q.forEach(function (G) { var rel = wrapAngle(G.th - c); if (Math.abs(rel) > H15) G.th = c + (rel > 0 ? H15 : -H15); });
+    }
+  }
+  // a raptor pack may split, but never to surround you: every raptor that came out of the trees as one pack (the
+  // pieces it breaks into, and the ones already charging) stays inside one 45-degree slice of the ground round you, so
+  // they always come at you from one direction. Any that would stray out of the slice are slid round, at the same
+  // distance, back to its edge; it's held every moment, so they never jump, they just can't get round you.
+  var FAM_HALF = 21 * Math.PI / 180;            // (a shade under half of 45, for the room you move in a moment)
+  function keepPacksInSlice() {
+    if (!P) return;
+    var cam = camera.position, fams = {};
+    dinos.forEach(function (d) {
+      if (d.type !== 'raptor' || !d.fam || d.t < 0 && d.state === 'emerge') return;
+      if (d.state !== 'emerge' && d.state !== 'charge' && d.state !== 'attack') return;
+      var dx = d.x - cam.x, dz = d.z - cam.z, hd = Math.hypot(dx, dz); if (hd < 1.5) return;
+      (fams[d.fam] = fams[d.fam] || []).push({ d: d, b: Math.atan2(dx, dz), hd: hd });
+    });
+    for (var f in fams) {
+      var M = fams[f]; if (M.length < 2) continue;
+      var sx = 0, sz = 0; M.forEach(function (m) { sx += Math.sin(m.b); sz += Math.cos(m.b); });
+      var c = Math.hypot(sx, sz) > 0.2 ? Math.atan2(sx, sz) : M[0].b;
+      M.forEach(function (m) {
+        var rel = wrapAngle(m.b - c); if (Math.abs(rel) <= FAM_HALF) return;
+        var nb = c + (rel > 0 ? FAM_HALF : -FAM_HALF);
+        m.d.x = cam.x + Math.sin(nb) * m.hd; m.d.z = cam.z + Math.cos(nb) * m.hd;
+        m.d.root.position.x = m.d.x; m.d.root.position.z = m.d.z;
+      });
+    }
   }
   // a pack member: running to its place in the pack (which moves with the pack and spreads and bunches with it)
   function vpackRun(d, dt) {
@@ -7925,7 +7960,8 @@ window.RubenLB = (function () {
       var a = live.filter(function (d) { return (d.x - G.gx) * px + (d.z - G.gz) * pz > 0; }), b = live.filter(function (d) { return a.indexOf(d) < 0; });
       if (!a.length || !b.length) { live.sort(function () { return Math.random() - 0.5; }); a = live.slice(0, Math.ceil(live.length / 2)); b = live.slice(a.length); }
       var H = {}; for (var k in G) H[k] = G[k];
-      H.members = a; H.grp = ++groupN; H.dir = -G.dir; H.R = G.R + rand(5, 12); H.th = G.th + G.dir * -0.15; H.close = G.close * rand(0.8, 1.3); H.sph = rand(0, 6.28); H.tph = rand(0, 6.28); H.t = Math.max(G.t, G.outT + 0.1);
+      H.members = a; H.grp = ++groupN; H.dir = G.dir; H.sweep = G.sweep * rand(0.75, 1.25);   // (round the same way: the pieces stay on the one side of you)
+      H.R = G.R + rand(5, 12); H.th = G.th + G.dir * -0.15; H.close = G.close * rand(0.8, 1.3); H.sph = rand(0, 6.28); H.tph = rand(0, 6.28); H.t = Math.max(G.t, G.outT + 0.1);
       G.members = b.concat(G.members.filter(function (d) { return live.indexOf(d) < 0; }));
       a.forEach(function (d) { d.vpack = H; d.grp = H.grp; var sx = d.x - at.x, sz = d.z - at.z, sl = Math.hypot(sx, sz) || 1; d.scatter = { x: sx / sl, z: sz / sl, t: 0.9 }; });
       b.forEach(function (d) { var sx = d.x - at.x, sz = d.z - at.z, sl = Math.hypot(sx, sz) || 1; d.scatter = { x: sx / sl, z: sz / sl, t: 0.6 }; });
@@ -8271,7 +8307,7 @@ window.RubenLB = (function () {
       if (jl < 2.6 && jl > 1e-3) { d.x = cam.x + jx / jl * 2.6; d.z = cam.z + jz / jl * 2.6; }
     }
     if (THEME === 'peaks' && d.fly && d.state !== 'eat' && !d.perch) keepOffStone(d);
-    if (THEME === 'valley' && d.fly && d.state !== 'eat' && d.state !== 'flee' && d.state !== 'gone' && !d.perch) keepOutOfZenith(d, cam);
+    if (d.type === 'ptero' && d.state !== 'eat' && d.state !== 'flee' && d.state !== 'gone' && !d.perch) keepOutOfZenith(d, cam);
     if (THEME === 'geyser' && d.state !== 'eat') {                                       // round the hot springs, never through them
       var pu = uOf(d.x, -d.z), pdd = -d.z, hp = geyserPoolAt(pu, pdd, 0.7);
       if (hp) { var qx = d.x - hp.x, qz = pdd - hp.d, ql = Math.hypot(qx, qz) || 1, rr2 = hp.r + 0.7; d.x = hp.x + qx / ql * rr2; d.z = -(hp.d + qz / ql * rr2); d.y = groundW(d.x, d.z); }
@@ -9925,6 +9961,7 @@ window.RubenLB = (function () {
       var far = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) > 260;
       if (d.state === 'gone' || far) { disposeDino(d); dinos.splice(i, 1); }
     }
+    if (L.vpacks && state === 'playing') keepPacksInSlice();      // (level 12: each raptor pack held to one side of you)
     if (state === 'playing' || state === 'dying' || state === 'won') { updateBalls(dt); updateTorps(dt); updateGrens(dt); updateRockets(dt); updateGrenRings(dt); updateProxFlash(dt); }
     if (state === 'playing' && THEME === 'cave') bearGrowls(dt);
     if (state === 'playing' && P.d >= C.len) reachJeep();
