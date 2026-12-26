@@ -1193,7 +1193,7 @@ window.RubenAuth = (function () {
         '<g fill="#fff8e2"><rect x="120" y="36" width="22" height="3"/><rect x="258" y="36" width="22" height="3"/></g></svg>';
     },
     // The Wick — a deep-sand motocross track: woods, a big berm, a rider flying a tabletop
-    // Opex — paintball capture the flag on four courses: a slice of each (castle, western town, junkyard, space outpost)
+    // Opex — paintball capture the flag on four courses: a slice of each (castle, western town, junkyard, city of stars)
     opex: function () {
       var band = function (i, x0) { return '<clipPath id="ox-c' + i + '"><path d="M' + x0 + ' 0 H' + (x0 + 122) + ' L' + (x0 + 98) + ' 160 H' + (x0 - 24) + 'Z"/></clipPath>'; };
       var splat = function (x, y, r, c) { var p = ''; for (var k = 0; k < 7; k++) { var a = k / 7 * 6.28 + r, d = r * (1.1 + (k % 3) * 0.35); p += '<circle cx="' + (x + Math.cos(a) * d).toFixed(1) + '" cy="' + (y + Math.sin(a) * d).toFixed(1) + '" r="' + (r * (0.28 + (k % 2) * 0.16)).toFixed(1) + '"/>'; } return '<g fill="' + c + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>' + p + '</g>'; };
@@ -1225,7 +1225,7 @@ window.RubenAuth = (function () {
         [0, 1, 2, 3, 4].map(function (k) { return '<rect x="' + (200 + k * 11) + '" y="99" width="8" height="6" fill="#2a2a2a"/>'; }).join('') +
         '<g fill="#7a3a1a" opacity=".55"><circle cx="214" cy="114" r="4"/><circle cx="240" cy="100" r="3"/></g><circle cx="206" cy="121" r="5" fill="#1a1a1a"/><circle cx="246" cy="121" r="5" fill="#1a1a1a"/>' +
         '<rect x="170" y="122" width="160" height="38" fill="#6a645c"/><path d="M180 140 h12 M232 136 h10 M286 146 h9" stroke="#d9d4c8" stroke-width="2"/></g>' +
-        // Final Frontier: stars, a ringed planet, a habitat dome with neon trim
+        // City of Stars: stars, a ringed planet, a habitat dome with neon trim
         '<g clip-path="url(#ox-c4)"><rect x="266" width="200" height="160" fill="url(#ox-s4)"/>' +
         '<g fill="#fff">' + [[300, 14], [322, 30], [350, 12], [388, 22], [372, 44], [312, 52], [396, 60], [340, 40], [414, 18], [438, 40], [426, 70], [450, 10]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.1"/>'; }).join('') + '</g>' +
         '<circle cx="364" cy="38" r="15" fill="#c890b0"/><ellipse cx="364" cy="38" rx="27" ry="6" fill="none" stroke="#e6cde8" stroke-width="2.5" transform="rotate(-18 364 38)"/>' +
