@@ -9,7 +9,7 @@
 <meta property="og:title" content="Confessions of a Chocoholic · Ruben Games"><meta property="og:description" content="Race a Valentine's obstacle course filling your basket with chocolate. Dodge Cupid's arrows!"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=5"></script>
+<script src="rg-api.js?v=6"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pacifico&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #ffd6e4;
@@ -389,6 +389,7 @@ window.RubenAuth = (function () {
   function onReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
 
   var ICON = {
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     head: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.3" r="4.3"/><path d="M3.6 21.2c.5-4.6 4-7.6 8.4-7.6s7.9 3 8.4 7.6z"/></svg>',
@@ -415,7 +416,7 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['chat', 'Messages & Friends', function () { openMessages(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
+    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       if (it[0] === 'chat') { var cnt = el('span', 'rgm-n'); cnt.hidden = true; b.appendChild(cnt); b._cnt = cnt; }
@@ -475,7 +476,7 @@ window.RubenAuth = (function () {
     });
   }
   document.addEventListener('click', closeAllMenus);
-  var _rh = renderHeads; renderHeads = function () { _rh(); if (typeof renderBadges === 'function' && heads.length) renderBadges(); };
+  var _rh = renderHeads; renderHeads = function () { _rh(); if (typeof renderBadges === 'function' && heads.length) renderBadges(); if (typeof boxes !== 'undefined') boxes.forEach(function (b) { b.render(); }); };
 
   // ---------------------------------------------------------------- the "Who's playing?" screen
   // No passwords: start typing your name, then tap it in the list (or make a new player).
@@ -1138,6 +1139,7 @@ window.RubenAuth = (function () {
   ['keydown', 'keyup', 'keypress'].forEach(function (t) {
     window.addEventListener(t, function (e) {
       if (pinOpen() && !PN.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (notifOpen() && !NT.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'keydown' && e.key === 'Escape') closeNotif(); return; }
       if (msgOpen() && !MP.modal.contains(e.target)) {
         e.stopImmediatePropagation(); e.preventDefault();
         if (t === 'keydown' && e.key === 'Escape') closeMsg();
@@ -1373,20 +1375,31 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
+  var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {};
   try { seenInv = JSON.parse(store && store.getItem('rgSeenInv') || '{}') || {}; } catch (e) {}
   function msgKick() { clearTimeout(msgTimer); msgTimer = setTimeout(msgPoll, 400); }
   function msgPoll() {
     clearTimeout(msgTimer);
     var open = msgOpen();
-    msgTimer = setTimeout(msgPoll, open ? 5000 : 20000);
+    msgTimer = setTimeout(msgPoll, open ? 5000 : boxShowing() ? 8000 : 12000);
     if (!session || msgBusy || document.visibilityState === 'hidden' || pinOpen()) return;
     msgBusy = true;
-    server('msgState', [session.token], function (r) {
+    server('msgState', [session.token, PAGE_ID], function (r) {
       msgBusy = false; if (!r) return;
+      var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
       MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true;
-      renderBadges(); (r.invites || []).forEach(toastInvite);
-      if (msgOpen() && !MP.sendInv && (MP.view === 'chats' || MP.view === 'friends') && !MP.modal.contains(document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null)) renderMsg();
+      if (r.prefs) NOTIF = r.prefs;
+      renderBadges();
+      var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
+      newInv.forEach(toastInvite);
+      if (!first) {                                          // a sound for what's new (whatever each one is set to)
+        if (newInv.length) chime('inv');
+        else if (MS.unread > prevU && !(MP && MP.chat)) chime('msg');
+        if (MS.requests > prevR) chime('req');
+      }
+      boxes.forEach(function (b) { b.render(); });
+      if (msgOpen() && (MP.view === 'chats' || MP.view === 'friends') && !MP.modal.contains(document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null)) renderMsg();
     }, function (e) { msgBusy = false; if (isAuthErr(e)) clearTimeout(msgTimer); });
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && session) msgKick(); });
@@ -1411,7 +1424,7 @@ window.RubenAuth = (function () {
   function joinUrl(g, code) { return '/' + g + (code ? '?join=' + code : ''); }
   function goPlay(g, code) {
     var here = (location.pathname.replace(/^\//, '').replace(/\.html$/, '') || 'index');
-    if (here === g && code && typeof window.RG_JOIN === 'function') { closeMsg(); window.RG_JOIN(code); return; }   // already in that game: join right here
+    if (here === g && (!code || (typeof window.RG_JOIN === 'function' && window.RG_JOIN(code)))) { closeMsg(); return; }   // already on that game's menu: join right here
     try { window.top.location.href = joinUrl(g, code); } catch (e) { location.href = joinUrl(g, code); }
   }
   function previewOf(m) {
@@ -1489,12 +1502,12 @@ window.RubenAuth = (function () {
     tabs.appendChild(tC); tabs.appendChild(tF); card.appendChild(tabs);
     var body = el('div', 'rgm-body'); card.appendChild(body);
     var comp = el('div', 'rgm-comp'), emo = el('div', 'rgm-emo'), crow = el('div', 'rgm-crow');
-    var eb = el('button', 'rgm-ib', '😊'), gb = el('button', 'rgm-ib', '🎮'), inp = document.createElement('input'), send = el('button', 'rgm-send', 'Send');
-    eb.type = gb.type = send.type = 'button'; eb.title = 'Emoji'; gb.title = 'Invite to a game';
+    var eb = el('button', 'rgm-ib', '😊'), inp = document.createElement('input'), send = el('button', 'rgm-send', 'Send');
+    eb.type = send.type = 'button'; eb.title = 'Emoji';
     inp.className = 'rgm-in'; inp.maxLength = 300; inp.placeholder = 'Message'; inp.autocomplete = 'off';
     EMOJI.forEach(function (e) { var b = el('button', '', e); b.type = 'button'; b.addEventListener('click', function () { insertAt(inp, e); }); emo.appendChild(b); });
     emo.hidden = true;
-    crow.appendChild(eb); crow.appendChild(gb); crow.appendChild(inp); crow.appendChild(send);
+    crow.appendChild(eb); crow.appendChild(inp); crow.appendChild(send);
     var cerr = el('div', 'rgm-err'); comp.appendChild(emo); comp.appendChild(crow); comp.appendChild(cerr); card.appendChild(comp);
     ['keydown', 'keyup', 'keypress'].forEach(function (t) {
       modal.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') { if (MP.view === 'chats' || MP.view === 'friends') closeMsg(); else back.click(); } });
@@ -1502,14 +1515,13 @@ window.RubenAuth = (function () {
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     modal.addEventListener('click', function (e) { if (e.target === modal) closeMsg(); });
     document.body.appendChild(modal);
-    MP = { modal: modal, back: back, h: h, act: act, x: x, tabs: tabs, tC: tC, tF: tF, body: body, comp: comp, emo: emo, eb: eb, gb: gb, inp: inp, send: send, cerr: cerr, view: 'chats', chat: null, msgs: [], last: 0, timer: null };
+    MP = { modal: modal, back: back, h: h, act: act, x: x, tabs: tabs, tC: tC, tF: tF, body: body, comp: comp, emo: emo, eb: eb, inp: inp, send: send, cerr: cerr, view: 'chats', chat: null, msgs: [], last: 0, timer: null };
     x.addEventListener('click', closeMsg);
     tC.addEventListener('click', function () { msgView('chats'); });
     tF.addEventListener('click', function () { msgView('friends'); });
     back.addEventListener('click', function () { if (MP.onBack) MP.onBack(); else msgView('chats'); });
     act.addEventListener('click', function () { if (MP.onAct) MP.onAct(); });
     eb.addEventListener('click', function () { emo.hidden = !emo.hidden; });
-    gb.addEventListener('click', function () { if (MP.chat) pickGame(MP.chat); });
     send.addEventListener('click', sendMsg);
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendMsg(); } });
     return MP;
@@ -1524,7 +1536,7 @@ window.RubenAuth = (function () {
     buildMsg(); closeAllMenus();
     MP.modal.hidden = false; msgView(view || (MS.requests && !MS.unread ? 'friends' : 'chats')); msgKick();
   }
-  function closeMsg() { if (!MP) return; var was = !MP.modal.hidden; MP.modal.hidden = true; clearTimeout(MP.timer); MP.chat = null; MP.sendInv = null; if (was) msgKick(); }
+  function closeMsg() { if (!MP) return; var was = !MP.modal.hidden; MP.modal.hidden = true; clearTimeout(MP.timer); MP.chat = null; if (was) msgKick(); }
   function frame(title, sub, opts) {
     opts = opts || {};
     MP.h.textContent = title; if (sub) { var s = el('small', '', sub); MP.h.appendChild(s); }
@@ -1553,17 +1565,15 @@ window.RubenAuth = (function () {
   function btn(t, cls, fn) { var b = el('button', 'rgm-sm' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(b); }); return b; }
 
   function renderChats() {
-    var invite = MP.sendInv;
-    frame(invite ? 'Invite to ' + gameInfo(invite.game)[1] : 'Messages', invite ? (invite.code ? 'Room code ' + invite.code : '') : '', {
-      tabs: !invite, act: invite ? '' : '+ Group', onAct: newGroup, back: !!invite, onBack: function () { closeMsg(); } });
+    var invite = null;
+    frame('Messages', '', { tabs: true, act: '+ Group', onAct: newGroup });
     if (!MS.loaded) { note('Loading…'); return; }
     var friends = MS.friends.filter(function (f) { return f.st === 'friend'; });
-    if (!MS.chats.length && !friends.length) { note('No chats yet. Add some friends on the Friends tab: once they say yes, you can message them and invite them to games.'); return; }
+    if (!MS.chats.length && !friends.length) { note('No chats yet. Add some friends on the Friends tab: once they say yes, you can message them, and invite them from a game\'s lobby.'); return; }
     if (invite) MP.body.appendChild(el('div', 'rgm-h', 'Send the invite to'));
     MS.chats.forEach(function (c) {
       var right = [];
       if (!invite) { if (c.unread) right.push(el('span', 'rgm-un', String(c.unread))); else if (c.last) right.push(el('span', 'rgm-t', ago(c.last.at))); }
-      else right.push(btn('Send', 'go', function (b) { sendInvite(c.id, b); }));
       row(c.kind === 'group' ? '👥' : chatTitle(c).charAt(0).toUpperCase(), chatTitle(c), c.last ? previewOf(c.last) : (c.kind === 'group' ? nameList(c.members) : 'Say hi!'), right,
         invite ? null : function () { openChat(c.id); }, c.kind === 'group');
     });
@@ -1573,7 +1583,7 @@ window.RubenAuth = (function () {
     if (rest.length) {
       MP.body.appendChild(el('div', 'rgm-h', 'Friends'));
       rest.forEach(function (f) {
-        row(f.n.charAt(0).toUpperCase(), f.n, invite ? '' : 'Start a chat', invite ? [btn('Send', 'go', function (b) { dmThen(f.u, function (id) { sendInvite(id, b); }); })] : [],
+        row(f.n.charAt(0).toUpperCase(), f.n, 'Start a chat', [],
           invite ? null : function () { dmThen(f.u, openChat); });
       });
     }
@@ -1676,6 +1686,7 @@ window.RubenAuth = (function () {
         if (!r.messages.length) note(r.kind === 'group' ? 'Say hi to the group! 👋' : 'Say hi! 👋');
       }
       r.messages = r.messages.filter(function (m) { return m.id > MP.last; });     // (two answers can overlap: never draw one twice)
+      if (!first && r.messages.some(function (m) { return !m.mine; })) chime(r.messages.some(function (m) { return !m.mine && m.kind === 'invite'; }) ? 'inv' : 'msg');
       if (r.messages.length) {
         if (MP.body.querySelector('.rgm-note')) MP.body.innerHTML = '';
         var near = MP.body.scrollHeight - MP.body.scrollTop - MP.body.clientHeight < 80;
@@ -1732,33 +1743,149 @@ window.RubenAuth = (function () {
     });
     MP.body.appendChild(lv);
   }
-  function pickGame(chatId) {
-    clearTimeout(MP.timer);
-    frame('Invite to a game', 'Pick a game', { back: true, onBack: function () { openChat(chatId); } });
-    MP.body.appendChild(el('div', 'rgm-note', 'For Opex, The Wick and Sherman, open a room in the game first and press "Invite friends" there: the invite will carry your room code.'));
-    var grid = el('div', 'rgm-games');
-    GAMES_LIST.forEach(function (g) {
-      var b = el('button'); b.type = 'button'; b.appendChild(el('span', '', g[2])); b.appendChild(document.createTextNode(g[1]));
-      b.addEventListener('click', function () {
-        b.disabled = true;
-        server('chatInvite', [session.token, chatId, g[0], ''], function () { openChat(chatId); }, function (e) { b.disabled = false; flash(errText(e)); });
-      });
-      grid.appendChild(b);
-    });
-    MP.body.appendChild(grid);
+  // ---- friends online, in a game's lobby: invite any of them to your room ----
+  // RubenAuth.friendsBox(element, { game: 'opex', code: function () { return the room's 5-digit code, or '' } })
+  // The friend gets a pop-up (and a sound); "Join" takes them into the room's lobby: no code to type.
+  var boxes = [];
+  var PAGE_NAME = { index: 'in the arcade' };
+  GAMES_LIST.forEach(function (g) { PAGE_NAME[g[0]] = 'playing ' + g[1]; });
+  function boxCss() {
+    if (document.getElementById('rgfCss')) return;
+    var st = document.createElement('style'); st.id = 'rgfCss';
+    st.textContent =
+      '.rgf{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgba(10,14,20,.55);border:1px solid rgba(255,255,255,.12);text-align:left;font-family:Inter,system-ui,sans-serif;color:#e9edf3}' +
+      '.rgf[hidden]{display:none}.rgf-h{display:flex;align-items:center;gap:8px;font:700 14px Outfit,Inter,sans-serif;letter-spacing:.3px;margin-bottom:6px}' +
+      '.rgf-h i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 8px #52f502;flex:none}' +
+      '.rgf-list{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto}' +
+      '.rgf-row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06)}' +
+      '.rgf-face{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#8bff4d,#3cc200);color:#0b1d03;font:700 14px Outfit,sans-serif;position:relative}' +
+      '.rgf-face:after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#52f502;border:2px solid #151a22}' +
+      '.rgf-mid{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.rgf-mid b{font:600 14.5px Outfit,Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rgf-mid small{color:#97a1b0;font-size:12px}' +
+      '.rgf-inv{flex:none;height:30px;padding:0 12px;border-radius:9px;border:0;background:#52f502;color:#0b1d03;font:700 13px Outfit,Inter,sans-serif;cursor:pointer;box-shadow:none;min-width:0;margin:0}' +
+      '.rgf-inv:disabled{background:#2a3240;color:#97a1b0;cursor:default}' +
+      '.rgf-note{color:#97a1b0;font-size:13px;line-height:1.4;padding:2px 2px 4px}.rgf-note button{background:none;border:0;color:#52f502;font:600 13px Inter,sans-serif;cursor:pointer;padding:0;box-shadow:none;min-width:0;margin:0;height:auto}' +
+      '.rgf-err{color:#ff9d8a;font-size:12.5px;min-height:0}';
+    document.head.appendChild(st);
   }
-  // from a game's lobby: RubenAuth.invite({ game: 'opex', code: '12345' })
-  function inviteFriends(o) {
+  function friendsBox(host, opts) {
+    if (!host) return null;
+    boxCss(); opts = opts || {};
+    var box = el('div', 'rgf'), head = el('div', 'rgf-h'), list = el('div', 'rgf-list'), err = el('div', 'rgf-err');
+    head.appendChild(el('i')); head.appendChild(document.createTextNode('Friends online'));
+    box.appendChild(head); box.appendChild(list); box.appendChild(err);
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup'].forEach(function (t) { box.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    host.innerHTML = ''; host.appendChild(box);
+    var sent = {};                                       // who's been invited to which room (so the button says so)
+    var B = {
+      el: box,
+      render: function () {
+        box.hidden = !session;
+        if (!session) return;
+        var code = opts.code ? String(opts.code() || '') : '';
+        var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; });
+        list.innerHTML = '';
+        if (!MS.loaded) { list.appendChild(el('div', 'rgf-note', 'Looking for your friends…')); return; }
+        if (!on.length) {
+          var n = el('div', 'rgf-note');
+          var any = MS.friends.some(function (f) { return f.st === 'friend'; });
+          n.appendChild(document.createTextNode(any ? 'None of your friends are online right now. ' : 'No friends yet. '));
+          var a = el('button', '', any ? 'Your friends' : 'Add friends'); a.type = 'button'; a.addEventListener('click', function () { openMessages('friends'); });
+          n.appendChild(a); list.appendChild(n); return;
+        }
+        on.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; }).forEach(function (f) {
+          var r = el('div', 'rgf-row');
+          r.appendChild(el('span', 'rgf-face', f.n.charAt(0).toUpperCase()));
+          var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n)); mid.appendChild(el('small', '', PAGE_NAME[f.pg] || 'online')); r.appendChild(mid);
+          var k = f.u.toLowerCase() + '|' + code, done = sent[k] && Date.now() - sent[k] < 60000;
+          var bt = el('button', 'rgf-inv', done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done;
+          bt.addEventListener('click', function () {
+            bt.disabled = true; bt.textContent = '…'; err.textContent = '';
+            var c2 = opts.code ? String(opts.code() || '') : '';
+            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); bt.textContent = 'Invited ✓'; },
+              function (e) { bt.disabled = false; bt.textContent = 'Invite'; err.textContent = errText(e); });
+          });
+          r.appendChild(bt); list.appendChild(r);
+        });
+      },
+      destroy: function () { boxes = boxes.filter(function (x) { return x !== B; }); if (box.parentNode) box.parentNode.removeChild(box); }
+    };
+    boxes.push(B); B.render(); msgKick();
+    return B;
+  }
+  function boxShowing() { return boxes.some(function (b) { return b.el && b.el.offsetParent; }); }
+
+  // ---- notification sounds ----
+  // For each kind of news (messages, friend requests, game invites): a chime, or silent. Saved with the player.
+  var NOTIF_DEF = { msg: 'pop', req: 'chime', inv: 'arcade' }, NOTIF = null;
+  try { NOTIF = JSON.parse(local && local.getItem('rgNotif') || 'null'); } catch (e) {}
+  var SOUNDS = [['chime', 'Chime'], ['bell', 'Bell'], ['pop', 'Pop'], ['arcade', 'Arcade'], ['ding', 'Ding'], ['silent', 'Silent']];
+  var actx = null;
+  function audioCtx() {
+    if (!actx) { try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); } catch (e) {} }
+    if (actx && actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+    return actx;
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (t) { window.addEventListener(t, function () { if (session) audioCtx(); }, { capture: true, passive: true }); });
+  function tone(ac, type, f0, f1, t0, dur, vol, out) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t0); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + Math.min(dur, 0.08));
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function playSound(name) {
+    if (!name || name === 'silent') return;
+    var ac = audioCtx(); if (!ac) return;
+    var t = ac.currentTime + 0.02, out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
+    if (name === 'chime') { tone(ac, 'sine', 1318.5, 0, t, 0.6, 0.22, out); tone(ac, 'sine', 1975.5, 0, t + 0.13, 0.8, 0.2, out); }
+    else if (name === 'bell') { tone(ac, 'sine', 880, 0, t, 1.4, 0.25, out); tone(ac, 'sine', 2640, 0, t, 0.6, 0.06, out); tone(ac, 'sine', 1760, 0, t, 0.9, 0.08, out); }
+    else if (name === 'pop') { tone(ac, 'sine', 520, 1250, t, 0.12, 0.3, out); }
+    else if (name === 'arcade') { [1046.5, 1318.5, 1568, 2093].forEach(function (f, i) { tone(ac, 'square', f, 0, t + i * 0.075, 0.11, 0.06, out); }); }
+    else if (name === 'ding') { tone(ac, 'triangle', 1568, 0, t, 0.7, 0.3, out); }
+  }
+  function chime(kind) { var n = (NOTIF || NOTIF_DEF)[kind] || NOTIF_DEF[kind]; playSound(n); }
+  var NT = null;
+  function notifOpen() { return !!(NT && !NT.modal.hidden); }
+  function closeNotif() { if (NT) NT.modal.hidden = true; }
+  function openNotif() {
     if (!session) return;
-    buildMsg(); closeAllMenus(); MP.modal.hidden = false; MP.view = 'chats'; MP.sendInv = { game: o.game, code: o.code ? String(o.code) : '' }; MP.chat = null;
-    renderChats(); msgKick();
+    closeAllMenus(); audioCtx();
+    if (!NT) {
+      var modal = el('div', 'rga rga-modal rgp'); pinCss();
+      var card = el('div', 'rga-card'); modal.appendChild(card);
+      card.appendChild(el('h2', '', 'Notifications'));
+      card.appendChild(el('p', 'rgp-lead', 'Pick a sound for each kind of news, or make it silent. Tap a sound to hear it.'));
+      var rowsN = [['msg', 'New messages'], ['req', 'Friend requests'], ['inv', 'Game invitations']].map(function (k) {
+        var f = el('div', 'rga-field'); f.appendChild(el('span', '', k[1]));
+        var chips = el('div', 'rga-chips'), bs = [];
+        SOUNDS.forEach(function (sd) {
+          var b = el('button', '', (sd[0] === 'silent' ? '🔇 ' : '🔔 ') + sd[1]); b.type = 'button'; b.dataset.v = sd[0];
+          b.addEventListener('click', function () { var p = Object.assign({}, NOTIF || NOTIF_DEF); p[k[0]] = sd[0]; saveNotif(p); playSound(sd[0]); paint(); });
+          chips.appendChild(b); bs.push(b);
+        });
+        f.appendChild(chips); card.appendChild(f);
+        return { k: k[0], bs: bs };
+      });
+      var err = el('div', 'rga-err'); card.appendChild(err);
+      var go = el('button', 'rga-go', 'Done'); go.type = 'button'; go.addEventListener('click', closeNotif); card.appendChild(go);
+      var css = document.createElement('style');
+      css.textContent = '.rgp .rga-chips button.on{border-color:#52f502;background:#1f3214;color:#d8ffc4}.rgp .rga-chips{display:flex;flex-wrap:wrap;gap:6px}' +
+        '.rgp .rga-chips button{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;cursor:pointer;border-radius:999px;padding:6px 12px;font:500 14px Inter,system-ui,sans-serif;box-shadow:none}';
+      document.head.appendChild(css);
+      ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') closeNotif(); }); });
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+      modal.addEventListener('click', function (e) { if (e.target === modal) closeNotif(); });
+      document.body.appendChild(modal);
+      var paint = function () { var p = NOTIF || NOTIF_DEF; rowsN.forEach(function (r) { r.bs.forEach(function (b) { b.className = b.dataset.v === (p[r.k] || NOTIF_DEF[r.k]) ? 'on' : ''; }); }); };
+      NT = { modal: modal, paint: paint, err: err };
+    }
+    NT.err.textContent = ''; NT.paint(); NT.modal.hidden = false;
   }
-  function sendInvite(chatId, b) {
-    var iv = MP.sendInv; if (!iv) return;
-    if (b) { b.disabled = true; b.textContent = '…'; }
-    server('chatInvite', [session.token, chatId, iv.game, iv.code], function () { if (b) { b.textContent = 'Sent ✓'; } },
-      function (e) { if (b) { b.disabled = false; b.textContent = 'Send'; } flash(errText(e)); });
+  function saveNotif(p) {
+    NOTIF = p; try { if (local) local.setItem('rgNotif', JSON.stringify(p)); } catch (e) {}
+    if (session) server('prefsSet', [session.token, p], function (r) { if (r) NOTIF = r; }, function (e) { if (NT) NT.err.textContent = errText(e); });
   }
+
   // ---- invites pop up wherever you are ----
   var toastBox = null;
   function toastInvite(m) {
@@ -1814,7 +1941,7 @@ window.RubenAuth = (function () {
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; },
     // friends and messages: open the panel, or invite friends to a game (from a game's lobby, with its room code)
-    openMessages: openMessages, invite: inviteFriends, changePin: changePin
+    openMessages: openMessages, friendsBox: friendsBox, notifications: openNotif, changePin: changePin
   };
 })();
 </script>

@@ -179,6 +179,9 @@ const SECURITY_QUESTIONS = [
 const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
+const ONLINE_MS = 50000;            // seen this recently = online
+const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
+const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
 const AP_TOKEN_HOURS = 12;
 const AP_MAX_FAILS = 6;            // wrong admin passwords before a 15-minute lockout
 const TZ = 'America/Denver';
@@ -413,10 +416,18 @@ const API = {
   // A friend request has to be accepted before two players can message each other or send each other invites.
 
   /** Everything the messages panel needs: friends, requests, chats with their last message and unread counts. */
-  async msgState(c, token) {
-    const s = await c.session(token), me = s.id;
-    const fr = await c.all('SELECT f.a, f.b, f.status, f.from_id, p.username, p.display_name FROM friends f JOIN players p ON p.id = (CASE WHEN f.a = ? THEN f.b ELSE f.a END) WHERE f.a = ? OR f.b = ?', me, me, me);
-    const friends = fr.map(r => ({ u: r.username, n: r.display_name, st: r.status === 'friends' ? 'friend' : (r.from_id === me ? 'out' : 'in') }));
+  async msgState(c, token, page) {
+    const s = await c.session(token), me = s.id, now = Date.now();
+    page = /^[a-z]{2,12}$/.test(String(page || '')) ? String(page) : 'index';
+    await c.run('INSERT INTO presence (player_id, seen, page) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET seen = excluded.seen, page = excluded.page', me, now, page);
+    const fr = await c.all('SELECT f.a, f.b, f.status, f.from_id, p.username, p.display_name, pr.seen, pr.page FROM friends f JOIN players p ON p.id = (CASE WHEN f.a = ? THEN f.b ELSE f.a END) ' +
+      'LEFT JOIN presence pr ON pr.player_id = p.id WHERE f.a = ? OR f.b = ?', me, me, me);
+    const friends = fr.map(r => {
+      const o = { u: r.username, n: r.display_name, st: r.status === 'friends' ? 'friend' : (r.from_id === me ? 'out' : 'in') };
+      if (o.st === 'friend' && r.seen && now - r.seen < ONLINE_MS) { o.on = 1; o.pg = r.page || 'index'; }     // online right now (and where)
+      return o;
+    });
+    const pf = await c.first('SELECT data FROM prefs WHERE player_id = ?', me);
     const ch = await c.all(
       'SELECT c.id, c.kind, c.name, c.updated_at, m.last_read, ' +
       '(SELECT COUNT(*) FROM messages x WHERE x.chat_id = c.id AND x.id > m.last_read AND x.player_id <> ?) AS unread, ' +
@@ -434,7 +445,30 @@ const API = {
     // invites sent to me in the last 15 minutes that I haven't read yet (the page pops them up)
     const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - 15 * 60000);
-    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length };
+    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+             prefs: pf ? JSON.parse(pf.data) : null };
+  },
+
+  /** Invite one friend to the game you're in (with its room code, for the games played together). */
+  async gameInvite(c, token, who, game, code) {
+    const s = await c.session(token), p = await c.playerByUser(who);
+    if (!(await c.areFriends(s.id, p.id))) throw oops(p.display_name + ' has to accept your friend request first.');
+    const g = GAMES.find(x => x.id === game);
+    if (!g) throw oops('Unknown game.');
+    code = code == null || code === '' ? '' : String(code);
+    if (code && !/^\d{5}$/.test(code)) throw oops('Room codes have 5 digits.');
+    const r = await API.chatOpen(c, token, [p.username], '');          // invites go in your chat with that friend
+    await c.canSend(s.id, r.id, { kind: 'dm' });
+    await c.postMessage(r.id, s.id, 'invite', '', JSON.stringify({ g: g.id, code }));
+    return { ok: true, name: p.display_name };
+  },
+
+  /** Notification sounds: for messages, friend requests and game invites, a chime (by name) or 'silent'. */
+  async prefsSet(c, token, prefs) {
+    const s = await c.session(token), out = {};
+    for (const k of ['msg', 'req', 'inv']) { const v = String(prefs && prefs[k] || ''); out[k] = NOTIF_SOUNDS.includes(v) ? v : NOTIF_DEFAULT[k]; }
+    await c.run('INSERT INTO prefs (player_id, data) VALUES (?, ?) ON CONFLICT (player_id) DO UPDATE SET data = excluded.data', s.id, JSON.stringify(out));
+    return out;
   },
 
   async friendRequest(c, token, who) {
@@ -735,6 +769,8 @@ const API = {
     }
     st.push(c.stmt('DELETE FROM avatars WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM pins WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM presence WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM messages WHERE player_id = ?', p.id));
@@ -749,7 +785,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1040,7 +1076,10 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS chat_members_p ON chat_members (player_id)',
   'CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, player_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT, data TEXT, created_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat_id, id)',
-  'CREATE INDEX IF NOT EXISTS messages_p ON messages (player_id, created_at)'
+  'CREATE INDEX IF NOT EXISTS messages_p ON messages (player_id, created_at)',
+  // who's online (the page asks the server for news every 20 seconds while it's open) and on which page; notification sounds
+  'CREATE TABLE IF NOT EXISTS presence (player_id TEXT PRIMARY KEY, seen INTEGER, page TEXT)',
+  'CREATE TABLE IF NOT EXISTS prefs (player_id TEXT PRIMARY KEY, data TEXT)'
 ];
 
 // ============================================================================ avatars

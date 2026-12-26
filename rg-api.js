@@ -6,7 +6,7 @@
   var API_URL = '/api';
   var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
                'authPinState', 'authSetPin', 'authRecoverStart', 'authRecover',
-               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite',
+               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite', 'gameInvite', 'prefsSet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun', 'lbFunPlay',
                'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin'];
   function call(fn, args, ok, fail) {
