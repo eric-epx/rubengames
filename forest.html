@@ -627,20 +627,32 @@ window.RubenAuth = (function () {
   var AV_OPTS = [
     ['hairColor', 'Hair color', [['blonde', 'Blonde'], ['brunette', 'Brunette'], ['black', 'Black'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']]],
     ['hairLength', 'Hair length', [['buzzed', 'Buzzed'], ['medium', 'Medium'], ['long', 'Long'], ['xlong', 'Extra long']]],
-    ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly']]],
+    ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly'], ['ponytail', 'Ponytail'], ['pigtails', 'Pigtails'], ['bun', 'Bun'], ['perm', 'Perm'], ['poofy', 'Poofy']]],
     ['hat', 'Hat', [['none', 'None'], ['capF', 'Ball cap (forward)'], ['capB', 'Ball cap (backward)'], ['beanie', 'Beanie'], ['cowboy', 'Cowboy hat'], ['helmet', 'Helmet']]],
     ['skin', 'Skin', [['dark', 'Dark brown'], ['medium', 'Medium brown'], ['light', 'Light brown'], ['white', 'White']]],
     ['shirt', 'Shirt', [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue'], ['black', 'Black'], ['orange', 'Orange']]],
-    ['pants', 'Pants', [['blue', 'Blue'], ['black', 'Black'], ['tan', 'Tan']]]
+    ['pants', 'Pants', [['blue', 'Blue'], ['black', 'Black'], ['tan', 'Tan']]],
+    ['shoe', 'Shoes (street-shoe games)', [['skate', 'Skate shoes'], ['sneakers', 'Sneakers'], ['boots', 'Boots']]],
+    ['shoeColor', 'Shoe color', [['black', 'Black'], ['white', 'White'], ['gray', 'Gray'], ['brown', 'Brown'], ['red', 'Red'], ['blue', 'Blue'], ['purple', 'Purple'],
+      ['ngreen', 'Neon green'], ['npink', 'Neon pink'], ['norange', 'Neon orange'], ['nyellow', 'Neon yellow'], ['nblue', 'Neon blue']]]
   ];
+  // which hair styles go with which lengths (tied-up styles need some length; a perm or a poofy look is medium)
+  function avStyleOk(len, st) {
+    if (st === 'straight' || st === 'wavy' || st === 'curly') return true;
+    if (len === 'buzzed') return false;
+    if (st === 'perm' || st === 'poofy') return len === 'medium';
+    return true;
+  }
   // the same defaults as the server: what you look like before you've picked anything
-  var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue', shoe: 'skate', shoeColor: 'black' };
   var AV_COLORS = {
     hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
     skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
     shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
     pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
-    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' },
+    shoe: { black: '#26282d', white: '#f2f2ee', gray: '#8a8e96', brown: '#6b4426', red: '#d22a2a', blue: '#2f62d8', purple: '#7a3fc8',
+      ngreen: '#39ff14', npink: '#ff2fb0', norange: '#ff7a00', nyellow: '#e8ff1a', nblue: '#18e0ff' }
   };
   function cleanAv(a) {
     var out = {};
@@ -648,6 +660,7 @@ window.RubenAuth = (function () {
       var v = a && a[o[0]], ok = o[2].some(function (c) { return c[0] === v; });
       out[o[0]] = ok ? v : AV_DEFAULT[o[0]];
     });
+    if (!avStyleOk(out.hairLength, out.hairStyle)) out.hairStyle = 'straight';
     return out;
   }
   function myAvatar() { return cleanAv(session && session.avatar); }
@@ -678,8 +691,39 @@ window.RubenAuth = (function () {
     var drop = { buzzed: 0, medium: 10, long: 52, xlong: 104 }[len];     // how far the hair falls below the eyes
 
     // ---------- hair that hangs behind the head and neck (the body covers the rest) ----------
+    var tied = len !== 'buzzed' && (style === 'ponytail' || style === 'pigtails' || style === 'bun');
+    var puff = len === 'medium' && (style === 'perm' || style === 'poofy');
+    function blob(x, y, rr0, lit) { g.fillStyle = rad(x - rr0 * 0.3, y - rr0 * 0.35, 0.5, rr0 * 1.15, [[0, lit ? hairLight : hair], [0.6, hair], [1, hairDark]]); g.beginPath(); g.arc(x, y, rr0, 0, Math.PI * 2); g.fill(); }
+    // a ponytail or pigtail: a tapering lock from the tie, curving down (sd: which way it swings)
+    function tail(x0, y0, sd, L, w) {
+      var P1 = [x0 + sd * w * 1.2, y0 + L * 0.25], P2 = [x0 + sd * w * 1.0, y0 + L * 0.7], P3 = [x0 + sd * w * 0.35, y0 + L];
+      function at(t) { var u = 1 - t; return [u * u * u * x0 + 3 * u * u * t * P1[0] + 3 * u * t * t * P2[0] + t * t * t * P3[0], u * u * u * y0 + 3 * u * u * t * P1[1] + 3 * u * t * t * P2[1] + t * t * t * P3[1]]; }
+      var Lp = [], Rp = [];
+      for (var k = 0; k <= 24; k++) {
+        var t = k / 24, p = at(t), q = at(Math.min(1, t + 0.02)), p0 = at(Math.max(0, t - 0.02)), dx = q[0] - p0[0], dy = q[1] - p0[1], n = Math.hypot(dx, dy) || 1;
+        var ww = w * (0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.1))) * (1 - 0.85 * Math.pow(t, 1.5)) + 0.6;
+        Lp.push([p[0] - dy / n * ww, p[1] + dx / n * ww]); Rp.push([p[0] + dy / n * ww, p[1] - dx / n * ww]);
+      }
+      g.beginPath(); g.moveTo(Lp[0][0], Lp[0][1]); Lp.forEach(function (p) { g.lineTo(p[0], p[1]); }); for (var k2 = Rp.length - 1; k2 >= 0; k2--) g.lineTo(Rp[k2][0], Rp[k2][1]); g.closePath();
+      g.fillStyle = lin(x0 - w, y0, x0 + w, y0 + L, [[0, hairLight], [0.45, hair], [1, hairDark]]); g.fill();
+      g.strokeStyle = shade(hair, -0.4); g.lineWidth = 0.8; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
+      g.strokeStyle = hairLight; g.globalAlpha = 0.5; g.lineWidth = 0.9;
+      for (var f = -1; f <= 1; f += 2) { g.beginPath(); for (var k3 = 2; k3 < 20; k3++) { var a = Lp[k3], b = Rp[k3], m = 0.5 + f * 0.2; if (k3 === 2) g.moveTo(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m); else g.lineTo(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m); } g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    function scrunchie(x, y, rr0) { g.fillStyle = shade(shirt, 0.1); g.beginPath(); g.ellipse(x, y, rr0, rr0 * 0.62, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = shade(shirt, -0.35); g.lineWidth = 1; g.stroke(); }
+    var tailL = { medium: 46, long: 60, xlong: 92 }[len] || 46;
     function backHair() {
-      if (len !== 'long' && len !== 'xlong') return;
+      if (puff && style === 'poofy') {                                 // a big soft round cloud of hair behind the head
+        for (var k = 0; k < 16; k++) { var an = Math.PI * 0.9 + k / 15 * Math.PI * 1.2; blob(cx + Math.cos(an) * (r + 9), cy - 3 + Math.sin(an) * (r + 10), 12, k % 2); }
+        g.fillStyle = hair; g.beginPath(); g.ellipse(cx, cy - 4, r + 13, r + 13, 0, 0, Math.PI * 2); g.fill();
+        return;
+      }
+      if (puff) {                                                      // a perm: tight curls round down to the jaw
+        for (var y = cy - 8; y <= cy + 18; y += 6) [-1, 1].forEach(function (sd) { blob(cx + sd * (r + 7), y, 7.5, y % 12 === 0); });
+        return;
+      }
+      if (len !== 'long' && len !== 'xlong' || tied) return;
       var bot = cy + 34, curly = style === 'curly', wid = curly ? r + 9 : r + 4;
       g.fillStyle = lin(0, cy - r, 0, bot, [[0, hairDark], [0.6, shade(hair, -0.2)], [1, hairDark]]);
       g.beginPath(); g.moveTo(cx - wid, cy - 6);
@@ -755,12 +799,33 @@ window.RubenAuth = (function () {
       g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.45;
       g.beginPath(); g.moveTo(66, 188); g.quadraticCurveTo(63.5, 199, 66.5, 209); g.moveTo(94, 188); g.quadraticCurveTo(96.5, 199, 93.5, 209); g.stroke();
       g.globalAlpha = 1;
-      // ---------- skate shoes: black uppers, white soles and a side stripe ----------
+      // ---------- shoes: skate shoes, sneakers or boots, in the colour picked ----------
+      var shc = C.shoe[av.shoeColor] || '#26282d', lightShoe = av.shoeColor === 'white' || av.shoeColor === 'nyellow', neon = /^n/.test(av.shoeColor);
+      var trimC = lightShoe ? '#2a2c31' : '#f4f3ee';
       [[63.5, 1], [96.5, -1]].forEach(function (f) {
-        var x = f[0];
-        g.fillStyle = '#1f2125'; g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
-        g.fillStyle = '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
-        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * f[1], 216); g.quadraticCurveTo(x, 212.5, x + 8 * f[1], 217); g.stroke();
+        var x = f[0], d = f[1];
+        if (neon) { g.save(); g.shadowColor = shc; g.shadowBlur = 6; }
+        if (av.shoe === 'boots') {
+          g.fillStyle = lin(0, 200, 0, 222, [[0, shade(shc, 0.15)], [1, shade(shc, -0.2)]]);
+          g.beginPath(); g.moveTo(x - 12, 221); g.lineTo(x - 11, 203); g.quadraticCurveTo(x, 199.5, x + 11, 203); g.lineTo(x + 12, 212); g.quadraticCurveTo(x + 16, 214, x + 16, 221); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = '#2a2622'; rr(x - 15, 220, 32, 6.5, 2); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 1.2; for (var e = 0; e < 3; e++) { g.beginPath(); g.moveTo(x - 4, 205 + e * 4); g.lineTo(x + 4, 206 + e * 4); g.stroke(); }
+          g.fillStyle = shade(shc, -0.3); rr(x - 12, 201.5, 23, 3.5, 1.5); g.fill();
+        } else if (av.shoe === 'sneakers') {
+          g.fillStyle = lin(0, 209, 0, 221, [[0, shade(shc, 0.18)], [1, shade(shc, -0.12)]]);
+          g.beginPath(); g.moveTo(x - 13, 219); g.quadraticCurveTo(x - 13, 210, x - 3, 210); g.quadraticCurveTo(x + 13, 211, x + 16, 219); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = lightShoe ? '#d9dad4' : '#f4f3ee'; rr(x - 15, 218, 32, 7.5, 3.5); g.fill();
+          g.fillStyle = '#3a3c40'; rr(x - 15, 224, 32, 2, 1); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 9 * d, 218); g.quadraticCurveTo(x - 1 * d, 213, x + 9 * d, 214); g.stroke();
+        } else {
+          g.fillStyle = lin(0, 209, 0, 221, [[0, shade(shc, 0.16)], [1, shade(shc, -0.15)]]);
+          g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = lightShoe ? '#d9dad4' : '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * d, 216); g.quadraticCurveTo(x, 212.5, x + 8 * d, 217); g.stroke();
+        }
       });
       // ---------- the long-sleeved shirt: body and sleeves in one ----------
       g.beginPath();
@@ -797,6 +862,8 @@ window.RubenAuth = (function () {
       // ribbed collar
       g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 3; g.beginPath(); g.moveTo(71, 75.5); g.quadraticCurveTo(80, 82, 89, 75.5); g.stroke();
     }
+    // a ponytail swings out from behind the head (over the shoulder, in front of the shirt)
+    if (tied && style === 'ponytail') tail(cx + r * 0.62, cy - r * 0.6, 1, tailL + 12, 8.5);
     // ---------- neck, ears, face ----------
     g.fillStyle = shade(skin, -0.08); g.beginPath(); g.moveTo(cx - 8, cy + 14); g.lineTo(cx - 9, cy + 27); g.quadraticCurveTo(cx, cy + 31, cx + 9, cy + 27); g.lineTo(cx + 8, cy + 14); g.closePath(); g.fill();
     g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(cx, cy + 20, 8, 4, 0, 0, Math.PI * 2); g.fill();
@@ -839,10 +906,21 @@ window.RubenAuth = (function () {
       g.globalAlpha = 0.35; g.fillStyle = hairDark;
       for (var i = 0; i < 70; i++) { var a = Math.random() * Math.PI, d = Math.random() * r; g.fillRect(cx + Math.cos(a) * d - 0.5, cy - 13 - Math.sin(a) * d * 0.55, 1, 1); }
       g.restore();
-    } else if (style === 'curly') {
+    } else if (tied) {
+      // pulled back smooth over the top, a little side part and combed lines toward the tie
+      g.fillStyle = hairTop; g.beginPath();
+      g.moveTo(cx - r - 1, cy + 2); g.bezierCurveTo(cx - r - 3, cy - r - 4, cx + r + 3, cy - r - 4, cx + r + 1, cy + 2);
+      g.lineTo(cx + r - 2, cy + 1); g.bezierCurveTo(cx + r - 3, cy - 12, cx + 6, cy - 17, cx, cy - 16); g.bezierCurveTo(cx - 6, cy - 17, cx - r + 3, cy - 12, cx - r + 2, cy + 1); g.closePath(); g.fill();
+      g.strokeStyle = hairLight; g.lineWidth = 1.1; g.globalAlpha = 0.6;
+      for (var cI = -2; cI <= 2; cI++) { g.beginPath(); g.moveTo(cx + cI * 8, cy - 15); g.quadraticCurveTo(cx + cI * 9, cy - r + 2, cx + cI * 4, cy - r - 3); g.stroke(); }
+      g.globalAlpha = 1;
+    } else if (puff && style === 'poofy') {
+      // a soft fringe of the cloud over the forehead
+      [[-17, -14, 9], [-7, -19, 10], [5, -19, 10], [16, -15, 9], [-r - 3, -4, 8], [r + 3, -4, 8]].forEach(function (p, i) { blob(cx + p[0], cy + p[1], p[2], i % 2); });
+    } else if (style === 'curly' || style === 'perm' || style === 'poofy') {
       var pts = [];
       for (var k = 0; k <= 12; k++) { var an = Math.PI + k / 12 * Math.PI; pts.push([cx + Math.cos(an) * (r + 4), cy - 4 + Math.sin(an) * (r + 5)]); }
-      for (var yy = cy - 2; yy <= cy + Math.min(drop, 14); yy += 7) { pts.push([cx - r - 4, yy]); pts.push([cx + r + 4, yy]); }
+      for (var yy = cy - 2; yy <= cy + Math.min(drop, puff ? 20 : 14); yy += 7) { pts.push([cx - r - (puff ? 6 : 4), yy]); pts.push([cx + r + (puff ? 6 : 4), yy]); }
       [[-12, -16], [-4, -18], [5, -17], [13, -15]].forEach(function (p) { pts.push([cx + p[0], cy + p[1]]); });   // curls over the forehead
       pts.forEach(function (p) {
         g.fillStyle = rad(p[0] - 2, p[1] - 2, 1, 8.5, [[0, hairLight], [0.6, hair], [1, hairDark]]);
@@ -874,7 +952,12 @@ window.RubenAuth = (function () {
     }
 
     g.restore();
-    frontLocks();
+    if (tied && style === 'pigtails') [-1, 1].forEach(function (sd) {    // two tails from just above the ears, swinging out
+      tail(cx + sd * (r + 1), cy - 4, sd, tailL, 7.5); scrunchie(cx + sd * (r + 1), cy - 4, 4.5);
+    });
+    if (tied && style === 'ponytail') scrunchie(cx + r * 0.62, cy - r * 0.6, 4.5);
+    if (tied && style === 'bun' && (hat === 'none')) { blob(cx, cy - r - 9, 11, true); g.strokeStyle = shade(hair, -0.35); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy - r - 9, 7, 0.3, 2.8); g.stroke(); scrunchie(cx, cy - r - 0.5, 5.5); }
+    if (!tied && !puff) frontLocks();
     // ---------- hats ----------
     var hc = C.hat[hat];
     if (hat === 'capF' || hat === 'capB') {
@@ -928,6 +1011,7 @@ window.RubenAuth = (function () {
     '.rga-avopts{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;max-height:min(62vh,460px);overflow-y:auto;padding-right:4px}' +
     '.rga-avrow>span{display:block;font-size:13px;font-weight:600;color:#c5cdd8;margin-bottom:5px}' +
     '.rga-avrow .rga-chips button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:13.5px;line-height:1.1}' +
+    '.rga-avrow .rga-chips button[hidden]{display:none}' +
     '.rga-avrow .rga-chips button.on{border-color:#52f502;background:#24301f;box-shadow:0 0 0 2px rgba(82,245,2,0.25)}' +
     '.rga-avrow .rga-chips i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,0.35)}' +
     '.rga-avbtns{display:flex;gap:10px;margin-top:16px}.rga-avbtns .rga-go,.rga-avbtns .rga-cancel{margin:0;flex:1}' +
@@ -941,6 +1025,7 @@ window.RubenAuth = (function () {
     if (key === 'skin') return C.skin[v];
     if (key === 'shirt') return C.shirt[v];
     if (key === 'pants') return C.pants[v];
+    if (key === 'shoeColor') return C.shoe[v];
     return null;
   }
   function buildAvatarModal() {
@@ -950,7 +1035,7 @@ window.RubenAuth = (function () {
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
     var card = el('div', 'rga-card rga-avcard');
     var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
-    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Chimney and The Wick')); card.appendChild(brand);
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Opex, Chimney and more')); card.appendChild(brand);
     var body = el('div', 'rga-avbody'); card.appendChild(body);
     var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
     var opts = el('div', 'rga-avopts'); body.appendChild(opts);
@@ -962,7 +1047,7 @@ window.RubenAuth = (function () {
         var b = el('button'); b.type = 'button';
         var sw = swatch(o[0], c[0]); if (sw) { var i = el('i'); i.style.background = sw; b.appendChild(i); }
         b.appendChild(document.createTextNode(c[1]));
-        b.addEventListener('click', function () { AV.cur[o[0]] = c[0]; renderAvatarModal(); });
+        b.addEventListener('click', function () { AV.cur[o[0]] = c[0]; if (!avStyleOk(AV.cur.hairLength, AV.cur.hairStyle)) AV.cur.hairStyle = 'straight'; renderAvatarModal(); });
         chips.appendChild(b); return { b: b, v: c[0] };
       });
       opts.appendChild(row);
@@ -988,7 +1073,7 @@ window.RubenAuth = (function () {
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 160, 240);
     drawAvatar(g, AV.cur, false);
     Object.keys(AV.btns).forEach(function (k) {
-      AV.btns[k].forEach(function (x) { x.b.className = x.v === AV.cur[k] ? 'on' : ''; x.b.setAttribute('aria-pressed', x.v === AV.cur[k]); });
+      AV.btns[k].forEach(function (x) { x.b.className = x.v === AV.cur[k] ? 'on' : ''; x.b.setAttribute('aria-pressed', x.v === AV.cur[k]); x.b.hidden = k === 'hairStyle' && !avStyleOk(AV.cur.hairLength, x.v); });
     });
   }
   function editAvatar() {
@@ -2245,7 +2330,7 @@ window.RubenLB = (function () {
 
   /*RUNNER3D-BEGIN*/
   // =====================================================================
-  // Avatars: the player's chosen look (hair, hat, skin, shirt, pants), saved with their Ruben Games profile.
+  // Avatars: the player's chosen look (hair, hat, skin, shirt, pants, shoes), saved with their Ruben Games profile.
   // Shared by Southbank and Chimney (the same code is copied into both games when they're built).
   // =====================================================================
   var AV_FALLBACK = {
@@ -2253,9 +2338,11 @@ window.RubenLB = (function () {
     skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
     shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
     pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
-    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' },
+    shoe: { black: '#26282d', white: '#f2f2ee', gray: '#8a8e96', brown: '#6b4426', red: '#d22a2a', blue: '#2f62d8', purple: '#7a3fc8',
+      ngreen: '#39ff14', npink: '#ff2fb0', norange: '#ff7a00', nyellow: '#e8ff1a', nblue: '#18e0ff' }
   };
-  var AV_DEF = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  var AV_DEF = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue', shoe: 'skate', shoeColor: 'black' };
   function myAvatar() {
     try { if (window.RubenAuth && RubenAuth.avatar) return RubenAuth.avatar(); } catch (e) {}
     return AV_DEF;
@@ -2269,6 +2356,7 @@ window.RubenLB = (function () {
       hair: hx(C.hair[av.hairColor], '#5a3a22'), skin: hx(C.skin[av.skin], '#c8906a'),
       shirt: hx(C.shirt[av.shirt], '#3d9e43'), pants: hx(C.pants[av.pants], '#3b5f96'), hat: hx(C.hat[av.hat], '#333333')
     };
+    o.shoe = hx((C.shoe && C.shoe[av.shoeColor]) || AV_FALLBACK.shoe[av.shoeColor], '#26282d'); o.shoeNeon = /^n/.test(av.shoeColor || '');
     o.shirt2 = dim(o.shirt, 0.8); o.pants2 = dim(o.pants, 0.78); o.hat2 = dim(o.hat, 0.72); o.hairHi = dim(o.hair, 1.15);
     return o;
   }
@@ -2281,34 +2369,92 @@ window.RubenLB = (function () {
     var parts = new THREE.Group(); headG.add(parts);
     if (opts.scale) parts.scale.set(opts.scale[0] * 1.01, opts.scale[1] * 1.01, opts.scale[2] * 1.01);
     function add(m) { parts.add(m); return m; }
-    // ---- hair: a cap over the top, sides and back down past the ears, and (long) a curtain down the back ----
-    if (style === 'curly' && len !== 'buzzed') {
-      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM)).rotation.z = 0.32;
-      var cb = new THREE.SphereGeometry(R * 1.08, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, hat === 'none' ? 0 : Math.PI * 0.34, Math.PI * (len === 'medium' ? 0.66 : 0.82) - (hat === 'none' ? 0 : Math.PI * 0.34));
-      add(new THREE.Mesh(cb, hairM)).material.side = THREE.DoubleSide;
-      // lots of small curls, half sunk into the hair so it reads as a springy curly mass rather than a cap of balls
-      var bumps = new THREE.SphereGeometry(R * 0.14, 7, 5), n = 0;
-      for (var th = 0.08; th < (len === 'medium' ? 0.95 : 1.12); th += 0.1) {
-        for (var ph = (th * 7) % 0.5; ph < Math.PI * 2; ph += 0.34 / Math.max(0.3, Math.sin(th * 1.6))) {
-          var x = Math.cos(ph) * Math.sin(th * 1.6), y = Math.cos(th * 1.6), z = Math.sin(ph) * Math.sin(th * 1.6);
-          if (x > 0.3 && y < 0.6) continue;                            // keep the face clear
-          if (hat !== 'none' && y > 0.2) continue;                       // under a hat only the curls below it show
-          var b = add(new THREE.Mesh(bumps, hairM)); b.position.set(x * R * 1.03 - R * 0.04, y * R * 1.03 + R * 0.04, z * R * 1.03);
-          b.scale.set(1, 0.8 + 0.4 * ((n * 7) % 5) / 5, 1); n++;
+    // ---- hair ----
+    // styles: straight, wavy, curly (any length); ponytail, pigtails, bun (medium and longer); perm, poofy (medium)
+    var hatH = opts.helmet ? 'helmet' : hat;          // (a game's own helmet counts as a hat for the hair)
+    var sc = opts.scale || [1, 1, 1], longH = len === 'long' || len === 'xlong';
+    var tied = len !== 'buzzed' && (style === 'ponytail' || style === 'pigtails' || style === 'bun');
+    var th0 = hatH === 'none' ? 0 : Math.PI * 0.34;
+    function hsh(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    // a mass of curls (one instanced mesh): each curl a small squashed, tilted ball, sizes and places jittered so it
+    // reads as springy curly hair rather than a cap of beads
+    function curlField(thMax, size, rOff, step) {
+      var list = [], n = 0;
+      for (var th = 0.05; th < thMax; th += step) {
+        var ring = Math.max(0.22, Math.sin(th * 1.6));
+        for (var ph = (th * 13) % 0.4; ph < Math.PI * 2; ph += step * 3.1 / ring) {
+          var h1 = hsh(n * 3 + 1), h2 = hsh(n * 3 + 2), h3 = hsh(n * 3 + 3); n++;
+          var t2 = th + (h1 - 0.5) * step * 0.6, p2 = ph + (h2 - 0.5) * 0.12;
+          var x = Math.cos(p2) * Math.sin(t2 * 1.6), y = Math.cos(t2 * 1.6), z = Math.sin(p2) * Math.sin(t2 * 1.6);
+          if (x > 0.28 && y < 0.62) continue;                            // keep the face clear
+          if (hatH !== 'none' && y > 0.18) continue;                       // under a hat only the curls below it show
+          var rr = rOff * (1 + (h3 - 0.5) * 0.07), s0 = 0.72 + h1 * 0.62;
+          list.push([x * R * rr - R * 0.04, y * R * rr + R * 0.04, z * R * rr, s0, s0 * (0.75 + h2 * 0.5), h3 * 6.28, h1 * 6.28]);
         }
       }
-    } else if (len === 'buzzed') {
-      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
+      var im = add(new THREE.InstancedMesh(new THREE.SphereGeometry(R * size, 8, 6), hairM, list.length)), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+      list.forEach(function (c, i) { Q.setFromEuler(E.set(c[5], c[6], 0)); M4.compose(new THREE.Vector3(c[0], c[1], c[2]), Q, new THREE.Vector3(c[3], c[4], c[3])); im.setMatrixAt(i, M4); });
+      im.instanceMatrix.needsUpdate = true;
+      return im;
+    }
+    if (len === 'buzzed') {
+      if (hatH === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.018, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), hairM)).rotation.z = 0.38;
       else add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.015, 20, 12, -Math.PI * 0.62, Math.PI * 1.24, Math.PI * 0.36, Math.PI * 0.18), hairM));   // just a fringe of stubble under the hat
+    } else if (tied) {
+      // pulled back tight: smooth over the top and down the back to the nape, gathered into a tie
+      if (hatH === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM)).rotation.z = 0.36;
+      add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.04, 20, 12, -Math.PI * 0.62, Math.PI * 1.24, th0, Math.PI * 0.8 - th0), hairM)).material.side = THREE.DoubleSide;
+      var tieM = mkMat(col.shirt, 20);
+      var tieAt = function (p, d, r) {                                   // a scrunchie round the hair where it's gathered
+        var t = new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.42, 6, 14), tieM); t.position.set(p[0], p[1], p[2]);
+        t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(d[0], d[1], d[2]).normalize()); headG.add(t); t.castShadow = true;
+      };
+      var tl = { medium: 1.8, long: 3.1, xlong: 4.6 }[len] * R;
+      if (style === 'ponytail') {
+        var pa = hatH === 'none' ? [-R * 1.0 * sc[0], R * 0.32 * sc[1], 0] : [-R * 1.04 * sc[0], -R * 0.12 * sc[1], 0];
+        var pd = [-0.75, hatH === 'none' ? 0.1 : -0.35, 0];
+        tieAt(pa, pd, R * 0.2);
+        headG.add(hairRope(headG, hairM, R, sc, opts, { anchor: pa, dir: pd, len: tl, rad: R * 0.32 }));
+      } else if (style === 'pigtails') {
+        [-1, 1].forEach(function (sd) {
+          var qa = [-R * 0.42 * sc[0], -R * 0.05 * sc[1], sd * R * 0.98 * sc[2]], qd = [-0.35, -0.15, sd * 0.9];
+          tieAt(qa, qd, R * 0.15);
+          headG.add(hairRope(headG, hairM, R, sc, opts, { anchor: qa, dir: qd, len: tl * 0.82, rad: R * 0.24 }));
+        });
+      } else {                                                           // a bun: up on the crown, or at the nape under a hat
+        var ba = hatH === 'none' ? [-R * 0.62 * sc[0], R * 0.86 * sc[1], 0] : [-R * 1.02 * sc[0], -R * 0.42 * sc[1], 0];
+        var bun = new THREE.Mesh(new THREE.SphereGeometry(R * (longH ? 0.5 : 0.42), 16, 12), hairM); bun.position.set(ba[0], ba[1], ba[2]); bun.scale.set(1, 0.86, 1); headG.add(bun); bun.castShadow = true;
+        var tw = new THREE.Mesh(new THREE.TorusGeometry(R * 0.3, R * 0.07, 6, 16), hairM); tw.position.copy(bun.position); tw.rotation.set(0.3, 0, hatH === 'none' ? 0.9 : 1.5); headG.add(tw);
+        tieAt([ba[0] * 0.92 + R * 0.06, ba[1] * 0.92, 0], hatH === 'none' ? [-0.6, 0.8, 0] : [-1, 0, 0], R * 0.2);
+      }
+    } else if (style === 'poofy' && !longH) {
+      // big, soft and round: a lumpy volume well out from the head, the face left clear
+      var poof = function (g) {
+        var p = g.attributes.position, d = new THREE.Vector3();
+        for (var i = 0; i < p.count; i++) {
+          d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+          var f = 1.36 + 0.06 * Math.sin(9 * d.x + 2) * Math.sin(8 * d.z + 1) + 0.045 * Math.sin(13 * d.y + 5 * d.z) + 0.03 * Math.sin(21 * d.x + 17 * d.y);
+          p.setXYZ(i, d.x * R * f - R * 0.1, d.y * R * f * 0.94 + R * 0.08, d.z * R * f * 1.04);
+        }
+        g.computeVertexNormals(); return g;
+      };
+      if (hatH === 'none') add(new THREE.Mesh(poof(new THREE.SphereGeometry(1, 30, 10, 0, Math.PI * 2, 0, Math.PI * 0.36)), hairM));
+      add(new THREE.Mesh(poof(new THREE.SphereGeometry(1, 30, 14, -Math.PI * 0.7, Math.PI * 1.4, Math.max(th0, Math.PI * 0.36), Math.PI * 0.82 - Math.max(th0, Math.PI * 0.36))), hairM)).material.side = THREE.DoubleSide;
+    } else if (style === 'curly' || style === 'perm' || style === 'poofy') {
+      // curly, or a perm (a fuller, rounder mass of tighter curls down to the jaw)
+      var perm = style !== 'curly';
+      if (hatH === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * (perm ? 1.1 : 1.06), 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM)).rotation.z = 0.32;
+      var cb = new THREE.SphereGeometry(R * (perm ? 1.1 : 1.07), 20, 14, -Math.PI * 0.62, Math.PI * 1.24, th0, Math.PI * (len === 'medium' ? (perm ? 0.78 : 0.68) : 0.84) - th0);
+      add(new THREE.Mesh(cb, hairM)).material.side = THREE.DoubleSide;
+      curlField(len === 'medium' ? (perm ? 1.24 : 0.98) : 1.14, perm ? 0.17 : 0.15, perm ? 1.12 : 1.04, perm ? 0.085 : 0.095);
     } else {
-      // under a hat there's no hair on top (it would poke through the crown): only the sides and back show
-      if (hat === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
+      // straight or wavy: under a hat there's no hair on top (it would poke through the crown): only the sides and back show
+      if (hatH === 'none') add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.06, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM)).rotation.z = 0.3;
       // the back and sides, down to the nape (phi = 0 is the back of the head)
-      var th0 = hat === 'none' ? 0 : Math.PI * 0.34, longH = len === 'long' || len === 'xlong';
       var back = add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 20, 14, -Math.PI * 0.62, Math.PI * 1.24, th0, Math.PI * (longH ? 0.86 : 0.8) - th0), hairM));
       back.material.side = THREE.DoubleSide;
       if (longH && opts.back) {
-        // the hair falls to the nape and down over the back and shoulders (built on the body, so it lies on it)
+        // (the hair hanging down the back is simulated: see hairSheet)
       } else if (longH && !opts.noCurtain) {
         var L = R * (len === 'long' ? 2.3 : 4.0);
         var g = new THREE.CylinderGeometry(R * 1.02, R * 1.16, L, 18, 10, true, Math.PI * 0.62, Math.PI * 1.76);
@@ -2356,41 +2502,315 @@ window.RubenLB = (function () {
       for (var v = -1; v <= 1; v++) { var vent = add(new THREE.Mesh(new THREE.BoxGeometry(R * 0.55, R * 0.06, R * 0.16), hm2)); vent.position.set(-R * 0.05, R * 1.2, v * R * 0.42); }
       [-1, 1].forEach(function (s) { var st = add(new THREE.Mesh(new THREE.CylinderGeometry(R * 0.03, R * 0.03, R * 1.1, 6), mkMat(0x2a2d33, 4))); st.position.set(R * 0.15, -R * 0.45, s * R * 0.92); st.rotation.x = s * 0.15; });
     }
-    // long hair lying down the back: a soft sheet that follows the body's back and shoulders
-    if (opts.back && (len === 'long' || len === 'xlong')) opts.back.add(hairDrape(av, hairM, opts.surf));
+    // long hair hangs from the back of the head and swings: it's simulated (gravity, and the way it trails when you
+    // move), and it rests on the head, the shoulders and the back rather than being glued to them
+    if (opts.back && opts.surf && longH && !tied) headG.add(hairSheet(headG, hairM, av, R, sc, opts.back, opts.surf));
     parts.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
     return hairM;
   }
 
-  // surf: { top, neck, bottom: { long, xlong }, at(y) -> [half-depth, half-width] of the body's back at height y, headBack }
-  function hairDrape(av, hairM, surf) {
-    var len = av.hairLength, style = av.hairStyle, curly = style === 'curly', wavy = style === 'wavy';
-    var y0 = surf.top, y1 = surf.bottom[len], rows = 22, cols = 17, pos = [], idx = [], k, i, j;
-    var W0 = (surf.width || [0.85, 1.1])[0], W1 = (surf.width || [0.85, 1.1])[1] * (curly ? 1.12 : 1);                              // how far round the back it reaches (radians), top and widest
-    for (j = 0; j <= cols; j++) {
-      var u = j / cols * 2 - 1;                                         // -1 .. 1 across the back
-      var tip = 0.05 * Math.pow(Math.abs(u), 1.6) + (curly ? 0.016 : 0.006) * Math.sin(j * 1.9);   // ends: rounded, slightly uneven
-      for (i = 0; i <= rows; i++) {
-        var t = i / rows, y = hlerp(y0, y1 + tip, t);
-        var sw = Math.sin(Math.min(1, t * 1.6) * Math.PI / 2), w = hlerp(W0, W1, sw) * (1 - Math.pow(t, 3) * 0.25);
-        var a = u * w, rr = surf.at(y);
-        var near = smooth01((y0 - y) / (y0 - surf.neck));               // from behind the head, settling onto the back
-        var off = (curly ? 0.034 : 0.022) + (surf.pad || 0) + 0.004 * Math.abs(Math.sin(u * 26 + j));
-        if (wavy) off += 0.011 * Math.sin(y * 52 + u * 2) * t;
-        if (curly) off += 0.02 * Math.abs(Math.sin(y * 62 + u * 7)) * Math.abs(Math.sin(u * 19 + y * 23)) * Math.min(1, t * 3) + 0.01 * Math.sin(y * 140 + u * 40);
-        var dx = hlerp(surf.headBack, rr[0] + off, near), dz = rr[1] + off;
-        var x = -Math.cos(a) * dx, z = Math.sin(a) * dz * (0.75 + 0.25 * near);
-        if (wavy) z += 0.01 * Math.sin(y * 40 + j) * t;
-        pos.push(x, y, z);
+  // ---------------------------------------------------------------------------------------------------------------
+  // Hanging hair. Long hair and ponytails are little simulations: points joined by sticks, pulled down by gravity,
+  // carried along by the head (so the hair trails when you move and swings when you stop), and kept outside the head
+  // and the body. They run as the hair is drawn (onBeforeRender), so a game needs no extra code for them.
+  // body: { headG, R, sc, torso, surf }. surf: { top, neck, bottom: { long, xlong }, at(y) -> [half-depth, half-width]
+  // of the body at height y in the torso's frame (the back is toward -x), pad }
+  var HS_M = new THREE.Matrix4(), HS_V = new THREE.Vector3();
+  function hsClock(st) {
+    var t = performance.now() / 1000;
+    if (st.last === undefined) { st.last = t; return -1; }
+    var d = t - st.last; if (d < 0.004) return 0;          // (already stepped this frame: the shadow pass draws it too)
+    st.last = t; return Math.min(d, 1 / 20);
+  }
+  function hsBody(B) {                                      // this frame's transforms for the collisions
+    B.headG.updateWorldMatrix(true, false);
+    B.hw = B.headG.matrixWorld; B.hi = (B.hi || new THREE.Matrix4()).copy(B.hw).invert();
+    if (B.torso) { B.torso.updateWorldMatrix(true, false); B.tw = B.torso.matrixWorld; B.ti = (B.ti || new THREE.Matrix4()).copy(B.tw).invert(); }
+  }
+  // push the point (x, y, z in the array at i) out of the head and the body; pad = how thick the hair there is
+  function hsCollide(P, i, B, pad) {
+    var v = HS_V.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(B.hi), moved = false;
+    var ax = B.R * 1.08 * B.sc[0] + pad, ay = B.R * 1.08 * B.sc[1] + pad, az = B.R * 1.08 * B.sc[2] + pad;
+    var e = (v.x * v.x) / (ax * ax) + (v.y * v.y) / (ay * ay) + (v.z * v.z) / (az * az);
+    if (e < 1 && e > 1e-6) { v.multiplyScalar(1 / Math.sqrt(e)); moved = true; }
+    if (moved) { v.applyMatrix4(B.hw); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z; }
+    if (!B.torso || !B.surf) return;
+    v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(B.ti);
+    var S = B.surf;
+    if (S.blobs) for (var q = 0; q < S.blobs.length; q++) {              // things worn on the back (a backpack): ellipsoids
+      var o = S.blobs[q], bx = (v.x - o[0]) / (o[3] + pad), by = (v.y - o[1]) / (o[4] + pad), bz = (v.z - o[2]) / (o[5] + pad), e3 = bx * bx + by * by + bz * bz;
+      if (e3 < 1 && e3 > 1e-6) { var k3 = 1 / Math.sqrt(e3); v.set(o[0] + bx * k3 * (o[3] + pad), o[1] + by * k3 * (o[4] + pad), o[2] + bz * k3 * (o[5] + pad)); }
+    }
+    var lo = Math.min(S.bottom.xlong, S.bottom.long) - 0.35;
+    if (v.y <= S.top + 0.02 && v.y >= lo) {
+      var r = S.at(Math.min(v.y, S.top)), hx = r[0] + (S.pad || 0) + pad + 0.012, hz = r[1] + (S.pad || 0) + pad + 0.012;
+      var e2 = (v.x * v.x) / (hx * hx) + (v.z * v.z) / (hz * hz);
+      if (e2 < 1 && e2 > 1e-6) { var k = 1 / Math.sqrt(e2); v.x *= k; v.z *= k; }
+    }
+    v.applyMatrix4(B.tw); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z;
+  }
+  function hsStick(P, a, b, rest, wa, wb) {                 // keep two points rest apart (wa, wb: how much each one moves)
+    var dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+    var k = (d - rest) / d / (wa + wb);
+    P[a] += dx * k * wa; P[a + 1] += dy * k * wa; P[a + 2] += dz * k * wa;
+    P[b] -= dx * k * wb; P[b + 1] -= dy * k * wb; P[b + 2] -= dz * k * wb;
+  }
+  // Verlet: keep moving as it was, plus gravity. Swinging relative to the head dies away (damp); the air only slows
+  // it a little, so hair streams back a bit when you run rather than flying out flat behind you. hv = how far the
+  // head moved this step.
+  function hsIntegrate(P, Q, from, n, dt, damp, hv) {
+    var g = -9.8 * dt * dt, air = 1 - 0.75 * dt, hx = hv ? hv.x : 0, hy = hv ? hv.y : 0, hz = hv ? hv.z : 0;
+    for (var i = from * 3; i < n * 3; i += 3) {
+      var vx = (hx + (P[i] - Q[i] - hx) * damp) * air, vy = (hy + (P[i + 1] - Q[i + 1] - hy) * damp) * air, vz = (hz + (P[i + 2] - Q[i + 2] - hz) * damp) * air;
+      Q[i] = P[i]; Q[i + 1] = P[i + 1]; Q[i + 2] = P[i + 2];
+      P[i] += vx; P[i + 1] += vy + g; P[i + 2] += vz;
+    }
+  }
+
+  // Long hair down the back: a sheet of strands (columns) hanging from round the back of the head, bunched into locks
+  // with uneven, tapering ends; wavy ripples, curly is fuller and covered in curls.
+  function hairSheet(headG, hairM, av, R, sc, torso, surf) {
+    var len = av.hairLength, style = av.hairStyle, curly = style === 'curly' || style === 'perm' || style === 'poofy', wavy = style === 'wavy';
+    var NC = 13, NF = len === 'xlong' ? 10 : 7, NR = NF + 2, L = (surf.top - surf.bottom[len]) * (curly ? 0.92 : 1.02), seg = L / NF;
+    var W0 = curly ? 1.32 : 1.18, B = { headG: headG, R: R, sc: sc, torso: torso, surf: surf };
+    var P = new Float32Array(NC * NR * 3), Q = new Float32Array(NC * NR * 3), pinL = [], hrest = [], lf = [];
+    for (var j = 0; j < NC; j++) {
+      var u = j / (NC - 1) * 2 - 1, a = u * W0;
+      var r0 = R * 1.04, r1 = R * (curly ? 1.02 : 0.95);
+      pinL.push([new THREE.Vector3(-Math.cos(a) * r0 * sc[0], -R * 0.3 * sc[1], Math.sin(a) * r0 * sc[2]),
+                 new THREE.Vector3(-Math.cos(a) * r1 * sc[0], -R * 0.78 * sc[1], Math.sin(a) * r1 * sc[2] * 0.97)]);
+      // the ends: shortest at the sides, and every lock a little different
+      var lock = Math.floor((j + 1) / 2), rnd = Math.sin(lock * 12.9898 + (curly ? 3 : 0)) * 43758.5453; rnd -= Math.floor(rnd);
+      lf.push(1 - 0.2 * Math.pow(Math.abs(u), 1.6) - 0.09 * rnd);
+    }
+    for (var i = 0; i < NR; i++) { var t = i / (NR - 1); hrest.push(pinL[1][0].distanceTo(pinL[0][0]) * (1 + (curly ? 0.35 : 0.12) * t)); }
+    var st = {}, wtmp = new THREE.Vector3();
+    function pin(j, r, out) { return out.copy(pinL[j][r]).applyMatrix4(B.hw); }
+    function reset() {
+      hsBody(B);
+      for (var j = 0; j < NC; j++) {
+        var p0 = pin(j, 0, new THREE.Vector3()), p1 = pin(j, 1, new THREE.Vector3());
+        for (var i = 0; i < NR; i++) {
+          var k = (i * NC + j) * 3, p = i === 0 ? p0 : i === 1 ? p1 : p1.clone().add(new THREE.Vector3(0, -seg * (i - 1), 0));
+          P[k] = Q[k] = p.x; P[k + 1] = Q[k + 1] = p.y; P[k + 2] = Q[k + 2] = p.z;
+        }
+      }
+      for (var it = 0; it < 30; it++) solve(1);
+      Q.set(P);
+    }
+    function solve(iters) {
+      for (var it = 0; it < iters; it++) {
+        for (var j = 0; j < NC; j++) for (var i = 2; i < NR; i++) {
+          var a = ((i - 1) * NC + j) * 3, b = (i * NC + j) * 3;
+          hsStick(P, a, b, seg, i - 1 < 2 ? 0 : 1, 1);
+          if (i >= 3) {                                                // stiff enough not to fold up on itself
+            var c = ((i - 2) * NC + j) * 3, dx = P[b] - P[c], dy = P[b + 1] - P[c + 1], dz = P[b + 2] - P[c + 2];
+            if (dx * dx + dy * dy + dz * dz < seg * seg * 2.9) hsStick(P, c, b, seg * 1.72, i - 2 < 2 ? 0 : 0.5, 0.5);
+          }
+        }
+        for (i = 2; i < NR; i++) for (j = 0; j < NC - 1; j++) {     // and holding together across, loosely
+          var p = (i * NC + j) * 3, q = p + 3, ex = P[q] - P[p], ey = P[q + 1] - P[p + 1], ez = P[q + 2] - P[p + 2], d2 = ex * ex + ey * ey + ez * ez, h = hrest[i];
+          if (d2 > h * h * 1.1 || d2 < h * h * 0.45) hsStick(P, p, q, h, 0.3, 0.3);
+        }
+        for (var n = 2 * NC; n < NC * NR; n++) hsCollide(P, n * 3, B, curly ? 0.022 : 0.012);
       }
     }
-    for (j = 0; j < cols; j++) for (i = 0; i < rows; i++) {
-      var p0 = j * (rows + 1) + i, p1 = p0 + rows + 1;
-      idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1);
+    // the drawn surface: twice as many rows as points (along each strand), the strand ends shortened and the locks
+    // pinched together at the tips
+    var RR = (NR - 1) * 2 + 1, pos = new Float32Array(NC * RR * 3), idx = [];
+    for (j = 0; j < NC - 1; j++) for (i = 0; i < RR - 1; i++) { var p0 = j * RR + i, p1 = p0 + RR; idx.push(p0, p1, p0 + 1, p1, p1 + 1, p0 + 1); }
+    var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+    var mesh = new THREE.Mesh(geo, hairM); mesh.frustumCulled = false; mesh.castShadow = true; hairM.side = THREE.DoubleSide;
+    var curls = null, CL = [];
+    if (curly) {
+      // ringlets packed close and overlapping, every size, so it reads as one springy mass
+      for (j = 0; j < NC; j++) for (i = 2; i < RR; i++) { var hh = Math.sin(j * 7.3 + i * 3.1) * 43758.5; hh -= Math.floor(hh); CL.push([j, i, hh, (i + j) % 2 ? 1 : -1]); }
+      curls = new THREE.InstancedMesh(new THREE.SphereGeometry(R * 0.2, 9, 7), hairM, CL.length); curls.frustumCulled = false; curls.castShadow = true; mesh.add(curls);
     }
-    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    var m = new THREE.Mesh(g, hairM); m.castShadow = true; hairM.side = THREE.DoubleSide;
-    return m;
+    var W = new Float32Array(NC * RR * 3), M4 = new THREE.Matrix4(), QI = new THREE.Quaternion(), SV = new THREE.Vector3(), PV = new THREE.Vector3(), hc = new THREE.Vector3();
+    function draw() {
+      // positions along each strand (in the world), shortened to its own length
+      for (var j = 0; j < NC; j++) for (var i = 0; i < RR; i++) {
+        var tt = i / (RR - 1), f = tt * (NR - 1) * (1 - (1 - lf[j]) * tt), i0 = Math.min(NR - 2, Math.floor(f)), fr = f - i0;
+        var a = (i0 * NC + j) * 3, b = ((i0 + 1) * NC + j) * 3, w = (j * RR + i) * 3;
+        W[w] = P[a] + (P[b] - P[a]) * fr; W[w + 1] = P[a + 1] + (P[b + 1] - P[a + 1]) * fr; W[w + 2] = P[a + 2] + (P[b + 2] - P[a + 2]) * fr;
+      }
+      hc.set(0, 0, 0).applyMatrix4(B.hw);
+      for (j = 0; j < NC; j++) {
+        var nb = j % 2 ? j - 1 : Math.min(NC - 1, j + 1);
+        for (i = 0; i < RR; i++) {
+          var t = i / (RR - 1), w2 = (j * RR + i) * 3, wn = (nb * RR + i) * 3, pinch = 0.3 * Math.pow(Math.max(0, t - 0.45) / 0.55, 1.5);
+          var x = W[w2] + (W[wn] - W[w2]) * pinch, y = W[w2 + 1] + (W[wn + 1] - W[w2 + 1]) * pinch, z = W[w2 + 2] + (W[wn + 2] - W[w2 + 2]) * pinch;
+          var ox = x - hc.x, oz = z - hc.z, ol = Math.sqrt(ox * ox + oz * oz) || 1; ox /= ol; oz /= ol;     // outward, away from the body
+          var off = 0;
+          if (wavy) off = 0.011 * Math.sin(t * 19 + j * 1.3) * Math.min(1, t * 2.5);
+          if (curly) off = 0.012 + 0.012 * Math.abs(Math.sin(t * 23 + j * 2.1));
+          PV.set(x + ox * off, y, z + oz * off).applyMatrix4(B.hi);
+          pos[w2] = PV.x; pos[w2 + 1] = PV.y; pos[w2 + 2] = PV.z;
+        }
+      }
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+      if (curls) {
+        CL.forEach(function (c, k) {
+          var w3 = (c[0] * RR + c[1]) * 3, t = c[1] / (RR - 1);
+          PV.set(pos[w3], pos[w3 + 1], pos[w3 + 2]);
+          var ox = PV.x, oz = PV.z, ol = Math.sqrt(ox * ox + oz * oz) || 1;
+          var pf = R * (0.03 + 0.09 * c[2]) * c[3];                       // some sit out, some in
+          PV.x += ox / ol * pf; PV.z += oz / ol * pf; PV.y += R * 0.05 * (c[2] - 0.5);
+          var s = (0.62 + 0.55 * c[2]) * (1 - t * 0.3);
+          M4.compose(PV, QI.setFromAxisAngle(SV.set(0, 1, 0), c[2] * 6), SV.set(s, s * (0.7 + 0.4 * c[2]), s)); curls.setMatrixAt(k, M4);
+        });
+        curls.instanceMatrix.needsUpdate = true;
+      }
+    }
+    var lastPin = new THREE.Vector3(), ready = false, HV = new THREE.Vector3();
+    mesh.onBeforeRender = function () {
+      var dt = hsClock(st); if (dt === 0) return;
+      hsBody(B);
+      pin(Math.floor(NC / 2), 0, wtmp);
+      if (!ready || dt < 0 || wtmp.distanceTo(lastPin) > 0.8) { reset(); ready = true; }       // first time, or it jumped (a respawn)
+      else {
+        var sub = dt > 1 / 45 ? 2 : 1, h = dt / sub; HV.copy(wtmp).sub(lastPin).multiplyScalar(1 / sub);
+        for (var s2 = 0; s2 < sub; s2++) {
+          for (var j = 0; j < NC; j++) for (var r = 0; r < 2; r++) { var k = (r * NC + j) * 3; pin(j, r, SV); P[k] = Q[k] = SV.x; P[k + 1] = Q[k + 1] = SV.y; P[k + 2] = Q[k + 2] = SV.z; }
+          hsIntegrate(P, Q, 2 * NC, NC * NR, h, 0.93, HV);
+          solve(4);
+        }
+      }
+      lastPin.copy(wtmp);
+      draw();
+    };
+    hsBody(B); reset(); ready = true; lastPin.copy(pin(Math.floor(NC / 2), 0, wtmp)); draw();
+    return mesh;
+  }
+
+  // A ponytail or a pigtail: a single swinging rope, drawn as a tube that swells out from the tie and tapers to a tip.
+  // o: { anchor, dir (head frame), len, rad }
+  function hairRope(headG, hairM, R, sc, opts, o) {
+    var N = 9, seg = o.len / (N - 2), B = { headG: headG, R: R, sc: sc, torso: opts.back, surf: opts.surf };
+    var A = new THREE.Vector3(o.anchor[0], o.anchor[1], o.anchor[2]), D = new THREE.Vector3(o.dir[0], o.dir[1], o.dir[2]).normalize();
+    var A2 = A.clone().addScaledVector(D, seg * 0.8);
+    var P = new Float32Array(N * 3), Q = new Float32Array(N * 3), st = {}, T = new THREE.Vector3();
+    function reset() {
+      hsBody(B);
+      var a = A.clone().applyMatrix4(B.hw), a2 = A2.clone().applyMatrix4(B.hw);
+      for (var i = 0; i < N; i++) { var p = i === 0 ? a : i === 1 ? a2 : a2.clone().add(new THREE.Vector3(0, -seg * (i - 1), 0)); P[i * 3] = p.x; P[i * 3 + 1] = p.y; P[i * 3 + 2] = p.z; }
+      for (var it = 0; it < 30; it++) solve();
+      Q.set(P);
+    }
+    function solve() {
+      for (var i = 2; i < N; i++) {
+        hsStick(P, (i - 1) * 3, i * 3, i === 1 ? seg * 0.8 : seg, i - 1 < 2 ? 0 : 1, 1);
+        if (i >= 3) { var c = (i - 2) * 3, b = i * 3, dx = P[b] - P[c], dy = P[b + 1] - P[c + 1], dz = P[b + 2] - P[c + 2]; if (dx * dx + dy * dy + dz * dz < seg * seg * 3.2) hsStick(P, c, b, seg * 1.8, i - 2 < 2 ? 0 : 0.5, 0.5); }
+      }
+      for (i = 2; i < N; i++) hsCollide(P, i * 3, B, o.rad * 0.7);
+    }
+    // the tube
+    var SUB = 3, NS = (N - 1) * SUB + 1, RG = 10, pos = new Float32Array(NS * RG * 3 + 3), idx = [];
+    for (var s = 0; s < NS - 1; s++) for (var k = 0; k < RG; k++) { var a = s * RG + k, b = s * RG + (k + 1) % RG; idx.push(a, a + RG, b, b, a + RG, b + RG); }
+    var tip = NS * RG; for (k = 0; k < RG; k++) idx.push((NS - 1) * RG + k, tip, (NS - 1) * RG + (k + 1) % RG);
+    var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
+    var mesh = new THREE.Mesh(geo, hairM); mesh.frustumCulled = false; mesh.castShadow = true;
+    var C = [], tmp = new THREE.Vector3(), nrm = new THREE.Vector3(), bin = new THREE.Vector3(), ref = new THREE.Vector3();
+    for (var q = 0; q < NS; q++) C.push(new THREE.Vector3());
+    function cr(p0, p1, p2, p3, t, out) {
+      var t2 = t * t, t3 = t2 * t;
+      return out.set(0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+                     0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+                     0.5 * ((2 * p1.z) + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3));
+    }
+    var L = []; for (q = 0; q < N; q++) L.push(new THREE.Vector3());
+    function draw() {
+      for (var i = 0; i < N; i++) L[i].set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(B.hi);
+      for (var s = 0; s < NS; s++) {
+        var sg = Math.min(N - 2, Math.floor(s / SUB)), t = s / SUB - sg;
+        cr(L[Math.max(0, sg - 1)], L[sg], L[sg + 1], L[Math.min(N - 1, sg + 2)], t, C[s]);
+      }
+      for (s = 0; s < NS; s++) {
+        T.copy(C[Math.min(NS - 1, s + 1)]).sub(C[Math.max(0, s - 1)]).normalize();
+        ref.set(0, 0, 1); if (Math.abs(T.z) > 0.85) ref.set(1, 0, 0);
+        nrm.crossVectors(T, ref).normalize(); bin.crossVectors(T, nrm);
+        var u = s / (NS - 1), r = o.rad * (0.62 + 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.5 + 0.12))) * (1 - 0.82 * Math.pow(u, 1.4)) + o.rad * 0.06;
+        for (var k = 0; k < RG; k++) {
+          var an = k / RG * Math.PI * 2, rr = r * (1 + 0.07 * Math.sin(an * 3 + u * 9)), w = (s * RG + k) * 3;
+          pos[w] = C[s].x + (nrm.x * Math.cos(an) + bin.x * Math.sin(an)) * rr;
+          pos[w + 1] = C[s].y + (nrm.y * Math.cos(an) + bin.y * Math.sin(an)) * rr;
+          pos[w + 2] = C[s].z + (nrm.z * Math.cos(an) + bin.z * Math.sin(an)) * rr;
+        }
+      }
+      tmp.copy(C[NS - 1]).sub(C[NS - 2]).normalize().multiplyScalar(o.rad * 0.25).add(C[NS - 1]);
+      pos[tip * 3] = tmp.x; pos[tip * 3 + 1] = tmp.y; pos[tip * 3 + 2] = tmp.z;
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+    }
+    var lastA = new THREE.Vector3(), ready = false, HV = new THREE.Vector3();
+    mesh.onBeforeRender = function () {
+      var dt = hsClock(st); if (dt === 0) return;
+      hsBody(B); var a = tmp.copy(A).applyMatrix4(B.hw);
+      if (!ready || dt < 0 || a.distanceTo(lastA) > 0.8) { reset(); ready = true; }
+      else {
+        var sub = dt > 1 / 45 ? 2 : 1, h = dt / sub; HV.copy(a).sub(lastA).multiplyScalar(1 / sub);
+        for (var s2 = 0; s2 < sub; s2++) {
+          var a1 = A.clone().applyMatrix4(B.hw), a2 = A2.clone().applyMatrix4(B.hw);
+          P[0] = Q[0] = a1.x; P[1] = Q[1] = a1.y; P[2] = Q[2] = a1.z; P[3] = Q[3] = a2.x; P[4] = Q[4] = a2.y; P[5] = Q[5] = a2.z;
+          hsIntegrate(P, Q, 2, N, h, 0.93, HV);
+          for (var it = 0; it < 4; it++) solve();
+        }
+      }
+      lastA.copy(tmp.copy(A).applyMatrix4(B.hw));
+      draw();
+    };
+    reset(); ready = true; lastA.copy(A.clone().applyMatrix4(B.hw)); draw();
+    return mesh;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Shoes, for the games where you wear street shoes (Southbank, Forest Quest, Opex): skate shoes, sneakers or boots,
+  // in the colour you picked (the neon ones glow a little). Built on an ankle group: toe toward +x, sole at y -0.118.
+  function buildShoe(boot, av, mkMat) {
+    av = av || AV_DEF;
+    var col = avColors(av), st = av.shoe || 'skate', c = col.shoe, light = c === 0xf2f2ee || c === 0xe8ff1a;
+    function m(cc, sh) { return mkMat(cc, sh); }
+    var up = m(c, 10); if (col.shoeNeon && up.emissive) up.emissive.setHex(c).multiplyScalar(0.3);
+    var trim = m(light ? 0x2a2c31 : 0xf4f4f0, 4), BOT = -0.118;
+    function box(w, h, d, x, y, z, mt) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); boot.add(b); return b; }
+    function ball(sx, sy, sz, x, y, z, mt, seg) { var b = new THREE.Mesh(new THREE.SphereGeometry(1, seg || 14, 10), mt); b.scale.set(sx, sy, sz); b.position.set(x, y, z); boot.add(b); return b; }
+    if (st === 'boots') {
+      var sole = m(0x2a2622, 4);
+      ball(0.15, 0.064, 0.068, 0.045, -0.072, 0, up);                                      // a round toe
+      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.17, 14), up); shaft.position.y = -0.03; boot.add(shaft);
+      var cuff = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 16), m(c === 0x26282d ? 0x3a3c42 : 0x26282d, 6)); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.055; boot.add(cuff);
+      box(0.31, 0.036, 0.12, 0.04, BOT + 0.018, 0, sole);                                  // a chunky lug sole
+      box(0.08, 0.014, 0.12, -0.075, BOT + 0.004, 0, sole);
+      for (var t = 0; t < 4; t++) box(0.016, 0.01, 0.124, 0.12 - t * 0.04, BOT + 0.002, 0, sole);
+      for (var e = 0; e < 4; e++) box(0.012, 0.012, 0.05, 0.062, 0.03 - e * 0.03, 0, trim).rotation.z = -0.05;   // laces up the front
+      box(0.004, 0.11, 0.012, 0.064, -0.015, 0, m(0x1c1a18, 4));
+      return;
+    }
+    if (st === 'sneakers') {
+      var mid = m(light ? 0xd9dad4 : 0xf4f4f0, 4);
+      ball(0.152, 0.05, 0.058, 0.05, -0.078, 0, up);                                       // a sleek, low upper
+      var col2 = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.055, 0.06, 12), up); col2.position.y = -0.042; boot.add(col2);
+      box(0.3, 0.038, 0.112, 0.045, BOT + 0.019, 0, mid);                                  // a thick, cushioned midsole
+      ball(0.05, 0.019, 0.056, 0.17, BOT + 0.02, 0, mid);                                  // rounded at the toe
+      box(0.3, 0.006, 0.114, 0.045, BOT + 0.003, 0, m(0x3a3c40, 4));                       // rubber outsole
+      [-1, 1].forEach(function (sd) {                                                       // a sweeping side panel and the heel tab
+        var p = ball(0.075, 0.018, 0.004, 0.035, -0.083, sd * 0.057, trim, 10); p.rotation.z = 0.25;
+      });
+      box(0.022, 0.05, 0.036, -0.062, -0.05, 0, trim);
+      box(0.1, 0.008, 0.032, 0.075, -0.04, 0, trim).rotation.z = -0.32;                    // laces
+      return;
+    }
+    // skate shoes: puffy and padded, with a flat vulcanised sole and a stripe down the side
+    var vul = m(light ? 0xd9dad4 : 0xf2f2ee, 4);
+    ball(0.15, 0.058, 0.062, 0.045, -0.07, 0, up);
+    var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.07, 12), up); collar.position.y = -0.035; boot.add(collar);
+    var pad = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.013, 6, 16), up); pad.rotation.x = Math.PI / 2; pad.position.y = 0.0; boot.add(pad);
+    box(0.29, 0.03, 0.108, 0.04, BOT + 0.015, 0, vul);
+    box(0.292, 0.006, 0.11, 0.04, BOT + 0.024, 0, m(light ? 0x2a2c31 : 0x1e1f22, 4));      // the foxing stripe round the sole
+    [-1, 1].forEach(function (sd) {
+      var w = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.006, 4, 14, Math.PI * 0.9), trim); w.position.set(0.02, -0.088, sd * 0.06); w.rotation.z = 0.15; boot.add(w);
+    });
+    box(0.09, 0.008, 0.03, 0.07, -0.03, 0, trim).rotation.z = -0.35;                       // laces
   }
   function hlerp(a, b, t) { return a + (b - a) * t; }
   function smooth01(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -2427,9 +2847,7 @@ window.RubenLB = (function () {
       var shin = r3Seg(LEG, 0.062, 0.055, M.jeans); knee.add(shin);
       var hem = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.07, 0.06, 12), M.jeans2); hem.position.y = -LEG + 0.05; shin.add(hem);
       var boot = new THREE.Group(); boot.position.y = -LEG; shin.add(boot);
-      var upper = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), M.shoe); upper.scale.set(0.15, 0.058, 0.062); upper.position.set(0.045, -0.07, 0); boot.add(upper);
-      var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.07, 12), M.shoe); collar.position.y = -0.035; boot.add(collar);
-      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.024, 0.105), M.sole); sole.position.set(0.04, -0.106, 0); boot.add(sole);
+      buildShoe(boot, av, r3Mat);                    // (skate shoes, sneakers or boots, in the colour picked)
       legs.push({ thigh: thigh, knee: knee, boot: boot, s: side });
     }
     var torso = new THREE.Group(); hips.add(torso); torso.rotation.order = 'YZX';
@@ -2449,7 +2867,7 @@ window.RubenLB = (function () {
     var head = new THREE.Mesh(new THREE.SphereGeometry(HR, 22, 16), M.skin); head.scale.set(1, 1.12, 0.94); headG.add(head);
     var jaw = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.72, 16, 10), M.skin); jaw.scale.set(1, 0.8, 1.05); jaw.position.set(HR * 0.12, -HR * 0.45, 0); headG.add(jaw);
     [-1, 1].forEach(function (s3) { var e = new THREE.Mesh(new THREE.SphereGeometry(HR * 0.22, 8, 6), M.skin); e.scale.set(0.6, 1, 0.5); e.position.set(0, -HR * 0.08, s3 * HR * 0.94); headG.add(e); });
-    var backSurf = { top: 0.79, neck: 0.62, bottom: { long: 0.36, xlong: 0.16 }, headBack: HR * 0.98, pad: 0.006,
+    var backSurf = { top: 0.79, neck: 0.62, bottom: { long: 0.36, xlong: 0.16 }, headBack: HR * 0.98, pad: 0.006, blobs: [[-0.17, 0.36, 0, 0.1, 0.18, 0.15]],
       at: function (y) {
         if (y >= 0.63) return [0.06, 0.07];
         for (var q = 1; q < prof.length; q++) if (prof[q].y >= y) { var a = prof[q - 1], b = prof[q], t = (y - a.y) / (b.y - a.y); var r = a.x + (b.x - a.x) * t; return [Math.max(0.06, r * 0.62), Math.max(0.07, r * 0.95)]; }

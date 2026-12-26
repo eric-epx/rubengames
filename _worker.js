@@ -741,11 +741,13 @@ const SCHEMA = [
 const AVATAR_OPTIONS = {
   hairColor: ['brunette', 'blonde', 'black', 'red', 'pink', 'purple'],
   hairLength: ['medium', 'buzzed', 'long', 'xlong'],
-  hairStyle: ['straight', 'wavy', 'curly'],
+  hairStyle: ['straight', 'wavy', 'curly', 'ponytail', 'pigtails', 'bun', 'perm', 'poofy'],
   hat: ['none', 'capF', 'capB', 'beanie', 'cowboy', 'helmet'],
   skin: ['light', 'dark', 'medium', 'white'],
   shirt: ['green', 'red', 'blue', 'black', 'orange'],
-  pants: ['blue', 'black', 'tan']
+  pants: ['blue', 'black', 'tan'],
+  shoe: ['skate', 'sneakers', 'boots'],
+  shoeColor: ['black', 'white', 'gray', 'brown', 'red', 'blue', 'purple', 'ngreen', 'npink', 'norange', 'nyellow', 'nblue']
 };
 function cleanAvatar(a) {
   const out = {};

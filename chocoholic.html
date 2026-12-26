@@ -632,20 +632,32 @@ window.RubenAuth = (function () {
   var AV_OPTS = [
     ['hairColor', 'Hair color', [['blonde', 'Blonde'], ['brunette', 'Brunette'], ['black', 'Black'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple']]],
     ['hairLength', 'Hair length', [['buzzed', 'Buzzed'], ['medium', 'Medium'], ['long', 'Long'], ['xlong', 'Extra long']]],
-    ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly']]],
+    ['hairStyle', 'Hair style', [['straight', 'Straight'], ['wavy', 'Wavy'], ['curly', 'Curly'], ['ponytail', 'Ponytail'], ['pigtails', 'Pigtails'], ['bun', 'Bun'], ['perm', 'Perm'], ['poofy', 'Poofy']]],
     ['hat', 'Hat', [['none', 'None'], ['capF', 'Ball cap (forward)'], ['capB', 'Ball cap (backward)'], ['beanie', 'Beanie'], ['cowboy', 'Cowboy hat'], ['helmet', 'Helmet']]],
     ['skin', 'Skin', [['dark', 'Dark brown'], ['medium', 'Medium brown'], ['light', 'Light brown'], ['white', 'White']]],
     ['shirt', 'Shirt', [['red', 'Red'], ['green', 'Green'], ['blue', 'Blue'], ['black', 'Black'], ['orange', 'Orange']]],
-    ['pants', 'Pants', [['blue', 'Blue'], ['black', 'Black'], ['tan', 'Tan']]]
+    ['pants', 'Pants', [['blue', 'Blue'], ['black', 'Black'], ['tan', 'Tan']]],
+    ['shoe', 'Shoes (street-shoe games)', [['skate', 'Skate shoes'], ['sneakers', 'Sneakers'], ['boots', 'Boots']]],
+    ['shoeColor', 'Shoe color', [['black', 'Black'], ['white', 'White'], ['gray', 'Gray'], ['brown', 'Brown'], ['red', 'Red'], ['blue', 'Blue'], ['purple', 'Purple'],
+      ['ngreen', 'Neon green'], ['npink', 'Neon pink'], ['norange', 'Neon orange'], ['nyellow', 'Neon yellow'], ['nblue', 'Neon blue']]]
   ];
+  // which hair styles go with which lengths (tied-up styles need some length; a perm or a poofy look is medium)
+  function avStyleOk(len, st) {
+    if (st === 'straight' || st === 'wavy' || st === 'curly') return true;
+    if (len === 'buzzed') return false;
+    if (st === 'perm' || st === 'poofy') return len === 'medium';
+    return true;
+  }
   // the same defaults as the server: what you look like before you've picked anything
-  var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue' };
+  var AV_DEFAULT = { hairColor: 'brunette', hairLength: 'medium', hairStyle: 'straight', hat: 'none', skin: 'light', shirt: 'green', pants: 'blue', shoe: 'skate', shoeColor: 'black' };
   var AV_COLORS = {
     hair: { brunette: '#5a3a22', blonde: '#e2bd68', black: '#1d1b19', red: '#b4452a', pink: '#f06aa8', purple: '#7d45c2' },
     skin: { dark: '#5b3a26', medium: '#8e5b3b', light: '#c8906a', white: '#f0c9a8' },
     shirt: { red: '#c8302c', green: '#3d9e43', blue: '#2f6fc0', black: '#26272b', orange: '#e8792a' },
     pants: { blue: '#3b5f96', black: '#26272b', tan: '#b89b6c' },
-    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' }
+    hat: { capF: '#1f3a6b', capB: '#1f3a6b', beanie: '#3a3e47', cowboy: '#8a5a2b', helmet: '#eceef0' },
+    shoe: { black: '#26282d', white: '#f2f2ee', gray: '#8a8e96', brown: '#6b4426', red: '#d22a2a', blue: '#2f62d8', purple: '#7a3fc8',
+      ngreen: '#39ff14', npink: '#ff2fb0', norange: '#ff7a00', nyellow: '#e8ff1a', nblue: '#18e0ff' }
   };
   function cleanAv(a) {
     var out = {};
@@ -653,6 +665,7 @@ window.RubenAuth = (function () {
       var v = a && a[o[0]], ok = o[2].some(function (c) { return c[0] === v; });
       out[o[0]] = ok ? v : AV_DEFAULT[o[0]];
     });
+    if (!avStyleOk(out.hairLength, out.hairStyle)) out.hairStyle = 'straight';
     return out;
   }
   function myAvatar() { return cleanAv(session && session.avatar); }
@@ -683,8 +696,39 @@ window.RubenAuth = (function () {
     var drop = { buzzed: 0, medium: 10, long: 52, xlong: 104 }[len];     // how far the hair falls below the eyes
 
     // ---------- hair that hangs behind the head and neck (the body covers the rest) ----------
+    var tied = len !== 'buzzed' && (style === 'ponytail' || style === 'pigtails' || style === 'bun');
+    var puff = len === 'medium' && (style === 'perm' || style === 'poofy');
+    function blob(x, y, rr0, lit) { g.fillStyle = rad(x - rr0 * 0.3, y - rr0 * 0.35, 0.5, rr0 * 1.15, [[0, lit ? hairLight : hair], [0.6, hair], [1, hairDark]]); g.beginPath(); g.arc(x, y, rr0, 0, Math.PI * 2); g.fill(); }
+    // a ponytail or pigtail: a tapering lock from the tie, curving down (sd: which way it swings)
+    function tail(x0, y0, sd, L, w) {
+      var P1 = [x0 + sd * w * 1.2, y0 + L * 0.25], P2 = [x0 + sd * w * 1.0, y0 + L * 0.7], P3 = [x0 + sd * w * 0.35, y0 + L];
+      function at(t) { var u = 1 - t; return [u * u * u * x0 + 3 * u * u * t * P1[0] + 3 * u * t * t * P2[0] + t * t * t * P3[0], u * u * u * y0 + 3 * u * u * t * P1[1] + 3 * u * t * t * P2[1] + t * t * t * P3[1]]; }
+      var Lp = [], Rp = [];
+      for (var k = 0; k <= 24; k++) {
+        var t = k / 24, p = at(t), q = at(Math.min(1, t + 0.02)), p0 = at(Math.max(0, t - 0.02)), dx = q[0] - p0[0], dy = q[1] - p0[1], n = Math.hypot(dx, dy) || 1;
+        var ww = w * (0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 1.5 + 0.1))) * (1 - 0.85 * Math.pow(t, 1.5)) + 0.6;
+        Lp.push([p[0] - dy / n * ww, p[1] + dx / n * ww]); Rp.push([p[0] + dy / n * ww, p[1] - dx / n * ww]);
+      }
+      g.beginPath(); g.moveTo(Lp[0][0], Lp[0][1]); Lp.forEach(function (p) { g.lineTo(p[0], p[1]); }); for (var k2 = Rp.length - 1; k2 >= 0; k2--) g.lineTo(Rp[k2][0], Rp[k2][1]); g.closePath();
+      g.fillStyle = lin(x0 - w, y0, x0 + w, y0 + L, [[0, hairLight], [0.45, hair], [1, hairDark]]); g.fill();
+      g.strokeStyle = shade(hair, -0.4); g.lineWidth = 0.8; g.globalAlpha = 0.6; g.stroke(); g.globalAlpha = 1;
+      g.strokeStyle = hairLight; g.globalAlpha = 0.5; g.lineWidth = 0.9;
+      for (var f = -1; f <= 1; f += 2) { g.beginPath(); for (var k3 = 2; k3 < 20; k3++) { var a = Lp[k3], b = Rp[k3], m = 0.5 + f * 0.2; if (k3 === 2) g.moveTo(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m); else g.lineTo(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m); } g.stroke(); }
+      g.globalAlpha = 1;
+    }
+    function scrunchie(x, y, rr0) { g.fillStyle = shade(shirt, 0.1); g.beginPath(); g.ellipse(x, y, rr0, rr0 * 0.62, 0, 0, Math.PI * 2); g.fill(); g.strokeStyle = shade(shirt, -0.35); g.lineWidth = 1; g.stroke(); }
+    var tailL = { medium: 46, long: 60, xlong: 92 }[len] || 46;
     function backHair() {
-      if (len !== 'long' && len !== 'xlong') return;
+      if (puff && style === 'poofy') {                                 // a big soft round cloud of hair behind the head
+        for (var k = 0; k < 16; k++) { var an = Math.PI * 0.9 + k / 15 * Math.PI * 1.2; blob(cx + Math.cos(an) * (r + 9), cy - 3 + Math.sin(an) * (r + 10), 12, k % 2); }
+        g.fillStyle = hair; g.beginPath(); g.ellipse(cx, cy - 4, r + 13, r + 13, 0, 0, Math.PI * 2); g.fill();
+        return;
+      }
+      if (puff) {                                                      // a perm: tight curls round down to the jaw
+        for (var y = cy - 8; y <= cy + 18; y += 6) [-1, 1].forEach(function (sd) { blob(cx + sd * (r + 7), y, 7.5, y % 12 === 0); });
+        return;
+      }
+      if (len !== 'long' && len !== 'xlong' || tied) return;
       var bot = cy + 34, curly = style === 'curly', wid = curly ? r + 9 : r + 4;
       g.fillStyle = lin(0, cy - r, 0, bot, [[0, hairDark], [0.6, shade(hair, -0.2)], [1, hairDark]]);
       g.beginPath(); g.moveTo(cx - wid, cy - 6);
@@ -760,12 +804,33 @@ window.RubenAuth = (function () {
       g.strokeStyle = shade(pants, 0.25); g.globalAlpha = 0.45;
       g.beginPath(); g.moveTo(66, 188); g.quadraticCurveTo(63.5, 199, 66.5, 209); g.moveTo(94, 188); g.quadraticCurveTo(96.5, 199, 93.5, 209); g.stroke();
       g.globalAlpha = 1;
-      // ---------- skate shoes: black uppers, white soles and a side stripe ----------
+      // ---------- shoes: skate shoes, sneakers or boots, in the colour picked ----------
+      var shc = C.shoe[av.shoeColor] || '#26282d', lightShoe = av.shoeColor === 'white' || av.shoeColor === 'nyellow', neon = /^n/.test(av.shoeColor);
+      var trimC = lightShoe ? '#2a2c31' : '#f4f3ee';
       [[63.5, 1], [96.5, -1]].forEach(function (f) {
-        var x = f[0];
-        g.fillStyle = '#1f2125'; g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
-        g.fillStyle = '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
-        g.strokeStyle = '#f4f3ee'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * f[1], 216); g.quadraticCurveTo(x, 212.5, x + 8 * f[1], 217); g.stroke();
+        var x = f[0], d = f[1];
+        if (neon) { g.save(); g.shadowColor = shc; g.shadowBlur = 6; }
+        if (av.shoe === 'boots') {
+          g.fillStyle = lin(0, 200, 0, 222, [[0, shade(shc, 0.15)], [1, shade(shc, -0.2)]]);
+          g.beginPath(); g.moveTo(x - 12, 221); g.lineTo(x - 11, 203); g.quadraticCurveTo(x, 199.5, x + 11, 203); g.lineTo(x + 12, 212); g.quadraticCurveTo(x + 16, 214, x + 16, 221); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = '#2a2622'; rr(x - 15, 220, 32, 6.5, 2); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 1.2; for (var e = 0; e < 3; e++) { g.beginPath(); g.moveTo(x - 4, 205 + e * 4); g.lineTo(x + 4, 206 + e * 4); g.stroke(); }
+          g.fillStyle = shade(shc, -0.3); rr(x - 12, 201.5, 23, 3.5, 1.5); g.fill();
+        } else if (av.shoe === 'sneakers') {
+          g.fillStyle = lin(0, 209, 0, 221, [[0, shade(shc, 0.18)], [1, shade(shc, -0.12)]]);
+          g.beginPath(); g.moveTo(x - 13, 219); g.quadraticCurveTo(x - 13, 210, x - 3, 210); g.quadraticCurveTo(x + 13, 211, x + 16, 219); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = lightShoe ? '#d9dad4' : '#f4f3ee'; rr(x - 15, 218, 32, 7.5, 3.5); g.fill();
+          g.fillStyle = '#3a3c40'; rr(x - 15, 224, 32, 2, 1); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 9 * d, 218); g.quadraticCurveTo(x - 1 * d, 213, x + 9 * d, 214); g.stroke();
+        } else {
+          g.fillStyle = lin(0, 209, 0, 221, [[0, shade(shc, 0.16)], [1, shade(shc, -0.15)]]);
+          g.beginPath(); g.moveTo(x - 13, 220); g.quadraticCurveTo(x - 13, 209, x - 2, 209); g.quadraticCurveTo(x + 14, 210, x + 15, 220); g.closePath(); g.fill();
+          if (neon) g.restore();
+          g.fillStyle = lightShoe ? '#d9dad4' : '#f4f3ee'; rr(x - 15, 219.5, 31, 6.5, 3); g.fill();
+          g.strokeStyle = trimC; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x - 8 * d, 216); g.quadraticCurveTo(x, 212.5, x + 8 * d, 217); g.stroke();
+        }
       });
       // ---------- the long-sleeved shirt: body and sleeves in one ----------
       g.beginPath();
@@ -802,6 +867,8 @@ window.RubenAuth = (function () {
       // ribbed collar
       g.strokeStyle = shade(shirt, -0.32); g.lineWidth = 3; g.beginPath(); g.moveTo(71, 75.5); g.quadraticCurveTo(80, 82, 89, 75.5); g.stroke();
     }
+    // a ponytail swings out from behind the head (over the shoulder, in front of the shirt)
+    if (tied && style === 'ponytail') tail(cx + r * 0.62, cy - r * 0.6, 1, tailL + 12, 8.5);
     // ---------- neck, ears, face ----------
     g.fillStyle = shade(skin, -0.08); g.beginPath(); g.moveTo(cx - 8, cy + 14); g.lineTo(cx - 9, cy + 27); g.quadraticCurveTo(cx, cy + 31, cx + 9, cy + 27); g.lineTo(cx + 8, cy + 14); g.closePath(); g.fill();
     g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(cx, cy + 20, 8, 4, 0, 0, Math.PI * 2); g.fill();
@@ -844,10 +911,21 @@ window.RubenAuth = (function () {
       g.globalAlpha = 0.35; g.fillStyle = hairDark;
       for (var i = 0; i < 70; i++) { var a = Math.random() * Math.PI, d = Math.random() * r; g.fillRect(cx + Math.cos(a) * d - 0.5, cy - 13 - Math.sin(a) * d * 0.55, 1, 1); }
       g.restore();
-    } else if (style === 'curly') {
+    } else if (tied) {
+      // pulled back smooth over the top, a little side part and combed lines toward the tie
+      g.fillStyle = hairTop; g.beginPath();
+      g.moveTo(cx - r - 1, cy + 2); g.bezierCurveTo(cx - r - 3, cy - r - 4, cx + r + 3, cy - r - 4, cx + r + 1, cy + 2);
+      g.lineTo(cx + r - 2, cy + 1); g.bezierCurveTo(cx + r - 3, cy - 12, cx + 6, cy - 17, cx, cy - 16); g.bezierCurveTo(cx - 6, cy - 17, cx - r + 3, cy - 12, cx - r + 2, cy + 1); g.closePath(); g.fill();
+      g.strokeStyle = hairLight; g.lineWidth = 1.1; g.globalAlpha = 0.6;
+      for (var cI = -2; cI <= 2; cI++) { g.beginPath(); g.moveTo(cx + cI * 8, cy - 15); g.quadraticCurveTo(cx + cI * 9, cy - r + 2, cx + cI * 4, cy - r - 3); g.stroke(); }
+      g.globalAlpha = 1;
+    } else if (puff && style === 'poofy') {
+      // a soft fringe of the cloud over the forehead
+      [[-17, -14, 9], [-7, -19, 10], [5, -19, 10], [16, -15, 9], [-r - 3, -4, 8], [r + 3, -4, 8]].forEach(function (p, i) { blob(cx + p[0], cy + p[1], p[2], i % 2); });
+    } else if (style === 'curly' || style === 'perm' || style === 'poofy') {
       var pts = [];
       for (var k = 0; k <= 12; k++) { var an = Math.PI + k / 12 * Math.PI; pts.push([cx + Math.cos(an) * (r + 4), cy - 4 + Math.sin(an) * (r + 5)]); }
-      for (var yy = cy - 2; yy <= cy + Math.min(drop, 14); yy += 7) { pts.push([cx - r - 4, yy]); pts.push([cx + r + 4, yy]); }
+      for (var yy = cy - 2; yy <= cy + Math.min(drop, puff ? 20 : 14); yy += 7) { pts.push([cx - r - (puff ? 6 : 4), yy]); pts.push([cx + r + (puff ? 6 : 4), yy]); }
       [[-12, -16], [-4, -18], [5, -17], [13, -15]].forEach(function (p) { pts.push([cx + p[0], cy + p[1]]); });   // curls over the forehead
       pts.forEach(function (p) {
         g.fillStyle = rad(p[0] - 2, p[1] - 2, 1, 8.5, [[0, hairLight], [0.6, hair], [1, hairDark]]);
@@ -879,7 +957,12 @@ window.RubenAuth = (function () {
     }
 
     g.restore();
-    frontLocks();
+    if (tied && style === 'pigtails') [-1, 1].forEach(function (sd) {    // two tails from just above the ears, swinging out
+      tail(cx + sd * (r + 1), cy - 4, sd, tailL, 7.5); scrunchie(cx + sd * (r + 1), cy - 4, 4.5);
+    });
+    if (tied && style === 'ponytail') scrunchie(cx + r * 0.62, cy - r * 0.6, 4.5);
+    if (tied && style === 'bun' && (hat === 'none')) { blob(cx, cy - r - 9, 11, true); g.strokeStyle = shade(hair, -0.35); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy - r - 9, 7, 0.3, 2.8); g.stroke(); scrunchie(cx, cy - r - 0.5, 5.5); }
+    if (!tied && !puff) frontLocks();
     // ---------- hats ----------
     var hc = C.hat[hat];
     if (hat === 'capF' || hat === 'capB') {
@@ -933,6 +1016,7 @@ window.RubenAuth = (function () {
     '.rga-avopts{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;max-height:min(62vh,460px);overflow-y:auto;padding-right:4px}' +
     '.rga-avrow>span{display:block;font-size:13px;font-weight:600;color:#c5cdd8;margin-bottom:5px}' +
     '.rga-avrow .rga-chips button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font-size:13.5px;line-height:1.1}' +
+    '.rga-avrow .rga-chips button[hidden]{display:none}' +
     '.rga-avrow .rga-chips button.on{border-color:#52f502;background:#24301f;box-shadow:0 0 0 2px rgba(82,245,2,0.25)}' +
     '.rga-avrow .rga-chips i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,0.35)}' +
     '.rga-avbtns{display:flex;gap:10px;margin-top:16px}.rga-avbtns .rga-go,.rga-avbtns .rga-cancel{margin:0;flex:1}' +
@@ -946,6 +1030,7 @@ window.RubenAuth = (function () {
     if (key === 'skin') return C.skin[v];
     if (key === 'shirt') return C.shirt[v];
     if (key === 'pants') return C.pants[v];
+    if (key === 'shoeColor') return C.shoe[v];
     return null;
   }
   function buildAvatarModal() {
@@ -955,7 +1040,7 @@ window.RubenAuth = (function () {
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Customize avatar');
     var card = el('div', 'rga-card rga-avcard');
     var brand = el('div', 'rga-brand'); brand.appendChild(el('div', 'rga-title', 'Customize Avatar'));
-    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Chimney and The Wick')); card.appendChild(brand);
+    brand.appendChild(el('div', 'rga-sub', 'Your look in Southbank, Opex, Chimney and more')); card.appendChild(brand);
     var body = el('div', 'rga-avbody'); card.appendChild(body);
     var cv = document.createElement('canvas'); cv.className = 'rga-avprev'; cv.width = 320; cv.height = 480; body.appendChild(cv);
     var opts = el('div', 'rga-avopts'); body.appendChild(opts);
@@ -967,7 +1052,7 @@ window.RubenAuth = (function () {
         var b = el('button'); b.type = 'button';
         var sw = swatch(o[0], c[0]); if (sw) { var i = el('i'); i.style.background = sw; b.appendChild(i); }
         b.appendChild(document.createTextNode(c[1]));
-        b.addEventListener('click', function () { AV.cur[o[0]] = c[0]; renderAvatarModal(); });
+        b.addEventListener('click', function () { AV.cur[o[0]] = c[0]; if (!avStyleOk(AV.cur.hairLength, AV.cur.hairStyle)) AV.cur.hairStyle = 'straight'; renderAvatarModal(); });
         chips.appendChild(b); return { b: b, v: c[0] };
       });
       opts.appendChild(row);
@@ -993,7 +1078,7 @@ window.RubenAuth = (function () {
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 160, 240);
     drawAvatar(g, AV.cur, false);
     Object.keys(AV.btns).forEach(function (k) {
-      AV.btns[k].forEach(function (x) { x.b.className = x.v === AV.cur[k] ? 'on' : ''; x.b.setAttribute('aria-pressed', x.v === AV.cur[k]); });
+      AV.btns[k].forEach(function (x) { x.b.className = x.v === AV.cur[k] ? 'on' : ''; x.b.setAttribute('aria-pressed', x.v === AV.cur[k]); x.b.hidden = k === 'hairStyle' && !avStyleOk(AV.cur.hairLength, x.v); });
     });
   }
   function editAvatar() {
@@ -1409,7 +1494,7 @@ window.RubenLB = (function () {
   function drawKid(g, o) {
     var av = o.av || avatar, C = avColors();
     var skin = C.skin[av.skin] || '#c8906a', hair = C.hair[av.hairColor] || '#5a3a22', shirt = C.shirt[av.shirt] || '#3d9e43', pants = C.pants[av.pants] || '#3b5f96';
-    var len = av.hairLength, style = av.hairStyle, hat = av.hat, hatC = C.hat[hat] || '#1f3a6b';
+    var len = av.hairLength, style = av.hairStyle === 'perm' || av.hairStyle === 'poofy' ? 'curly' : av.hairStyle, hat = av.hat, hatC = C.hat[hat] || '#1f3a6b';
     var hairDark = mix(hair, -0.3), HX = 4, HY = -84, HR = 21;            // the head
     g.save();
     if (o.duck) g.scale(1.14, 0.62);
