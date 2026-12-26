@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank, The Wick, Opex and Fable. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=7"></script>
+<script src="rg-api.js?v=8"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1458,7 +1458,7 @@ window.RubenAuth = (function () {
 
   function renderChats() {
     var invite = null;
-    frame('Messages', '', { tabs: true, act: '+ Group', onAct: newGroup });
+    frame('Messages', '', { tabs: true, act: '+ New', onAct: newGroup });
     if (!MS.loaded) { note('Loading…'); return; }
     var friends = MS.friends.filter(function (f) { return f.st === 'friend'; });
     if (!MS.chats.length && !friends.length) { note('No chats yet. Add some friends on the Friends tab: once they say yes, you can message them, and invite them from a game\'s lobby.'); return; }
@@ -1534,23 +1534,30 @@ window.RubenAuth = (function () {
   }
   function msgPollNow() { msgBusy = false; msgPoll(); }
 
+  // + New: pick one or more friends; optionally give it a nickname ("the gang") so it's easy to find in the list
   function newGroup() {
     var friends = MS.friends.filter(function (f) { return f.st === 'friend'; });
-    frame('New group', 'Pick friends to chat with', { back: true, onBack: function () { msgView('chats'); } });
-    if (!friends.length) { note('Add some friends first (the Friends tab). Once they say yes, you can put them in a group.'); return; }
-    var ni = document.createElement('input'); ni.className = 'rgm-in'; ni.placeholder = 'Group name (like "Opex squad")'; ni.maxLength = 30; ni.style.flex = 'none';
-    MP.body.appendChild(ni);
+    MP.view = 'new';                                  // (so the refresh every few seconds leaves this form alone)
+    frame('New message', 'Pick one or more friends', { back: true, onBack: function () { msgView('chats'); } });
+    if (!friends.length) { note('Add some friends first (the Friends tab). Once they say yes, you can message them.'); return; }
     var picks = friends.map(function (f) {
       var l = el('label', 'rgm-pick'), c = document.createElement('input'); c.type = 'checkbox';
       l.appendChild(c); l.appendChild(el('span', 'rgm-face', f.n.charAt(0).toUpperCase())); l.appendChild(el('b', '', f.n)); MP.body.appendChild(l);
+      c.addEventListener('change', paint);
       return { f: f, c: c };
     });
-    var err = el('div', 'rgm-err'), go = el('button', 'rgm-big', 'Make the group'); go.type = 'button';
+    var nl = el('div', 'rgm-h', 'Nickname (optional)'), ni = document.createElement('input');
+    ni.className = 'rgm-in'; ni.placeholder = 'Like "the gang"'; ni.maxLength = 30; ni.style.flex = 'none';
+    MP.body.appendChild(nl); MP.body.appendChild(ni);
+    var err = el('div', 'rgm-err'), go = el('button', 'rgm-big', 'Start chatting'); go.type = 'button';
     MP.body.appendChild(err); MP.body.appendChild(go);
+    function paint() {
+      var n = picks.filter(function (p) { return p.c.checked; }).length;
+      go.textContent = n > 1 ? 'Start a group of ' + (n + 1) : 'Start chatting';
+    }
     go.addEventListener('click', function () {
       var us = picks.filter(function (p) { return p.c.checked; }).map(function (p) { return p.f.u; });
       if (!us.length) { err.textContent = 'Pick at least one friend.'; return; }
-      if (!ni.value.trim()) { err.textContent = 'Give the group a name.'; return; }
       go.disabled = true;
       server('chatOpen', [session.token, us, ni.value.trim()], function (r) { msgKick(); openChat(r.id); }, function (e) { go.disabled = false; err.textContent = errText(e); });
     });
@@ -1623,7 +1630,21 @@ window.RubenAuth = (function () {
   }
   function groupMenu(id, info) {
     var backTo = function () { openChat(id); };
+    clearTimeout(MP.timer); MP.view = 'groupmenu'; MP.chat = null;   // (no stray messages drawn into this screen)
     frame(info.name, nameList(info.members), { back: true, onBack: backTo });
+    if (info.owner) {
+      MP.body.appendChild(el('div', 'rgm-h', 'Nickname'));
+      var nr = el('div', 'rgm-add'), nin = document.createElement('input'), nb = el('button', 'rgm-send', 'Save'), nerr = el('div', 'rgm-err');
+      nin.value = info.name; nin.maxLength = 30; nin.placeholder = 'Like "the gang"'; nb.type = 'button';
+      nr.appendChild(nin); nr.appendChild(nb); MP.body.appendChild(nr); MP.body.appendChild(nerr);
+      nb.addEventListener('click', function () {
+        nb.disabled = true; nerr.className = 'rgm-err'; nerr.textContent = '';
+        server('chatRename', [session.token, id, nin.value.trim()], function (r) {
+          nb.disabled = false; info.name = r.name; nerr.className = 'rgm-err ok'; nerr.textContent = 'Saved!'; msgKick();
+          MP.h.firstChild.textContent = r.name;
+        }, function (e) { nb.disabled = false; nerr.textContent = errText(e); });
+      });
+    }
     MP.body.appendChild(el('div', 'rgm-h', 'In this group'));
     info.members.forEach(function (m) { row(m.n.charAt(0).toUpperCase(), m.n, ''); });
     var inGroup = {}; info.members.forEach(function (m) { inGroup[String(m.u).toLowerCase()] = 1; });

@@ -554,6 +554,16 @@ const API = {
     return { ok: true };
   },
 
+  /** The person who started a group can give it a nickname ("the gang") so it's easy to find in the list. */
+  async chatRename(c, token, chatId, name) {
+    const s = await c.session(token), m = await c.member(chatId, s.id);
+    if (m.kind !== 'group') throw oops('Only group chats have nicknames.');
+    if (m.created_by !== s.id) throw oops('Only the person who started this group can change its nickname.');
+    const nm = cleanChatName(name);
+    await c.run('UPDATE chats SET name = ? WHERE id = ?', nm, chatId);
+    return { name: nm };
+  },
+
   async chatLeave(c, token, chatId) {
     const s = await c.session(token), m = await c.member(chatId, s.id);
     if (m.kind !== 'group') throw oops('You can only leave group chats.');
@@ -573,7 +583,7 @@ const API = {
     const top = rows.length ? rows[rows.length - 1].id : 0;
     if (top > (m.last_read || 0)) await c.run('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND player_id = ?', top, chatId, s.id);
     const members = await c.all('SELECT p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id = ?', chatId);
-    return { kind: m.kind, name: m.name || '', members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)) };
+    return { kind: m.kind, name: m.name || '', owner: m.created_by === s.id, members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)) };
   },
 
   /** Send a message (emoji welcome; kept friendly: the same filter as player names, and no links, emails or phone numbers). */
@@ -986,7 +996,7 @@ class Ctx {
     return { ok: true };
   }
   async member(chatId, id) {
-    const m = await this.first('SELECT m.last_read, c.kind, c.name FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.chat_id = ? AND m.player_id = ?', String(chatId || ''), id);
+    const m = await this.first('SELECT m.last_read, c.kind, c.name, c.created_by FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.chat_id = ? AND m.player_id = ?', String(chatId || ''), id);
     if (!m) throw oops('That chat isn\'t there any more.');
     return m;
   }
