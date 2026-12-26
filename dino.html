@@ -7800,6 +7800,19 @@ window.RubenLB = (function () {
     d.vy = lerp(d.vy, clamp((ty - d.y) * 1.4, -12, 12), Math.min(1, dt * 3)); d.y += d.vy * dt;
     return (THEME === 'valley' ? Math.max(F.v, Math.hypot(F.vx, F.vz)) : F.v) * clamp(0.85 + (gap - 2.5) / 9, 0.6, THEME === 'valley' ? 2.2 : 1.9);
   }
+  // level 12: a flyer never gets high overhead (straight down out of the sky is impossible to see coming, let alone
+  // shoot). It stays below a cone round you, no more than about 38 degrees up from where you sit: if it would rise
+  // above it, it's nudged out and down onto it, half and half, so it slides along the edge rather than jumping, and
+  // its final strike always comes in from the front or the side, near eye level.
+  var ZEN_TAN = Math.tan(38 * Math.PI / 180);
+  function keepOutOfZenith(d, cam) {
+    var dx = d.x - cam.x, dz = d.z - cam.z, hd = Math.hypot(dx, dz), e = d.y - cam.y - (hd * ZEN_TAN + 0.8);
+    if (e <= 0) return;
+    if (hd < 0.05) { dx = Math.sin(d.yaw); dz = Math.cos(d.yaw); hd = 1; }
+    var out = e * 0.5 / ZEN_TAN;
+    d.x += dx / hd * out; d.z += dz / hd * out; d.y -= e * 0.5;
+    if (d.vy > 0) d.vy = 0;
+  }
   // flyers never fly into the stone (level 11's pillars and the ridge)
   function keepOffStone(d) {
     var pn = pillarNear(d.x, d.y, d.z, 3.5);
@@ -8258,6 +8271,7 @@ window.RubenLB = (function () {
       if (jl < 2.6 && jl > 1e-3) { d.x = cam.x + jx / jl * 2.6; d.z = cam.z + jz / jl * 2.6; }
     }
     if (THEME === 'peaks' && d.fly && d.state !== 'eat' && !d.perch) keepOffStone(d);
+    if (THEME === 'valley' && d.fly && d.state !== 'eat' && d.state !== 'flee' && d.state !== 'gone' && !d.perch) keepOutOfZenith(d, cam);
     if (THEME === 'geyser' && d.state !== 'eat') {                                       // round the hot springs, never through them
       var pu = uOf(d.x, -d.z), pdd = -d.z, hp = geyserPoolAt(pu, pdd, 0.7);
       if (hp) { var qx = d.x - hp.x, qz = pdd - hp.d, ql = Math.hypot(qx, qz) || 1, rr2 = hp.r + 0.7; d.x = hp.x + qx / ql * rr2; d.z = -(hp.d + qz / ql * rr2); d.y = groundW(d.x, d.z); }
