@@ -9,7 +9,7 @@
 <meta property="og:title" content="Confessions of a Chocoholic · Ruben Games"><meta property="og:description" content="Race a Valentine's obstacle course filling your basket with chocolate. Dodge Cupid's arrows!"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=4"></script>
+<script src="rg-api.js?v=5"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pacifico&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #ffd6e4;
@@ -389,6 +389,8 @@ window.RubenAuth = (function () {
   function onReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
 
   var ICON = {
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
     head: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.3" r="4.3"/><path d="M3.6 21.2c.5-4.6 4-7.6 8.4-7.6s7.9 3 8.4 7.6z"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>',
@@ -413,9 +415,10 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
+    [['chat', 'Messages & Friends', function () { openMessages(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
+      if (it[0] === 'chat') { var cnt = el('span', 'rgm-n'); cnt.hidden = true; b.appendChild(cnt); b._cnt = cnt; }
       b.addEventListener('click', function () { close(); it[2](); });
       menu.appendChild(b);
     });
@@ -446,6 +449,7 @@ window.RubenAuth = (function () {
     wrap.appendChild(btn); wrap.appendChild(menu);
     parent.appendChild(wrap);
     var h = { wrap: wrap, btn: btn, menu: menu, nm: nm, un: un, who: who, close: close, face: face, faceCv: faceCv, faceKey: '' };
+    var cb = menu.querySelector('.rgm-n'); if (cb) h.msgCount = cb;
     heads.push(h);
     renderHeads();
     return wrap;
@@ -471,6 +475,7 @@ window.RubenAuth = (function () {
     });
   }
   document.addEventListener('click', closeAllMenus);
+  var _rh = renderHeads; renderHeads = function () { _rh(); if (typeof renderBadges === 'function' && heads.length) renderBadges(); };
 
   // ---------------------------------------------------------------- the "Who's playing?" screen
   // No passwords: start typing your name, then tap it in the list (or make a new player).
@@ -583,8 +588,8 @@ window.RubenAuth = (function () {
     save(); addRecent(r.user); M.user.value = ''; M.user.disabled = false; closeModal(); emit('signin');
   }
   function oops(e) { M.user.disabled = false; renderList(); M.err.textContent = errText(e); }
-  function signInAs(u) { setBusy('Starting…'); server('authSignIn', [u], done, oops); }
-  function createPlayer(u) { setBusy('Making your player…'); roster = null; server('authSignUp', [u], done, oops); }
+  function signInAs(u) { pinForName(u); }
+  function createPlayer(u) { roster = null; showPin({ mode: 'new', user: u, name: u, onBack: function () { show('signin', { switching: switching }); } }); }
 
   function show(m, opts) {
     buildModal();
@@ -1107,20 +1112,37 @@ window.RubenAuth = (function () {
   function changePassword() {}
   function switchPlayer() { show('signin', { switching: true }); }
   function signOut() {
-    closeAvatar();
+    closeAvatar(); closeMsg(); closePin(); clearTimeout(msgTimer); MS.loaded = false; MS.unread = MS.requests = 0; MS.chats = []; MS.friends = [];
     session = null; save(); emit('signout');
     show('signin', { switching: false });
   }
   function expired() {
-    if (!session && modalOpen()) return;
+    if (!session && (modalOpen() || pinOpen())) return;
+    closeMsg(); clearTimeout(msgTimer);
+    var t = session && session.token;
     session = null; save(); emit('signout');
-    show('signin', { switching: false });
-    M.err.textContent = 'Please sign in again.';
+    function again() { if (pinOpen()) return; show('signin', { switching: false }); M.err.textContent = 'Please sign in again.'; }
+    if (!t) { again(); return; }
+    // a sign-in from before PINs: go straight to setting up (or typing) the PIN
+    server('authMe', [t], function (r) { if (r && (r.needsPin || r.mustChange)) pinFromMe(r, t); else again(); }, again);
+  }
+  function pinFromMe(r, token) {
+    pendingOld = r.needsPin ? { token: token, user: r.user, name: r.name } : null;
+    var back = function () { show('signin', { switching: false }); };
+    if (r.mustChange) showPin({ mode: 'change', user: r.user, name: r.name, token: token, needQs: !r.hasSq, noBack: true });
+    else if (r.hasPin) showPin({ mode: 'enter', user: r.user, name: r.name, onBack: back });
+    else showPin({ mode: 'setup', user: r.user, name: r.name, token: token, onBack: back });
   }
 
   // While the sign-in screen is up, keys aimed at the page underneath (e.g. Space = Start) are swallowed.
   ['keydown', 'keyup', 'keypress'].forEach(function (t) {
     window.addEventListener(t, function (e) {
+      if (pinOpen() && !PN.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (msgOpen() && !MP.modal.contains(e.target)) {
+        e.stopImmediatePropagation(); e.preventDefault();
+        if (t === 'keydown' && e.key === 'Escape') closeMsg();
+        return;
+      }
       if (avatarOpen() && !AV.modal.contains(e.target)) {
         e.stopImmediatePropagation(); e.preventDefault();
         if (t === 'keydown' && e.key === 'Escape') closeAvatar();
@@ -1147,6 +1169,611 @@ window.RubenAuth = (function () {
     a.setAttribute('href', h + (h.indexOf('?') < 0 ? '?' : '&') + 's=' + encodeURIComponent(session.token));
   }, true);
 
+  // ---------------------------------------------------------------- PINs
+  // Every player has a 5-digit PIN and 3 security questions (for when they forget it). A player from before PINs
+  // sets theirs up the next time they come, on any page, before they can play; but only on a browser they've
+  // already played on (so nobody else can grab their name and set a PIN for it).
+  var SQ = ['What is the name of your favorite pet?', 'What is your favorite color?', 'What is the name of your first grade teacher?',
+    'What is your favorite food?', 'What is your favorite animal?', 'What is your middle name?', 'What is your best friend\'s first name?',
+    'What is your favorite sport?', 'What is your favorite ice cream flavor?', 'What is your favorite book or movie?',
+    'What town were you born in?', 'What is your favorite holiday?'];
+  var pendingOld = null;                 // a sign-in from before PINs, waiting for its PIN to be set up
+  // the players who'd played on this browser when PINs arrived (remembered once, the first time this version runs)
+  var claimable = (function () {
+    if (!local) return [];
+    try {
+      var v = local.getItem('rgClaim');
+      if (v === null) { var r = recent(); local.setItem('rgClaim', JSON.stringify(r)); return r; }
+      return JSON.parse(v) || [];
+    } catch (e) { return []; }
+  })();
+  function canClaim(u) {
+    u = String(u || '').toLowerCase();
+    if (pendingOld && String(pendingOld.user || '').toLowerCase() === u) return true;
+    return claimable.some(function (x) { return String(x).toLowerCase() === u; });
+  }
+  var PN = null;
+  function pinCss() {
+    if (document.getElementById('rgpCss')) return;
+    var st = document.createElement('style'); st.id = 'rgpCss';
+    st.textContent =
+      '.rgp .rga-card{width:min(430px,100%)}' +
+      '.rgp h2{font:700 22px/1.15 Outfit,Inter,sans-serif;margin:0 0 4px;text-align:center;color:#e9edf3}' +
+      '.rgp p.rgp-lead{color:#97a1b0;font-size:14.5px;line-height:1.45;margin:0 0 16px;text-align:center}' +
+      '.rgp .rgp-pin input{font:700 26px/1 Outfit,Inter,sans-serif;letter-spacing:12px;text-align:center;height:56px}' +
+      '.rgp .rgp-sec{margin:6px 0 4px;padding-top:14px;border-top:1px solid #2a3240}' +
+      '.rgp .rgp-sec>b{display:block;font:600 15px Outfit,Inter,sans-serif;color:#e9edf3;margin-bottom:2px}' +
+      '.rgp .rgp-sec>small{display:block;color:#97a1b0;font-size:12.5px;margin-bottom:10px}' +
+      '.rgp select{width:100%;height:42px;padding:0 10px;border-radius:10px;border:1px solid #2a3240;background:#0d1016;color:#e9edf3;font:500 14px Inter,system-ui,sans-serif;margin-bottom:6px}' +
+      '.rgp .rgp-q{margin-bottom:12px}.rgp .rgp-q .rga-inp input{height:42px}' +
+      '.rgp .rgp-qtext{font-size:14px;font-weight:600;color:#c5cdd8;margin-bottom:6px}' +
+      '.rgp .rgp-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px}' +
+      '.rgp .rgp-links button{background:none;border:0;color:#97a1b0;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;padding:4px;box-shadow:none}' +
+      '.rgp .rgp-links button:hover{color:#52f502}.rgp [hidden]{display:none!important}';
+    document.head.appendChild(st);
+  }
+  function buildPin() {
+    if (PN) return PN;
+    pinCss();
+    var modal = el('div', 'rga rga-modal rgp'); modal.hidden = true;
+    modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+    var form = el('form', 'rga-card'); form.noValidate = true; form.autocomplete = 'off'; modal.appendChild(form);
+    var h = el('h2'), lead = el('p', 'rgp-lead');
+    form.appendChild(h); form.appendChild(lead);
+    function pinField(label) {
+      var f = el('label', 'rga-field'); f.appendChild(el('span', '', label));
+      var w = el('div', 'rga-inp rgp-pin'), i = document.createElement('input');
+      i.type = 'password'; i.inputMode = 'numeric'; i.pattern = '[0-9]*'; i.maxLength = 5; i.autocomplete = 'off'; i.placeholder = '•••••';
+      i.addEventListener('input', function () { i.value = i.value.replace(/\D/g, '').slice(0, 5); });
+      w.appendChild(i); f.appendChild(w); form.appendChild(f);
+      return { f: f, i: i };
+    }
+    var p1 = pinField('Your 5-digit PIN'), p2 = pinField('Type it again');
+    // security questions: pick 3 and answer them (setup), or answer the 3 you picked (forgot PIN)
+    var sec = el('div', 'rgp-sec'); sec.appendChild(el('b', '', 'Security questions')); var secNote = el('small', '', 'If you forget your PIN, answering these gets you back in. Pick 3 and remember your answers.'); sec.appendChild(secNote);
+    var qs = [0, 1, 2].map(function (k) {
+      var box = el('div', 'rgp-q'), sel = document.createElement('select'), txt = el('div', 'rgp-qtext');
+      SQ.forEach(function (q, i) { var o = document.createElement('option'); o.value = i; o.textContent = q; sel.appendChild(o); });
+      sel.value = String(k);
+      var w = el('div', 'rga-inp'), a = document.createElement('input'); a.type = 'text'; a.maxLength = 40; a.autocomplete = 'off'; a.placeholder = 'Your answer';
+      w.appendChild(a); box.appendChild(sel); box.appendChild(txt); box.appendChild(w); sec.appendChild(box);
+      sel.addEventListener('change', function () { fixQs(sel); });
+      return { box: box, sel: sel, txt: txt, a: a };
+    });
+    function fixQs(changed) {                          // keep the 3 questions different
+      var used = {};
+      qs.forEach(function (q) { if (q.sel === changed) used[q.sel.value] = 1; });
+      qs.forEach(function (q) {
+        if (q.sel === changed) return;
+        if (used[q.sel.value]) { for (var i = 0; i < SQ.length; i++) if (!used[i] && !qs.some(function (o) { return o !== q && o.sel.value === String(i); })) { q.sel.value = String(i); break; } }
+        used[q.sel.value] = 1;
+      });
+    }
+    form.appendChild(sec);
+    var err = el('div', 'rga-err'); err.setAttribute('role', 'alert'); form.appendChild(err);
+    var go = el('button', 'rga-go'); go.type = 'submit'; form.appendChild(go);
+    var links = el('div', 'rgp-links'), back = el('button', '', '← Back'), forgot = el('button', '', 'Forgot PIN?');
+    back.type = forgot.type = 'button'; links.appendChild(back); links.appendChild(forgot); form.appendChild(links);
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    document.body.appendChild(modal);
+    PN = { modal: modal, form: form, h: h, lead: lead, p1: p1, p2: p2, sec: sec, secNote: secNote, qs: qs, err: err, go: go, back: back, forgot: forgot, links: links, st: null };
+    form.addEventListener('submit', function (e) { e.preventDefault(); pinSubmit(); });
+    back.addEventListener('click', function () { var st = PN.st; closePin(); if (st && st.onBack) st.onBack(); else show('signin', { switching: false }); });
+    forgot.addEventListener('click', function () { if (PN.st) startRecover(PN.st.user, PN.st.name); });
+    return PN;
+  }
+  function pinOpen() { return !!(PN && !PN.modal.hidden); }
+  function closePin() { if (PN) { PN.modal.hidden = true; PN.st = null; } }
+  // st: { mode: 'enter' | 'setup' | 'new' | 'change' | 'recover' | 'blocked', user, name, token, questions, needQs, onBack, noBack }
+  function showPin(st) {
+    buildPin(); closeModal(); closeAllMenus();
+    PN.st = st;
+    var m = st.mode, nm = st.name || st.user;
+    var titles = { enter: 'Hi, ' + nm + '!', setup: 'Set up your PIN', 'new': 'Welcome, ' + nm + '!', change: 'Pick your own PIN', mine: 'Change your PIN', recover: 'Forgot your PIN?', blocked: 'PIN needed' };
+    var leads = {
+      enter: 'Type your 5-digit PIN.',
+      setup: 'Ruben Games has PINs now, ' + nm + '. Pick 5 numbers you\'ll remember: you\'ll type them each time you sign in.',
+      'new': 'Pick a 5-number PIN you\'ll remember: you\'ll type it each time you sign in.',
+      change: 'You signed in with a PIN from ' + HELP_CONTACT + '. Now pick your own 5 numbers.',
+      mine: 'Pick a new 5-number PIN.',
+      recover: 'Answer your 3 security questions, then pick a new PIN.',
+      blocked: nm + ' hasn\'t set up a PIN yet. Set it up on the device ' + nm + ' usually plays on, or ask ' + HELP_CONTACT + ' to reset it.'
+    };
+    PN.h.textContent = titles[m]; PN.lead.textContent = leads[m];
+    var asking = m !== 'blocked';
+    PN.p1.f.hidden = !asking; PN.p1.f.querySelector('span').textContent = m === 'enter' ? 'PIN' : m === 'recover' || m === 'change' || m === 'mine' ? 'New 5-digit PIN' : 'Your 5-digit PIN';
+    PN.p2.f.hidden = !asking || m === 'enter';
+    var pickQs = m === 'setup' || m === 'new' || (m === 'change' && st.needQs);
+    PN.sec.hidden = !(pickQs || m === 'recover');
+    if (m === 'recover') PN.form.insertBefore(PN.sec, PN.p1.f); else PN.form.insertBefore(PN.sec, PN.err);   // (forgot PIN: the questions come first)
+    PN.secNote.textContent = m === 'recover' ? 'Spelling counts, capitals don\'t.' : 'If you forget your PIN, answering these gets you back in. Pick 3 and remember your answers.';
+    PN.qs.forEach(function (q, k) {
+      q.a.value = ''; q.sel.hidden = m === 'recover'; q.txt.hidden = m !== 'recover';
+      if (m === 'recover') q.txt.textContent = (st.questions || [])[k] || ''; else q.sel.value = String(k);
+    });
+    PN.p1.i.value = PN.p2.i.value = '';
+    PN.err.textContent = ''; PN.err.className = 'rga-err';
+    PN.go.hidden = !asking; PN.go.disabled = false;
+    PN.go.textContent = { enter: 'Sign in', setup: 'Save my PIN', 'new': 'Start playing', change: 'Save my PIN', mine: 'Save my PIN', recover: 'Reset my PIN' }[m] || 'OK';
+    PN.back.hidden = !!st.noBack; PN.back.textContent = m === 'setup' && st.noBack ? '' : '← Back';
+    PN.forgot.hidden = m !== 'enter';
+    PN.modal.hidden = false;
+    setTimeout(function () { try { (m === 'recover' ? PN.qs[0].a : PN.p1.i).focus(); } catch (e) {} }, 40);
+  }
+  function pinFail(e) {
+    PN.go.disabled = false; PN.err.className = 'rga-err'; PN.err.textContent = errText(e);
+    if (PN.st && PN.st.mode === 'enter') { PN.p1.i.value = ''; try { PN.p1.i.focus(); } catch (er) {} }
+  }
+  function pinDone(r) {
+    var st = PN && PN.st;
+    closePin(); pendingOld = null;
+    session = { token: r.token, name: r.name, user: r.user, avatar: r.avatar || null };
+    save(); addRecent(r.user); emit('signin');
+    if (r.mustChange) showPin({ mode: 'change', user: r.user, name: r.name, token: r.token, needQs: !r.hasSq, noBack: true });
+    msgKick();
+  }
+  function pinSubmit() {
+    var st = PN.st; if (!st) return;
+    var pin = PN.p1.i.value, m = st.mode;
+    PN.err.textContent = '';
+    if (!/^\d{5}$/.test(pin)) { PN.err.textContent = 'Your PIN is 5 numbers.'; return; }
+    if (m !== 'enter' && PN.p2.i.value !== pin) { PN.err.textContent = 'The two PINs don\'t match. Type them again.'; PN.p2.i.value = ''; return; }
+    var qa = null;
+    if (!PN.sec.hidden && m !== 'recover') {
+      qa = PN.qs.map(function (q) { return [+q.sel.value, q.a.value.trim()]; });
+      if (qa.some(function (q) { return !q[1]; })) { PN.err.textContent = 'Answer all 3 security questions.'; return; }
+      if (qa[0][0] === qa[1][0] || qa[0][0] === qa[2][0] || qa[1][0] === qa[2][0]) { PN.err.textContent = 'Pick 3 different questions.'; return; }
+    }
+    PN.go.disabled = true;
+    if (m === 'enter') server('authSignIn', [st.user, pin], function (r) {
+      if (r && r.needsSetup) { if (canClaim(st.user)) showPin({ mode: 'setup', user: r.user, name: r.name }); else showPin({ mode: 'blocked', user: r.user, name: r.name }); return; }
+      pinDone(r);
+    }, pinFail);
+    else if (m === 'new') server('authSignUp', [st.user, pin, qa], pinDone, pinFail);
+    else if (m === 'setup') server('authSetPin', [st.token || null, st.user, pin, qa], pinDone, pinFail);
+    else if (m === 'change' || m === 'mine') server('authSetPin', [st.token, st.user, pin, qa], function (r) {
+      PN.err.className = 'rga-err ok'; PN.err.textContent = 'PIN saved!'; setTimeout(function () { pinDone(r); }, 500);
+    }, pinFail);
+    else if (m === 'recover') {
+      var ans = PN.qs.map(function (q) { return q.a.value; });
+      if (ans.some(function (a) { return !a.trim(); })) { PN.go.disabled = false; PN.err.textContent = 'Answer all 3 questions.'; return; }
+      server('authRecover', [st.user, ans, pin], pinDone, pinFail);
+    }
+  }
+  function startRecover(user, name) {
+    PN.go.disabled = true; PN.err.textContent = '';
+    server('authRecoverStart', [user], function (r) {
+      showPin({ mode: 'recover', user: r.user, name: r.name, questions: r.questions, onBack: function () { showPin({ mode: 'enter', user: r.user, name: r.name }); } });
+    }, pinFail);
+  }
+  // picked a name on the "Who's playing?" screen
+  function pinForName(u) {
+    setBusy('Checking…');
+    server('authPinState', [u], function (r) {
+      M.user.disabled = false;
+      if (r.hasPin) showPin({ mode: 'enter', user: r.user, name: r.name });
+      else if (canClaim(r.user)) showPin({ mode: 'setup', user: r.user, name: r.name, token: pendingOld && pendingOld.user.toLowerCase() === r.user.toLowerCase() ? pendingOld.token : null });
+      else showPin({ mode: 'blocked', user: r.user, name: r.name });
+    }, oops);
+  }
+  function changePin() { if (session) showPin({ mode: 'mine', user: session.user, name: session.name, token: session.token }); }
+
+  // ---------------------------------------------------------------- friends, messages and game invites
+  // Friends first: a friend request has to be accepted before two players can message each other or send invites.
+  // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
+  // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
+  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['south', 'Southbank', '🛹', 1],
+    ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
+    ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
+  function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
+  var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
+  var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
+  var seenInv = {};
+  try { seenInv = JSON.parse(store && store.getItem('rgSeenInv') || '{}') || {}; } catch (e) {}
+  function msgKick() { clearTimeout(msgTimer); msgTimer = setTimeout(msgPoll, 400); }
+  function msgPoll() {
+    clearTimeout(msgTimer);
+    var open = msgOpen();
+    msgTimer = setTimeout(msgPoll, open ? 5000 : 20000);
+    if (!session || msgBusy || document.visibilityState === 'hidden' || pinOpen()) return;
+    msgBusy = true;
+    server('msgState', [session.token], function (r) {
+      msgBusy = false; if (!r) return;
+      MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true;
+      renderBadges(); (r.invites || []).forEach(toastInvite);
+      if (msgOpen() && !MP.sendInv && (MP.view === 'chats' || MP.view === 'friends') && !MP.modal.contains(document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null)) renderMsg();
+    }, function (e) { msgBusy = false; if (isAuthErr(e)) clearTimeout(msgTimer); });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && session) msgKick(); });
+  function renderBadges() {
+    var n = MS.unread + MS.requests;
+    heads.forEach(function (h) {
+      if (!h.badge) { h.badge = el('span', 'rgm-badge'); h.btn.appendChild(h.badge); msgCss(); }
+      h.badge.textContent = n > 9 ? '9+' : String(n); h.badge.hidden = !n || !session;
+      if (h.msgCount) { h.msgCount.textContent = n ? String(n) : ''; h.msgCount.hidden = !n; }
+    });
+  }
+  function nameList(members) {
+    var me = session ? session.user.toLowerCase() : '';
+    return members.filter(function (m) { return String(m.u).toLowerCase() !== me; }).map(function (m) { return m.n; }).join(', ') || 'Just you';
+  }
+  function chatTitle(c) { return c.kind === 'group' ? c.name : nameList(c.members || []); }
+  function ago(t) {
+    var s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 60) return 'now'; if (s < 3600) return Math.floor(s / 60) + 'm'; if (s < 86400) return Math.floor(s / 3600) + 'h';
+    return Math.floor(s / 86400) + 'd';
+  }
+  function joinUrl(g, code) { return '/' + g + (code ? '?join=' + code : ''); }
+  function goPlay(g, code) {
+    var here = (location.pathname.replace(/^\//, '').replace(/\.html$/, '') || 'index');
+    if (here === g && code && typeof window.RG_JOIN === 'function') { closeMsg(); window.RG_JOIN(code); return; }   // already in that game: join right here
+    try { window.top.location.href = joinUrl(g, code); } catch (e) { location.href = joinUrl(g, code); }
+  }
+  function previewOf(m) {
+    if (!m) return '';
+    var who = m.mine ? 'You' : m.n;
+    if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return who + ': ' + gi[2] + ' Let\'s play ' + gi[1] + '!'; }
+    return who + ': ' + m.body;
+  }
+
+  // ---- the panel ----
+  var MP = null;
+  function msgCss() {
+    if (document.getElementById('rgmCss')) return;
+    var st = document.createElement('style'); st.id = 'rgmCss';
+    st.textContent =
+      '.rgm-badge{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#ff3b5c;color:#fff;font:700 11.5px/19px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #0d1016;pointer-events:none}' +
+      '.rgm-badge[hidden]{display:none}.rga-pill{position:relative}' +
+      '.rga-item .rgm-n{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff3b5c;color:#fff;font:700 12px/20px Inter,sans-serif;text-align:center}.rga-item .rgm-n[hidden]{display:none}' +
+      '.rgm{position:fixed;inset:0;z-index:1002;display:flex;padding:12px;background:rgba(6,8,12,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-family:Inter,system-ui,sans-serif;color:#e9edf3}' +
+      '.rgm[hidden]{display:none}.rgm [hidden]{display:none!important}' +
+      '.rgm-card{margin:auto;width:min(460px,100%);height:min(680px,100%);display:flex;flex-direction:column;border-radius:18px;background:#151a22;border:1px solid #2a3240;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden}' +
+      '.rgm-top{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid #2a3240}' +
+      '.rgm-top h2{flex:1;margin:0;font:700 19px/1.2 Outfit,Inter,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rgm-top h2 small{display:block;font:500 12.5px Inter,sans-serif;color:#97a1b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.rgm-ib{flex:none;height:36px;min-width:36px;padding:0 10px;border-radius:10px;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;font:600 14px Inter,sans-serif;cursor:pointer;box-shadow:none}' +
+      '.rgm-ib:hover{border-color:#52f502}' +
+      '.rgm-tabs{display:flex;gap:4px;margin:10px 12px 0;padding:4px;border-radius:12px;background:#0d1016;border:1px solid #2a3240}' +
+      '.rgm-tabs button{flex:1;height:36px;border:0;border-radius:9px;background:none;color:#97a1b0;font:600 14.5px Inter,sans-serif;cursor:pointer;box-shadow:none}' +
+      '.rgm-tabs button.on{background:#1b212b;color:#e9edf3}.rgm-tabs b{display:inline-block;margin-left:6px;min-width:18px;height:18px;border-radius:9px;background:#ff3b5c;color:#fff;font:700 11px/18px Inter;padding:0 5px}' +
+      '.rgm-body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}' +
+      '.rgm-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid #2a3240;background:#1b212b;text-align:left;color:#e9edf3;cursor:pointer;width:100%;font:500 14.5px Inter,sans-serif;box-shadow:none}' +
+      'button.rgm-row:hover{border-color:#52f502}' +
+      '.rgm-face{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#8bff4d,#3cc200);color:#0b1d03;font:700 16px Outfit,sans-serif}' +
+      '.rgm-face.g{background:linear-gradient(145deg,#7ab8ff,#3a6cf0);color:#06122e}' +
+      '.rgm-mid{flex:1;min-width:0;display:flex;flex-direction:column}.rgm-mid b{font:600 15.5px Outfit,Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rgm-mid small{color:#97a1b0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.rgm-un{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:700 12px/22px Inter;text-align:center}' +
+      '.rgm-t{flex:none;color:#97a1b0;font-size:12px}' +
+      '.rgm-sm{flex:none;height:32px;padding:0 11px;border-radius:9px;border:0;cursor:pointer;font:600 13.5px Inter,sans-serif;background:#2a3240;color:#e9edf3;box-shadow:none}' +
+      '.rgm-sm.go{background:#52f502;color:#0b1d03}.rgm-sm.no{background:none;border:1px solid #2a3240;color:#97a1b0}' +
+      '.rgm-h{font:600 12.5px Inter,sans-serif;color:#97a1b0;text-transform:uppercase;letter-spacing:.6px;margin:8px 2px 0}' +
+      '.rgm-note{color:#97a1b0;font-size:14px;padding:10px 4px;text-align:center;line-height:1.45}' +
+      '.rgm-add{display:flex;gap:8px}.rgm-add input,.rgm-in{flex:1;min-width:0;height:42px;padding:0 12px;border-radius:11px;border:1px solid #2a3240;background:#0d1016;color:#e9edf3;font:400 15px Inter,sans-serif;outline:none}' +
+      '.rgm-add input:focus,.rgm-in:focus{border-color:#52f502}' +
+      '.rgm-sug{display:flex;flex-wrap:wrap;gap:6px}.rgm-sug button{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:5px 12px;font:500 13.5px Inter,sans-serif;cursor:pointer;box-shadow:none}' +
+      '.rgm-err{color:#ff9d8a;font-size:13.5px;min-height:18px}.rgm-err.ok{color:#7fd99a}' +
+      '.rgm-msgs{gap:4px}.rgm-b{max-width:78%;padding:8px 12px;border-radius:16px;background:#232a35;font-size:15px;line-height:1.38;word-wrap:break-word;white-space:pre-wrap;align-self:flex-start}' +
+      '.rgm-b.me{align-self:flex-end;background:#2f6d16;color:#f2ffe8}.rgm-who{font:600 12px Inter;color:#97a1b0;margin:6px 6px 0;align-self:flex-start}' +
+      '.rgm-b.big{font-size:34px;background:none;padding:0 4px}' +
+      '.rgm-inv{align-self:stretch;max-width:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#21304a,#1b2333);border:1px solid #3a5a8a}' +
+      '.rgm-inv.me{border-color:#2f6d16;background:linear-gradient(135deg,#1e3318,#18221a)}.rgm-inv .e{font-size:28px}.rgm-inv .rgm-mid small{white-space:normal}' +
+      '.rgm-comp{border-top:1px solid #2a3240;padding:10px;display:flex;flex-direction:column;gap:8px}' +
+      '.rgm-crow{display:flex;gap:6px;align-items:center}.rgm-emo{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-height:150px;overflow-y:auto}' +
+      '.rgm-emo button{border:0;background:none;font-size:22px;padding:4px 0;cursor:pointer;border-radius:8px;box-shadow:none}.rgm-emo button:hover{background:#232a35}' +
+      '.rgm-send{flex:none;height:42px;padding:0 16px;border-radius:11px;border:0;background:#52f502;color:#0b1d03;font:700 15px Outfit,Inter,sans-serif;cursor:pointer}' +
+      '.rgm-send:disabled{opacity:.5}.rgm-pick{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;border:1px solid #2a3240;background:#1b212b;cursor:pointer}' +
+      '.rgm-pick input{width:20px;height:20px;accent-color:#52f502}' +
+      '.rgm-games{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rgm-games button{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;font:600 14px Outfit,Inter,sans-serif;text-align:left;cursor:pointer;box-shadow:none}' +
+      '.rgm-games button:hover{border-color:#52f502}.rgm-games span{font-size:22px}' +
+      '.rgm-big{width:100%;height:46px;border:0;border-radius:12px;background:#52f502;color:#0b1d03;font:700 16px Outfit,Inter,sans-serif;cursor:pointer}' +
+      '.rgm-toasts{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1003;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100% - 24px));font-family:Inter,system-ui,sans-serif}' +
+      '.rgm-toast{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#1b2333;border:1px solid #3a5a8a;color:#e9edf3;box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
+      '.rgm-toast .e{font-size:26px}';
+    document.head.appendChild(st);
+  }
+  function buildMsg() {
+    if (MP) return MP;
+    msgCss();
+    var modal = el('div', 'rgm'); modal.hidden = true; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+    var card = el('div', 'rgm-card'); modal.appendChild(card);
+    var top = el('div', 'rgm-top'), back = el('button', 'rgm-ib', '←'), h = el('h2'), act = el('button', 'rgm-ib'), x = el('button', 'rgm-ib', '✕');
+    back.type = act.type = x.type = 'button'; back.setAttribute('aria-label', 'Back'); x.setAttribute('aria-label', 'Close');
+    top.appendChild(back); top.appendChild(h); top.appendChild(act); top.appendChild(x); card.appendChild(top);
+    var tabs = el('div', 'rgm-tabs'), tC = el('button'), tF = el('button'); tC.type = tF.type = 'button';
+    tabs.appendChild(tC); tabs.appendChild(tF); card.appendChild(tabs);
+    var body = el('div', 'rgm-body'); card.appendChild(body);
+    var comp = el('div', 'rgm-comp'), emo = el('div', 'rgm-emo'), crow = el('div', 'rgm-crow');
+    var eb = el('button', 'rgm-ib', '😊'), gb = el('button', 'rgm-ib', '🎮'), inp = document.createElement('input'), send = el('button', 'rgm-send', 'Send');
+    eb.type = gb.type = send.type = 'button'; eb.title = 'Emoji'; gb.title = 'Invite to a game';
+    inp.className = 'rgm-in'; inp.maxLength = 300; inp.placeholder = 'Message'; inp.autocomplete = 'off';
+    EMOJI.forEach(function (e) { var b = el('button', '', e); b.type = 'button'; b.addEventListener('click', function () { insertAt(inp, e); }); emo.appendChild(b); });
+    emo.hidden = true;
+    crow.appendChild(eb); crow.appendChild(gb); crow.appendChild(inp); crow.appendChild(send);
+    var cerr = el('div', 'rgm-err'); comp.appendChild(emo); comp.appendChild(crow); comp.appendChild(cerr); card.appendChild(comp);
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) {
+      modal.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') { if (MP.view === 'chats' || MP.view === 'friends') closeMsg(); else back.click(); } });
+    });
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeMsg(); });
+    document.body.appendChild(modal);
+    MP = { modal: modal, back: back, h: h, act: act, x: x, tabs: tabs, tC: tC, tF: tF, body: body, comp: comp, emo: emo, eb: eb, gb: gb, inp: inp, send: send, cerr: cerr, view: 'chats', chat: null, msgs: [], last: 0, timer: null };
+    x.addEventListener('click', closeMsg);
+    tC.addEventListener('click', function () { msgView('chats'); });
+    tF.addEventListener('click', function () { msgView('friends'); });
+    back.addEventListener('click', function () { if (MP.onBack) MP.onBack(); else msgView('chats'); });
+    act.addEventListener('click', function () { if (MP.onAct) MP.onAct(); });
+    eb.addEventListener('click', function () { emo.hidden = !emo.hidden; });
+    gb.addEventListener('click', function () { if (MP.chat) pickGame(MP.chat); });
+    send.addEventListener('click', sendMsg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); sendMsg(); } });
+    return MP;
+  }
+  function insertAt(i, t) {
+    var a = i.selectionStart == null ? i.value.length : i.selectionStart, b = i.selectionEnd == null ? a : i.selectionEnd;
+    i.value = (i.value.slice(0, a) + t + i.value.slice(b)).slice(0, 300); try { i.focus(); i.setSelectionRange(a + t.length, a + t.length); } catch (e) {}
+  }
+  function msgOpen() { return !!(MP && !MP.modal.hidden); }
+  function openMessages(view) {
+    if (!session) return;
+    buildMsg(); closeAllMenus();
+    MP.modal.hidden = false; msgView(view || (MS.requests && !MS.unread ? 'friends' : 'chats')); msgKick();
+  }
+  function closeMsg() { if (!MP) return; var was = !MP.modal.hidden; MP.modal.hidden = true; clearTimeout(MP.timer); MP.chat = null; MP.sendInv = null; if (was) msgKick(); }
+  function frame(title, sub, opts) {
+    opts = opts || {};
+    MP.h.textContent = title; if (sub) { var s = el('small', '', sub); MP.h.appendChild(s); }
+    MP.back.hidden = !opts.back; MP.onBack = opts.onBack || null;
+    MP.act.hidden = !opts.act; MP.act.textContent = opts.act || ''; MP.onAct = opts.onAct || null;
+    MP.tabs.hidden = !opts.tabs; MP.comp.hidden = !opts.comp; MP.emo.hidden = true;
+    MP.body.className = 'rgm-body' + (opts.comp ? ' rgm-msgs' : ''); MP.body.innerHTML = '';
+    MP.tC.className = MP.view === 'chats' ? 'on' : ''; MP.tF.className = MP.view === 'friends' ? 'on' : '';
+    MP.tC.innerHTML = 'Chats' + (MS.unread ? '<b>' + MS.unread + '</b>' : '');
+    MP.tF.innerHTML = 'Friends' + (MS.requests ? '<b>' + MS.requests + '</b>' : '');
+  }
+  function msgView(v) { MP.view = v; clearTimeout(MP.timer); MP.chat = null; renderMsg(); }
+  function renderMsg() {
+    if (!MP) return;
+    if (MP.view === 'friends') return renderFriends();
+    if (MP.view === 'chats') return renderChats();
+  }
+  function note(t) { MP.body.appendChild(el('div', 'rgm-note', t)); }
+  function row(face, title, sub, right, onClick, group) {
+    var r = el(onClick ? 'button' : 'div', 'rgm-row'); if (onClick) { r.type = 'button'; r.addEventListener('click', onClick); }
+    r.appendChild(el('span', 'rgm-face' + (group ? ' g' : ''), face));
+    var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', title)); if (sub) mid.appendChild(el('small', '', sub)); r.appendChild(mid);
+    (right || []).forEach(function (x) { r.appendChild(x); });
+    MP.body.appendChild(r); return r;
+  }
+  function btn(t, cls, fn) { var b = el('button', 'rgm-sm' + (cls ? ' ' + cls : ''), t); b.type = 'button'; b.addEventListener('click', function (e) { e.stopPropagation(); fn(b); }); return b; }
+
+  function renderChats() {
+    var invite = MP.sendInv;
+    frame(invite ? 'Invite to ' + gameInfo(invite.game)[1] : 'Messages', invite ? (invite.code ? 'Room code ' + invite.code : '') : '', {
+      tabs: !invite, act: invite ? '' : '+ Group', onAct: newGroup, back: !!invite, onBack: function () { closeMsg(); } });
+    if (!MS.loaded) { note('Loading…'); return; }
+    var friends = MS.friends.filter(function (f) { return f.st === 'friend'; });
+    if (!MS.chats.length && !friends.length) { note('No chats yet. Add some friends on the Friends tab: once they say yes, you can message them and invite them to games.'); return; }
+    if (invite) MP.body.appendChild(el('div', 'rgm-h', 'Send the invite to'));
+    MS.chats.forEach(function (c) {
+      var right = [];
+      if (!invite) { if (c.unread) right.push(el('span', 'rgm-un', String(c.unread))); else if (c.last) right.push(el('span', 'rgm-t', ago(c.last.at))); }
+      else right.push(btn('Send', 'go', function (b) { sendInvite(c.id, b); }));
+      row(c.kind === 'group' ? '👥' : chatTitle(c).charAt(0).toUpperCase(), chatTitle(c), c.last ? previewOf(c.last) : (c.kind === 'group' ? nameList(c.members) : 'Say hi!'), right,
+        invite ? null : function () { openChat(c.id); }, c.kind === 'group');
+    });
+    // friends you haven't chatted with yet
+    var inChat = {}; MS.chats.forEach(function (c) { if (c.kind === 'dm') (c.members || []).forEach(function (m) { inChat[String(m.u).toLowerCase()] = 1; }); });
+    var rest = friends.filter(function (f) { return !inChat[String(f.u).toLowerCase()]; });
+    if (rest.length) {
+      MP.body.appendChild(el('div', 'rgm-h', 'Friends'));
+      rest.forEach(function (f) {
+        row(f.n.charAt(0).toUpperCase(), f.n, invite ? '' : 'Start a chat', invite ? [btn('Send', 'go', function (b) { dmThen(f.u, function (id) { sendInvite(id, b); }); })] : [],
+          invite ? null : function () { dmThen(f.u, openChat); });
+      });
+    }
+  }
+  function dmThen(u, cb) { server('chatOpen', [session.token, [u], ''], function (r) { cb(r.id); }, function (e) { flash(errText(e)); }); }
+  function flash(t) { var n = el('div', 'rgm-err', t); MP.body.insertBefore(n, MP.body.firstChild); setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 5000); }
+
+  function renderFriends() {
+    frame('Friends', '', { tabs: true });
+    var add = el('div', 'rgm-add'), ai = document.createElement('input'), ab = el('button', 'rgm-send', 'Add');
+    ai.placeholder = 'Add a friend: type their name'; ai.maxLength = 24; ai.autocomplete = 'off'; ab.type = 'button';
+    add.appendChild(ai); add.appendChild(ab); MP.body.appendChild(add);
+    var sug = el('div', 'rgm-sug'), aerr = el('div', 'rgm-err'); MP.body.appendChild(sug); MP.body.appendChild(aerr);
+    function suggest() {
+      sug.innerHTML = '';
+      var t = ai.value.trim().toLowerCase(); if (!t || !roster) { if (!roster) loadRoster(); return; }
+      var known = {}; MS.friends.forEach(function (f) { known[String(f.u).toLowerCase()] = 1; }); known[session.user.toLowerCase()] = 1;
+      roster.filter(function (p) { return p.u && !known[p.u.toLowerCase()] && (String(p.n).toLowerCase().indexOf(t) === 0 || p.u.toLowerCase().indexOf(t) === 0); }).slice(0, 8).forEach(function (p) {
+        var b = el('button', '', p.n); b.type = 'button'; b.addEventListener('click', function () { ai.value = p.u; request(); }); sug.appendChild(b);
+      });
+    }
+    function request() {
+      var v = ai.value.trim(); if (!v) return;
+      aerr.className = 'rgm-err'; aerr.textContent = ''; ab.disabled = true;
+      server('friendRequest', [session.token, v], function (r) {
+        ab.disabled = false; ai.value = ''; sug.innerHTML = ''; aerr.className = 'rgm-err ok'; aerr.textContent = 'Friend request sent to ' + r.name + '!'; msgKick();
+      }, function (e) { ab.disabled = false; aerr.textContent = errText(e); });
+    }
+    ai.addEventListener('input', suggest); ai.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); request(); } });
+    ab.addEventListener('click', request);
+    if (!roster) loadRoster();
+    var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), out = MS.friends.filter(function (f) { return f.st === 'out'; }), fr = MS.friends.filter(function (f) { return f.st === 'friend'; });
+    if (inc.length) {
+      MP.body.appendChild(el('div', 'rgm-h', 'Friend requests'));
+      inc.forEach(function (f) {
+        row(f.n.charAt(0).toUpperCase(), f.n, 'wants to be friends', [
+          btn('Accept', 'go', function () { server('friendRespond', [session.token, f.u, true], msgPollNow, function (e) { flash(errText(e)); }); }),
+          btn('No', 'no', function () { server('friendRespond', [session.token, f.u, false], msgPollNow, function (e) { flash(errText(e)); }); })]);
+      });
+    }
+    MP.body.appendChild(el('div', 'rgm-h', 'Your friends'));
+    if (!fr.length) note('No friends yet. Add someone you know by typing their Ruben Games name above.');
+    fr.forEach(function (f) {
+      row(f.n.charAt(0).toUpperCase(), f.n, '', [
+        btn('💬', '', function () { dmThen(f.u, openChat); }),
+        btn('✕', 'no', function (b) {
+          if (b.dataset.sure) server('friendRemove', [session.token, f.u], msgPollNow, function (e) { flash(errText(e)); });
+          else { b.dataset.sure = 1; b.textContent = 'Unfriend?'; }
+        })]);
+    });
+    if (out.length) {
+      MP.body.appendChild(el('div', 'rgm-h', 'Waiting for them to say yes'));
+      out.forEach(function (f) { row(f.n.charAt(0).toUpperCase(), f.n, 'request sent', [btn('Cancel', 'no', function () { server('friendRemove', [session.token, f.u], msgPollNow, function (e) { flash(errText(e)); }); })]); });
+    }
+    setTimeout(function () { try { if (!inc.length) ai.focus(); } catch (e) {} }, 30);
+  }
+  function msgPollNow() { msgBusy = false; msgPoll(); }
+
+  function newGroup() {
+    var friends = MS.friends.filter(function (f) { return f.st === 'friend'; });
+    frame('New group', 'Pick friends to chat with', { back: true, onBack: function () { msgView('chats'); } });
+    if (!friends.length) { note('Add some friends first (the Friends tab). Once they say yes, you can put them in a group.'); return; }
+    var ni = document.createElement('input'); ni.className = 'rgm-in'; ni.placeholder = 'Group name (like "Opex squad")'; ni.maxLength = 30; ni.style.flex = 'none';
+    MP.body.appendChild(ni);
+    var picks = friends.map(function (f) {
+      var l = el('label', 'rgm-pick'), c = document.createElement('input'); c.type = 'checkbox';
+      l.appendChild(c); l.appendChild(el('span', 'rgm-face', f.n.charAt(0).toUpperCase())); l.appendChild(el('b', '', f.n)); MP.body.appendChild(l);
+      return { f: f, c: c };
+    });
+    var err = el('div', 'rgm-err'), go = el('button', 'rgm-big', 'Make the group'); go.type = 'button';
+    MP.body.appendChild(err); MP.body.appendChild(go);
+    go.addEventListener('click', function () {
+      var us = picks.filter(function (p) { return p.c.checked; }).map(function (p) { return p.f.u; });
+      if (!us.length) { err.textContent = 'Pick at least one friend.'; return; }
+      if (!ni.value.trim()) { err.textContent = 'Give the group a name.'; return; }
+      go.disabled = true;
+      server('chatOpen', [session.token, us, ni.value.trim()], function (r) { msgKick(); openChat(r.id); }, function (e) { go.disabled = false; err.textContent = errText(e); });
+    });
+  }
+
+  // ---- one chat ----
+  function openChat(id) {
+    buildMsg(); MP.view = 'chat'; MP.chat = id; MP.msgs = []; MP.last = 0; MP.info = null;
+    var c = MS.chats.filter(function (x) { return x.id === id; })[0];
+    frame(c ? chatTitle(c) : 'Chat', c && c.kind === 'group' ? nameList(c.members) : '', { back: true, comp: true, onBack: function () { msgView('chats'); msgKick(); } });
+    note('Loading…'); MP.cerr.textContent = ''; MP.inp.value = '';
+    loadMsgs(true);
+    setTimeout(function () { try { MP.inp.focus(); } catch (e) {} }, 40);
+  }
+  function loadMsgs(first) {
+    clearTimeout(MP.timer);
+    var id = MP.chat; if (!id || !session) return;
+    server('chatMessages', [session.token, id, MP.last], function (r) {
+      if (MP.chat !== id) return;
+      if (first) {
+        MP.info = r; MP.body.innerHTML = '';
+        frame(r.kind === 'group' ? r.name : nameList(r.members), r.kind === 'group' ? nameList(r.members) : '', {
+          back: true, comp: true, onBack: function () { msgView('chats'); msgKick(); },
+          act: r.kind === 'group' ? '⋯' : '', onAct: function () { groupMenu(id, r); } });
+        if (!r.messages.length) note(r.kind === 'group' ? 'Say hi to the group! 👋' : 'Say hi! 👋');
+      }
+      r.messages = r.messages.filter(function (m) { return m.id > MP.last; });     // (two answers can overlap: never draw one twice)
+      if (r.messages.length) {
+        if (MP.body.querySelector('.rgm-note')) MP.body.innerHTML = '';
+        var near = MP.body.scrollHeight - MP.body.scrollTop - MP.body.clientHeight < 80;
+        r.messages.forEach(drawMsg);
+        MP.last = r.messages[r.messages.length - 1].id;
+        if (first || near) MP.body.scrollTop = MP.body.scrollHeight;
+      }
+      MP.timer = setTimeout(function () { loadMsgs(false); }, 3000);
+    }, function (e) {
+      if (MP.chat !== id) return;
+      if (first) { MP.body.innerHTML = ''; note(errText(e)); return; }
+      MP.timer = setTimeout(function () { loadMsgs(false); }, 6000);
+    });
+  }
+  var prevWho = '';
+  function drawMsg(m) {
+    var group = MP.info && MP.info.kind === 'group', b = MP.body;
+    if (group && !m.mine && prevWho !== m.u) b.appendChild(el('div', 'rgm-who', m.n));
+    prevWho = m.mine ? '' : m.u;
+    if (m.kind === 'invite') {
+      var gi = gameInfo(m.data && m.data.g), card = el('div', 'rgm-inv' + (m.mine ? ' me' : ''));
+      card.appendChild(el('span', 'e', gi[2]));
+      var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', (m.mine ? 'You' : m.n) + ': let\'s play ' + gi[1] + '!'));
+      mid.appendChild(el('small', '', m.data && m.data.code ? 'Room code ' + m.data.code : 'Come play'));
+      card.appendChild(mid);
+      if (!m.mine) card.appendChild(btn(m.data && m.data.code ? 'Join' : 'Play', 'go', function () { goPlay(gi[0], m.data && m.data.code); }));
+      b.appendChild(card); prevWho = ''; return;
+    }
+    var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12;
+    b.appendChild(el('div', 'rgm-b' + (m.mine ? ' me' : '') + (big ? ' big' : ''), m.body));
+  }
+  function sendMsg() {
+    var t = MP.inp.value.trim(); if (!t || !MP.chat) return;
+    MP.send.disabled = true; MP.cerr.textContent = '';
+    server('chatSend', [session.token, MP.chat, t], function () {
+      MP.send.disabled = false; MP.inp.value = ''; MP.emo.hidden = true; loadMsgs(false);
+    }, function (e) { MP.send.disabled = false; MP.cerr.textContent = errText(e); });
+  }
+  function groupMenu(id, info) {
+    var backTo = function () { openChat(id); };
+    frame(info.name, nameList(info.members), { back: true, onBack: backTo });
+    MP.body.appendChild(el('div', 'rgm-h', 'In this group'));
+    info.members.forEach(function (m) { row(m.n.charAt(0).toUpperCase(), m.n, ''); });
+    var inGroup = {}; info.members.forEach(function (m) { inGroup[String(m.u).toLowerCase()] = 1; });
+    var can = MS.friends.filter(function (f) { return f.st === 'friend' && !inGroup[String(f.u).toLowerCase()]; });
+    if (can.length) {
+      MP.body.appendChild(el('div', 'rgm-h', 'Add a friend'));
+      can.forEach(function (f) { row(f.n.charAt(0).toUpperCase(), f.n, '', [btn('Add', 'go', function (b) { b.disabled = true; server('chatAdd', [session.token, id, f.u], function () { msgKick(); backTo(); }, function (e) { flash(errText(e)); }); })]); });
+    }
+    var lv = el('button', 'rgm-big', 'Leave this group'); lv.type = 'button'; lv.style.background = '#3a2228'; lv.style.color = '#ffb3a6'; lv.style.marginTop = '10px';
+    lv.addEventListener('click', function () {
+      if (!lv.dataset.sure) { lv.dataset.sure = 1; lv.textContent = 'Tap again to leave'; return; }
+      server('chatLeave', [session.token, id], function () { msgKick(); msgView('chats'); }, function (e) { flash(errText(e)); });
+    });
+    MP.body.appendChild(lv);
+  }
+  function pickGame(chatId) {
+    clearTimeout(MP.timer);
+    frame('Invite to a game', 'Pick a game', { back: true, onBack: function () { openChat(chatId); } });
+    MP.body.appendChild(el('div', 'rgm-note', 'For Opex, The Wick and Sherman, open a room in the game first and press "Invite friends" there: the invite will carry your room code.'));
+    var grid = el('div', 'rgm-games');
+    GAMES_LIST.forEach(function (g) {
+      var b = el('button'); b.type = 'button'; b.appendChild(el('span', '', g[2])); b.appendChild(document.createTextNode(g[1]));
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        server('chatInvite', [session.token, chatId, g[0], ''], function () { openChat(chatId); }, function (e) { b.disabled = false; flash(errText(e)); });
+      });
+      grid.appendChild(b);
+    });
+    MP.body.appendChild(grid);
+  }
+  // from a game's lobby: RubenAuth.invite({ game: 'opex', code: '12345' })
+  function inviteFriends(o) {
+    if (!session) return;
+    buildMsg(); closeAllMenus(); MP.modal.hidden = false; MP.view = 'chats'; MP.sendInv = { game: o.game, code: o.code ? String(o.code) : '' }; MP.chat = null;
+    renderChats(); msgKick();
+  }
+  function sendInvite(chatId, b) {
+    var iv = MP.sendInv; if (!iv) return;
+    if (b) { b.disabled = true; b.textContent = '…'; }
+    server('chatInvite', [session.token, chatId, iv.game, iv.code], function () { if (b) { b.textContent = 'Sent ✓'; } },
+      function (e) { if (b) { b.disabled = false; b.textContent = 'Send'; } flash(errText(e)); });
+  }
+  // ---- invites pop up wherever you are ----
+  var toastBox = null;
+  function toastInvite(m) {
+    if (seenInv[m.id]) return;
+    seenInv[m.id] = 1; try { if (store) store.setItem('rgSeenInv', JSON.stringify(seenInv)); } catch (e) {}
+    msgCss();
+    if (!toastBox) { toastBox = el('div', 'rgm-toasts'); document.body.appendChild(toastBox); }
+    var gi = gameInfo(m.data && m.data.g), t = el('div', 'rgm-toast');
+    t.appendChild(el('span', 'e', gi[2]));
+    var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to ' + gi[1] + '!')); mid.appendChild(el('small', '', m.data && m.data.code ? 'Room code ' + m.data.code : 'Come play')); t.appendChild(mid);
+    var j = el('button', 'rgm-sm go', m.data && m.data.code ? 'Join' : 'Play'), x = el('button', 'rgm-sm no', '✕'); j.type = x.type = 'button';
+    j.addEventListener('click', function () { t.remove(); goPlay(gi[0], m.data && m.data.code); });
+    x.addEventListener('click', function () { t.remove(); });
+    t.appendChild(j); t.appendChild(x);
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
+    toastBox.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 30000);
+  }
+
   // ---------------------------------------------------------------- start up
   onReady(function () {
     if (!hasServer) return;
@@ -1155,6 +1782,13 @@ window.RubenAuth = (function () {
     emit('boot');
     server('authMe', [session.token], function (r) {
       if (!session) return;
+      if (r.needsPin || r.mustChange) {
+        // signed in from before PINs (or with a temporary PIN from the admin): no playing until the PIN is sorted
+        var old = session; session = null; save(); emit('signout');
+        pinFromMe(r, old.token);
+        return;
+      }
+      msgKick();
       var changed = r.name !== session.name || r.user !== session.user;
       var avChanged = JSON.stringify(cleanAv(r.avatar)) !== JSON.stringify(myAvatar());
       session.name = r.name; session.user = r.user; session.avatar = r.avatar || null; save();
@@ -1174,7 +1808,9 @@ window.RubenAuth = (function () {
     signOut: signOut, switchPlayer: switchPlayer, editName: editName, changePassword: changePassword,
     // avatars (Southbank, Chimney, The Wick): avatar() is always a full set of choices (the defaults until the player picks)
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
-    signedIn: function () { return !!session; }
+    signedIn: function () { return !!session; },
+    // friends and messages: open the panel, or invite friends to a game (from a game's lobby, with its room code)
+    openMessages: openMessages, invite: inviteFriends, changePin: changePin
   };
 })();
 </script>

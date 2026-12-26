@@ -5,8 +5,10 @@
   'use strict';
   var API_URL = '/api';
   var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
+               'authPinState', 'authSetPin', 'authRecoverStart', 'authRecover',
+               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun', 'lbFunPlay',
-               'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport'];
+               'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin'];
   function call(fn, args, ok, fail) {
     fetch(API_URL, { method: 'POST', credentials: 'same-origin', body: JSON.stringify({ fn: fn, args: args }),
                      headers: { 'Content-Type': 'application/json' } })

@@ -167,6 +167,18 @@ const LB_MIN_SECONDS = 2;
 const LB_NAME_MAX = 24;
 const AUTH_USER_MAX = 20;
 const AUTH_TOKEN_DAYS = 30;
+const PIN_MAX_FAILS = 5;            // wrong PINs (or wrong security answers) before a lockout
+const PIN_LOCK_MIN = 30;            // ... of 30 minutes
+// security questions for getting back in after forgetting a PIN (the player picks 3 at setup; the page has the same list)
+const SECURITY_QUESTIONS = [
+  'What is the name of your favorite pet?', 'What is your favorite color?', 'What is the name of your first grade teacher?',
+  'What is your favorite food?', 'What is your favorite animal?', 'What is your middle name?', 'What is your best friend\'s first name?',
+  'What is your favorite sport?', 'What is your favorite ice cream flavor?', 'What is your favorite book or movie?',
+  'What town were you born in?', 'What is your favorite holiday?'
+];
+const MSG_MAX = 300;                // characters in a chat message
+const MSG_PER_MIN = 20;             // messages a player may send in a minute
+const GROUP_MAX = 12;               // people in a group chat
 const AP_TOKEN_HOURS = 12;
 const AP_MAX_FAILS = 6;            // wrong admin passwords before a 15-minute lockout
 const TZ = 'America/Denver';
@@ -274,9 +286,10 @@ const API = {
                .map(r => ({ u: r.username, n: r.display_name || r.username }));
   },
 
-  /** Create a new player (no password). */
-  async authSignUp(c, username) {
+  /** Create a new player, with their PIN and security questions. */
+  async authSignUp(c, username, pin, qa) {
     const u = cleanUser(username), id = 'u:' + u.toLowerCase();
+    pin = checkPin(pin); qa = checkQa(qa);
     const taken = await c.first('SELECT COUNT(*) AS n FROM players WHERE id = ? OR lower(username) = lower(?) OR lower(display_name) = lower(?)', id, u, u);
     if (taken && taken.n > 0) throw oops('There\'s already a player called "' + u + '". Pick them from the list, or add a letter or number to make a new name.');
     const now = Date.now();
@@ -285,25 +298,105 @@ const API = {
     } catch (e) {
       throw oops('There\'s already a player called "' + u + '". Pick them from the list.');
     }
+    await c.savePin(id, pin, qa);
     return { token: await c.makeToken(id, u), name: u, user: u, avatar: null };
   },
 
-  /** Sign in by picking your name. */
-  async authSignIn(c, who) {
-    const u = String(who == null ? '' : who).replace(/\s+/g, ' ').trim();
-    if (!u) throw oops('Type your name.');
-    let p = await c.first('SELECT id, username, display_name FROM players WHERE lower(username) = lower(?) LIMIT 1', u);
-    if (!p) p = await c.first('SELECT id, username, display_name FROM players WHERE lower(display_name) = lower(?) AND username IS NOT NULL LIMIT 1', u);
-    if (!p) throw oops('There\'s no player called "' + u + '" yet. Tap "New player" to join.');
-    return { token: await c.makeToken(p.id, p.username), name: p.display_name, user: p.username, avatar: await c.avatar(p.id) };
+  /** Before asking for a PIN: does this player have one yet? */
+  async authPinState(c, who) {
+    const p = await c.playerByUser(who), row = await c.pinRow(p.id);
+    return { user: p.username, name: p.display_name, hasPin: !!(row && row.pin) };
+  },
+
+  /** Sign in: your name and your 5-digit PIN. Five wrong PINs lock the player out for 30 minutes. */
+  async authSignIn(c, who, pin) {
+    const p = await c.playerByUser(who), row = await c.pinRow(p.id), now = Date.now();
+    if (!row || !row.pin) return { needsSetup: true, user: p.username, name: p.display_name };
+    if (row.pin_lock > now) throw oops(lockText(row.pin_lock - now));
+    const parts = String(row.pin).split('$');
+    if (!/^\d{5}$/.test(String(pin || '')) || !safeEq(await pwHash(parts[0], String(pin)), parts[1])) {
+      const fails = (row.pin_fails || 0) + 1;
+      if (fails >= PIN_MAX_FAILS) {
+        await c.run('UPDATE pins SET pin_fails = 0, pin_lock = ? WHERE player_id = ?', now + PIN_LOCK_MIN * 60000, p.id);
+        throw oops('Too many wrong PINs. ' + lockText(PIN_LOCK_MIN * 60000));
+      }
+      await c.run('UPDATE pins SET pin_fails = ? WHERE player_id = ?', fails, p.id);
+      const left = PIN_MAX_FAILS - fails;
+      throw oops('That PIN isn\'t right. ' + left + (left === 1 ? ' try' : ' tries') + ' left.');
+    }
+    await c.run('UPDATE pins SET pin_fails = 0, pin_lock = 0 WHERE player_id = ?', p.id);
+    const r = await c.signedIn(p);
+    if (row.temp) { r.mustChange = true; r.hasSq = !!row.sq; }   // the admin gave them a temporary PIN: they pick their own now
+    return r;
+  },
+
+  /**
+   * Set (or change) a PIN. With a sign-in for this player (an old one from before PINs counts: that's the
+   * browser they've been playing on), always allowed. Without one, only for a player who has no PIN yet:
+   * the page only offers that on a device this player has already played on.
+   * qa: [[question index, answer] x3]; may be left out when changing a PIN if they already have questions.
+   */
+  async authSetPin(c, token, who, pin, qa) {
+    pin = checkPin(pin); if (qa) qa = checkQa(qa);
+    let p;
+    if (token) {
+      const s = await c.session(token, true);
+      p = await c.first('SELECT id, username, display_name FROM players WHERE id = ?', s.id);
+      if (!p) throw authErr();
+      const row = await c.pinRow(p.id);
+      if (s.v !== 2 && row && row.pin) throw authErr('Please sign in with your PIN.');   // an old sign-in can't replace a PIN
+    } else {
+      p = await c.playerByUser(who);
+      const row = await c.pinRow(p.id);
+      if (row && row.pin) throw oops('This player already has a PIN. Sign in with it, or tap "Forgot PIN?".');
+    }
+    await c.savePin(p.id, pin, qa, true);
+    return c.signedIn(p);
+  },
+
+  /** Forgot your PIN: the three questions you picked. */
+  async authRecoverStart(c, who) {
+    const p = await c.playerByUser(who), row = await c.pinRow(p.id);
+    if (!row || !row.sq) throw oops('This player has no security questions. Ask Eric to reset your PIN.');
+    if (row.sq_lock > Date.now()) throw oops(lockText(row.sq_lock - Date.now()));
+    return { user: p.username, name: p.display_name, questions: JSON.parse(row.sq).map(q => SECURITY_QUESTIONS[q[0]] || '?') };
+  },
+
+  /** Answer all three correctly and pick a new PIN. Five wrong tries lock it for 30 minutes. */
+  async authRecover(c, who, answers, newPin) {
+    const p = await c.playerByUser(who), row = await c.pinRow(p.id), now = Date.now();
+    if (!row || !row.sq) throw oops('This player has no security questions. Ask Eric to reset your PIN.');
+    if (row.sq_lock > now) throw oops(lockText(row.sq_lock - now));
+    newPin = checkPin(newPin);
+    const qs = JSON.parse(row.sq);
+    answers = Array.isArray(answers) ? answers : [];
+    let right = 0;
+    for (let i = 0; i < qs.length; i++) {
+      const pr = String(qs[i][1]).split('$');
+      if (safeEq(await pwHash(pr[0], normAnswer(answers[i])), pr[1])) right++;
+    }
+    if (right < qs.length) {
+      const fails = (row.sq_fails || 0) + 1;
+      if (fails >= PIN_MAX_FAILS) {
+        await c.run('UPDATE pins SET sq_fails = 0, sq_lock = ? WHERE player_id = ?', now + PIN_LOCK_MIN * 60000, p.id);
+        throw oops('Too many wrong answers. ' + lockText(PIN_LOCK_MIN * 60000));
+      }
+      await c.run('UPDATE pins SET sq_fails = ? WHERE player_id = ?', fails, p.id);
+      throw oops('Not all of those answers are right. ' + (PIN_MAX_FAILS - fails) + ' more ' + (PIN_MAX_FAILS - fails === 1 ? 'try' : 'tries') + '.');
+    }
+    await c.savePin(p.id, newPin, null, true);
+    return c.signedIn(p);
   },
 
   /** No passwords any more; kept so an old page can't break anything. */
-  async authChangePassword() { throw oops('Players don\'t have passwords any more.'); },
+  async authChangePassword() { throw oops('Players use a 5-digit PIN now.'); },
 
   async authMe(c, token) {
-    const s = await c.session(token);
-    return { name: await c.playerName(s.id), user: s.user, avatar: await c.avatar(s.id) };
+    const s = await c.session(token, true), row = await c.pinRow(s.id);
+    const r = { name: await c.playerName(s.id), user: s.user, avatar: await c.avatar(s.id), hasPin: !!(row && row.pin) };
+    if (s.v !== 2) r.needsPin = true;               // signed in before PINs: set one up (or, if they have one, sign in with it)
+    else if (row && row.temp) { r.mustChange = true; r.hasSq = !!row.sq; }
+    return r;
   },
 
   /** Save the player's avatar (the look of their skater / snowboarder in Southbank and Chimney). */
@@ -314,6 +407,142 @@ const API = {
     await c.run('INSERT INTO avatars (player_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
                 s.id, JSON.stringify(av), Date.now());
     return { avatar: av };
+  },
+
+  // ---------------------------------------------------------------- friends, chats and game invites
+  // A friend request has to be accepted before two players can message each other or send each other invites.
+
+  /** Everything the messages panel needs: friends, requests, chats with their last message and unread counts. */
+  async msgState(c, token) {
+    const s = await c.session(token), me = s.id;
+    const fr = await c.all('SELECT f.a, f.b, f.status, f.from_id, p.username, p.display_name FROM friends f JOIN players p ON p.id = (CASE WHEN f.a = ? THEN f.b ELSE f.a END) WHERE f.a = ? OR f.b = ?', me, me, me);
+    const friends = fr.map(r => ({ u: r.username, n: r.display_name, st: r.status === 'friends' ? 'friend' : (r.from_id === me ? 'out' : 'in') }));
+    const ch = await c.all(
+      'SELECT c.id, c.kind, c.name, c.updated_at, m.last_read, ' +
+      '(SELECT COUNT(*) FROM messages x WHERE x.chat_id = c.id AND x.id > m.last_read AND x.player_id <> ?) AS unread, ' +
+      '(SELECT MAX(id) FROM messages x WHERE x.chat_id = c.id) AS last ' +
+      'FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.player_id = ? ORDER BY c.updated_at DESC LIMIT 60', me, me);
+    const ids = ch.map(r => r.id), lastIds = ch.map(r => r.last).filter(Boolean);
+    const mem = ids.length ? await c.all('SELECT m.chat_id, p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id IN (' + ids.map(() => '?').join(',') + ')', ...ids) : [];
+    const lasts = lastIds.length ? await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.id IN (' + lastIds.map(() => '?').join(',') + ')', ...lastIds) : [];
+    const byChat = {}; lasts.forEach(m => { byChat[m.chat_id] = m; });
+    const chats = ch.map(r => ({
+      id: r.id, kind: r.kind, name: r.name || '', unread: r.unread || 0, at: r.updated_at,
+      members: mem.filter(m => m.chat_id === r.id).map(m => ({ u: m.username, n: m.display_name })),
+      last: byChat[r.id] ? msgOut(byChat[r.id], me) : null
+    }));
+    // invites sent to me in the last 15 minutes that I haven't read yet (the page pops them up)
+    const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
+      'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - 15 * 60000);
+    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length };
+  },
+
+  async friendRequest(c, token, who) {
+    const s = await c.session(token), p = await c.playerByUser(who);
+    if (p.id === s.id) throw oops('That\'s you!');
+    const r = await c.friendRow(s.id, p.id);
+    if (r && r.status === 'friends') throw oops('You\'re already friends with ' + p.display_name + '.');
+    if (r && r.from_id === p.id) return API.friendRespond(c, token, p.username, true);    // they asked you already: that's a yes
+    if (r) throw oops('You\'ve already asked ' + p.display_name + '. Waiting for them to say yes.');
+    const n = await c.first('SELECT COUNT(*) AS n FROM friends WHERE from_id = ? AND status = ? AND created_at > ?', s.id, 'pending', Date.now() - 3600000);
+    if (n && n.n >= 30) throw oops('That\'s a lot of friend requests. Try again later.');
+    const a = s.id < p.id ? s.id : p.id, b = s.id < p.id ? p.id : s.id;
+    await c.run('INSERT INTO friends (a, b, status, from_id, created_at) VALUES (?, ?, ?, ?, ?)', a, b, 'pending', s.id, Date.now());
+    return { ok: true, name: p.display_name };
+  },
+
+  async friendRespond(c, token, who, yes) {
+    const s = await c.session(token), p = await c.playerByUser(who), r = await c.friendRow(s.id, p.id);
+    if (!r || r.status !== 'pending' || r.from_id !== p.id) throw oops('There\'s no friend request from ' + p.display_name + '.');
+    if (yes) await c.run('UPDATE friends SET status = ? WHERE a = ? AND b = ?', 'friends', r.a, r.b);
+    else await c.run('DELETE FROM friends WHERE a = ? AND b = ?', r.a, r.b);
+    return { ok: true };
+  },
+
+  /** Unfriend, or take back a request. */
+  async friendRemove(c, token, who) {
+    const s = await c.session(token), p = await c.playerByUser(who), r = await c.friendRow(s.id, p.id);
+    if (r) await c.run('DELETE FROM friends WHERE a = ? AND b = ?', r.a, r.b);
+    return { ok: true };
+  },
+
+  /** Open a chat: with one friend (the same chat every time), or a new group of friends with a name. */
+  async chatOpen(c, token, users, name) {
+    const s = await c.session(token), me = s.id;
+    users = (Array.isArray(users) ? users : []).slice(0, GROUP_MAX);
+    const ps = [];
+    for (const u of users) { const p = await c.playerByUser(u); if (p.id !== me && !ps.some(x => x.id === p.id)) ps.push(p); }
+    if (!ps.length) throw oops('Pick at least one friend.');
+    for (const p of ps) if (!(await c.areFriends(me, p.id))) throw oops(p.display_name + ' has to accept your friend request first.');
+    const now = Date.now();
+    if (ps.length === 1 && !name) {
+      const ids = [me, ps[0].id].sort(), id = 'dm:' + ids.join('|');
+      await c.db.batch([
+        c.stmt('INSERT OR IGNORE INTO chats (id, kind, name, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', id, 'dm', '', me, now, now),
+        c.stmt('INSERT OR IGNORE INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, 0, ?)', id, me, now),
+        c.stmt('INSERT OR IGNORE INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, 0, ?)', id, ps[0].id, now)
+      ]);
+      return { id };
+    }
+    const nm = cleanChatName(name || ps.map(p => p.display_name).slice(0, 3).join(', '));
+    const id = 'g:' + crypto.randomUUID();
+    await c.db.batch([
+      c.stmt('INSERT INTO chats (id, kind, name, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', id, 'group', nm, me, now, now),
+      ...[me].concat(ps.map(p => p.id)).map(pid => c.stmt('INSERT OR IGNORE INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, 0, ?)', id, pid, now))
+    ]);
+    return { id };
+  },
+
+  /** Add a friend to a group you're in. */
+  async chatAdd(c, token, chatId, who) {
+    const s = await c.session(token), m = await c.member(chatId, s.id), p = await c.playerByUser(who);
+    if (m.kind !== 'group') throw oops('Start a group to chat with more friends.');
+    if (!(await c.areFriends(s.id, p.id))) throw oops(p.display_name + ' has to accept your friend request first.');
+    const n = await c.first('SELECT COUNT(*) AS n FROM chat_members WHERE chat_id = ?', chatId);
+    if (n && n.n >= GROUP_MAX) throw oops('Groups can have up to ' + GROUP_MAX + ' people.');
+    await c.run('INSERT OR IGNORE INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, 0, ?)', chatId, p.id, Date.now());
+    return { ok: true };
+  },
+
+  async chatLeave(c, token, chatId) {
+    const s = await c.session(token), m = await c.member(chatId, s.id);
+    if (m.kind !== 'group') throw oops('You can only leave group chats.');
+    await c.run('DELETE FROM chat_members WHERE chat_id = ? AND player_id = ?', chatId, s.id);
+    const n = await c.first('SELECT COUNT(*) AS n FROM chat_members WHERE chat_id = ?', chatId);
+    if (!n || !n.n) await c.db.batch([c.stmt('DELETE FROM messages WHERE chat_id = ?', chatId), c.stmt('DELETE FROM chats WHERE id = ?', chatId)]);
+    return { ok: true };
+  },
+
+  /** A chat's messages (the newest 60, or those after `after`); marks them read. */
+  async chatMessages(c, token, chatId, after) {
+    const s = await c.session(token), m = await c.member(chatId, s.id);
+    after = Math.max(0, Math.floor(Number(after) || 0));
+    const rows = after
+      ? await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id LIMIT 100', chatId, after)
+      : (await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? ORDER BY x.id DESC LIMIT 60', chatId)).reverse();
+    const top = rows.length ? rows[rows.length - 1].id : 0;
+    if (top > (m.last_read || 0)) await c.run('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND player_id = ?', top, chatId, s.id);
+    const members = await c.all('SELECT p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id = ?', chatId);
+    return { kind: m.kind, name: m.name || '', members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)) };
+  },
+
+  /** Send a message (emoji welcome; kept friendly: the same filter as player names, and no links, emails or phone numbers). */
+  async chatSend(c, token, chatId, text) {
+    const s = await c.session(token), m = await c.member(chatId, s.id);
+    await c.canSend(s.id, chatId, m);
+    const body = cleanMessage(text);
+    return c.postMessage(chatId, s.id, 'text', body, null);
+  },
+
+  /** Invite the chat to a game (with the 5-digit room code for the games played together). */
+  async chatInvite(c, token, chatId, game, code) {
+    const s = await c.session(token), m = await c.member(chatId, s.id);
+    await c.canSend(s.id, chatId, m);
+    const g = GAMES.find(x => x.id === game);
+    if (!g) throw oops('Unknown game.');
+    code = code == null || code === '' ? '' : String(code);
+    if (code && !/^\d{5}$/.test(code)) throw oops('Room codes have 5 digits.');
+    return c.postMessage(chatId, s.id, 'invite', '', JSON.stringify({ g: g.id, code }));
   },
 
   // ---------------------------------------------------------------- leaderboards
@@ -448,8 +677,10 @@ const API = {
     for (const r of players) {
       if (idx.has(r.id)) continue;
       idx.set(r.id, out.length);
+      const pr = await c.pinRow(r.id);
       out.push({ key: await c.playerKey(r.id), name: r.display_name || r.username || 'Player', user: r.username || '', old: false,
-                 made: r.created_at ? denverDay(r.created_at) : '', scores: r.scores || 0 });
+                 made: r.created_at ? denverDay(r.created_at) : '', scores: r.scores || 0,
+                 pin: !pr || !pr.pin ? 'none' : pr.temp ? 'temp' : 'set', locked: !!(pr && (pr.pin_lock > Date.now() || pr.sq_lock > Date.now())) });
     }
     // one row per player per game per day; the page adds them up any way it likes
     const rows = await c.all('SELECT player_id, game, day, COUNT(*) AS n FROM plays GROUP BY player_id, game, day ORDER BY day LIMIT 100000');
@@ -464,6 +695,16 @@ const API = {
     }
     const games = GAMES.map(g => ({ id: g.id, title: g.title, emoji: g.emoji || '🎮', color: g.color || '#f0a64a' }));
     return { players: out, plays, games, today: denverDay(Date.now()) };
+  },
+
+  /** Give a player a temporary PIN (shown to the admin once); it also clears any lockout. They pick their own PIN after signing in. */
+  async apResetPin(c, token, key) {
+    await c.adminCheck(token);
+    const p = await c.findPlayer(key), tmp = String(10000 + Math.floor(Math.random() * 90000)), salt = crypto.randomUUID();
+    await c.run('INSERT INTO pins (player_id, pin, temp, sq, pin_fails, pin_lock, sq_fails, sq_lock, set_at) VALUES (?, ?, 1, NULL, 0, 0, 0, 0, ?) ' +
+      'ON CONFLICT (player_id) DO UPDATE SET pin = excluded.pin, temp = 1, pin_fails = 0, pin_lock = 0, sq_fails = 0, sq_lock = 0, set_at = excluded.set_at',
+      p.id, salt + '$' + await pwHash(salt, tmp), Date.now());
+    return { pin: tmp };
   },
 
   async apRename(c, token, key, newName) {
@@ -493,6 +734,10 @@ const API = {
       st.push(c.stmt('DELETE FROM bests WHERE player_id = ?', p.id));
     }
     st.push(c.stmt('DELETE FROM avatars WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM pins WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
+    st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM messages WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM players WHERE id = ?', p.id));
     await c.db.batch(st);
     return { ok: true };
@@ -504,6 +749,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -633,16 +879,64 @@ class Ctx {
     return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc(payload))));
   }
   async makeToken(id, user) {
-    const payload = b64url(enc(JSON.stringify({ p: id, u: user, t: Date.now() })));
+    const payload = b64url(enc(JSON.stringify({ p: id, u: user, t: Date.now(), v: 2 })));
     return payload + '.' + await this.sign(payload);
   }
-  async session(token) {
+  // A sign-in from before PINs (no v) only works for checking who you are and setting up your PIN: everything
+  // else needs a sign-in made with a PIN.
+  async session(token, allowOld) {
     const parts = String(token || '').split('.');
     if (parts.length !== 2 || !parts[0] || !safeEq(await this.sign(parts[0]), parts[1])) throw authErr();
     let data;
     try { data = JSON.parse(new TextDecoder().decode(unb64url(parts[0]))); } catch (e) { throw authErr(); }
     if (!data || !data.p || !(Date.now() - data.t < AUTH_TOKEN_DAYS * 86400000)) throw authErr();
-    return { id: String(data.p), user: String(data.u || '') };
+    if (!allowOld && data.v !== 2) throw authErr('Please sign in with your PIN.');
+    return { id: String(data.p), user: String(data.u || ''), v: data.v || 1 };
+  }
+  async pinRow(id) { return this.first('SELECT * FROM pins WHERE player_id = ?', id); }
+  async playerByUser(u) {
+    u = String(u == null ? '' : u).replace(/\s+/g, ' ').trim();
+    if (!u) throw oops('Type your name.');
+    let p = await this.first('SELECT id, username, display_name FROM players WHERE lower(username) = lower(?) LIMIT 1', u);
+    if (!p) p = await this.first('SELECT id, username, display_name FROM players WHERE lower(display_name) = lower(?) AND username IS NOT NULL LIMIT 1', u);
+    if (!p) throw oops('There\'s no player called "' + u + '".');
+    return p;
+  }
+  async savePin(id, pin, qa, keepQuestions) {
+    const salt = crypto.randomUUID(), row = await this.pinRow(id), now = Date.now();
+    let sq = row && row.sq;
+    if (qa) sq = JSON.stringify(await Promise.all(qa.map(async q => { const s2 = crypto.randomUUID(); return [q[0], s2 + '$' + await pwHash(s2, q[1])]; })));
+    else if (!keepQuestions || !sq) throw oops('Pick 3 security questions and answer them.');
+    await this.run('INSERT INTO pins (player_id, pin, temp, sq, pin_fails, pin_lock, sq_fails, sq_lock, set_at) VALUES (?, ?, 0, ?, 0, 0, 0, 0, ?) ' +
+      'ON CONFLICT (player_id) DO UPDATE SET pin = excluded.pin, temp = 0, sq = excluded.sq, pin_fails = 0, pin_lock = 0, sq_fails = 0, sq_lock = 0, set_at = excluded.set_at',
+      id, salt + '$' + await pwHash(salt, pin), sq, now);
+  }
+  async signedIn(p) {
+    return { token: await this.makeToken(p.id, p.username), name: p.display_name, user: p.username, avatar: await this.avatar(p.id) };
+  }
+  // ---- friends and chats ----
+  async friendRow(x, y) { const a = x < y ? x : y, b = x < y ? y : x; return this.first('SELECT * FROM friends WHERE a = ? AND b = ?', a, b); }
+  async areFriends(x, y) { const r = await this.friendRow(x, y); return !!(r && r.status === 'friends'); }
+  async canSend(me, chatId, m) {
+    if (m.kind === 'dm') {
+      const other = await this.first('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', chatId, me);
+      if (!other || !(await this.areFriends(me, other.player_id))) throw oops('You can only message friends.');
+    }
+    const n = await this.first('SELECT COUNT(*) AS n FROM messages WHERE player_id = ? AND created_at > ?', me, Date.now() - 60000);
+    if (n && n.n >= MSG_PER_MIN) throw oops('Whoa, slow down a little! Try again in a minute.');
+  }
+  async postMessage(chatId, me, kind, body, data) {
+    const now = Date.now();
+    await this.db.batch([
+      this.stmt('INSERT INTO messages (chat_id, player_id, kind, body, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', chatId, me, kind, body, data, now),
+      this.stmt('UPDATE chats SET updated_at = ? WHERE id = ?', now, chatId)
+    ]);
+    return { ok: true };
+  }
+  async member(chatId, id) {
+    const m = await this.first('SELECT m.last_read, c.kind, c.name FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.chat_id = ? AND m.player_id = ?', String(chatId || ''), id);
+    if (!m) throw oops('That chat isn\'t there any more.');
+    return m;
   }
   async playerName(id) {
     const r = await this.first('SELECT display_name FROM players WHERE id = ?', id);
@@ -733,7 +1027,20 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS plays_player ON plays (player_id)',
   'CREATE INDEX IF NOT EXISTS plays_day ON plays (day)',
   'CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)',
-  'CREATE TABLE IF NOT EXISTS avatars (player_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER)'
+  'CREATE TABLE IF NOT EXISTS avatars (player_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER)',
+  // a player's 5-digit PIN (salt$hash), whether it's a temporary one from the admin, their 3 security questions
+  // (JSON [[question index, salt$hash of the answer], ...]) and the lockout counters
+  'CREATE TABLE IF NOT EXISTS pins (player_id TEXT PRIMARY KEY, pin TEXT, temp INTEGER DEFAULT 0, sq TEXT, pin_fails INTEGER DEFAULT 0, pin_lock INTEGER DEFAULT 0, sq_fails INTEGER DEFAULT 0, sq_lock INTEGER DEFAULT 0, set_at INTEGER)',
+  // friends: one row per pair (a < b); status 'pending' (from asked) or 'friends'
+  'CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, from_id TEXT NOT NULL, created_at INTEGER, PRIMARY KEY (a, b))',
+  'CREATE INDEX IF NOT EXISTS friends_b ON friends (b)',
+  // chats: 'dm' between two friends, or 'group'; members remember the last message they've read
+  'CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT, created_by TEXT, created_at INTEGER, updated_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS chat_members (chat_id TEXT NOT NULL, player_id TEXT NOT NULL, last_read INTEGER DEFAULT 0, joined_at INTEGER, PRIMARY KEY (chat_id, player_id))',
+  'CREATE INDEX IF NOT EXISTS chat_members_p ON chat_members (player_id)',
+  'CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL, player_id TEXT NOT NULL, kind TEXT NOT NULL, body TEXT, data TEXT, created_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat_id, id)',
+  'CREATE INDEX IF NOT EXISTS messages_p ON messages (player_id, created_at)'
 ];
 
 // ============================================================================ avatars
@@ -779,6 +1086,57 @@ function runLevelNum(level, cfg) {
   const m = /^L(\d{1,2})$/.exec(String(level || ''));
   const n = m ? +m[1] : 0;
   return n >= 1 && n <= cfg.levels ? n : 0;
+}
+function checkPin(pin) {
+  pin = String(pin == null ? '' : pin).trim();
+  if (!/^\d{5}$/.test(pin)) throw oops('Your PIN is 5 numbers.');
+  return pin;
+}
+function normAnswer(a) { return deaccent(String(a == null ? '' : a)).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+function checkQa(qa) {
+  if (!Array.isArray(qa) || qa.length !== 3) throw oops('Pick 3 security questions and answer them.');
+  const seen = new Set();
+  return qa.map(q => {
+    const i = Math.floor(Number(q && q[0]));
+    if (!(i >= 0 && i < SECURITY_QUESTIONS.length) || seen.has(i)) throw oops('Pick 3 different security questions.');
+    seen.add(i);
+    const a = normAnswer(q[1]);
+    if (!a) throw oops('Answer all 3 security questions.');
+    if (a.length > 40) throw oops('Keep your answers short.');
+    return [i, a];
+  });
+}
+function lockText(ms) { const m = Math.max(1, Math.ceil(ms / 60000)); return 'Locked for now: try again in ' + m + (m === 1 ? ' minute.' : ' minutes.'); }
+// Message text: checked word by word (a whole sentence squashed together would trip on innocent words: "it's hit"),
+// plus letters spelled out one at a time ("f u c k") and swear words hidden inside a longer word.
+function isRudeText(text) {
+  const raw = deaccent(String(text || ''));
+  const words = raw.split(/\s+/).filter(Boolean);
+  for (const w of words) if (isRude(w)) return true;
+  // runs of single letters/symbols: "f u c k", "s.h.i.t"
+  const singles = raw.toLowerCase().match(/(?:\b[a-z0-9@$!*][\s._\-*]+){2,}[a-z0-9@$!*]\b/g) || [];
+  for (const r of singles) if (isRude(r.replace(/[^a-z0-9@$!*]/g, ''))) return true;
+  return false;
+}
+function cleanMessage(text) {
+  let t = String(text == null ? '' : text).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  if (!t) throw oops('Type a message.');
+  if (t.length > MSG_MAX) throw oops('Messages can be up to ' + MSG_MAX + ' characters.');
+  if (isRudeText(t)) throw oops('Let\'s keep it friendly. Try saying that another way.');
+  if (/(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|gg|co|me|tv|ly|app|xyz)\b)/i.test(t)) throw oops('Links can\'t be sent in Ruben Games messages.');
+  if (/[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(t)) throw oops('Email addresses can\'t be sent in Ruben Games messages.');
+  if (/(\d[\s().-]*){7,}/.test(t)) throw oops('Phone numbers can\'t be sent in Ruben Games messages.');
+  return t;
+}
+function cleanChatName(name) {
+  const t = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (!t) throw oops('Give the group a name.');
+  if (isRudeText(t)) throw oops('Let\'s keep it friendly. Pick another group name.');
+  return t;
+}
+function msgOut(r, me) {
+  let d = null; try { d = r.data ? JSON.parse(r.data) : null; } catch (e) {}
+  return { id: r.id, chat: r.chat_id, kind: r.kind, body: r.body || '', data: d, at: r.created_at, u: r.username || '', n: r.display_name || 'Player', mine: r.player_id === me };
 }
 function cleanName(raw) {
   const v = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();

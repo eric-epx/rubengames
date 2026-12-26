@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=4"></script>
+<script src="rg-api.js?v=5"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -590,7 +590,7 @@
   $('pSearch').addEventListener('input', function () { st.q = this.value.trim().toLowerCase(); renderPlayers(); });
   function renderPlayers() {
     var t = $('playersTbl'); t.innerHTML = '';
-    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['today', 'Plays Today', 'num'], ['scores', 'Scores saved', 'num'], ['last', 'Last played', ''], ['', '', 'act']];
+    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['today', 'Plays Today', 'num'], ['scores', 'Scores saved', 'num'], ['last', 'Last played', ''], ['pin', 'PIN', ''], ['', '', 'act']];
     var h = el('tr');
     cols.forEach(function (c) {
       var th = el('th', c[2] + (c[0] ? ' sortable' : ''), c[1]);
@@ -602,9 +602,9 @@
     });
     t.appendChild(h);
     var list = DATA.players.filter(function (p) { return !p.gone && (!st.q || p.name.toLowerCase().indexOf(st.q) >= 0 || p.user.toLowerCase().indexOf(st.q) >= 0); });
-    var key = { name: function (p) { return p.name.toLowerCase(); }, made: function (p) { return p.made || ''; }, plays: function (p) { return p.total; }, today: function (p) { return p.today; }, scores: function (p) { return p.scores; }, last: function (p) { return p.last || ''; } }[st.sort];
+    var key = { name: function (p) { return p.name.toLowerCase(); }, made: function (p) { return p.made || ''; }, plays: function (p) { return p.total; }, today: function (p) { return p.today; }, pin: function (p) { return (p.locked ? 'a' : '') + (p.pin || ''); }, scores: function (p) { return p.scores; }, last: function (p) { return p.last || ''; } }[st.sort];
     list.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
-    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 7; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
+    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 8; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
     list.forEach(function (p) {
       var r = el('tr'), nm = el('td');
       nm.appendChild(document.createTextNode(p.name));
@@ -616,7 +616,11 @@
       r.appendChild(el('td', 'num', fmt(p.today)));
       r.appendChild(el('td', 'num', fmt(p.scores)));
       r.appendChild(el('td', '', niceDate(p.last)));
+      var pinTd = el('td', '', p.pin === 'set' ? 'Set' : p.pin === 'temp' ? 'Temporary' : 'Not yet');
+      if (p.locked) pinTd.appendChild(el('span', 'tag', 'locked out'));
+      r.appendChild(pinTd);
       var act = el('td', 'act');
+      var rp = el('button', 'btn sm', 'Reset PIN'); rp.type = 'button'; rp.addEventListener('click', function () { resetPinDlg(p); }); act.appendChild(rp);
       var rn = el('button', 'btn sm', 'Rename'); rn.type = 'button'; rn.addEventListener('click', function () { renameDlg(p); });
       var del = el('button', 'btn sm danger', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteDlg(p); });
       act.appendChild(rn); act.appendChild(del); r.appendChild(act);
@@ -626,6 +630,23 @@
 
   // ---------------------------------------------------------------- dialogs
   var modal = $('modal'), mc = $('modalCard');
+  // A forgotten PIN: give the player a temporary PIN to sign in with (it also ends any lockout); they pick their own next.
+  function resetPinDlg(p) {
+    openModal(function (card) {
+      card.appendChild(el('h2', '', 'Reset ' + p.name + '\'s PIN'));
+      var info = el('p', 'sub', 'This gives ' + p.name + ' a temporary 5-digit PIN to sign in with, and ends any lockout. After signing in, they pick their own PIN.');
+      card.appendChild(info);
+      var bb = btns(card, 'Make a temporary PIN', 'primary', function (ok, err) {
+        ok.disabled = true;
+        server('apResetPin', [token, p.key], function (r) {
+          info.innerHTML = ''; info.appendChild(document.createTextNode('Tell ' + p.name + ' to sign in with this PIN:'));
+          var big = el('div', '', r.pin); big.style.cssText = 'font:700 40px/1.2 Outfit,sans-serif;letter-spacing:10px;text-align:center;margin:14px 0;color:#52f502';
+          info.parentNode.insertBefore(big, info.nextSibling);
+          ok.hidden = true; ok.previousSibling.textContent = 'Done'; load(true);
+        }, function (e) { ok.disabled = false; err.textContent = e.message; });
+      });
+    });
+  }
   function openModal(build) { mc.innerHTML = ''; build(mc); modal.hidden = false; var f = mc.querySelector('input,select,button'); if (f) setTimeout(function () { f.focus(); }, 20); }
   function closeModal() { modal.hidden = true; }
   modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
