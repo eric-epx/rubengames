@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=6"></script>
+<script src="rg-api.js?v=7"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -54,6 +54,28 @@
 
   /* controls: one row above the chart */
   .ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 6px; }
+  /* reports: the query builder */
+  .row2.one { grid-template-columns: 1fr; }
+  .rq { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 10px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+  .rq-step { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .rq-step > b { min-width: 52px; }
+  .rq-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #0b1d03; font: 700 12px 'Inter', sans-serif; flex: none; }
+  .rq-lists { align-items: flex-start; }
+  .rq-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; min-width: 260px; }
+  @media (max-width: 700px) { .rq-cols { grid-template-columns: 1fr; } }
+  .rq-lh { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+  .rq-lh input { flex: 1; min-width: 0; min-height: 28px; padding: 3px 8px; }
+  .rq-box { max-height: 210px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 4px; }
+  .rq-box label { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; cursor: pointer; font-size: 14px; }
+  .rq-box label:hover { background: var(--surface-2); }
+  .rq-box label.all { font-weight: 600; border-bottom: 1px solid var(--border); border-radius: 7px 7px 0 0; margin-bottom: 2px; }
+  .rq-box input { width: 16px; height: 16px; accent-color: var(--brand); }
+  .rq-box .n { margin-left: auto; color: var(--faint); font-size: 12px; }
+  .rq-dates input { min-height: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: inherit; padding: 3px 8px; }
+  .rq-total { font: 700 30px/1.1 'Outfit', sans-serif; margin-top: 6px; }
+  .rq-total small { font: 500 14px 'Inter', sans-serif; color: var(--muted); margin-left: 6px; }
+  .rq-break { margin-top: 16px; }
+  .rq-break h3 { font-size: 14px; margin: 0 0 6px; color: var(--muted); }
   .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
   .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 500; }
   .seg button[aria-pressed=true] { background: var(--surface-3); color: var(--text); box-shadow: 0 0 0 1px #3a4352 inset; }
@@ -98,6 +120,9 @@
   th.sortable { cursor: pointer; user-select: none; } th.sortable:hover { color: var(--text); }
   th .arr { font-size: 10px; margin-left: 3px; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); margin-left: 6px; }
+  .tag.pin-ok { color: #7fd99a; border-color: #2f6d3f; }
+  .tag.pin-temp { color: #ffd27a; border-color: #6d5a2f; }
+  .tag.pin-no { color: #ff9d8a; border-color: #6d2f2f; }
   .data-tbl { margin-top: 10px; }
   .data-tbl[hidden] { display: none; }
 
@@ -135,7 +160,6 @@
   <h1>Ruben Games <small>Admin</small></h1>
   <div class="hdr-links">
     <a class="btn" href="./" target="_top">← Arcade</a>
-    <a class="btn" id="devDino" href="dino" target="_blank" title="Play any level of Jurassic Paint without unlocking it first. Test runs don't go on the leaderboard." hidden>🧪 Test Jurassic Paint levels</a>
     <button class="btn" id="refreshBtn" type="button" hidden>Refresh</button>
     <button class="btn" id="outBtn" type="button" hidden>Sign out</button>
   </div>
@@ -168,26 +192,38 @@
   <div id="dash" hidden>
     <section class="kpis" id="kpis"></section>
 
-    <div class="row2">
-      <section class="card">
-        <h2 id="c1Title">Trends</h2>
-        <p class="sub" id="c1Sub"></p>
-        <div class="ctl">
-          <select id="trendSel" aria-label="Trend type">
-            <option value="game">Game</option><option value="player">Player</option>
-          </select>
-          <select id="filterSel" aria-label="Which game or player" style="flex:1;min-width:0;max-width:260px"></select>
-          <select id="unitSel" aria-label="Range">
-            <option value="day">Days</option><option value="week">Weeks</option><option value="month">Months</option><option value="year">Years</option>
-          </select>
-          <span class="spacer"></span>
-          <span class="nav"><button class="btn" id="prevBtn" type="button" aria-label="Earlier">‹</button><button class="btn" id="nextBtn" type="button" aria-label="Later">›</button></span>
+    <section class="card">
+      <h2 id="c1Title">Reports</h2>
+      <p class="sub">Build a report: pick the dates, what to count, and which games and players.</p>
+      <div class="rq">
+        <div class="rq-step"><span class="rq-n">1</span><b>Dates</b>
+          <div class="seg" id="rRange"><button type="button" data-v="day">1 day</button><button type="button" data-v="week">1 week</button><button type="button" data-v="month">1 month</button><button type="button" data-v="year">1 year</button><button type="button" data-v="custom">Custom</button></div>
+          <span id="rCustom" class="rq-dates" hidden><input type="date" id="rFrom" aria-label="From"> to <input type="date" id="rTo" aria-label="To"></span>
         </div>
+        <div class="rq-step"><span class="rq-n">2</span><b>Count</b>
+          <div class="seg" id="rMeasure"><button type="button" data-v="plays">Game Plays</button><button type="button" data-v="players">Active Players</button></div>
+        </div>
+        <div class="rq-step rq-lists"><span class="rq-n">3</span><b>Filter</b>
+          <div class="rq-cols">
+            <div class="rq-list"><div class="rq-lh">Games</div><div class="rq-box" id="rGames"></div></div>
+            <div class="rq-list"><div class="rq-lh">Players <input type="search" id="rPSearch" placeholder="Search" aria-label="Search players"></div><div class="rq-box" id="rPlayers"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="rq-result">
+        <div class="rq-total" id="rTotal"></div>
+        <p class="sub" id="c1Sub"></p>
         <div class="chart" id="chart1"></div>
         <div style="text-align:right;margin-top:4px"><button class="btn sm" type="button" id="tbl1Btn">Show numbers</button></div>
         <div class="data-tbl" id="tbl1" hidden></div>
-      </section>
+        <div class="rq-cols rq-break">
+          <div><h3>By game</h3><div class="tbl-wrap"><table id="rByGame"></table></div></div>
+          <div><h3>By player</h3><div class="tbl-wrap"><table id="rByPlayer"></table></div></div>
+        </div>
+      </div>
+    </section>
 
+    <div class="row2 one">
       <section class="card">
         <h2>Plays by player</h2>
         <p class="sub">How many times a player has played each game, all time.</p>
@@ -259,9 +295,11 @@
   var store = null; try { store = window.sessionStorage; store.getItem('x'); } catch (e) { store = null; }
   var token = null; try { token = store && store.getItem(TOKEN_KEY); } catch (e) {}
   var DATA = null;
-  var st = { trend: 'game', unit: 'week', game: 'all', tplayer: 'all', back: 0, player: null, sort: 'plays', dir: -1, q: '', showTbl: false };
-  try { var saved = JSON.parse((window.localStorage && localStorage.getItem('rgAdminView')) || '{}'); ['trend', 'unit', 'game', 'tplayer'].forEach(function (k) { if (saved[k]) st[k] = saved[k]; }); } catch (e) {}
-  function remember() { try { localStorage.setItem('rgAdminView', JSON.stringify({ trend: st.trend, unit: st.unit, game: st.game, tplayer: st.tplayer })); } catch (e) {} }
+  var st = { player: null, sort: 'plays', dir: -1, q: '', showTbl: false };
+  // the report being built: dates, what to count, which games and players ([] = all)
+  var RQ = { range: 'week', from: '', to: '', measure: 'plays', games: [], players: [], pq: '' };
+  try { var saved = JSON.parse((window.localStorage && localStorage.getItem('rgAdminReport')) || '{}'); ['range', 'from', 'to', 'measure'].forEach(function (k) { if (saved[k]) RQ[k] = saved[k]; }); } catch (e) {}
+  function remember() { try { localStorage.setItem('rgAdminReport', JSON.stringify({ range: RQ.range, from: RQ.from, to: RQ.to, measure: RQ.measure })); } catch (e) {} }
 
   // ---------------------------------------------------------------- server calls
   function server(fn, args, ok, fail) {
@@ -279,7 +317,7 @@
   function showLogin() {
     $('setup').hidden = true;
     $('login').hidden = false; $('dash').hidden = true; $('loading').hidden = true;
-    $('outBtn').hidden = $('refreshBtn').hidden = $('devDino').hidden = true;
+    $('outBtn').hidden = $('refreshBtn').hidden = true;
     setTimeout(function () { $('pw').focus(); }, 30);
   }
   function signOut() { token = null; try { store && store.removeItem(TOKEN_KEY); } catch (e) {} DATA = null; showLogin(); }
@@ -297,8 +335,7 @@
   $('refreshBtn').addEventListener('click', function () { load(true); });
 
   function load(quiet) {
-    $('login').hidden = true; $('setup').hidden = true; $('outBtn').hidden = $('refreshBtn').hidden = $('devDino').hidden = false;
-    $('devDino').href = 'dino#dev=' + encodeURIComponent(token || '');
+    $('login').hidden = true; $('setup').hidden = true; $('outBtn').hidden = $('refreshBtn').hidden = false;
     if (!quiet || !DATA) { $('dash').hidden = true; $('loading').hidden = false; $('loading').textContent = 'Loading the numbers…'; }
     $('refreshBtn').disabled = true;
     server('apData', [token], function (d) {
@@ -363,7 +400,7 @@
   }
 
   // ---------------------------------------------------------------- render
-  function renderAll() { renderKpis(); renderControls(); renderChart1(); renderPlayerSel(); renderChart2(); renderGames(); renderPlayers(); }
+  function renderAll() { renderKpis(); renderReportControls(); renderReport(); renderPlayerSel(); renderChart2(); renderGames(); renderPlayers(); }
 
   function renderKpis() {
     var d = DATA, wk = addDays(d.today, -6), total = 0, act = {}, recentPlays = 0, byGame = {};
@@ -376,6 +413,7 @@
       ['Games played', fmt(total), 'all time'],
       ['Played this week', fmt(recentPlays), 'last 7 days'],
       ['Active players', fmt(Object.keys(act).length), 'played in the last 7 days'],
+      ['PINs set up', fmt(real.filter(function (p) { return p.pin === 'set'; }).length) + ' / ' + fmt(real.length), real.filter(function (p) { return p.pin !== 'set'; }).length + ' still to set one up'],
       ['Most played', top ? (d.gi[top].emoji + ' ' + d.gi[top].title) : '—', top ? fmt(byGame[top]) + ' plays' : '', true]
     ];
     var box = $('kpis'); box.innerHTML = '';
@@ -384,75 +422,122 @@
     });
   }
 
-  // Trends: Game (plays of one game or all games) or Player (one player's plays, or how many players played),
-  // over 7 days, weeks, months or years
+  // ---------------------------------------------------------------- Reports
+  // A small query builder: a date range (1 day, 1 week, 1 month, 1 year, or custom), Game Plays or Active Players,
+  // and which games and players (all of them, or any you tick). Shows the total, a chart over the range, and the
+  // numbers by game and by player.
   function playerList() {
     return DATA.players.filter(function (p) { return !p.gone || p.total; }).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
   }
-  function renderControls() {
-    if (st.trend !== 'player') st.trend = 'game';
-    if (st.game !== 'all' && !DATA.gi[st.game]) st.game = 'all';
-    if (st.tplayer !== 'all' && !DATA.players[+st.tplayer]) st.tplayer = 'all';
-    if (['day', 'week', 'month', 'year'].indexOf(st.unit) < 0) st.unit = 'week';
-    $('trendSel').value = st.trend; $('unitSel').value = st.unit;
-    var fs = $('filterSel'); fs.innerHTML = '';
-    if (st.trend === 'game') {
-      var o = el('option', '', 'All Games'); o.value = 'all'; fs.appendChild(o);
-      DATA.games.forEach(function (g) { var x = el('option', '', g.emoji + ' ' + g.title); x.value = g.id; fs.appendChild(x); });
-      fs.value = st.game;
-    } else {
-      var a = el('option', '', 'All Players'); a.value = 'all'; fs.appendChild(a);
-      playerList().forEach(function (p) {
-        var x = el('option', '', p.name + (p.user && p.user.toLowerCase() !== p.name.toLowerCase() ? ' (' + p.user + ')' : '')); x.value = String(p.i); fs.appendChild(x);
-      });
-      fs.value = String(st.tplayer);
-    }
-    paintSeg();
+  function rqRange() {
+    var t = DATA.today;
+    if (RQ.range === 'day') return [t, t];
+    if (RQ.range === 'week') return [addDays(t, -6), t];
+    if (RQ.range === 'month') return [addDays(t, -29), t];
+    if (RQ.range === 'year') return [addDays(t, -364), t];
+    var f = RQ.from || addDays(t, -6), to = RQ.to || t;
+    return f <= to ? [f, to] : [to, f];
   }
-  function paintSeg() { $('nextBtn').disabled = st.back <= 0; }
-  $('trendSel').addEventListener('change', function () { st.trend = this.value; remember(); renderControls(); renderChart1(); });
-  $('filterSel').addEventListener('change', function () { if (st.trend === 'game') st.game = this.value; else st.tplayer = this.value; remember(); renderChart1(); });
-  $('unitSel').addEventListener('change', function () { st.unit = this.value; st.back = 0; remember(); paintSeg(); renderChart1(); });
-  $('prevBtn').addEventListener('click', function () { st.back += 7; paintSeg(); renderChart1(); });
-  $('nextBtn').addEventListener('click', function () { st.back = Math.max(0, st.back - 7); paintSeg(); renderChart1(); });
-  $('tbl1Btn').addEventListener('click', function () { st.showTbl = !st.showTbl; renderChart1(); });
+  function segPick(box, v) { Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); }); }
+  // a list of check boxes with "All ..." on top: ticking any item unticks All; unticking the last item (or ticking All) means all
+  function checklist(box, items, chosen, allLabel, onChange) {
+    var keep = box.scrollTop; box.innerHTML = '';
+    var cur = chosen.slice(), boxes = [];
+    var allL = el('label', 'all'), allC = document.createElement('input'); allC.type = 'checkbox'; allC.checked = !cur.length;
+    allL.appendChild(allC); allL.appendChild(document.createTextNode(allLabel)); box.appendChild(allL);
+    function sync() { allC.checked = !cur.length; boxes.forEach(function (b) { b.c.checked = cur.indexOf(b.id) >= 0; }); onChange(cur.slice()); }
+    allC.addEventListener('change', function () { cur = []; sync(); });
+    items.forEach(function (it) {
+      if (it.hide) return;
+      var l = el('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = cur.indexOf(it.id) >= 0;
+      l.appendChild(c); l.appendChild(document.createTextNode(it.text)); if (it.n != null) l.appendChild(el('span', 'n', fmt(it.n)));
+      c.addEventListener('change', function () { cur = cur.filter(function (x) { return x !== it.id; }); if (c.checked) cur.push(it.id); sync(); });
+      boxes.push({ id: it.id, c: c }); box.appendChild(l);
+    });
+    box.scrollTop = keep;
+  }
+  function renderReportControls() {
+    segPick($('rRange'), RQ.range); segPick($('rMeasure'), RQ.measure);
+    $('rCustom').hidden = RQ.range !== 'custom';
+    var r = rqRange(); $('rFrom').value = r[0]; $('rTo').value = r[1]; $('rFrom').max = $('rTo').max = DATA.today;
+    RQ.games = RQ.games.filter(function (g) { return DATA.gi[g]; });
+    RQ.players = RQ.players.filter(function (i) { return DATA.players[i]; });
+    checklist($('rGames'), DATA.games.map(function (g) { return { id: g.id, text: g.emoji + ' ' + g.title }; }), RQ.games, 'All Games',
+      function (v) { RQ.games = v; renderReport(); });
+    var q = RQ.pq.toLowerCase();
+    checklist($('rPlayers'), playerList().map(function (p) {
+      return { id: p.i, text: p.name + (p.user && p.user.toLowerCase() !== p.name.toLowerCase() ? ' (' + p.user + ')' : ''), hide: q && p.name.toLowerCase().indexOf(q) < 0 && p.user.toLowerCase().indexOf(q) < 0 && RQ.players.indexOf(p.i) < 0 };
+    }), RQ.players, 'All Players', function (v) { RQ.players = v; renderReport(); });
+  }
+  $('rRange').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; RQ.range = b.dataset.v; if (RQ.range === 'custom' && !RQ.from) { var r = rqRange(); RQ.from = r[0]; RQ.to = r[1]; } remember(); renderReportControls(); renderReport(); });
+  $('rMeasure').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; RQ.measure = b.dataset.v; remember(); renderReportControls(); renderReport(); });
+  $('rFrom').addEventListener('change', function () { RQ.from = this.value; remember(); renderReport(); });
+  $('rTo').addEventListener('change', function () { RQ.to = this.value; remember(); renderReport(); });
+  $('rPSearch').addEventListener('input', function () { RQ.pq = this.value.trim(); renderReportControls(); });
+  $('tbl1Btn').addEventListener('click', function () { st.showTbl = !st.showTbl; renderReport(); });
 
-  // Chart 1: 7 periods ending at the current one (or earlier with ‹)
-  function series1() {
-    var u = st.unit, end = shift(periodStart(DATA.today, u), u, -st.back), starts = [];
-    for (var i = 6; i >= 0; i--) starts.push(shift(end, u, -i));
-    var idx = {}; starts.forEach(function (s, i) { idx[s] = i; });
-    var vals = [0, 0, 0, 0, 0, 0, 0], who = starts.map(function () { return {}; });
-    var countPlayers = st.trend === 'player' && st.tplayer === 'all';      // all players: how many different players played
-    DATA.plays.forEach(function (r) {
-      if (st.trend === 'game' && st.game !== 'all' && r[1] !== st.game) return;
-      if (st.trend === 'player' && st.tplayer !== 'all' && r[0] !== +st.tplayer) return;
-      var k = idx[periodStart(r[2], u)];
-      if (k === undefined) return;
-      if (countPlayers) who[k][r[0]] = 1; else vals[k] += r[3];
+  function renderReport() {
+    var r = rqRange(), from = r[0], to = r[1], days = daysBetween(from, to) + 1;
+    var unit = days <= 31 ? 'day' : days <= 190 ? 'week' : 'month';
+    var gOk = {}, pOk = {}; RQ.games.forEach(function (g) { gOk[g] = 1; }); RQ.players.forEach(function (i) { pOk[i] = 1; });
+    var plays = DATA.plays.filter(function (x) { return x[2] >= from && x[2] <= to && (!RQ.games.length || gOk[x[1]]) && (!RQ.players.length || pOk[x[0]]); });
+    var isPlayers = RQ.measure === 'players';
+    // the buckets along the range
+    var starts = [], s0 = periodStart(from, unit);
+    for (var k = s0; k <= to && starts.length < 400; k = shift(k, unit, 1)) starts.push(k);
+    var idx = {}; starts.forEach(function (x, i) { idx[x] = i; });
+    var vals = starts.map(function () { return 0; }), who = starts.map(function () { return {}; });
+    var all = {}, total = 0, byG = {}, byGWho = {}, byP = {}, byPDays = {};
+    plays.forEach(function (x) {
+      var b = idx[periodStart(x[2], unit)];
+      if (b !== undefined) { vals[b] += x[3]; who[b][x[0]] = 1; }
+      total += x[3]; all[x[0]] = 1;
+      byG[x[1]] = (byG[x[1]] || 0) + x[3]; (byGWho[x[1]] = byGWho[x[1]] || {})[x[0]] = 1;
+      byP[x[0]] = (byP[x[0]] || 0) + x[3]; (byPDays[x[0]] = byPDays[x[0]] || {})[x[2]] = 1;
     });
-    if (countPlayers) vals = who.map(function (w) { return Object.keys(w).length; });
-    return { starts: starts, vals: vals, players: countPlayers };
-  }
-  function renderChart1() {
-    var s = series1(), u = st.unit;
-    var what = st.trend === 'game' ? (st.game === 'all' ? 'Plays of all games' : 'Plays of ' + DATA.gi[st.game].title)
-      : st.tplayer === 'all' ? 'Players who played' : 'Plays by ' + DATA.players[+st.tplayer].name;
-    var sum = s.vals.reduce(function (a, b) { return a + b; }, 0);
-    $('c1Sub').textContent = what + ' · ' + longLabel(s.starts[0], u).replace(/^Week of /, 'Weeks of ') .split(' – ')[0] + ' to ' + longLabel(s.starts[6], u).replace(/^Week of /, '').split(' – ').pop() +
-      (!s.players ? ' · ' + fmt(sum) + (sum === 1 ? ' play' : ' plays') + ' in all' : '');
-    var labels = s.starts.map(function (x) { return label(x, u); });
-    var tips = s.starts.map(function (x, i) {
-      return [longLabel(x, u), fmt(s.vals[i]) + (!s.players ? (s.vals[i] === 1 ? ' play' : ' plays') : (s.vals[i] === 1 ? ' player' : ' players'))];
-    });
-    columnChart($('chart1'), labels, s.vals, tips);
-    // number table (accessible view of the same numbers)
+    if (isPlayers) vals = who.map(function (w) { return Object.keys(w).length; });
+    var nPlayers = Object.keys(all).length;
+    // headline
+    var T = $('rTotal'); T.innerHTML = '';
+    T.appendChild(document.createTextNode(fmt(isPlayers ? nPlayers : total)));
+    T.appendChild(el('small', '', isPlayers ? (nPlayers === 1 ? 'active player' : 'active players') : (total === 1 ? 'game play' : 'game plays')));
+    var gamesTxt = !RQ.games.length ? 'all games' : RQ.games.length === 1 ? DATA.gi[RQ.games[0]].title : RQ.games.length + ' games';
+    var playersTxt = !RQ.players.length ? 'all players' : RQ.players.length === 1 ? DATA.players[RQ.players[0]].name : RQ.players.length + ' players';
+    $('c1Sub').textContent = niceDate(from) + (from !== to ? ' to ' + niceDate(to) : '') + ' · ' + gamesTxt + ' · ' + playersTxt +
+      (isPlayers ? ' · ' + fmt(total) + (total === 1 ? ' play' : ' plays') : ' · ' + fmt(nPlayers) + (nPlayers === 1 ? ' player' : ' players'));
+    // the chart: over time, or (for a single day) by game
+    var labels, tips, cv;
+    if (days === 1) {
+      var gl = Object.keys(byG).sort(function (a, b) { return byG[b] - byG[a]; });
+      if (!gl.length) gl = [];
+      cv = gl.map(function (g) { return isPlayers ? Object.keys(byGWho[g]).length : byG[g]; });
+      labels = gl.map(function (g) { return [DATA.gi[g].emoji, DATA.gi[g].title.split(' ')[0]]; });
+      tips = gl.map(function (g, i) { return [DATA.gi[g].title, fmt(cv[i]) + (isPlayers ? ' players' : ' plays')]; });
+      if (!gl.length) { cv = [0]; labels = [['', 'No plays']]; tips = [['', '0']]; }
+    } else {
+      cv = vals;
+      var every = Math.ceil(starts.length / 12);
+      labels = starts.map(function (x, i) { return i % every === 0 || i === starts.length - 1 ? label(x, unit) : ['', '']; });
+      tips = starts.map(function (x, i) { return [longLabel(x, unit), fmt(vals[i]) + (isPlayers ? (vals[i] === 1 ? ' player' : ' players') : (vals[i] === 1 ? ' play' : ' plays'))]; });
+    }
+    columnChart($('chart1'), labels, cv, tips);
     var t = $('tbl1'); t.hidden = !st.showTbl; $('tbl1Btn').textContent = st.showTbl ? 'Hide numbers' : 'Show numbers';
     if (st.showTbl) {
-      var tb = el('table'), hr = el('tr'); hr.appendChild(el('th', '', u === 'week' ? 'Week of' : u.charAt(0).toUpperCase() + u.slice(1))); hr.appendChild(el('th', 'num', !s.players ? 'Plays' : 'Players')); tb.appendChild(hr);
-      s.starts.forEach(function (x, i) { var r = el('tr'); r.appendChild(el('td', '', longLabel(x, u).replace(/^Week of /, ''))); r.appendChild(el('td', 'num', fmt(s.vals[i]))); tb.appendChild(r); });
+      var tb = el('table'), hr = el('tr'); hr.appendChild(el('th', '', days === 1 ? 'Game' : unit === 'week' ? 'Week of' : unit === 'month' ? 'Month' : 'Day')); hr.appendChild(el('th', 'num', isPlayers ? 'Players' : 'Plays')); tb.appendChild(hr);
+      tips.forEach(function (x, i) { var rr = el('tr'); rr.appendChild(el('td', '', x[0].replace(/^Week of /, ''))); rr.appendChild(el('td', 'num', fmt(cv[i]))); tb.appendChild(rr); });
       t.innerHTML = ''; t.appendChild(tb);
     }
+    // breakdowns
+    var g1 = $('rByGame'); g1.innerHTML = '';
+    var h1 = el('tr'); h1.appendChild(el('th', '', 'Game')); h1.appendChild(el('th', 'num', 'Plays')); h1.appendChild(el('th', 'num', 'Players')); g1.appendChild(h1);
+    var gk = Object.keys(byG).sort(function (a, b) { return byG[b] - byG[a]; });
+    if (!gk.length) { var e1 = el('tr'), d1 = el('td', '', 'No plays in this report.'); d1.colSpan = 3; d1.style.color = 'var(--muted)'; e1.appendChild(d1); g1.appendChild(e1); }
+    gk.forEach(function (g) { var rr = el('tr'); rr.appendChild(el('td', '', DATA.gi[g].emoji + ' ' + DATA.gi[g].title)); rr.appendChild(el('td', 'num', fmt(byG[g]))); rr.appendChild(el('td', 'num', fmt(Object.keys(byGWho[g]).length))); g1.appendChild(rr); });
+    var p1 = $('rByPlayer'); p1.innerHTML = '';
+    var h2 = el('tr'); h2.appendChild(el('th', '', 'Player')); h2.appendChild(el('th', 'num', 'Plays')); h2.appendChild(el('th', 'num', 'Days played')); p1.appendChild(h2);
+    var pk = Object.keys(byP).sort(function (a, b) { return byP[b] - byP[a]; });
+    if (!pk.length) { var e2 = el('tr'), d2 = el('td', '', 'No players in this report.'); d2.colSpan = 3; d2.style.color = 'var(--muted)'; e2.appendChild(d2); p1.appendChild(e2); }
+    pk.slice(0, 100).forEach(function (i) { var pp = DATA.players[i], rr = el('tr'); rr.appendChild(el('td', '', pp.name)); rr.appendChild(el('td', 'num', fmt(byP[i]))); rr.appendChild(el('td', 'num', fmt(Object.keys(byPDays[i]).length))); p1.appendChild(rr); });
   }
 
   function niceMax(v) {
@@ -610,6 +695,7 @@
       nm.appendChild(document.createTextNode(p.name));
       if (p.user && p.user.toLowerCase() !== p.name.toLowerCase()) { nm.appendChild(document.createElement('br')); nm.appendChild(el('span', 'u', 'user name: ' + p.user)); }
       if (p.old) nm.appendChild(el('span', 'tag', 'not signed in since Google sign-in'));
+      nm.appendChild(el('span', 'tag ' + (p.pin === 'set' ? 'pin-ok' : p.pin === 'temp' ? 'pin-temp' : 'pin-no'), p.pin === 'set' ? '🔒 PIN set' : p.pin === 'temp' ? '🔑 temporary PIN' : 'no PIN yet'));
       r.appendChild(nm);
       r.appendChild(el('td', '', niceDate(p.made)));
       r.appendChild(el('td', 'num', fmt(p.total)));
@@ -723,7 +809,7 @@
   });
 
   var rt = null;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (DATA && !$('dash').hidden) { renderChart1(); renderChart2(); } }, 120); });
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (DATA && !$('dash').hidden) { renderReport(); renderChart2(); } }, 120); });
 
   // ---------------------------------------------------------------- importing the Apps Script export
   function readExport(file, cb) {

@@ -445,7 +445,10 @@ const API = {
     // invites sent to me in the last 15 minutes that I haven't read yet (the page pops them up)
     const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - 15 * 60000);
-    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+    // answers to my invites in the last 15 minutes (so a lobby can show who said no)
+    const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
+      'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
+    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null };
   },
 
@@ -461,6 +464,19 @@ const API = {
     await c.canSend(s.id, r.id, { kind: 'dm' });
     await c.postMessage(r.id, s.id, 'invite', '', JSON.stringify({ g: g.id, code }));
     return { ok: true, name: p.display_name };
+  },
+
+  /** Answer an invite: yes (on my way) or no thanks. The friend who invited you sees it in their lobby. */
+  async inviteReply(c, token, msgId, yes) {
+    const s = await c.session(token);
+    const m = await c.first('SELECT x.id, x.chat_id, x.player_id, x.data FROM messages x JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.player_id = ? WHERE x.id = ? AND x.kind = ?', s.id, Math.floor(Number(msgId) || 0), 'invite');
+    if (!m || m.player_id === s.id) throw oops('That invitation isn\'t there any more.');
+    let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
+    const done = await c.first('SELECT id FROM messages WHERE chat_id = ? AND player_id = ? AND kind = ? AND data LIKE ?', m.chat_id, s.id, 'reply', '%"ref":' + m.id + '}%');
+    if (done) return { ok: true };
+    await c.postMessage(m.chat_id, s.id, 'reply', '', JSON.stringify({ g: d.g || '', code: d.code || '', ok: !!yes, ref: m.id }));
+    await c.run('UPDATE chat_members SET last_read = MAX(last_read, ?) WHERE chat_id = ? AND player_id = ?', m.id, m.chat_id, s.id);
+    return { ok: true };
   },
 
   /** Notification sounds: for messages, friend requests and game invites, a chime (by name) or 'silent'. */

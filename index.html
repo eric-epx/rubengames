@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank, The Wick, Opex and Fable. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=6"></script>
+<script src="rg-api.js?v=7"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -59,6 +59,9 @@
   .play i { font-style: normal; transition: transform .18s ease; }
   a.card:hover .play i { transform: translateX(4px); }
   .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); }
+  .section { grid-column: 1 / -1; margin: 10px 2px -4px; font: 700 20px/1.2 'Outfit', sans-serif; letter-spacing: 0.2px; display: flex; align-items: center; gap: 10px; }
+  .section small { font: 500 13.5px 'Inter', sans-serif; color: var(--muted); }
+  .section:first-child { margin-top: 0; }
   .foot { max-width: 1060px; margin: -40px auto 0; padding: 0 20px 28px; text-align: right; }
   .foot a { color: #5d6675; font-size: 12.5px; text-decoration: none; }
   .foot a:hover { color: var(--muted); text-decoration: underline; }
@@ -1257,7 +1260,8 @@ window.RubenAuth = (function () {
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
-  var seenInv = {};
+  var seenInv = {}, seenReq = {}, seenRep = {};
+  try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
   try { seenInv = JSON.parse(store && store.getItem('rgSeenInv') || '{}') || {}; } catch (e) {}
   function msgKick() { clearTimeout(msgTimer); msgTimer = setTimeout(msgPoll, 400); }
   function msgPoll() {
@@ -1269,7 +1273,12 @@ window.RubenAuth = (function () {
     server('msgState', [session.token, PAGE_ID], function (r) {
       msgBusy = false; if (!r) return;
       var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
-      MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true;
+      MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true; MS.replies = r.replies || [];
+      var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), still = {};
+      inc.forEach(function (f) { still[String(f.u).toLowerCase()] = 1; });
+      Object.keys(seenReq).forEach(function (k) { if (!still[k]) delete seenReq[k]; });       // (asked again later: a new bubble)
+      inc.forEach(bubbleRequest);
+      MS.replies.forEach(bubbleReply);
       if (r.prefs) NOTIF = r.prefs;
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
@@ -1313,6 +1322,7 @@ window.RubenAuth = (function () {
     if (!m) return '';
     var who = m.mine ? 'You' : m.n;
     if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return gi[2] + ' ' + (m.mine ? 'You invited them to play ' : m.n + ' invited you to play ') + gi[1]; }
+    if (m.kind === 'reply') { var gq = gameInfo(m.data && m.data.g); return who + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gq[1]; }
     return who + ': ' + m.body;
   }
 
@@ -1588,13 +1598,17 @@ window.RubenAuth = (function () {
     var group = MP.info && MP.info.kind === 'group', b = MP.body;
     if (group && !m.mine && prevWho !== m.u) b.appendChild(el('div', 'rgm-who', m.n));
     prevWho = m.mine ? '' : m.u;
+    if (m.kind === 'reply') {
+      var gr = gameInfo(m.data && m.data.g), ln = el('div', 'rgm-who', (m.mine ? 'You' : m.n) + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gr[1]);
+      ln.style.alignSelf = 'center'; b.appendChild(ln); prevWho = ''; return;
+    }
     if (m.kind === 'invite') {
       var gi = gameInfo(m.data && m.data.g), card = el('div', 'rgm-inv' + (m.mine ? ' me' : ''));
       card.appendChild(el('span', 'e', gi[2]));
       var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.mine ? 'You invited them to play ' + gi[1] : m.n + ' invited you to play ' + gi[1]));
       mid.appendChild(el('small', '', 'Game invitation'));
       card.appendChild(mid);
-      if (!m.mine) card.appendChild(btn('Accept', 'go', function () { goPlay(gi[0], m.data && m.data.code); }));
+      if (!m.mine) card.appendChild(btn('Accept', 'go', function () { answerInvite(m, true); }));
       b.appendChild(card); prevWho = ''; return;
     }
     var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12;
@@ -1648,7 +1662,7 @@ window.RubenAuth = (function () {
       '.rgf-mid{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.rgf-mid b{font:600 14.5px Outfit,Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.rgf-mid small{color:#97a1b0;font-size:12px}' +
       '.rgf-inv{flex:none;height:30px;padding:0 12px;border-radius:9px;border:0;background:#52f502;color:#0b1d03;font:700 13px Outfit,Inter,sans-serif;cursor:pointer;box-shadow:none;min-width:0;margin:0}' +
-      '.rgf-inv:disabled{background:#2a3240;color:#97a1b0;cursor:default}' +
+      '.rgf-inv:disabled{background:#2a3240;color:#97a1b0;cursor:default}.rgf-inv.no{background:#4a2228;color:#ffb3a6}' +
       '.rgf-note{color:#97a1b0;font-size:13px;line-height:1.4;padding:2px 2px 4px}.rgf-note button{background:none;border:0;color:#52f502;font:600 13px Inter,sans-serif;cursor:pointer;padding:0;box-shadow:none;min-width:0;margin:0;height:auto}' +
       '.rgf-err{color:#ff9d8a;font-size:12.5px;min-height:0}';
     document.head.appendChild(st);
@@ -1683,8 +1697,10 @@ window.RubenAuth = (function () {
           var r = el('div', 'rgf-row');
           r.appendChild(el('span', 'rgf-face', f.n.charAt(0).toUpperCase()));
           var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n)); mid.appendChild(el('small', '', PAGE_NAME[f.pg] || 'online')); r.appendChild(mid);
-          var k = f.u.toLowerCase() + '|' + code, done = sent[k] && Date.now() - sent[k] < 60000;
-          var bt = el('button', 'rgf-inv', done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done;
+          var k = f.u.toLowerCase() + '|' + code, done = sent[k] && Date.now() - sent[k] < 120000;
+          var ans = sent[k] ? answerFrom(f.u, opts.game, code, sent[k]) : null;
+          var bt = el('button', 'rgf-inv' + (ans === false ? ' no' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done && ans !== false;
+          if (ans === false) bt.title = f.n + ' said no thanks. Invite again?';
           bt.addEventListener('click', function () {
             bt.disabled = true; bt.textContent = '…'; err.textContent = '';
             var c2 = opts.code ? String(opts.code() || '') : '';
@@ -1772,6 +1788,53 @@ window.RubenAuth = (function () {
     if (session) server('prefsSet', [session.token, p], function (r) { if (r) NOTIF = r; }, function (e) { if (NT) NT.err.textContent = errText(e); });
   }
 
+  // ---- answering an invite (the friend who sent it sees yes or no in their lobby) ----
+  function answerInvite(m, yes) {
+    var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
+    if (!session) { go(); return; }
+    var moved = false, t = setTimeout(function () { moved = true; go(); }, 1500);
+    server('inviteReply', [session.token, m.id, !!yes], function () { if (!moved) { clearTimeout(t); go(); } }, function () { if (!moved) { clearTimeout(t); go(); } });
+  }
+  function answerFrom(u, game, code, since) {          // true / false / null (no answer yet) from u to my invite
+    var lu = String(u).toLowerCase(), r = (MS.replies || []).filter(function (x) {
+      return String(x.u).toLowerCase() === lu && x.data && x.data.g === game && String(x.data.code || '') === String(code || '') && x.at >= since - 5000;
+    })[0];
+    return r ? !!r.data.ok : null;
+  }
+  // ---- little bubbles in the corner: a friend request (accept or decline right there), a friend saying no to an invite ----
+  var bubbleBox = null;
+  function bubble(icon, text, buttons, ms) {
+    msgCss();
+    if (!bubbleBox) {
+      bubbleBox = el('div', 'rgm-bubbles'); document.body.appendChild(bubbleBox);
+      var css = document.createElement('style');
+      css.textContent = '.rgm-bubbles{position:fixed;right:12px;bottom:12px;z-index:1003;display:flex;flex-direction:column;gap:8px;width:min(340px,calc(100% - 24px));font-family:Inter,system-ui,sans-serif}' +
+        '.rgm-bub{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:#1b2333;border:1px solid #3a5a8a;color:#e9edf3;box-shadow:0 12px 30px rgba(0,0,0,.45);animation:rgmIn .25s ease-out}' +
+        '.rgm-bub .t{display:flex;gap:10px;align-items:center;font-size:14.5px;line-height:1.35}.rgm-bub .t span{font-size:24px}.rgm-bub .b{display:flex;gap:8px;justify-content:flex-end}' +
+        '@keyframes rgmIn{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}';
+      document.head.appendChild(css);
+    }
+    var bb = el('div', 'rgm-bub'), tx = el('div', 't'); tx.appendChild(el('span', '', icon)); tx.appendChild(el('div', '', text)); bb.appendChild(tx);
+    if (buttons && buttons.length) { var row2 = el('div', 'b'); buttons.forEach(function (x) { var k = el('button', 'rgm-sm ' + (x[2] || ''), x[0]); k.type = 'button'; k.addEventListener('click', function () { bb.remove(); x[1](); }); row2.appendChild(k); }); bb.appendChild(row2); }
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { bb.addEventListener(ty, function (e) { e.stopPropagation(); }); });
+    bubbleBox.appendChild(bb);
+    setTimeout(function () { if (bb.parentNode) bb.remove(); }, ms || 15000);
+    return bb;
+  }
+  function bubbleRequest(f) {
+    var k = String(f.u).toLowerCase(); if (seenReq[k]) return;
+    seenReq[k] = 1; try { if (store) store.setItem('rgSeenReq', JSON.stringify(seenReq)); } catch (e) {}
+    bubble('👋', 'You received a friend request from ' + f.n + '.', [
+      ['Accept', function () { server('friendRespond', [session.token, f.u, true], msgPollNow, function () {}); }, 'go'],
+      ['Decline', function () { server('friendRespond', [session.token, f.u, false], msgPollNow, function () {}); }, 'no']], 15000);
+  }
+  function bubbleReply(m) {
+    if (seenRep[m.id]) return;
+    seenRep[m.id] = 1; try { if (store) store.setItem('rgSeenRep', JSON.stringify(seenRep)); } catch (e) {}
+    if (!m.data || m.data.ok) return;                       // (a yes shows up as the friend arriving)
+    if (Date.now() - m.at > 5 * 60000) return;
+    bubble('🙅', m.n + ' declined your invitation to ' + gameInfo(m.data.g)[1] + '.', null, 10000);
+  }
   // ---- invites pop up wherever you are ----
   var toastBox = null;
   function toastInvite(m) {
@@ -1783,8 +1846,8 @@ window.RubenAuth = (function () {
     t.appendChild(el('span', 'e', gi[2]));
     var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to play ' + gi[1])); t.appendChild(mid);
     var j = el('button', 'rgm-sm go', 'Accept'), x = el('button', 'rgm-sm no', 'Decline'); j.type = x.type = 'button';
-    j.addEventListener('click', function () { t.remove(); goPlay(gi[0], m.data && m.data.code); });
-    x.addEventListener('click', function () { t.remove(); });
+    j.addEventListener('click', function () { t.remove(); answerInvite(m, true); });
+    x.addEventListener('click', function () { t.remove(); answerInvite(m, false); });
     t.appendChild(j); t.appendChild(x);
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     toastBox.appendChild(t);
@@ -2254,7 +2317,16 @@ window.RubenAuth = (function () {
 
   if (!games.length) { grid.appendChild(el('p', 'empty', 'No games yet.')); return; }
 
-  games.forEach(function (g) {
+  // two shelves: games to play together, then games on your own
+  var MULTI = { opex: 1, wick: 1, sherman: 1 };
+  function shelf(title, note, list) {
+    if (!list.length) return;
+    var h = el('h2', 'section', title); if (note) h.appendChild(el('small', '', note)); grid.appendChild(h);
+    list.forEach(card);
+  }
+  shelf('👥 Multiplayer', 'play with friends', games.filter(function (g) { return MULTI[g.id]; }));
+  shelf('🎮 Single player', '', games.filter(function (g) { return !MULTI[g.id]; }));
+  function card(g) {
     var a = el('a', 'card');
     a.href = g.href; a.target = '_top';
     a.style.setProperty('--accent', g.color);
@@ -2279,7 +2351,7 @@ window.RubenAuth = (function () {
 
     a.appendChild(art); a.appendChild(body);
     grid.appendChild(a);
-  });
+  }
 })();
 </script>
 </body>
