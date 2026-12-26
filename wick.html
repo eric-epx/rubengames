@@ -144,6 +144,8 @@
     button { font-size: 19px; padding: 8px 26px; }
     #home { margin-top: 10px; font-size: 15px; }
   }
+  .onlineCount { display: block; font-size: 12px; font-weight: 500; opacity: 0.85; margin-top: 2px; }
+  .onlineCount:empty { display: none; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -529,7 +531,7 @@ window.RubenAuth = (function () {
     });
   }
   document.addEventListener('click', closeAllMenus);
-  var _rh = renderHeads; renderHeads = function () { _rh(); if (typeof renderBadges === 'function' && heads.length) renderBadges(); if (typeof boxes !== 'undefined') boxes.forEach(function (b) { b.render(); }); };
+  var _rh = renderHeads; renderHeads = function () { _rh(); if (typeof renderBadges === 'function' && heads.length) renderBadges(); if (typeof boxes !== 'undefined') { boxes.forEach(function (b) { b.render(); }); fireFriends(); } };
 
   // ---------------------------------------------------------------- the "Who's playing?" screen
   // No passwords: start typing your name, then tap it in the list (or make a new player).
@@ -1452,6 +1454,7 @@ window.RubenAuth = (function () {
         if (MS.requests > prevR) chime('req');
       }
       boxes.forEach(function (b) { b.render(); });
+      fireFriends();
       if (msgOpen() && (MP.view === 'chats' || MP.view === 'friends') && !MP.modal.contains(document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null)) renderMsg();
     }, function (e) { msgBusy = false; if (isAuthErr(e)) clearTimeout(msgTimer); });
   }
@@ -1483,7 +1486,7 @@ window.RubenAuth = (function () {
   function previewOf(m) {
     if (!m) return '';
     var who = m.mine ? 'You' : m.n;
-    if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return who + ': ' + gi[2] + ' Let\'s play ' + gi[1] + '!'; }
+    if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return gi[2] + ' ' + (m.mine ? 'You invited them to play ' : m.n + ' invited you to play ') + gi[1]; }
     return who + ': ' + m.body;
   }
 
@@ -1540,7 +1543,7 @@ window.RubenAuth = (function () {
       '.rgm-big{width:100%;height:46px;border:0;border-radius:12px;background:#52f502;color:#0b1d03;font:700 16px Outfit,Inter,sans-serif;cursor:pointer}' +
       '.rgm-toasts{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:1003;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100% - 24px));font-family:Inter,system-ui,sans-serif}' +
       '.rgm-toast{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#1b2333;border:1px solid #3a5a8a;color:#e9edf3;box-shadow:0 12px 30px rgba(0,0,0,.45)}' +
-      '.rgm-toast .e{font-size:26px}';
+      '.rgm-toast .e{font-size:26px}.rgm-toast .rgm-mid b{white-space:normal;line-height:1.25}.rgm-toasts{width:min(520px,calc(100% - 24px))}';
     document.head.appendChild(st);
   }
   function buildMsg() {
@@ -1762,10 +1765,10 @@ window.RubenAuth = (function () {
     if (m.kind === 'invite') {
       var gi = gameInfo(m.data && m.data.g), card = el('div', 'rgm-inv' + (m.mine ? ' me' : ''));
       card.appendChild(el('span', 'e', gi[2]));
-      var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', (m.mine ? 'You' : m.n) + ': let\'s play ' + gi[1] + '!'));
-      mid.appendChild(el('small', '', m.data && m.data.code ? 'Room code ' + m.data.code : 'Come play'));
+      var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.mine ? 'You invited them to play ' + gi[1] : m.n + ' invited you to play ' + gi[1]));
+      mid.appendChild(el('small', '', 'Game invitation'));
       card.appendChild(mid);
-      if (!m.mine) card.appendChild(btn(m.data && m.data.code ? 'Join' : 'Play', 'go', function () { goPlay(gi[0], m.data && m.data.code); }));
+      if (!m.mine) card.appendChild(btn('Accept', 'go', function () { goPlay(gi[0], m.data && m.data.code); }));
       b.appendChild(card); prevWho = ''; return;
     }
     var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12;
@@ -1799,7 +1802,10 @@ window.RubenAuth = (function () {
   // ---- friends online, in a game's lobby: invite any of them to your room ----
   // RubenAuth.friendsBox(element, { game: 'opex', code: function () { return the room's 5-digit code, or '' } })
   // The friend gets a pop-up (and a sound); "Join" takes them into the room's lobby: no code to type.
-  var boxes = [];
+  var boxes = [], friendCbs = [];
+  function onlineCount() { return session && MS.loaded ? MS.friends.filter(function (f) { return f.st === 'friend' && f.on; }).length : null; }
+  function fireFriends() { var n = onlineCount(); friendCbs.forEach(function (cb) { try { cb(n); } catch (e) {} }); }
+  function onFriends(cb) { friendCbs.push(cb); cb(onlineCount()); if (session) msgKick(); }
   var PAGE_NAME = { index: 'in the arcade' };
   GAMES_LIST.forEach(function (g) { PAGE_NAME[g[0]] = 'playing ' + g[1]; });
   function boxCss() {
@@ -1825,7 +1831,7 @@ window.RubenAuth = (function () {
     if (!host) return null;
     boxCss(); opts = opts || {};
     var box = el('div', 'rgf'), head = el('div', 'rgf-h'), list = el('div', 'rgf-list'), err = el('div', 'rgf-err');
-    head.appendChild(el('i')); head.appendChild(document.createTextNode('Friends online'));
+    var htxt = document.createTextNode('Friends online'); head.appendChild(el('i')); head.appendChild(htxt);
     box.appendChild(head); box.appendChild(list); box.appendChild(err);
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup'].forEach(function (t) { box.addEventListener(t, function (e) { e.stopPropagation(); }); });
     host.innerHTML = ''; host.appendChild(box);
@@ -1837,6 +1843,7 @@ window.RubenAuth = (function () {
         if (!session) return;
         var code = opts.code ? String(opts.code() || '') : '';
         var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; });
+        htxt.textContent = !MS.loaded ? 'Friends online' : on.length === 1 ? '1 friend online now' : on.length + ' friends online now';
         list.innerHTML = '';
         if (!MS.loaded) { list.appendChild(el('div', 'rgf-note', 'Looking for your friends…')); return; }
         if (!on.length) {
@@ -1948,15 +1955,16 @@ window.RubenAuth = (function () {
     if (!toastBox) { toastBox = el('div', 'rgm-toasts'); document.body.appendChild(toastBox); }
     var gi = gameInfo(m.data && m.data.g), t = el('div', 'rgm-toast');
     t.appendChild(el('span', 'e', gi[2]));
-    var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to ' + gi[1] + '!')); mid.appendChild(el('small', '', m.data && m.data.code ? 'Room code ' + m.data.code : 'Come play')); t.appendChild(mid);
-    var j = el('button', 'rgm-sm go', m.data && m.data.code ? 'Join' : 'Play'), x = el('button', 'rgm-sm no', '✕'); j.type = x.type = 'button';
+    var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to play ' + gi[1])); t.appendChild(mid);
+    var j = el('button', 'rgm-sm go', 'Accept'), x = el('button', 'rgm-sm no', 'Decline'); j.type = x.type = 'button';
     j.addEventListener('click', function () { t.remove(); goPlay(gi[0], m.data && m.data.code); });
     x.addEventListener('click', function () { t.remove(); });
     t.appendChild(j); t.appendChild(x);
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     toastBox.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.remove(); }, 30000);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 120000);
   }
+
 
   // ---------------------------------------------------------------- start up
   onReady(function () {
@@ -1994,7 +2002,7 @@ window.RubenAuth = (function () {
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; },
     // friends and messages: open the panel, or invite friends to a game (from a game's lobby, with its room code)
-    openMessages: openMessages, friendsBox: friendsBox, notifications: openNotif, changePin: changePin
+    openMessages: openMessages, friendsBox: friendsBox, onFriends: onFriends, friendsOnline: onlineCount, notifications: openNotif, changePin: changePin
   };
 })();
 </script>
@@ -2218,8 +2226,7 @@ window.RubenLB = (function () {
     <p id="msg">Motocross in deep sand. Tricks cut your time!<br>
       <span id="howto"><span class="keys">Space</span> gas &nbsp;·&nbsp; <span class="keys">←</span> <span class="keys">→</span> steer &nbsp;·&nbsp; <span class="keys">↓</span> wheelie &nbsp;·&nbsp; <span class="keys">↑</span> <span class="keys">↓</span> tilt in the air</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row"><button id="soloBtn" type="button">🏁 Race the pack</button></div>
-    <div class="row" id="choiceRow"><button id="hostBtn" class="alt" type="button">👥 Start a group race</button><button id="joinOpenBtn" class="alt" type="button">🔑 Join a group race</button></div>
+    <div class="row" id="choiceRow"><button id="soloBtn" type="button">🏁 Single Player</button><button id="hostBtn" class="alt" type="button">👥 Group Race<small id="onlineCount" class="onlineCount"></small></button></div>
     <div id="joinBox" hidden>
       <p class="joinAsk">Enter your friend's 5-digit game code</p>
       <div class="row" id="joinRow"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Group race code">
@@ -2230,8 +2237,8 @@ window.RubenLB = (function () {
     <div id="lb"></div>
   </div>
   <div class="panel" id="lobbyPanel" hidden>
-    <h2>Group race</h2>
-    <div id="codeBig">·····</div>
+    <h2>Group Race</h2>
+    <div id="codeBig" hidden></div>
     <p id="lobbyNote"></p>
     <ul id="roster"></ul>
     <div id="friendsBox"></div>
@@ -4855,7 +4862,7 @@ window.RubenLB = (function () {
     if (!NET.ws) return;
     NET.beaconT -= dt;
     if (NET.host && NET.open && NET.beaconT <= 0) { NET.beaconT = 1; netSend('s2,' + (state === 'lobby' ? 0 : 1)); }
-    if (!NET.host && state === 'lobby' && NET.open && !NET.hostSeen && Date.now() - NET.opened > 4500) { netError('No group race found with code ' + NET.code + '. Check the code and try again.'); return; }
+    if (!NET.host && state === 'lobby' && NET.open && !NET.hostSeen && Date.now() - NET.opened > 4500) { netError('That group race has ended (or hasn\'t started yet). Ask your friend to invite you again.'); return; }
     if ((state === 'race' || state === 'grid' || state === 'done') && raceMode === 'group') {
       NET.sendT -= dt;
       if (NET.sendT <= 0) {
@@ -4910,8 +4917,7 @@ window.RubenLB = (function () {
     netOpen(code, false);
   }
   function renderLobby() {
-    $('codeBig').textContent = NET.code;
-    $('lobbyNote').innerHTML = NET.host ? 'Invite friends who are online below, or they can pick <b>Join a group race</b> and type this code. Start the race when everyone is here.'
+    $('lobbyNote').innerHTML = NET.host ? 'Invite friends who are online below. Start the race when everyone is here.'
       : !NET.hostSeen ? 'Looking for the race…' : NET.hostRacing ? 'A race is under way. You\'ll ride in the next one.' : 'You\'re in! Waiting for the organizer to start the race…';
     var ids = netRacers(), all = Object.keys(NET.others).concat(NET.you ? [NET.you] : []), html = '';
     ids.forEach(function (id) {
@@ -5229,6 +5235,8 @@ window.RubenLB = (function () {
 
   function blurBtn(e) { if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur(); }
   $('soloBtn').addEventListener('click', function (e) { blurBtn(e); $('netMsg').textContent = ''; startRace('solo'); });
+  // "X friends online now" on the group button, so you know if a group game is on
+  if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   $('hostBtn').addEventListener('click', function (e) { blurBtn(e); audio(); $('netMsg').textContent = ''; hostRace(); });
   // Join first asks for the code; Back (or Esc) goes back to the choices
   function showJoin(on) {
@@ -5236,7 +5244,6 @@ window.RubenLB = (function () {
     if (on) { $('code').value = ''; setTimeout(function () { $('code').focus(); }, 0); }
   }
   function tryJoin() { audio(); joinRace(); if (!$('netMsg').textContent) { $('choiceRow').hidden = false; $('joinBox').hidden = true; } }
-  $('joinOpenBtn').addEventListener('click', function (e) { blurBtn(e); audio(); showJoin(true); });
   $('joinBack').addEventListener('click', function (e) { blurBtn(e); showJoin(false); });
   $('joinBtn').addEventListener('click', function (e) { blurBtn(e); tryJoin(); });
 
