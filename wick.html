@@ -9,7 +9,7 @@
 <meta property="og:title" content="The Wick · Ruben Games"><meta property="og:description" content="Motocross racing in deep sand: six sectors of whoops, doubles, tabletops and huge berms. Race the pack or your friends, and knock time off with backflips, 360s and wheelies."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=8"></script>
+<script src="rg-api.js?v=9"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1262,6 +1262,7 @@ window.RubenAuth = (function () {
       '.rgp h2{font:700 22px/1.15 Outfit,Inter,sans-serif;margin:0 0 4px;text-align:center;color:#e9edf3}' +
       '.rgp p.rgp-lead{color:#97a1b0;font-size:14.5px;line-height:1.45;margin:0 0 16px;text-align:center}' +
       '.rgp .rgp-pin input{font:700 26px/1 Outfit,Inter,sans-serif;letter-spacing:12px;text-align:center;height:56px}' +
+      '.rgp .rgp-pin input.rgp-dots{-webkit-text-security:disc;text-security:disc}' +
       '.rgp .rgp-sec{margin:6px 0 4px;padding-top:14px;border-top:1px solid #2a3240}' +
       '.rgp .rgp-sec>b{display:block;font:600 15px Outfit,Inter,sans-serif;color:#e9edf3;margin-bottom:2px}' +
       '.rgp .rgp-sec>small{display:block;color:#97a1b0;font-size:12.5px;margin-bottom:10px}' +
@@ -1283,11 +1284,18 @@ window.RubenAuth = (function () {
     form.appendChild(h); form.appendChild(lead);
     function pinField(label) {
       var f = el('label', 'rga-field'); f.appendChild(el('span', '', label));
+      // a plain text box drawn as dots, NOT a password box: browsers fill saved passwords into password boxes, and on
+      // a shared computer that can be someone else's PIN (typing then does nothing: the box is already full)
       var w = el('div', 'rga-inp rgp-pin'), i = document.createElement('input');
-      i.type = 'password'; i.inputMode = 'numeric'; i.pattern = '[0-9]*'; i.maxLength = 5; i.autocomplete = 'off'; i.placeholder = '•••••';
+      i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = 5; i.autocomplete = 'off'; i.placeholder = '•••••'; i.className = 'rgp-dots';
+      i.name = 'rgpin' + Math.random().toString(36).slice(2, 8); i.spellcheck = false;
+      i.setAttribute('autocorrect', 'off'); i.setAttribute('autocapitalize', 'off'); i.setAttribute('data-lpignore', 'true'); i.setAttribute('data-1p-ignore', 'true'); i.setAttribute('data-form-type', 'other');
       i.addEventListener('input', function () { i.value = i.value.replace(/\D/g, '').slice(0, 5); });
-      w.appendChild(i); f.appendChild(w); form.appendChild(f);
-      return { f: f, i: i };
+      i.addEventListener('focus', function () { try { i.select(); } catch (e) {} });       // typing replaces whatever's there
+      var eye = el('button', 'rga-eye', 'Show'); eye.type = 'button'; eye.tabIndex = -1;
+      eye.addEventListener('click', function () { var on = i.classList.toggle('rgp-dots'); eye.textContent = on ? 'Show' : 'Hide'; try { i.focus(); } catch (e) {} });
+      w.classList.add('pw'); w.appendChild(i); w.appendChild(eye); f.appendChild(w); form.appendChild(f);
+      return { f: f, i: i, eye: eye };
     }
     var p1 = pinField('Your 5-digit PIN'), p2 = pinField('Type it again');
     // security questions: pick 3 and answer them (setup), or answer the 3 you picked (forgot PIN)
@@ -1354,6 +1362,10 @@ window.RubenAuth = (function () {
       if (m === 'recover') q.txt.textContent = (st.questions || [])[k] || ''; else q.sel.value = String(k);
     });
     PN.p1.i.value = PN.p2.i.value = '';
+    [PN.p1, PN.p2].forEach(function (p) { p.i.classList.add('rgp-dots'); p.eye.textContent = 'Show'; });
+    // (and if anything gets filled in by the browser before the player types, wipe it)
+    [120, 500].forEach(function (ms) { setTimeout(function () { [PN.p1.i, PN.p2.i].forEach(function (i) { if (!i.dataset.typed) i.value = ''; }); }, ms); });
+    [PN.p1.i, PN.p2.i].forEach(function (i) { i.dataset.typed = ''; if (!i._t) { i._t = 1; i.addEventListener('keydown', function () { i.dataset.typed = '1'; }); i.addEventListener('beforeinput', function () { i.dataset.typed = '1'; }); } });
     PN.err.textContent = ''; PN.err.className = 'rga-err';
     PN.go.hidden = !asking; PN.go.disabled = false;
     PN.go.textContent = { enter: 'Sign in', setup: 'Save my PIN', 'new': 'Start playing', change: 'Save my PIN', mine: 'Save my PIN', recover: 'Reset my PIN' }[m] || 'OK';
@@ -1413,7 +1425,7 @@ window.RubenAuth = (function () {
     setBusy('Checking…');
     server('authPinState', [u], function (r) {
       M.user.disabled = false;
-      if (r.hasPin) showPin({ mode: 'enter', user: r.user, name: r.name });
+      if (r.hasPin) { showPin({ mode: 'enter', user: r.user, name: r.name }); if (r.lockMin) { PN.err.textContent = 'Too many wrong tries, so this player is locked for ' + r.lockMin + (r.lockMin === 1 ? ' more minute.' : ' more minutes.') + ' Or tap "Forgot PIN?".'; } }
       else if (canClaim(r.user)) showPin({ mode: 'setup', user: r.user, name: r.name, token: pendingOld && pendingOld.user.toLowerCase() === r.user.toLowerCase() ? pendingOld.token : null });
       else showPin({ mode: 'blocked', user: r.user, name: r.name });
     }, oops);
@@ -1430,6 +1442,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
+  var RG_VERSION = '2026-12-26c', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1451,6 +1464,10 @@ window.RubenAuth = (function () {
       inc.forEach(bubbleRequest);
       MS.replies.forEach(bubbleReply);
       if (r.prefs) NOTIF = r.prefs;
+      if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
+        verShown = true;
+        bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
+      }
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
       newInv.forEach(toastInvite);

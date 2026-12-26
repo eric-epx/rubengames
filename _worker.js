@@ -180,6 +180,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
+const SITE_VERSION = '2026-12-26c';   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
 const AP_TOKEN_HOURS = 12;
@@ -307,17 +308,22 @@ const API = {
 
   /** Before asking for a PIN: does this player have one yet? */
   async authPinState(c, who) {
-    const p = await c.playerByUser(who), row = await c.pinRow(p.id);
-    return { user: p.username, name: p.display_name, hasPin: !!(row && row.pin) };
+    const p = await c.playerByUser(who), row = await c.pinRow(p.id), now = Date.now();
+    return { user: p.username, name: p.display_name, hasPin: !!(row && row.pin), lockMin: row && row.pin_lock > now ? Math.ceil((row.pin_lock - now) / 60000) : 0, ver: SITE_VERSION };
   },
 
   /** Sign in: your name and your 5-digit PIN. Five wrong PINs lock the player out for 30 minutes. */
   async authSignIn(c, who, pin) {
     const p = await c.playerByUser(who), row = await c.pinRow(p.id), now = Date.now();
     if (!row || !row.pin) return { needsSetup: true, user: p.username, name: p.display_name };
+    // Only a real try counts against the lockout: a page from before PINs (it signs in by name alone) or a PIN
+    // that isn't 5 numbers gets told what to do, and costs nothing.
+    if (pin === undefined || pin === null || pin === '') throw oops('This page is out of date. Please reload it (press F5, or the ⟳ button), then sign in with your PIN.');
+    pin = String(pin).trim();
+    if (!/^\d{5}$/.test(pin)) throw oops('Your PIN is 5 numbers.');
     if (row.pin_lock > now) throw oops(lockText(row.pin_lock - now));
     const parts = String(row.pin).split('$');
-    if (!/^\d{5}$/.test(String(pin || '')) || !safeEq(await pwHash(parts[0], String(pin)), parts[1])) {
+    if (!safeEq(await pwHash(parts[0], pin), parts[1])) {
       const fails = (row.pin_fails || 0) + 1;
       if (fails >= PIN_MAX_FAILS) {
         await c.run('UPDATE pins SET pin_fails = 0, pin_lock = ? WHERE player_id = ?', now + PIN_LOCK_MIN * 60000, p.id);
@@ -448,7 +454,7 @@ const API = {
     // answers to my invites in the last 15 minutes (so a lobby can show who said no)
     const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
-    return { friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+    return { ver: SITE_VERSION, friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null };
   },
 
@@ -755,6 +761,14 @@ const API = {
     }
     const games = GAMES.map(g => ({ id: g.id, title: g.title, emoji: g.emoji || '🎮', color: g.color || '#f0a64a' }));
     return { players: out, plays, games, today: denverDay(Date.now()) };
+  },
+
+  /** End a lockout (the player keeps their PIN). */
+  async apUnlock(c, token, key) {
+    await c.adminCheck(token);
+    const p = await c.findPlayer(key);
+    await c.run('UPDATE pins SET pin_fails = 0, pin_lock = 0, sq_fails = 0, sq_lock = 0 WHERE player_id = ?', p.id);
+    return { ok: true };
   },
 
   /** Give a player a temporary PIN (shown to the admin once); it also clears any lockout. They pick their own PIN after signing in. */

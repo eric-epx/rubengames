@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=8"></script>
+<script src="rg-api.js?v=9"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -707,6 +707,8 @@
       r.appendChild(pinTd);
       var act = el('td', 'act');
       var rp = el('button', 'btn sm', 'Reset PIN'); rp.type = 'button'; rp.addEventListener('click', function () { resetPinDlg(p); }); act.appendChild(rp);
+      if (p.locked) { var ul = el('button', 'btn sm primary', 'Unlock'); ul.type = 'button'; ul.title = 'End the lockout (they keep their PIN)';
+        ul.addEventListener('click', function () { ul.disabled = true; server('apUnlock', [token, p.key], function () { load(true); }, function (e) { ul.disabled = false; alert(e.message); }); }); act.appendChild(ul); }
       var rn = el('button', 'btn sm', 'Rename'); rn.type = 'button'; rn.addEventListener('click', function () { renameDlg(p); });
       var del = el('button', 'btn sm danger', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteDlg(p); });
       act.appendChild(rn); act.appendChild(del); r.appendChild(act);

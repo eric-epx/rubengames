@@ -8,7 +8,7 @@
                'authPinState', 'authSetPin', 'authRecoverStart', 'authRecover',
                'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatRename', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite', 'gameInvite', 'inviteReply', 'prefsSet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun', 'lbFunPlay',
-               'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin'];
+               'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin', 'apUnlock'];
   function call(fn, args, ok, fail) {
     fetch(API_URL, { method: 'POST', credentials: 'same-origin', body: JSON.stringify({ fn: fn, args: args }),
                      headers: { 'Content-Type': 'application/json' } })
