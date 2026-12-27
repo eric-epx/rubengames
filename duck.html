@@ -402,7 +402,7 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Login', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
+    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Portal', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       if (it[0] === 'chat') { var cnt = el('span', 'rgm-n'); cnt.hidden = true; b.appendChild(cnt); b._cnt = cnt; }

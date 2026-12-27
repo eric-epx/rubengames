@@ -65,7 +65,7 @@
   @media (max-width: 700px) { .rq-cols { grid-template-columns: 1fr; } }
   .rq-lh { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
   .rq-lh input { flex: 1; min-width: 0; min-height: 28px; padding: 3px 8px; }
-  .rq-box { max-height: 210px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 4px; }
+  .rq-box { max-height: 590px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 4px; }
   .rq-box label { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; cursor: pointer; font-size: 14px; }
   .rq-box label:hover { background: var(--surface-2); }
   .rq-box label.all { font-weight: 600; border-bottom: 1px solid var(--border); border-radius: 7px 7px 0 0; margin-bottom: 2px; }
@@ -109,6 +109,8 @@
 
   /* tables */
   .tbl-wrap { overflow-x: auto; margin-top: 12px; }
+  .tbl-wrap.capped { overflow-y: auto; } .tbl-wrap.capped th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .pwlabel { display: block; text-align: left; font-size: 13.5px; font-weight: 600; color: var(--muted); margin: 4px 0 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th.num, td.num { text-align: right; }
@@ -167,10 +169,10 @@
 
 <main id="app">
   <section class="card login" id="login" hidden>
-    <h2>Admin sign-in</h2>
-    <p class="sub">This page is only for the arcade's grown-ups.</p>
+    <h2>Admin Portal</h2>
     <form id="loginForm" autocomplete="off">
-      <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password">
+      <label for="pw" class="pwlabel">Administrator Password</label>
+      <input type="password" id="pw" autocomplete="current-password">
       <div class="err" id="loginErr" role="alert"></div>
       <button class="btn primary" type="submit" id="loginBtn">Sign in</button>
     </form>
@@ -537,9 +539,18 @@
     var h2 = el('tr'); h2.appendChild(el('th', '', 'Player')); h2.appendChild(el('th', 'num', 'Plays')); h2.appendChild(el('th', 'num', 'Days played')); p1.appendChild(h2);
     var pk = Object.keys(byP).sort(function (a, b) { return byP[b] - byP[a]; });
     if (!pk.length) { var e2 = el('tr'), d2 = el('td', '', 'No players in this report.'); d2.colSpan = 3; d2.style.color = 'var(--muted)'; e2.appendChild(d2); p1.appendChild(e2); }
-    pk.slice(0, 100).forEach(function (i) { var pp = DATA.players[i], rr = el('tr'); rr.appendChild(el('td', '', pp.name)); rr.appendChild(el('td', 'num', fmt(byP[i]))); rr.appendChild(el('td', 'num', fmt(Object.keys(byPDays[i]).length))); p1.appendChild(rr); });
+    pk.forEach(function (i) { var pp = DATA.players[i], rr = el('tr'); rr.appendChild(el('td', '', pp.name)); rr.appendChild(el('td', 'num', fmt(byP[i]))); rr.appendChild(el('td', 'num', fmt(Object.keys(byPDays[i]).length))); p1.appendChild(rr); });
+    capRows(p1, 20);
   }
 
+  // long tables show 20 rows, then scroll (the heading row stays put)
+  function capRows(tbl, n) {
+    var wrap = tbl.parentNode; if (!wrap) return;
+    wrap.classList.remove('capped'); wrap.style.maxHeight = '';
+    var rows = tbl.rows; if (rows.length <= n + 1) return;
+    var h = 0; for (var i = 0; i <= n; i++) h += rows[i].getBoundingClientRect().height;
+    if (h > 0) { wrap.style.maxHeight = Math.ceil(h + 2) + 'px'; wrap.classList.add('capped'); }
+  }
   function niceMax(v) {
     if (v <= 4) return { max: 4, step: 1 };
     var raw = v / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
@@ -714,6 +725,7 @@
       act.appendChild(rn); act.appendChild(del); r.appendChild(act);
       t.appendChild(r);
     });
+    capRows(t, 20);
   }
 
   // ---------------------------------------------------------------- dialogs
