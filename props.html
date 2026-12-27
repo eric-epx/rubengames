@@ -181,6 +181,17 @@
   .setup small { display: block; font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; } .setup b { font-size: 19px; }
   .setup div.role.painter { border-color: #ff4fe0; background: rgba(90,20,80,0.75); } .setup div.role.prop { border-color: #58c7ff; background: rgba(20,50,90,0.75); }
   #players li.mine { outline: 2px solid rgba(255,255,255,0.55); outline-offset: -2px; }
+  /* the round's instructions */
+  canvas#game { transition: filter .6s ease; } canvas#game.blurred { filter: blur(9px) brightness(.8); }
+  #intro { position: fixed; z-index: 6; left: 50%; pointer-events: none; text-align: center; transition: all .6s cubic-bezier(.3,.8,.3,1); background: rgba(12,16,24,0.82); border-radius: 22px; color: #fff; }
+  #intro b { display: block; font-family: 'Black Ops One', Outfit, sans-serif; letter-spacing: 1px; transition: font-size .6s; }
+  #intro span { display: block; transition: font-size .6s; } #intro small { display: block; opacity: .8; transition: all .6s; }
+  #intro.big { top: 50%; transform: translate(-50%, -50%) scale(1); width: min(680px, 88vw); padding: 26px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  #intro.big b { font-size: clamp(32px, 6vw, 56px); margin-bottom: 10px; } #intro.big span { font-size: clamp(18px, 2.8vw, 26px); line-height: 1.35; font-weight: 700; } #intro.big small { font-size: 18px; margin-top: 10px; }
+  #intro.top { top: 92px; transform: translate(-50%, 0) scale(1); width: min(560px, 80vw); padding: 6px 14px; opacity: .92; }
+  #intro.top b { display: none; } #intro.top span { font-size: 14px; line-height: 1.3; font-weight: 600; } #intro.top small { display: none; }
+  #intro.painter { border: 3px solid #ff4fe0; } #intro.painter b { color: #ff8ae4; } #intro.prop { border: 3px solid #58c7ff; } #intro.prop b { color: #8ad8ff; }
+  #intro.top.painter, #intro.top.prop { border-width: 2px; }
   .needMore { color: #ffd199; font-size: 15px; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
@@ -2463,6 +2474,7 @@ window.RubenLB = (function () {
 <div id="cross"><i></i></div>
 <div id="feed"></div>
 <div id="banner"></div>
+<div id="intro" hidden></div>
 <div id="spawnFlash"></div>
 <div id="pops"></div>
 <div id="board" hidden></div>
@@ -2474,7 +2486,7 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1 class="pvp"><em>P</em><span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
-    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 1 minute!<br>
+    <p id="msg">One Painter hunts Props disguised as everyday things (barrels, crates, cacti…). Props must collect an invisibility token every minute to stay disguised, so keep moving! Painters have 6 minutes to tag every Prop, and every tagged Prop becomes a Painter. Paint is limited, so aim well.<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter)  &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
@@ -7188,7 +7200,7 @@ window.RubenLB = (function () {
     feed('<b style="color:' + ROLE_CSS.painter + '">' + esc(sh ? sh.name : '?') + '</b> 🎨 painted <b style="color:' + ROLE_CSS.prop + '">' + esc(vic.name) + '</b>');
     if (vic === ME) {
       sfxWhistle(); keys.fire = false; buildViewGun();
-      banner(shots ? 'Painted! You\'re a Painter now: ' + shots + ' shot' + (shots === 1 ? '' : 's') : 'Painted! You\'re a scout now: no paint left, but you can still look', 'gold', 4);
+      showIntro('painter', 'You were tagged!', shots ? 'You are now a Painter. Search for suspicious props and tag them!' : 'You are now a Painter, but there\'s no paint left: be a scout and look for suspicious props.', shots ? shots + ' shot' + (shots === 1 ? '' : 's') : '', 3);
       var f = $('spawnFlash'); f.style.setProperty('--sc', PAINT_CSS); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
       setTimeout(function () { if (ME && state === 'playing') respawnFx(ME.x, ME.y, ME.z); }, 60);
     }
@@ -7202,7 +7214,7 @@ window.RubenLB = (function () {
     var playing = state === 'playing';
     if (p.role === 'spec' || p.role === 'none') { p.vx = p.vz = 0; return; }
     var f = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    if (!playing) f = s = 0;
+    if (!playing || introT > 0) f = s = 0;
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     var wx = fx * f + rx * s, wz = fz * f + rz * s, wl = Math.hypot(wx, wz); if (wl > 1) { wx /= wl; wz /= wl; }
     if (touchMove.active && playing) { wx = fx * -touchMove.y + rx * touchMove.x; wz = fz * -touchMove.y + rz * touchMove.x; var tl = Math.hypot(wx, wz); if (tl > 1) { wx /= tl; wz /= tl; } }
@@ -7221,6 +7233,7 @@ window.RubenLB = (function () {
       aimDecoy = null; keys.fire = false;           // (a Prop keeps the same disguise all round)
     } else {
       aimDecoy = null;
+      if (keys.fire && playing && introT > 0) keys.fire = false;
       if (keys.fire && playing && fireCool <= 0) {
         if (p.shots > 0) { fireCool = SHOT_GAP; recoil = 1; shoot(p, p.yaw, p.pitch); sfxShot(null); }
         else { fireCool = 0.4; sfxDry(); }
@@ -7229,7 +7242,7 @@ window.RubenLB = (function () {
   }
   // the disguise wears off: 1 minute, then you're yourself again until you reach your token
   function propTick(p, dt) {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || roundIntro > 0) return;
     if (!p.broken) {
       var was = p.meter; p.meter -= dt;
       if (p === ME && Math.ceil(was) !== Math.ceil(p.meter) && p.meter <= 10 && p.meter > 0) sfxTick();
@@ -7304,7 +7317,7 @@ window.RubenLB = (function () {
   // ---- the organizer's game runs the clock, the paint count, the end, and the computer players ----
   var stateSendT = 0;
   function hostTick(dt) {
-    if (state !== 'playing') return;
+    if (state !== 'playing' || roundIntro > 0) return;
     matchT -= dt;
     // a Painter who's used every shot (and whose last ball has landed) is out: they watch the rest
     PEOPLE.forEach(function (p) {
@@ -7320,7 +7333,7 @@ window.RubenLB = (function () {
     if (p.role === 'spec') return;
     p.role = 'spec'; p.outT = matchT; p.R.obj.visible = false; p.tag.visible = false;
     feed('<b style="color:' + ROLE_CSS.painter + '">' + esc(p.name) + '</b> is out of paint');
-    if (p === ME) { banner('Out of paint! You\'re watching now. Click to watch someone else.', '', 4); specIdx = 0; }
+    if (p === ME) { hideIntro(); banner('Out of paint! You\'re watching now. Click to watch someone else.', '', 4); specIdx = 0; }
   }
   function checkEnd() {
     if (state !== 'playing' || !isHost()) return;
@@ -7365,11 +7378,25 @@ window.RubenLB = (function () {
     lb.funPlay();
     audio(); sfxBeep(true);
     buildViewGun(); drawMiniBase();
+    // five seconds of instructions before anything moves (the clock waits too)
+    roundIntro = INTRO_SECS;
     if (ME) {
-      if (ME.role === 'painter') banner('You\'re the Painter! Find the Props: ' + ME.shots + ' shots', 'gold', 4);
-      else banner('You\'re a Prop, disguised as ' + PROP_KINDS[ME.dk].name + '! Your disguise lasts 1 minute. Touch your ' + TOKEN_DEFS[MAP_ID].name + ' to renew it', '', 6);
+      if (ME.role === 'painter') showIntro('painter', 'You are the Painter', 'Search for suspicious props and tag them!', ME.shots + ' shots · 6 minutes', INTRO_SECS);
+      else showIntro('prop', 'You are a Prop', 'Disguised as ' + PROP_KINDS[ME.dk].name + '. Collect your invisibility token (the glowing ' + TOKEN_DEFS[MAP_ID].name + ') every minute to stay disguised!', '', INTRO_SECS);
     }
   }
+  // the instructions: big in the middle with the scene blurred behind, then shrinking up to the top as it comes into focus
+  var INTRO_SECS = 5, introT = 0, roundIntro = 0, introTimer = null;
+  function showIntro(role, head, text, small, secs) {
+    var el = $('intro');
+    el.className = 'big ' + role;
+    el.innerHTML = '<b>' + esc(head) + '</b><span>' + esc(text) + '</span>' + (small ? '<small>' + esc(small) + '</small>' : '');
+    el.hidden = false; canvas.classList.add('blurred');
+    introT = secs;
+    clearTimeout(introTimer);
+    introTimer = setTimeout(function () { el.className = 'top ' + role; canvas.classList.remove('blurred'); }, secs * 1000);
+  }
+  function hideIntro() { clearTimeout(introTimer); $('intro').hidden = true; canvas.classList.remove('blurred'); introT = 0; roundIntro = 0; }
   // (organizer) the end: 0 the Painters win, 1 the Props win; why: all (everyone painted), time, paint (out of paint)
   function endMatch(winner, why) {
     if (state === 'over') return;
@@ -7398,10 +7425,10 @@ window.RubenLB = (function () {
     $('resHead').innerHTML = head; $('resSub').textContent = sub;
     $('resBox').innerHTML = '<table class="res"><tr><th>Player</th><th></th><th>Painted</th></tr>' + rows + '</table>';
     overlay.hidden = false; document.body.classList.remove('playing'); $('hud').hidden = true; $('mini').hidden = true;
-    drawToken(null); showPanel('results');
+    drawToken(null); hideIntro(); showPanel('results');
   }
   function quitToMenu() {
-    state = 'menu'; clearPeople(); clearDecoys(); netClose(); drawToken(null);
+    state = 'menu'; clearPeople(); clearDecoys(); netClose(); drawToken(null); hideIntro();
     overlay.hidden = false; document.body.classList.remove('playing'); $('hud').hidden = true; $('mini').hidden = true;
     showPanel('menu');
     try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
@@ -7754,7 +7781,8 @@ window.RubenLB = (function () {
     for (var i = 0; i < steps; i++) {
       if (state === 'playing' || state === 'over') {
         updateMe(h);
-        if (isHost() && state === 'playing') PEOPLE.forEach(function (p) { if (p && p.bot && p.active) botThink(p, h); });
+        if (introT > 0) introT -= h; if (roundIntro > 0) roundIntro -= h;
+        if (isHost() && state === 'playing' && roundIntro <= 0) PEOPLE.forEach(function (p) { if (p && p.bot && p.active) botThink(p, h); });
         if (isHost()) hostTick(h);
         updateBalls(h);
       }
