@@ -162,7 +162,6 @@
   #tokMark::before { content: ''; position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #7affb0; border-radius: 50%; box-shadow: 0 0 8px #7affb0; }
   #tokMark.edge::before { display: none; }
   #hint { position: fixed; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); z-index: 4; pointer-events: none; background: rgba(18,22,18,0.75); padding: 5px 14px; border-radius: 999px; font-weight: 700; font-size: 16px; white-space: nowrap; }
-  #lockBtn { right: 30px; bottom: 136px; font-size: 26px; }
   #players { list-style: none; margin: 4px auto 10px; padding: 8px; max-width: 460px; background: rgba(10,14,10,0.55); border-radius: 14px; text-align: left; }
   #players li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px; min-height: 36px; font-size: 17px; }
   #players li.pick { cursor: pointer; } #players li.pick:hover { background: rgba(255,255,255,0.12); }
@@ -2466,14 +2465,13 @@ window.RubenLB = (function () {
 <div id="lockHint" hidden>🖱️ Click to aim with the mouse</div>
 <div id="pause" hidden>⏸ Click to keep playing<small>(the game goes on without you!) · Esc to leave</small><button id="pauseQuit" type="button">Leave the game</button></div>
 <button id="fireBtn" class="tbtn" type="button">FIRE</button>
-<button id="lockBtn" class="tbtn" type="button">🔒</button>
 <div id="stick" hidden><div id="stickKnob"></div></div>
 <div id="overlay">
   <div class="panel" id="menuPanel">
     <h1 class="pvp"><em>P</em><span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
     <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 1 minute!<br>
-      <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) &nbsp;·&nbsp; <span class="keys">R</span> lock your disguise's turning (Prop) &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
+      <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter)  &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
     <p id="netMsg"></p>
@@ -6971,10 +6969,10 @@ window.RubenLB = (function () {
     tokenObj.userData.inner.rotation.y = now * 1.8; tokenObj.userData.halo.scale.setScalar(1 + Math.sin(now * 5) * 0.12);
     tokenBeam.position.set(tk.x, tk.y + 15, tk.z);
   }
-  // somewhere new for a token: never close by. At least the course's width away, and no more than one and a half widths
+  // somewhere new for a token: never close by. Between 0.6 and 0.9 of the course's width away
   function pickTokenSpot(p, rng) {
     rng = rng || Math.random;
-    var W = HALF_W * 2, lo = W, hi = W * 1.5, mid = W * 1.25, best = null;
+    var W = HALF_W * 2, lo = W * 0.6, hi = W * 0.9, mid = W * 0.75, best = null;
     for (var i = 0; i < 200; i++) {
       var n = HIDE_NODES[Math.floor(rng() * HIDE_NODES.length)]; if (!n) break;
       var d = Math.hypot(n.x - p.x, n.z - p.z);
@@ -7011,7 +7009,7 @@ window.RubenLB = (function () {
     PEOPLE = roster.map(function (r, slot) {
       var p = { slot: slot, kind: r.kind, id: r.id || '', hash: r.hash || 0, name: r.name || 'Player', av: r.av || null, active: r.kind !== 'none',
                 x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, crouchK: 0, onGround: true, snaps: [], lastT: -9, bot: null,
-                role: slot === painterSlot ? 'painter' : 'prop', dk: 0, ds: 1, pyaw: 0, lockR: false, broken: false, meter: METER_SECS, token: null,
+                role: slot === painterSlot ? 'painter' : 'prop', dk: 0, ds: 1, pyaw: 0, broken: false, meter: METER_SECS, token: null,
                 shots: 0, armed: false, tags: 0, outT: 0, convT: -1, survived: false, mv: 0 };
       if (!p.active) { p.role = 'none'; return p; }
       if (r.kind === 'bot') { p.name = r.name || ('Bot' + (slot + 1)); p.bot = { skill: r.skill || 0.6 }; p.av = botAvatar(slot); }
@@ -7212,9 +7210,9 @@ window.RubenLB = (function () {
     if (p.onGround && sp > 0.8) { bobT += dt * sp * 1.9; stepT -= dt * sp; if (stepT <= 0) { stepT = 2.1; sfxStep(prop && !p.broken); } }
     fireCool -= dt; recoil = Math.max(0, recoil - dt * 6);
     if (prop) {
-      // the disguise turns with you (unless it's locked); the plain body faces the way it walks
+      // the disguise never turns: looking around doesn't move it (only walking does, and it slides without turning).
+      // Undisguised, the plain body faces the way it walks
       if (p.broken) { if (sp > 0.5) p.pyaw += wrapAngle(Math.atan2(-p.vx, -p.vz) - p.pyaw) * Math.min(1, dt * 10); }
-      else if (!p.lockR) p.pyaw = p.yaw;
       propTick(p, dt);
       aimDecoy = null; keys.fire = false;           // (a Prop keeps the same disguise all round)
     } else {
@@ -7236,7 +7234,7 @@ window.RubenLB = (function () {
     var tk = p.token;
     if (tk && Math.hypot(p.x - tk.x, p.z - tk.z) < 1.4 && Math.abs(p.y - tk.y) < 2.2) {
       p.meter = METER_SECS; p.token = pickTokenSpot(p);
-      if (p.broken) { p.broken = false; p.pyaw = p.yaw; }
+      if (p.broken) p.broken = false;
       if (p === ME) { pop('Disguised again: 1 minute!', 'gold'); banner('You\'re disguised again as ' + PROP_KINDS[p.dk].name + '!', 'gold', 2.5); sfxToken(); }
     }
   }
@@ -7255,13 +7253,8 @@ window.RubenLB = (function () {
     var d = aimDecoy; if (!d || !ME || ME.role !== 'prop' || ME.broken) return;
     if (d.kind === ME.dk && Math.abs(d.s - ME.ds) < 0.01) { pop('You already look like that', 'small'); return; }
     // (the new shape must fit where you stand)
-    setDisguise(ME, d.kind, d.s); ME.pyaw = ME.lockR ? ME.pyaw : ME.yaw;
+    setDisguise(ME, d.kind, d.s);
     pop('You\'re ' + PROP_KINDS[d.kind].name + '!', 'small'); sfxPoof(); burst(ME.x, ME.y + 0.5, ME.z, 18, 0xffffff, 1.2, -1, 0.8);
-  }
-  function toggleLock() {
-    if (!ME || ME.role !== 'prop' || state !== 'playing') return;
-    ME.lockR = !ME.lockR; if (!ME.lockR) ME.pyaw = ME.yaw;
-    pop(ME.lockR ? '🔒 Turning locked' : '🔓 Turning follows your view', 'small'); sfxSwitch();
   }
 
   // ---- the camera: Painters see through their own eyes; Props (and anyone watching) from behind and above ----
@@ -7473,7 +7466,7 @@ window.RubenLB = (function () {
       var m = $('meter'), frac = ME.meter / METER_SECS;
       m.querySelector('i').style.width = (frac * 100).toFixed(1) + '%';
       m.className = ME.broken ? 'broken' : ME.meter <= 15 ? 'low' : '';
-      m.querySelector('span').textContent = ME.broken ? '⚠️ Not disguised! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!' : 'Disguise ' + fmtClock(ME.meter) + (ME.lockR ? '  ·  🔒' : '');
+      m.querySelector('span').textContent = ME.broken ? '⚠️ Not disguised! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!' : 'Disguise ' + fmtClock(ME.meter);
       tokenMarker();
     }
     drawToken(isProp ? ME.token : null);
@@ -7599,7 +7592,7 @@ window.RubenLB = (function () {
   });
   canvas.addEventListener('mousedown', function (e) {
     if (state !== 'playing' || isTouch) return;
-    if (e.button === 2) { if (ME && ME.role === 'prop') toggleLock(); return; }
+    if (e.button === 2) return;
     if (e.button !== 0) return;
     if (locked) { if (ME && ME.role === 'spec') specIdx++; else keys.fire = true; }
     else { if (lookMode === 'lock') requestLock(true); drag = { x: e.clientX, y: e.clientY }; }
@@ -7624,7 +7617,6 @@ window.RubenLB = (function () {
     if (e.key === 'Escape' && !e.repeat && state === 'playing') { e.preventDefault(); $('pause').hidden = true; leaveMatch(); return; }
     if (state === 'playing' && !e.repeat) {
       if (e.code === 'KeyE') { e.preventDefault(); if (ME && ME.role === 'prop') keys.fire = true; else if (ME && ME.role === 'spec') specIdx++; return; }
-      if (e.code === 'KeyR') { e.preventDefault(); toggleLock(); return; }
     }
     var k = keyOf(e);
     if (k && state === 'playing') { keys[k] = true; e.preventDefault(); if (k === 'crouch' && ME && ME.role === 'spec') specIdx++; return; }
@@ -7669,7 +7661,6 @@ window.RubenLB = (function () {
     var el = $('fireBtn');
     el.addEventListener('pointerdown', function (e) { e.preventDefault(); keys.fire = true; el.classList.add('held'); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { el.addEventListener(n, function () { keys.fire = false; el.classList.remove('held'); }); });
-    $('lockBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleLock(); });
   })();
   if (isTouch) { document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Left thumb</span> move &nbsp;·&nbsp; <span class="keys">Drag</span> look &nbsp;·&nbsp; <span class="keys">FIRE</span>'; }
 
@@ -7688,7 +7679,7 @@ window.RubenLB = (function () {
   var gunScene = null, gunCam = null, gunModel = null;
   function buildViewGun() {
     if (!gunScene) {
-      gunScene = new THREE.Scene(); gunCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+      gunScene = new THREE.Scene(); gunCam = new THREE.PerspectiveCamera(60, window.innerWidth / Math.max(1, window.innerHeight), 0.01, 10);
       gunScene.add(new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.95)); var gs = new THREE.DirectionalLight(0xfff0d2, 0.9); gs.position.set(-1, 2, 1); gunScene.add(gs);
     }
     if (!handsModel) buildHands();
@@ -7710,22 +7701,35 @@ window.RubenLB = (function () {
     g.scale.setScalar(0.4); g.position.set(0.165, -0.15, -0.37); g.rotation.set(0.04, 0.1, 0);
     gunScene.add(g); gunModel = g;
   }
-  // an undisguised Prop's own empty hands, held out in front
-  var handsModel = null;
+  // an undisguised Prop running: fists pumping up into the bottom of the view, in step with the legs
+  var handsModel = null, fists = [], fistPh = 0, fistAmp = 0;
   function buildHands() {
     var g = new THREE.Group(), glove = pMat(0x1d1f22, 10), sleeve = pMat(TEAM_COL[1], 6), cuff = pMat(0x14161a, 8);
     [-1, 1].forEach(function (s) {
-      var a = new THREE.Group(); a.position.set(s * 0.27, -0.34, -0.66); a.rotation.set(0.5, -s * 0.14, s * 0.1); g.add(a);
-      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 12), sleeve); arm.rotation.x = Math.PI / 2; arm.position.z = 0.12; a.add(arm);
-      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.04, 12), cuff); c.rotation.x = Math.PI / 2; c.position.z = -0.06; a.add(c);
-      var palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 9), glove); palm.scale.set(1.05, 0.62, 1.3); palm.position.z = -0.12; a.add(palm);
-      for (var f = 0; f < 4; f++) { var fg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), glove); fg.rotation.x = Math.PI / 2 - 0.3; fg.position.set(-0.03 + f * 0.02, 0.005, -0.18); a.add(fg); }
-      var th = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.06, 8), glove); th.rotation.set(Math.PI / 2, 0, s * 0.8); th.position.set(-s * 0.045, 0, -0.13); a.add(th);
+      var a = new THREE.Group(); g.add(a); a.userData.s = s;
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.4, 12), sleeve); arm.position.y = -0.24; a.add(arm);
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 12), cuff); c.position.y = -0.03; a.add(c);
+      var fist = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), glove); fist.scale.set(1, 1.05, 1.15); fist.position.y = 0.04; a.add(fist);
+      var th = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.06, 8), glove); th.rotation.z = Math.PI / 2; th.position.set(-s * 0.04, 0.05, -0.04); a.add(th);
+      fists.push(a);
     });
     gunScene.add(g); handsModel = g;
   }
+  function animateFists(dt) {
+    if (!handsModel || !ME) return;
+    // (the same stride as the avatar's legs: the cycle goes round faster the faster you run)
+    var sp = Math.hypot(ME.vx, ME.vz), ampT = sp < 0.3 ? 0 : 0.38 + 0.4 * clamp(sp / 5, 0, 1);
+    fistAmp += (ampT - fistAmp) * Math.min(1, dt * 7);
+    if (fistAmp > 0.05) fistPh += sp / (LEG_W * fistAmp) * dt;
+    var k = clamp(fistAmp / 0.6, 0, 1);
+    fists.forEach(function (a, i) {
+      var s = a.userData.s, f = Math.sin(fistPh + i * Math.PI);         // (each arm swings with the opposite leg)
+      a.position.set(s * 0.44, -0.7 + (0.22 + f * 0.14) * k, -0.85 - f * 0.1 * k);
+      a.rotation.set(-0.35 - f * 0.3, 0, s * 0.3);
+    });
+    handsModel.visible = ME.role === 'prop' && ME.broken && k > 0.02;
+  }
   function animateGun() {
-    if (handsModel && ME) { var hs = Math.hypot(ME.vx, ME.vz) / RUN; handsModel.position.set(Math.sin(bobT * 0.5) * 0.008 * hs, -Math.abs(Math.cos(bobT * 0.5)) * 0.012 * hs, 0); }
     if (!gunModel || !ME) return;
     var sp = Math.hypot(ME.vx, ME.vz) / RUN, down = ME.shots > 0 ? 0 : 0.18;
     gunModel.position.set(0.165 + Math.sin(bobT * 0.5) * 0.008 * sp, -0.15 - Math.abs(Math.cos(bobT * 0.5)) * 0.01 * sp - down, -0.37 + recoil * 0.03);
@@ -7768,8 +7772,8 @@ window.RubenLB = (function () {
     if (MAT.water && MAT.water.map) MAT.water.map.offset.y = (now * 0.03) % 1;
     if (draw) { renderer.autoClear = true; renderer.render(scene, camera); }
     updateFx(dt);
-    var held = state === 'playing' && ME && (ME.role === 'painter' || (ME.role === 'prop' && ME.broken));
-    if (gunModel) gunModel.visible = !!(ME && ME.role === 'painter'); if (handsModel) handsModel.visible = !!(ME && ME.role === 'prop');
+    var held = state === 'playing' && ME && (ME.role === 'painter' || (ME.role === 'prop' && ME.broken && fistAmp > 0.03));
+    if (gunModel) gunModel.visible = !!(ME && ME.role === 'painter'); animateFists(dt || 0.016);
     if (draw && held && gunScene) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); }
     updateHud();
   }
@@ -7896,24 +7900,22 @@ window.RubenLB = (function () {
         if (dot > 0.93 && Math.random() < dt * 0.08 * (1.4 - B.skill)) scare = true;
       });
       // (off in time to get there: how far it is, at a run, with a few seconds to spare)
-      var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * 1.35 / (RUN * 1.05) : 0;
+      var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * 1.7 / (RUN * 1.05) : 0;
       if (p.meter < far + B.leaveAt || scare) { B.phase = 'go'; B.path = null; }
       return;
     }
     if (B.phase === 'go') {
       var tk = p.token; if (!tk) { B.phase = 'hide'; return; }
       goTo(p, B, tk.x, tk.z, RUN * (p.broken ? 1.18 : 1.05), dt);
-      if (!p.broken && Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
+      if (p.broken && Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);      // (a disguise never turns; a plain body faces where it walks)
       return;
     }
     if (B.phase === 'settle') {
       var s = B.spot;
       if (!s || goTo(p, B, s.x, s.z, RUN, dt)) {
         // dress up as the thing beside it, turned the same way, and keep still
-        if (s && s.copy && s.copy.kind === p.dk) p.pyaw = s.copy.yaw + rand(-0.3, 0.3);
-        else p.pyaw = rand(0, 6.28);
         B.phase = 'hide'; B.leaveAt = rand(3, 9); p.vx = p.vz = 0;
-      } else if (Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
+      } else if (p.broken && Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
     }
   }
   function botHideSpot(p) {
