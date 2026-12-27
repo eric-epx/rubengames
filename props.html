@@ -170,7 +170,7 @@
   #players li em { margin-left: auto; font-style: normal; font-size: 14px; opacity: .8; } #players li.painter { background: rgba(255,79,224,0.18); } #players li.painter em { color: #ff8ae4; opacity: 1; font-weight: 700; }
   #players canvas.head { width: 30px; height: 30px; }
   .botPick b { min-width: 22px; text-align: center; } .botPick .gap { margin-left: 14px; } .botPick button { width: 34px; padding: 4px 0; }
-  #banner { white-space: normal; max-width: 86vw; text-align: center; }
+  #banner { white-space: normal; width: max-content; max-width: min(860px, 88vw); text-align: center; }
   .needMore { color: #ffd199; font-size: 15px; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
@@ -2461,7 +2461,7 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1 class="pvp"><em>P</em>-<span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
-    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 30 seconds!<br>
+    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 2 minutes!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) or copy a prop (Prop) &nbsp;·&nbsp; <span class="keys">E</span> copy &nbsp;·&nbsp; <span class="keys">R</span> lock turning &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
@@ -6964,10 +6964,10 @@ window.RubenLB = (function () {
   }
   // =====================================================================
   // P-rops (paintball hide-and-seek): one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
-  // as a Painter. Props must keep moving (their disguise lasts 30 seconds; touching their own token resets it).
+  // as a Painter. Props must keep moving (their disguise lasts 2 minutes; touching their own token resets it).
   // Three minutes; the Props win if any of them is still unpainted at the end (or the Painters run out of paint).
   // =====================================================================
-  var MAXP = 12, ROUND_SECS = 180, METER_SECS = 30, START_SHOTS = 6, SHOT_GAP = 0.55;
+  var MAXP = 12, ROUND_SECS = 720, METER_SECS = 120, SHOT_SECS = 120, START_SHOTS = 6, SHOT_GAP = 0.55;
   var state = 'menu', now = 0, last = 0, matchT = ROUND_SECS, endInfo = null, roundSeed = 1;
   var PEOPLE = [], ME = null, mySlot = -1, mode = 'offline';          // mode: offline (computer players only), host, client
   var FLAG = [];                                                       // (Opex's flags: none here)
@@ -6979,7 +6979,7 @@ window.RubenLB = (function () {
   PAINT_COL[0] = PAINT; PAINT_COL[1] = PAINT;
   var ROLE_CSS = { painter: '#ff6ad5', prop: '#58c7ff', spec: '#b8b8b8' };
   function isHost() { return mode !== 'client'; }
-  function shotsFor(t) { return Math.max(0, Math.floor(t / 30)); }
+  function shotsFor(t) { return Math.max(0, Math.floor(t / SHOT_SECS)); }
 
   // ---- people ----
   function makePeople(roster, painterSlot) {
@@ -7030,7 +7030,7 @@ window.RubenLB = (function () {
     if (p.pm) scene.remove(p.pm);
     p.dk = kind; p.ds = scale; p.pm = propModel(kind, scale); p.pm.userData.k = kind; p.pm.userData.s = scale; scene.add(p.pm);
   }
-  // a Prop painted: they come back at the Painters' spawn as a Painter (with a shot for every full 30 seconds left)
+  // a Prop painted: they come back at the Painters' spawn as a Painter (with a shot for every full 2 minutes left)
   function makePainter(p, shots) {
     p.role = 'painter'; p.broken = false; p.token = null; p.shots = shots; p.armed = shots > 0; p.convT = matchT;
     if (p.pm) { scene.remove(p.pm); p.pm = null; }
@@ -7204,24 +7204,24 @@ window.RubenLB = (function () {
       }
     }
   }
-  // the disguise wears off: 30 seconds, then you're yourself again until you reach your token
+  // the disguise wears off: 2 minutes, then you're yourself again until you reach your token
   function propTick(p, dt) {
     if (state !== 'playing') return;
     if (!p.broken) {
       var was = p.meter; p.meter -= dt;
-      if (p === ME && Math.ceil(was) !== Math.ceil(p.meter) && p.meter <= 5 && p.meter > 0) sfxTick();
-      if (p.meter <= 0) { p.meter = 0; p.broken = true; if (p === ME) { banner('Your disguise broke! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!', 'bad', 3.5); sfxBreak(); } }
+      if (p === ME && Math.ceil(was) !== Math.ceil(p.meter) && p.meter <= 10 && p.meter > 0) sfxTick();
+      if (p.meter <= 0) { p.meter = 0; p.broken = true; if (p === ME) { banner('You\'re no longer disguised! Everyone can see you. Get to your ' + TOKEN_DEFS[MAP_ID].name + '!', 'bad', 4); sfxBreak(); } }
     }
     var tk = p.token;
     if (tk && Math.hypot(p.x - tk.x, p.z - tk.z) < 1.4 && Math.abs(p.y - tk.y) < 2.2) {
       p.meter = METER_SECS; p.token = pickTokenSpot(p);
       if (p.broken) { p.broken = false; p.pyaw = p.yaw; }
-      if (p === ME) { pop('Disguise reset: 30 seconds!', 'gold'); sfxToken(); }
+      if (p === ME) { pop('Disguised again: 2 minutes!', 'gold'); banner('You\'re disguised again as ' + PROP_KINDS[p.dk].name + '!', 'gold', 2.5); sfxToken(); }
     }
   }
   var _ray0 = new THREE.Vector3(), _ray1 = new THREE.Vector3();
   function findAimDecoy() {
-    var cp = Math.cos(ME.pitch), dx = -Math.sin(ME.yaw) * cp, dy = Math.sin(ME.pitch), dz = -Math.cos(ME.yaw) * cp, L = camDist + 8;
+    var cp = Math.cos(ME.pitch), dx = -Math.sin(ME.yaw) * cp, dy = Math.sin(ME.pitch), dz = -Math.cos(ME.yaw) * cp, L = 9;
     _ray0.copy(camera.position); _ray1.set(_ray0.x + dx * L, _ray0.y + dy * L, _ray0.z + dz * L);
     var wall = segHit(_ray0.x, _ray0.y, _ray0.z, _ray1.x, _ray1.y, _ray1.z, false, true), best = null, bt = wall ? wall.t : 1;
     DECOYS.forEach(function (d) {
@@ -7244,7 +7244,7 @@ window.RubenLB = (function () {
   }
 
   // ---- the camera: Painters see through their own eyes; Props (and anyone watching) from behind and above ----
-  var camPY = null, camOY = 0, camDist = 4, specIdx = -1, specOf = null;
+  var camPY = null, camOY = 0, camEye = null, camDist = 4, specIdx = -1, specOf = null;
   function placeCamera(dt) {
     var p = ME; if (!p) return;
     var target = p;
@@ -7254,12 +7254,15 @@ window.RubenLB = (function () {
       specOf = target;
       if (!target) { camera.position.set(PAINTER_SPAWN.x, 20, PAINTER_SPAWN.z + 20); camera.lookAt(0, 0, 0); return; }
     }
-    if (p.role === 'painter') {
-      var bob = Math.sin(bobT) * 0.035 * clamp(Math.hypot(p.vx, p.vz) / RUN, 0, 1);
+    if (p.role === 'painter' || p.role === 'prop') {
+      // (a Prop sees from about the top of the thing it's dressed as; undisguised, from its own eyes)
+      var bob = Math.sin(bobT) * 0.035 * clamp(Math.hypot(p.vx, p.vz) / RUN, 0, 1) * (p.role === 'prop' && !p.broken ? 0.4 : 1);
+      var eye = p.role === 'prop' && !p.broken ? p.y + clamp(kindBox(p.dk, p.ds).h * 0.9, 0.3, 1.6) : eyeOf(p);
+      if (p.role === 'prop') { if (camEye === null || Math.abs(eye - camEye) > 2) camEye = eye; camEye += (eye - camEye) * Math.min(1, (dt || 0.016) * 6); eye = camEye; }
       if (camPY === null || Math.abs(p.y - camPY) > 1.2) camOY = 0;
       else if (Math.abs(p.y - camPY) > 0.1 && p.onGround) camOY -= p.y - camPY;
       camPY = p.y; camOY = clamp(camOY * Math.exp(-(dt || 0) * 14), -0.6, 0.6);
-      camera.position.set(p.x, eyeOf(p) + bob + camOY, p.z); camera.rotation.set(p.pitch + recoil * 0.012, p.yaw, 0);
+      camera.position.set(p.x, eye + bob + camOY, p.z); camera.rotation.set(p.pitch + recoil * 0.012, p.yaw, 0);
       return;
     }
     // over the shoulder of a prop (or whoever you're watching)
@@ -7276,8 +7279,8 @@ window.RubenLB = (function () {
   }
   function look(dx, dy, sens) {
     if (!ME || state !== 'playing') return;
-    var lim = ME.role === 'painter' ? 1.35 : 1.1;
-    ME.yaw = wrapAngle(ME.yaw - dx * sens); ME.pitch = clamp(ME.pitch - dy * sens, ME.role === 'painter' ? -1.35 : -1.15, lim * (ME.role === 'painter' ? 1 : 0.55));
+    var fp = ME.role !== 'spec';
+    ME.yaw = wrapAngle(ME.yaw - dx * sens); ME.pitch = clamp(ME.pitch - dy * sens, fp ? -1.35 : -1.15, fp ? 1.35 : 0.6);
   }
 
   // ---- the organizer's game runs the clock, the paint count, the end, and the computer players ----
@@ -7336,7 +7339,7 @@ window.RubenLB = (function () {
     clearSplats(); balls.forEach(function (b) { b.on = false; b.mesh.visible = false; });
     placeDecoys(seed); buildToken();
     makePeople(roster, painterSlot);
-    matchT = ROUND_SECS; state = 'playing'; endInfo = null; specIdx = -1; camDist = 4;
+    matchT = ROUND_SECS; state = 'playing'; endInfo = null; specIdx = -1; camDist = 4; camEye = null;
     overlay.hidden = true; document.body.classList.add('playing');
     $('hud').hidden = false; $('mini').hidden = false; $('feed').innerHTML = '';
     if (ME) { ME.pitch = ME.role === 'painter' ? -0.05 : -0.25; }
@@ -7346,7 +7349,7 @@ window.RubenLB = (function () {
     buildViewGun(); drawMiniBase();
     if (ME) {
       if (ME.role === 'painter') banner('You\'re the Painter! Find the Props: ' + ME.shots + ' shots', 'gold', 4);
-      else banner('You\'re a Prop! Your disguise lasts 30 seconds. Touch your ' + TOKEN_DEFS[MAP_ID].name + ' to reset it', '', 4.5);
+      else banner('You\'re a Prop, disguised as ' + PROP_KINDS[ME.dk].name + '! Your disguise lasts 2 minutes. Touch your ' + TOKEN_DEFS[MAP_ID].name + ' to renew it', '', 6);
     }
   }
   // (organizer) the end: 0 the Painters win, 1 the Props win; why: all (everyone painted), time, paint (out of paint)
@@ -7392,11 +7395,11 @@ window.RubenLB = (function () {
     PEOPLE.forEach(function (p) {
       if (!p || !p.active || !p.R) return;
       var prop = p.role === 'prop', asThing = prop && !p.broken, gone = p.role === 'spec';
-      var firstPerson = p === ME && p.role === 'painter';
+      var firstPerson = p === ME && (p.role === 'painter' || p.role === 'prop');
       var showBody = !gone && !asThing && !firstPerson;
       p.R.obj.visible = showBody;
       if (p.pm) {
-        p.pm.visible = asThing && !gone;
+        p.pm.visible = asThing && !gone && p !== ME;
         if (p.pm.visible) {
           if (!p.dsm) p.dsm = { x: p.x, y: p.y, z: p.z };
           var k = p === ME ? 1 : Math.min(1, dt * 18);
@@ -7430,12 +7433,12 @@ window.RubenLB = (function () {
     if (state !== 'playing' && state !== 'over') return;
     var props = aliveProps().length, pts = painters().length;
     var role = ME ? ME.role : 'spec';
-    var key = fmtClock(matchT) + props + '|' + pts + role + (ME ? ME.shots + ',' + ME.armed : '');
+    var key = fmtClock(matchT) + props + '|' + pts + role + (ME ? ME.shots + ',' + ME.armed + ',' + ME.dk + ',' + ME.broken : '');
     if (key !== hudKey) {
       hudKey = key;
       $('clock').textContent = fmtClock(matchT);
       $('countPill').innerHTML = '📦 <b>' + props + '</b> Prop' + (props === 1 ? '' : 's') + ' &nbsp;·&nbsp; 🎨 <b>' + pts + '</b> Painter' + (pts === 1 ? '' : 's');
-      $('rolePill').innerHTML = role === 'painter' ? '🎨 <b style="color:' + ROLE_CSS.painter + '">Painter</b>' : role === 'prop' ? '📦 <b style="color:' + ROLE_CSS.prop + '">Prop</b>' : '👀 Watching';
+      $('rolePill').innerHTML = role === 'painter' ? '🎨 <b style="color:' + ROLE_CSS.painter + '">Painter</b>' : role === 'prop' ? (ME.broken ? '📦 <b style="color:' + ROLE_CSS.prop + '">Prop</b>: <b style="color:#ff8a80">not disguised!</b>' : '📦 <b style="color:' + ROLE_CSS.prop + '">Prop</b>: you\'re ' + esc(PROP_KINDS[ME.dk].name)) : '👀 Watching';
       var sh = $('shots');
       if (role === 'painter') {
         var html = ''; for (var i = 0; i < Math.max(ME.shots, 1); i++) html += '<i class="' + (i < ME.shots ? 'on' : '') + '"></i>';
@@ -7448,8 +7451,8 @@ window.RubenLB = (function () {
     if (isProp) {
       var m = $('meter'), frac = ME.meter / METER_SECS;
       m.querySelector('i').style.width = (frac * 100).toFixed(1) + '%';
-      m.className = ME.broken ? 'broken' : ME.meter <= 8 ? 'low' : '';
-      m.querySelector('span').textContent = ME.broken ? '⚠️ Disguise broken! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!' : 'Disguise ' + Math.ceil(ME.meter) + 's' + (ME.lockR ? '  ·  🔒' : '');
+      m.className = ME.broken ? 'broken' : ME.meter <= 20 ? 'low' : '';
+      m.querySelector('span').textContent = ME.broken ? '⚠️ Not disguised! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!' : 'Disguise ' + fmtClock(ME.meter) + (ME.lockR ? '  ·  🔒' : '');
       tokenMarker();
     }
     drawToken(isProp ? ME.token : null);
@@ -7459,6 +7462,7 @@ window.RubenLB = (function () {
     if ($('hint').textContent !== hint) $('hint').textContent = hint;
     $('hint').hidden = !hint;
     drawAimBox();
+    if (isProp && ME.broken && bannerT < 0.2) banner('You\'re no longer disguised!', 'bad', 1.2);
     if (bannerT > 0) { bannerT -= 1 / 60; if (bannerT <= 0) $('banner').classList.remove('on'); }
     $('cross').hidden = role === 'spec';
     drawMini();
@@ -7666,6 +7670,7 @@ window.RubenLB = (function () {
       gunScene = new THREE.Scene(); gunCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
       gunScene.add(new THREE.HemisphereLight(0xe8f4ff, 0x4a5530, 0.95)); var gs = new THREE.DirectionalLight(0xfff0d2, 0.9); gs.position.set(-1, 2, 1); gunScene.add(gs);
     }
+    if (!handsModel) buildHands();
     if (gunModel) return;
     var g = new THREE.Group(), body = pMat(0xb0208e, 70), dark = pMat(0x2b2f36, 50), metal = pMat(0x8c949c, 90), glove = pMat(0x1d1f22, 10), sleeve = pMat(0xd32f9a, 6);
     function add(geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); g.add(m); return m; }
@@ -7684,7 +7689,22 @@ window.RubenLB = (function () {
     g.scale.setScalar(0.4); g.position.set(0.165, -0.15, -0.37); g.rotation.set(0.04, 0.1, 0);
     gunScene.add(g); gunModel = g;
   }
+  // an undisguised Prop's own empty hands, held out in front
+  var handsModel = null;
+  function buildHands() {
+    var g = new THREE.Group(), glove = pMat(0x1d1f22, 10), sleeve = pMat(TEAM_COL[1], 6), cuff = pMat(0x14161a, 8);
+    [-1, 1].forEach(function (s) {
+      var a = new THREE.Group(); a.position.set(s * 0.27, -0.34, -0.66); a.rotation.set(0.5, -s * 0.14, s * 0.1); g.add(a);
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 12), sleeve); arm.rotation.x = Math.PI / 2; arm.position.z = 0.12; a.add(arm);
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.04, 12), cuff); c.rotation.x = Math.PI / 2; c.position.z = -0.06; a.add(c);
+      var palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 9), glove); palm.scale.set(1.05, 0.62, 1.3); palm.position.z = -0.12; a.add(palm);
+      for (var f = 0; f < 4; f++) { var fg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), glove); fg.rotation.x = Math.PI / 2 - 0.3; fg.position.set(-0.03 + f * 0.02, 0.005, -0.18); a.add(fg); }
+      var th = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.06, 8), glove); th.rotation.set(Math.PI / 2, 0, s * 0.8); th.position.set(-s * 0.045, 0, -0.13); a.add(th);
+    });
+    gunScene.add(g); handsModel = g;
+  }
   function animateGun() {
+    if (handsModel && ME) { var hs = Math.hypot(ME.vx, ME.vz) / RUN; handsModel.position.set(Math.sin(bobT * 0.5) * 0.008 * hs, -Math.abs(Math.cos(bobT * 0.5)) * 0.012 * hs, 0); }
     if (!gunModel || !ME) return;
     var sp = Math.hypot(ME.vx, ME.vz) / RUN, down = ME.shots > 0 ? 0 : 0.18;
     gunModel.position.set(0.165 + Math.sin(bobT * 0.5) * 0.008 * sp, -0.15 - Math.abs(Math.cos(bobT * 0.5)) * 0.01 * sp - down, -0.37 + recoil * 0.03);
@@ -7727,7 +7747,9 @@ window.RubenLB = (function () {
     if (MAT.water && MAT.water.map) MAT.water.map.offset.y = (now * 0.03) % 1;
     if (draw) { renderer.autoClear = true; renderer.render(scene, camera); }
     updateFx(dt);
-    if (draw && state === 'playing' && gunScene && ME && ME.role === 'painter') { renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); }
+    var held = state === 'playing' && ME && (ME.role === 'painter' || (ME.role === 'prop' && ME.broken));
+    if (gunModel) gunModel.visible = !!(ME && ME.role === 'painter'); if (handsModel) handsModel.visible = !!(ME && ME.role === 'prop');
+    if (draw && held && gunScene) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(gunScene, gunCam); }
     updateHud();
   }
 
@@ -7795,11 +7817,11 @@ window.RubenLB = (function () {
   function sfxLift(dir) { if (!audio()) return; tone(dir > 0 ? 300 : 220, actx.currentTime, 0.3, 0.04, 'sine'); }
   // =====================================================================
   // Computer players (run on the organizer's game only).
-  // A computer Prop sits still in its disguise, then (before its 30 seconds are up) runs to its token, picks a new
+  // A computer Prop sits still in its disguise, then (before its 2 minutes are up) runs to its token, picks a new
   // spot beside some real props, copies one of them and goes still again. A computer Painter walks the course and
   // keeps an eye out for anything that moves; once it's sure, it stops, aims and fires.
   // =====================================================================
-  function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(5, 12), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
+  function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(8, 30), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
   function painterBrain(skill) { return { skill: skill, kind: 'painter', path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, thinkT: 0, susp: {}, target: null, aimT: 0, waitT: rand(0.5, 2) }; }
   function botThink(p, dt) {
     if (!p.bot || p.role === 'spec' || p.role === 'none') { p.vx = p.vz = 0; return; }
@@ -7858,7 +7880,7 @@ window.RubenLB = (function () {
         // dress up as the thing beside it, turned the same way, and keep still
         if (s && s.copy && Math.random() < 0.55 + B.skill * 0.4) { setDisguise(p, s.copy.kind, s.copy.s); p.pyaw = s.copy.yaw + rand(-0.3, 0.3); }
         else p.pyaw = rand(0, 6.28);
-        B.phase = 'hide'; B.leaveAt = rand(4, 11); p.vx = p.vz = 0;
+        B.phase = 'hide'; B.leaveAt = rand(8, 30); p.vx = p.vz = 0;
       } else if (Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
     }
   }
