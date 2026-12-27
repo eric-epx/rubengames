@@ -2461,8 +2461,8 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1 class="pvp"><em>P</em>-<span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
-    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 2 minutes!<br>
-      <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) or copy a prop (Prop) &nbsp;·&nbsp; <span class="keys">E</span> copy &nbsp;·&nbsp; <span class="keys">R</span> lock turning &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
+    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 2 minutes!<br>
+      <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) &nbsp;·&nbsp; <span class="keys">R</span> lock your disguise's turning (Prop) &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
     <p id="netMsg"></p>
@@ -2472,11 +2472,11 @@ window.RubenLB = (function () {
     <h2 id="lobbyHead">Group Game</h2>
     <div id="mapPick" class="sizePick mapPick"><span>Map</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
-    <div id="botPick" class="sizePick botPick"><span>Computer players</span><button type="button" data-b="n" data-v="-1">−</button><b id="botN">0</b><button type="button" data-b="n" data-v="1">+</button>
+    <div id="botPick" class="sizePick botPick"><span>Bots</span><button type="button" data-b="n" data-v="-1">−</button><b id="botN">0</b><button type="button" data-b="n" data-v="1">+</button>
       <span class="gap">Skill</span><button type="button" data-b="l" data-v="-1">−</button><b id="botLv">3</b><button type="button" data-b="l" data-v="1">+</button></div>
     <p id="lobbyNote"></p>
     <ul id="players"></ul>
-    <p id="needMore" class="needMore" hidden>You need at least one more player: invite a friend or add a computer player.</p>
+    <p id="needMore" class="needMore" hidden>You need at least one more player: invite a friend or add a bot.</p>
     <div id="friendsBox"></div>
     <div class="row"><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
@@ -6841,7 +6841,7 @@ window.RubenLB = (function () {
 
   // ---- where things can go: open ground anyone can walk to, away from walls' edges and the Painters' spawn ----
   function buildHideNodes() {
-    HIDE_NODES = [];
+    HIDE_NODES = []; NAV0 = NAV ? NAV.slice() : null;
     var sp = FLAGS_AT[0] ? { x: FLAGS_AT[0].x, z: FLAGS_AT[0].z } : { x: 0, z: -HALF_L * 0.6 };
     var si = nearestOpen(sp.x, sp.z), sq = navPos(si); PAINTER_SPAWN = { x: sq.x, z: sq.z };
     for (var i = 0; i < NAV.length; i++) {
@@ -6861,8 +6861,10 @@ window.RubenLB = (function () {
   function clearDecoys() { if (decoyGroup) { scene.remove(decoyGroup); decoyGroup = null; } DECOYS = []; DECOY_GRID = {}; }
   var DECOY_GRID = {};
   function dgKey(x, z) { return Math.floor(x / 4) + ',' + Math.floor(z / 4); }
+  var NAV0 = null;
   function placeDecoys(seed) {
     clearDecoys();
+    if (NAV0 && NAV0.length === NAV.length) NAV.set(NAV0);              // (last round's props off the bots' map)
     var R = seeded(seed * 7 + 11), used = [], nodes = HIDE_NODES.filter(function (n) { return n.d > 9; });
     decoyGroup = new THREE.Group(); scene.add(decoyGroup);
     function free(x, z, r) { for (var i = 0; i < used.length; i++) { var u = used[i]; if (Math.hypot(u.x - x, u.z - z) < u.r + r + 0.5) return false; } return true; }
@@ -6884,8 +6886,17 @@ window.RubenLB = (function () {
         d.mesh = propModel(kind, d.s); d.mesh.position.set(x, y, z); d.mesh.rotation.y = yaw; decoyGroup.add(d.mesh);
         d.box = kindBox(kind, d.s); d.i = DECOYS.length; DECOYS.push(d); used.push({ x: x, z: z, r: r });
         var key = dgKey(x, z); (DECOY_GRID[key] = DECOY_GRID[key] || []).push(d);
+        blockNav(d);
         w++;
       }
+    }
+  }
+  // a prop is in the way: the bots' map marks the ground under it (and round it, a body's width) as blocked
+  function blockNav(d) {
+    var R = Math.hypot(d.box.hx, d.box.hz) + BODY_R + 0.2;
+    for (var gx = Math.floor(d.x - R); gx <= Math.ceil(d.x + R); gx++) for (var gz = Math.floor(d.z - R); gz <= Math.ceil(d.z + R); gz++) {
+      var cx = gx + 0.5, cz = gz + 0.5, c = Math.cos(d.yaw), s = Math.sin(d.yaw), dx = cx - d.x, dz = cz - d.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < d.box.hx + BODY_R + 0.15 && Math.abs(lz) < d.box.hz + BODY_R + 0.15) { var i = navIdx(cx, cz); if (i >= 0 && i < NAV.length && Math.abs(navPos(i).x - cx) < 0.6 && Math.abs(navPos(i).z - cz) < 0.6) NAV[i] = 1; }
     }
   }
   function decoysNear(x, z, fn) {
@@ -6957,6 +6968,7 @@ window.RubenLB = (function () {
     for (var i = 0; i < 60; i++) {
       var n = HIDE_NODES[Math.floor(rng() * HIDE_NODES.length)]; if (!n) break;
       var d = Math.hypot(n.x - p.x, n.z - p.z);
+      if (!navOpen(n.x, n.z)) continue;
       if (d >= lo && d <= hi && n.d > 6) return { x: n.x, y: n.y, z: n.z };
       if (!best || Math.abs(d - 26) < Math.abs(best.dd - 26)) best = { x: n.x, y: n.y, z: n.z, dd: d };
     }
@@ -6967,7 +6979,7 @@ window.RubenLB = (function () {
   // as a Painter. Props must keep moving (their disguise lasts 2 minutes; touching their own token resets it).
   // Three minutes; the Props win if any of them is still unpainted at the end (or the Painters run out of paint).
   // =====================================================================
-  var MAXP = 12, ROUND_SECS = 720, METER_SECS = 120, SHOT_SECS = 120, START_SHOTS = 6, SHOT_GAP = 0.55;
+  var MAXP = 12, ROUND_SECS = 720, METER_SECS = 120, SHOT_SECS = 60, START_SHOTS = 12, SHOT_GAP = 0.55, PAINTER_FAST = 1.15;
   var state = 'menu', now = 0, last = 0, matchT = ROUND_SECS, endInfo = null, roundSeed = 1;
   var PEOPLE = [], ME = null, mySlot = -1, mode = 'offline';          // mode: offline (computer players only), host, client
   var FLAG = [];                                                       // (Opex's flags: none here)
@@ -6992,7 +7004,7 @@ window.RubenLB = (function () {
                 role: slot === painterSlot ? 'painter' : 'prop', dk: 0, ds: 1, pyaw: 0, lockR: false, broken: false, meter: METER_SECS, token: null,
                 shots: 0, armed: false, tags: 0, outT: 0, convT: -1, survived: false, mv: 0 };
       if (!p.active) { p.role = 'none'; return p; }
-      if (r.kind === 'bot') { p.name = r.name || ('Computer ' + (slot + 1)); p.bot = { skill: r.skill || 0.6 }; p.av = botAvatar(slot); }
+      if (r.kind === 'bot') { p.name = r.name || ('Bot' + (slot + 1)); p.bot = { skill: r.skill || 0.6 }; p.av = botAvatar(slot); }
       // a Prop's starting place (somewhere hidden, well away from the Painter) and its starting disguise
       var spot = null;
       for (var t = 0; t < 30 && !spot; t++) { var n = nodes[Math.floor(R() * nodes.length)]; if (n && taken.every(function (q) { return Math.hypot(q.x - n.x, q.z - n.z) > 7; })) spot = n; }
@@ -7030,7 +7042,7 @@ window.RubenLB = (function () {
     if (p.pm) scene.remove(p.pm);
     p.dk = kind; p.ds = scale; p.pm = propModel(kind, scale); p.pm.userData.k = kind; p.pm.userData.s = scale; scene.add(p.pm);
   }
-  // a Prop painted: they come back at the Painters' spawn as a Painter (with a shot for every full 2 minutes left)
+  // a Prop painted: they come back at the Painters' spawn as a Painter (with a shot for every full minute left)
   function makePainter(p, shots) {
     p.role = 'painter'; p.broken = false; p.token = null; p.shots = shots; p.armed = shots > 0; p.convT = matchT;
     if (p.pm) { scene.remove(p.pm); p.pm = null; }
@@ -7184,7 +7196,7 @@ window.RubenLB = (function () {
     if (touchMove.active && playing) { wx = fx * -touchMove.y + rx * touchMove.x; wz = fz * -touchMove.y + rz * touchMove.x; var tl = Math.hypot(wx, wz); if (tl > 1) { wx /= tl; wz /= tl; } }
     var prop = p.role === 'prop';
     p.crouchK += ((keys.crouch && playing && !prop ? 1 : 0) - p.crouchK) * Math.min(1, dt * 9);
-    var spd = lerp(RUN, CROUCH_RUN, p.crouchK) * (keys.sprint && (f > 0 || touchMove.active) && p.crouchK < 0.2 ? 1.22 : 1);
+    var spd = lerp(RUN, CROUCH_RUN, p.crouchK) * (keys.sprint && (f > 0 || touchMove.active) && p.crouchK < 0.2 ? 1.22 : 1) * (prop ? 1 : PAINTER_FAST);
     moveBody(p, wx, wz, spd, dt, false); bumpDecoys(p);
     var sp = Math.hypot(p.vx, p.vz);
     if (p.onGround && sp > 0.8) { bobT += dt * sp * 1.9; stepT -= dt * sp; if (stepT <= 0) { stepT = 2.1; sfxStep(prop && !p.broken); } }
@@ -7194,8 +7206,7 @@ window.RubenLB = (function () {
       if (p.broken) { if (sp > 0.5) p.pyaw += wrapAngle(Math.atan2(-p.vx, -p.vz) - p.pyaw) * Math.min(1, dt * 10); }
       else if (!p.lockR) p.pyaw = p.yaw;
       propTick(p, dt);
-      aimDecoy = playing && !p.broken ? findAimDecoy() : null;
-      if (keys.fire && playing && fireCool <= 0) { keys.fire = false; fireCool = 0.3; copyDisguise(); }
+      aimDecoy = null; keys.fire = false;           // (a Prop keeps the same disguise all round)
     } else {
       aimDecoy = null;
       if (keys.fire && playing && fireCool <= 0) {
@@ -7650,7 +7661,7 @@ window.RubenLB = (function () {
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { el.addEventListener(n, function () { keys.fire = false; el.classList.remove('held'); }); });
     $('lockBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); toggleLock(); });
   })();
-  if (isTouch) { document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Left thumb</span> move &nbsp;·&nbsp; <span class="keys">Drag</span> look &nbsp;·&nbsp; <span class="keys">FIRE</span> / <span class="keys">COPY</span>'; }
+  if (isTouch) { document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Left thumb</span> move &nbsp;·&nbsp; <span class="keys">Drag</span> look &nbsp;·&nbsp; <span class="keys">FIRE</span>'; }
 
   function resize() {
     if (!renderer) return;
@@ -7816,9 +7827,9 @@ window.RubenLB = (function () {
   }
   function sfxLift(dir) { if (!audio()) return; tone(dir > 0 ? 300 : 220, actx.currentTime, 0.3, 0.04, 'sine'); }
   // =====================================================================
-  // Computer players (run on the organizer's game only).
+  // Bots (run on the organizer's game only).
   // A computer Prop sits still in its disguise, then (before its 2 minutes are up) runs to its token, picks a new
-  // spot beside some real props, copies one of them and goes still again. A computer Painter walks the course and
+  // spot beside some real props (of the same kind, if it can) and goes still again. A computer Painter walks the course and
   // keeps an eye out for anything that moves; once it's sure, it stops, aims and fires.
   // =====================================================================
   function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(8, 30), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
@@ -7843,8 +7854,17 @@ window.RubenLB = (function () {
     if (last && Math.hypot(x - p.x, z - p.z) < 0.6) { moveBody(p, 0, 0, speed, dt, false); bumpDecoys(p); return true; }
     moveBody(p, dx / (d || 1), dz / (d || 1), speed, dt, false); bumpDecoys(p);
     // stuck on something: find another way
+    // stuck against something: step sideways and find another way; stuck again: give up on this spot
+    if (B.sideT > 0) { B.sideT -= dt; moveBody(p, B.sx, B.sz, speed, dt, false); bumpDecoys(p); }
     B.repathT -= dt;
-    if (B.repathT <= 0) { B.repathT = 0.8; if (Math.hypot(p.x - B.lx, p.z - B.lz) < 0.3) { B.stuckT++; if (B.stuckT > 2) { B.path = null; B.stuckT = 0; if (B.stuckT > 5) return true; } } else B.stuckT = 0; B.lx = p.x; B.lz = p.z; }
+    if (B.repathT <= 0) {
+      B.repathT = 0.6;
+      if (Math.hypot(p.x - B.lx, p.z - B.lz) < 0.35) {
+        B.stuckT = (B.stuckT || 0) + 1;
+        if (B.stuckT >= 2) { B.stuckT = 0; B.stuckN = (B.stuckN || 0) + 1; B.path = null; var a = rand(0, 6.28); B.sx = Math.cos(a); B.sz = Math.sin(a); B.sideT = 0.5; if (B.stuckN >= 3) { B.stuckN = 0; B.goal = null; return true; } }
+      } else { B.stuckT = 0; if (Math.hypot(p.x - B.lx, p.z - B.lz) > 1.5) B.stuckN = 0; }
+      B.lx = p.x; B.lz = p.z;
+    }
     return false;
   }
   function faceTo(p, x, z, dt, rate) { var want = Math.atan2(-(x - p.x), -(z - p.z)); p.yaw += wrapAngle(want - p.yaw) * Math.min(1, dt * (rate || 8)); }
@@ -7878,7 +7898,7 @@ window.RubenLB = (function () {
       var s = B.spot;
       if (!s || goTo(p, B, s.x, s.z, RUN, dt)) {
         // dress up as the thing beside it, turned the same way, and keep still
-        if (s && s.copy && Math.random() < 0.55 + B.skill * 0.4) { setDisguise(p, s.copy.kind, s.copy.s); p.pyaw = s.copy.yaw + rand(-0.3, 0.3); }
+        if (s && s.copy && s.copy.kind === p.dk) p.pyaw = s.copy.yaw + rand(-0.3, 0.3);
         else p.pyaw = rand(0, 6.28);
         B.phase = 'hide'; B.leaveAt = rand(8, 30); p.vx = p.vz = 0;
       } else if (Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
@@ -7888,6 +7908,7 @@ window.RubenLB = (function () {
     // next to a real prop of some kind (better: one in a cluster), 6 to 25 m from here
     for (var t = 0; t < 40; t++) {
       var d = DECOYS[Math.floor(Math.random() * DECOYS.length)]; if (!d) break;
+      if (d.kind !== p.dk && t < 30 && Math.random() < 0.85) continue;          // (best of all beside things that look like it)
       var dd = Math.hypot(d.x - p.x, d.z - p.z); if (dd < 4 || dd > 26) continue;
       var a = rand(0, 6.28), r = Math.max(d.box.hx, d.box.hz) + 0.9 + rand(0, 0.5), x = d.x + Math.cos(a) * r, z = d.z + Math.sin(a) * r;
       if (!navOpen(x, z) || !reachable(x, z)) continue;
@@ -7948,7 +7969,7 @@ window.RubenLB = (function () {
       for (var t = 0; t < 20 && !B.dest; t++) { var n = HIDE_NODES[Math.floor(Math.random() * HIDE_NODES.length)]; if (n && Math.hypot(n.x - p.x, n.z - p.z) < 36 && Math.hypot(n.x - p.x, n.z - p.z) > 8) B.dest = { x: n.x, z: n.z }; }
       if (!B.dest) B.dest = { x: PAINTER_SPAWN.x, z: PAINTER_SPAWN.z };
     }
-    var there = goTo(p, B, B.dest.x, B.dest.z, RUN * 0.8, dt);
+    var there = goTo(p, B, B.dest.x, B.dest.z, RUN * 0.92, dt);
     if (Math.hypot(p.vx, p.vz) > 0.3) faceTo(p, p.x + p.vx, p.z + p.vz, dt, 4);
     p.pitch += (-0.12 - p.pitch) * Math.min(1, dt * 3);
     if (there) { B.dest = null; B.path = null; B.waitT = rand(0.8, 2.5); }
@@ -8029,7 +8050,7 @@ window.RubenLB = (function () {
     var out = [];
     if (mode !== 'client') {
       LOBBY.forEach(function (e) { out.push({ key: e.kind === 'me' ? 'me' : e.id, name: e.name, av: e.av, me: e.kind === 'me', host: e.kind === 'me' }); });
-      for (var i = 0; i < BOT_N; i++) out.push({ key: 'bot:' + i, name: 'Computer ' + (i + 1), bot: true });
+      for (var i = 0; i < BOT_N; i++) out.push({ key: 'bot:' + i, name: 'Bot' + (i + 1), bot: true });
       return out;
     }
     var mine = NET.you ? hashId(NET.you) : -1;
@@ -8039,7 +8060,7 @@ window.RubenLB = (function () {
       var f = null; for (var id in NET.others) if (hashId(id) === h) f = { key: id, name: NET.others[id].name, av: NET.others[id].av, host: id === NET.hostId, hash: h };
       out.push(f || { key: String(h), name: '…', hash: h });
     });
-    for (var b = 0; b < NET.bots; b++) out.push({ key: 'bot:' + b, name: 'Computer ' + (b + 1), bot: true, hash: -1 - b });
+    for (var b = 0; b < NET.bots; b++) out.push({ key: 'bot:' + b, name: 'Bot' + (b + 1), bot: true, hash: -1 - b });
     return out;
   }
   function painterKey() {                // (the organizer's pick, if they're still here; otherwise the organizer)
@@ -8122,7 +8143,7 @@ window.RubenLB = (function () {
     if (map >= 0 && map < MAPS.length && map !== MAP_ID) { switchMap(map); afterMapSwitch(); }
     var roster = hashes.map(function (h, i) {
       if (!h) return { kind: 'none' };
-      if (h === -1) { bn++; return { kind: 'bot', name: 'Computer ' + bn }; }
+      if (h === -1) { bn++; return { kind: 'bot', name: 'Bot' + bn }; }
       if (h === mine) { slot = i; return { kind: 'me', id: NET.you, hash: h, name: myName(), av: myAvatar() }; }
       for (var id in NET.others) if (hashId(id) === h) return { kind: 'human', id: id, hash: h, name: NET.others[id].name, av: NET.others[id].av };
       return { kind: 'human', id: '', hash: h, name: 'Player', av: null };
@@ -8223,7 +8244,7 @@ window.RubenLB = (function () {
         LOBBY = LOBBY.filter(function (e) { return e.id !== j2.id; });
         var p2 = personById(j2.id);
         if (p2 && state === 'playing') {            // someone left mid-round: a computer player carries on for them
-          p2.kind = 'bot'; p2.bot = { skill: 0.6 }; p2.bot = p2.role === 'painter' ? painterBrain(0.6) : propBrain(0.6); p2.snaps = []; p2.name += ' (computer)';
+          p2.kind = 'bot'; p2.bot = { skill: 0.6 }; p2.bot = p2.role === 'painter' ? painterBrain(0.6) : propBrain(0.6); p2.snaps = []; p2.name += ' (bot)';
           if (p2.role === 'prop' && !p2.token) p2.token = pickTokenSpot(p2);
         }
         beacon();
