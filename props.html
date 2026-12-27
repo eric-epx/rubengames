@@ -7953,11 +7953,15 @@ window.RubenLB = (function () {
         if (q.role !== 'painter' || !q.active) return;
         var d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 7) return;
         var fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), dot = ((p.x - q.x) * fx + (p.z - q.z) * fz) / (d || 1);
-        if (dot > 0.93 && Math.random() < dt * 0.08 * (1.4 - B.skill)) scare = true;
+        if (!B.careful && dot > 0.93 && Math.random() < dt * 0.08 * (1.4 - B.skill)) scare = true;
       });
       // (off in time to get there: how far it is, at a run, with a few seconds to spare)
       var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * (B.careful ? 3.2 : 1.7) / (RUN * 1.05) : 0;
-      if (p.meter < far + B.leaveAt || scare) { B.phase = 'go'; B.path = null; }
+      if (p.meter < far + B.leaveAt || scare) {
+        // (a careful bot doesn't set off while a Painter could see it, unless it has to go now)
+        if (B.careful && !inHurry(p, B) && painterWatching(p, watchRange(B), watchCos(B))) return;
+        B.phase = 'go'; B.path = null; B.scanCd = 0;
+      }
       return;
     }
     if ((B.phase === 'go' || B.phase === 'settle') && B.careful && carefulPause(p, B, dt)) return;
@@ -7990,37 +7994,44 @@ window.RubenLB = (function () {
     }
     return pickTokenSpot(p);
   }
+  // could a Painter see this spot right now? (in range, inside their view, and a clear line to any part of it)
   function painterWatching(p, range, cosLim) {
-    var B2 = p.broken ? { h: 1.6 } : kindBox(p.dk, p.ds), cy = p.y + B2.h * 0.6;
+    var B2 = p.broken ? { h: 1.7 } : kindBox(p.dk, p.ds);
     for (var i = 0; i < PEOPLE.length; i++) {
       var q = PEOPLE[i]; if (!q.active || q.role !== 'painter') continue;
       var dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d > range) continue;
-      var dot = (dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw)) / (d || 1); if (dot < cosLim) continue;
-      if (canSee(q.x, eyeOf(q), q.z, p.x, cy, p.z)) return true;
+      var dot = (dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw)) / (d || 1); if (d > 3 && dot < cosLim) continue;
+      var ey = eyeOf(q);
+      if (canSee(q.x, ey, q.z, p.x, p.y + B2.h * 0.5, p.z) || canSee(q.x, ey, q.z, p.x, p.y + B2.h * 0.92, p.z)) return true;
     }
     return false;
   }
+  // a careful (skill 4-5) bot Prop never moves while a Painter could see it, unless its disguise is about to run out.
+  // It keeps to the walls, and stops at the edge of cover to look before stepping out into the open
+  function watchRange(B) { return B.skill >= 1 ? 70 : 55; }
+  function watchCos(B) { return B.skill >= 1 ? 0.5 : 0.62; }        // (the edge of a Painter's view, with some to spare)
+  function inHurry(p, B) {
+    var tk = p.token; if (p.broken) return true; if (!tk) return false;
+    var left = B.phase === 'go' && B.path ? pathLeft(p, B) : Math.hypot(tk.x - p.x, tk.z - p.z) * 1.6;
+    return p.meter < left / (RUN * 1.08) + 2.5;
+  }
   function carefulPause(p, B, dt) {
     B.scanCd -= dt;
-    var tk = p.token, need = tk ? (B.phase === 'go' && B.path ? pathLeft(p, B) : Math.hypot(tk.x - p.x, tk.z - p.z) * 1.6) / (RUN * 1.05) + 5 : 0;
-    var hurry = p.broken || (B.phase === 'go' && p.meter < need);           // (no time to be careful)
+    if (inHurry(p, B)) { B.holdT = 0; return false; }                    // (no time to be careful)
+    B.chk -= dt;
+    if (B.chk <= 0) {
+      B.chk = B.skill >= 1 ? 0.08 : 0.15;
+      if (painterWatching(p, watchRange(B), watchCos(B))) B.holdT = Math.max(B.holdT, rand(0.4, 0.9));   // (seen, or could be: keep still, and a moment more once they look away)
+    }
     if (B.holdT > 0) {
       moveBody(p, 0, 0, RUN, dt, false); bumpDecoys(p); B.holdT -= dt;
-      B.chk -= dt;
-      if (B.chk <= 0) { B.chk = 0.3; if (hurry) B.holdT = 0; else if (B.holdT <= 0 && painterWatching(p, 42, 0.55)) B.holdT = rand(0.8, 1.6); }   // (still watched: wait a bit more)
-      if (B.holdT <= 0) B.scanCd = rand(3.5, 6);
+      if (B.holdT <= 0) B.scanCd = rand(2.5, 4.5);
       return true;
     }
-    if (hurry) return false;
-    B.chk -= dt;
-    if (B.chk > 0) return false;
-    B.chk = 0.25;
-    // a Painter looking this way, near enough to notice something moving: freeze
-    if (painterWatching(p, 24, 0.75)) { B.holdT = rand(1.2, 2.4) * (B.skill > 1 ? 1.2 : 1); return true; }
-    // about to leave cover for open ground: stop and look first
+    // about to leave cover for open ground: stop and look round first
     if (B.scanCd <= 0 && B.path && !openAt(p.x, p.z)) {
       var w = B.path[Math.min(B.pi, B.path.length - 1)], dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1;
-      if (openAt(p.x + dx / d * 3, p.z + dz / d * 3)) { B.holdT = rand(0.6, 1.1); B.chk = B.holdT; return true; }
+      if (openAt(p.x + dx / d * 3, p.z + dz / d * 3)) { B.holdT = rand(0.6, 1.1); return true; }
     }
     return false;
   }
