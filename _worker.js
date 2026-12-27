@@ -180,7 +180,8 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-26c';   // bump with each update: open pages see it and offer to reload
+const SITE_VERSION = '2026-12-26d';
+const INVITE_MIN = 15;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
 const AP_TOKEN_HOURS = 12;
@@ -237,7 +238,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
@@ -257,6 +258,8 @@ async function liveConnect(request, env, url) {
   } catch (e) {
     return new Response('Please sign in again.', { status: 401 });
   }
+  // an inbox is a player's own doorbell: the server rings it when there's news for them; only they can listen
+  if (/^inbox-/.test(room) && room !== 'inbox-' + key) return new Response('Not yours.', { status: 403 });
   const headers = new Headers();
   headers.set('Upgrade', 'websocket');
   for (const h of ['Sec-WebSocket-Key', 'Sec-WebSocket-Version', 'Sec-WebSocket-Extensions']) {
@@ -450,11 +453,11 @@ const API = {
     }));
     // invites sent to me in the last 15 minutes that I haven't read yet (the page pops them up)
     const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
-      'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - 15 * 60000);
+      'LEFT JOIN players p ON p.id = x.player_id LEFT JOIN invites iv ON iv.id = x.id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? AND (iv.status IS NULL OR iv.status = ?) ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - INVITE_MIN * 60000, 'pending');
     // answers to my invites in the last 15 minutes (so a lobby can show who said no)
     const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
-    return { ver: SITE_VERSION, friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+    return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null };
   },
 
@@ -468,7 +471,11 @@ const API = {
     if (code && !/^\d{5}$/.test(code)) throw oops('Room codes have 5 digits.');
     const r = await API.chatOpen(c, token, [p.username], '');          // invites go in your chat with that friend
     await c.canSend(s.id, r.id, { kind: 'dm' });
-    await c.postMessage(r.id, s.id, 'invite', '', JSON.stringify({ g: g.id, code }));
+    const now = Date.now();
+    // an earlier invitation to the same room that's still open is replaced by this one
+    await c.run('UPDATE invites SET status = ?, answered_at = ? WHERE from_id = ? AND to_id = ? AND game = ? AND code = ? AND status = ?', 'expired', now, s.id, p.id, g.id, code, 'pending');
+    const pm = await c.postMessage(r.id, s.id, 'invite', '', JSON.stringify({ g: g.id, code }));
+    if (pm.id) await c.run('INSERT OR REPLACE INTO invites (id, from_id, to_id, game, code, created_at, status, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)', pm.id, s.id, p.id, g.id, code, now, 'pending');
     return { ok: true, name: p.display_name };
   },
 
@@ -478,11 +485,33 @@ const API = {
     const m = await c.first('SELECT x.id, x.chat_id, x.player_id, x.data FROM messages x JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.player_id = ? WHERE x.id = ? AND x.kind = ?', s.id, Math.floor(Number(msgId) || 0), 'invite');
     if (!m || m.player_id === s.id) throw oops('That invitation isn\'t there any more.');
     let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
+    const inv = await c.first('SELECT * FROM invites WHERE id = ?', m.id), now = Date.now();
+    if (inv && (inv.status === 'expired' || (inv.status === 'pending' && now - inv.created_at > INVITE_MIN * 60000))) {
+      if (inv.status === 'pending') await c.run('UPDATE invites SET status = ?, answered_at = ? WHERE id = ?', 'expired', inv.created_at + INVITE_MIN * 60000, inv.id);
+      throw oops('That invitation has expired: the game has started or ended. Ask your friend to invite you again.');
+    }
     const done = await c.first('SELECT id FROM messages WHERE chat_id = ? AND player_id = ? AND kind = ? AND data LIKE ?', m.chat_id, s.id, 'reply', '%"ref":' + m.id + '}%');
     if (done) return { ok: true };
+    if (inv) await c.run('UPDATE invites SET status = ?, answered_at = ? WHERE id = ?', yes ? 'accepted' : 'declined', now, inv.id);
     await c.postMessage(m.chat_id, s.id, 'reply', '', JSON.stringify({ g: d.g || '', code: d.code || '', ok: !!yes, ref: m.id }));
     await c.run('UPDATE chat_members SET last_read = MAX(last_read, ?) WHERE chat_id = ? AND player_id = ?', m.id, m.chat_id, s.id);
     return { ok: true };
+  },
+
+  /** The organizer started the game or left the lobby: invitations to that room nobody answered have expired. */
+  async inviteClose(c, token, game, code) {
+    const s = await c.session(token);
+    await c.run('UPDATE invites SET status = ?, answered_at = ? WHERE from_id = ? AND game = ? AND code = ? AND status = ?', 'expired', Date.now(), s.id, String(game || ''), String(code || ''), 'pending');
+    return { ok: true };
+  },
+
+  /** Every game invitation you've sent or received (newest first): when, and what became of it. */
+  async inviteHistory(c, token) {
+    const s = await c.session(token), now = Date.now();
+    await c.run('UPDATE invites SET status = ?, answered_at = created_at + ? WHERE (from_id = ? OR to_id = ?) AND status = ? AND created_at < ?', 'expired', INVITE_MIN * 60000, s.id, s.id, 'pending', now - INVITE_MIN * 60000);
+    const rows = await c.all('SELECT i.*, pf.display_name AS from_n, pt.display_name AS to_n FROM invites i LEFT JOIN players pf ON pf.id = i.from_id LEFT JOIN players pt ON pt.id = i.to_id ' +
+      'WHERE i.from_id = ? OR i.to_id = ? ORDER BY i.created_at DESC LIMIT 80', s.id, s.id);
+    return rows.map(r => ({ id: r.id, mine: r.from_id === s.id, from: r.from_n || 'Player', to: r.to_n || 'Player', g: r.game, code: r.code || '', at: r.created_at, st: r.status, done: r.answered_at || null }));
   },
 
   /** Notification sounds: for messages, friend requests and game invites, a chime (by name) or 'silent'. */
@@ -504,6 +533,7 @@ const API = {
     if (n && n.n >= 30) throw oops('That\'s a lot of friend requests. Try again later.');
     const a = s.id < p.id ? s.id : p.id, b = s.id < p.id ? p.id : s.id;
     await c.run('INSERT INTO friends (a, b, status, from_id, created_at) VALUES (?, ?, ?, ?, ?)', a, b, 'pending', s.id, Date.now());
+    await c.nudge(p.id);
     return { ok: true, name: p.display_name };
   },
 
@@ -512,6 +542,7 @@ const API = {
     if (!r || r.status !== 'pending' || r.from_id !== p.id) throw oops('There\'s no friend request from ' + p.display_name + '.');
     if (yes) await c.run('UPDATE friends SET status = ? WHERE a = ? AND b = ?', 'friends', r.a, r.b);
     else await c.run('DELETE FROM friends WHERE a = ? AND b = ?', r.a, r.b);
+    await c.nudge(p.id);
     return { ok: true };
   },
 
@@ -550,13 +581,22 @@ const API = {
   },
 
   /** Add a friend to a group you're in. */
-  async chatAdd(c, token, chatId, who) {
+  async chatAdd(c, token, chatId, who, history) {
     const s = await c.session(token), m = await c.member(chatId, s.id), p = await c.playerByUser(who);
     if (m.kind !== 'group') throw oops('Start a group to chat with more friends.');
     if (!(await c.areFriends(s.id, p.id))) throw oops(p.display_name + ' has to accept your friend request first.');
+    const there = await c.first('SELECT 1 AS x FROM chat_members WHERE chat_id = ? AND player_id = ?', chatId, p.id);
+    if (there) throw oops(p.display_name + ' is already in this group.');
     const n = await c.first('SELECT COUNT(*) AS n FROM chat_members WHERE chat_id = ?', chatId);
     if (n && n.n >= GROUP_MAX) throw oops('Groups can have up to ' + GROUP_MAX + ' people.');
-    await c.run('INSERT OR IGNORE INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, 0, ?)', chatId, p.id, Date.now());
+    const top = await c.first('SELECT MAX(id) AS id FROM messages WHERE chat_id = ?', chatId), topId = top && top.id || 0;
+    await c.db.batch([
+      c.stmt('INSERT INTO chat_members (chat_id, player_id, last_read, joined_at) VALUES (?, ?, ?, ?)', chatId, p.id, topId, Date.now()),
+      c.stmt('DELETE FROM chat_since WHERE chat_id = ? AND player_id = ?', chatId, p.id),
+      ...(history ? [] : [c.stmt('INSERT INTO chat_since (chat_id, player_id, from_id) VALUES (?, ?, ?)', chatId, p.id, topId)])
+    ]);
+    const me = await c.playerName(s.id);
+    await c.postMessage(chatId, s.id, 'sys', me + ' added ' + p.display_name + (history ? '' : ' (they see messages from now on)'), null);
     return { ok: true };
   },
 
@@ -583,9 +623,12 @@ const API = {
   async chatMessages(c, token, chatId, after) {
     const s = await c.session(token), m = await c.member(chatId, s.id);
     after = Math.max(0, Math.floor(Number(after) || 0));
-    const rows = after
+    const since = await c.first('SELECT from_id FROM chat_since WHERE chat_id = ? AND player_id = ?', chatId, s.id);
+    if (since && after < since.from_id) after = since.from_id;                 // (added later, without the earlier messages)
+    const firstLoad = !Number(arguments[3]);
+    const rows = !firstLoad
       ? await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id LIMIT 100', chatId, after)
-      : (await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? ORDER BY x.id DESC LIMIT 60', chatId)).reverse();
+      : (await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id DESC LIMIT 60', chatId, after)).reverse();
     const top = rows.length ? rows[rows.length - 1].id : 0;
     if (top > (m.last_read || 0)) await c.run('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND player_id = ?', top, chatId, s.id);
     const members = await c.all('SELECT p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id = ?', chatId);
@@ -810,6 +853,8 @@ const API = {
     st.push(c.stmt('DELETE FROM avatars WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM pins WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM presence WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM invites WHERE from_id = ? OR to_id = ?', p.id, p.id));
+    st.push(c.stmt('DELETE FROM chat_since WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
@@ -825,7 +870,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -993,6 +1038,20 @@ class Ctx {
   // ---- friends and chats ----
   async friendRow(x, y) { const a = x < y ? x : y, b = x < y ? y : x; return this.first('SELECT * FROM friends WHERE a = ? AND b = ?', a, b); }
   async areFriends(x, y) { const r = await this.friendRow(x, y); return !!(r && r.status === 'friends'); }
+  // Ring a player's doorbell (their inbox room on the live server): their open pages check for news right away,
+  // instead of at their next regular look. Best effort: if it doesn't work, the regular look still finds it.
+  async nudge(ids) {
+    if (!this.env.LIVE) return;
+    for (const id of [].concat(ids)) {
+      try {
+        const room = 'inbox-' + await this.playerKey(id);
+        const headers = new Headers({ Upgrade: 'websocket', 'X-RG-Key': 'pServerDoorbell', 'X-RG-Name': 'server', 'X-RG-Avatar': 'null' });
+        const res = await this.env.LIVE.get(this.env.LIVE.idFromName(room)).fetch(new Request('https://live.internal/' + room, { headers }));
+        const ws = res.webSocket;
+        if (ws) { ws.accept(); ws.send('s1'); ws.close(1000, 'done'); }
+      } catch (e) {}
+    }
+  }
   async canSend(me, chatId, m) {
     if (m.kind === 'dm') {
       const other = await this.first('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', chatId, me);
@@ -1007,7 +1066,10 @@ class Ctx {
       this.stmt('INSERT INTO messages (chat_id, player_id, kind, body, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', chatId, me, kind, body, data, now),
       this.stmt('UPDATE chats SET updated_at = ? WHERE id = ?', now, chatId)
     ]);
-    return { ok: true };
+    const row = await this.first('SELECT MAX(id) AS id FROM messages WHERE chat_id = ? AND player_id = ?', chatId, me);
+    const others = await this.all('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', chatId, me);
+    await this.nudge(others.map(o => o.player_id));
+    return { ok: true, id: row ? row.id : 0 };
   }
   async member(chatId, id) {
     const m = await this.first('SELECT m.last_read, c.kind, c.name, c.created_by FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.chat_id = ? AND m.player_id = ?', String(chatId || ''), id);
@@ -1119,7 +1181,13 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS messages_p ON messages (player_id, created_at)',
   // who's online (the page asks the server for news every 20 seconds while it's open) and on which page; notification sounds
   'CREATE TABLE IF NOT EXISTS presence (player_id TEXT PRIMARY KEY, seen INTEGER, page TEXT)',
-  'CREATE TABLE IF NOT EXISTS prefs (player_id TEXT PRIMARY KEY, data TEXT)'
+  'CREATE TABLE IF NOT EXISTS prefs (player_id TEXT PRIMARY KEY, data TEXT)',
+  // someone added to a group who only sees messages from when they joined
+  'CREATE TABLE IF NOT EXISTS chat_since (chat_id TEXT NOT NULL, player_id TEXT NOT NULL, from_id INTEGER NOT NULL, PRIMARY KEY (chat_id, player_id))',
+  // game invitations and what became of them: pending, accepted, declined, expired (the game started or the organizer left)
+  'CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, game TEXT NOT NULL, code TEXT, created_at INTEGER, status TEXT NOT NULL, answered_at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS invites_from ON invites (from_id, created_at)',
+  'CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, created_at)'
 ];
 
 // ============================================================================ avatars

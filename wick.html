@@ -9,7 +9,7 @@
 <meta property="og:title" content="The Wick · Ruben Games"><meta property="og:description" content="Motocross racing in deep sand: six sectors of whoops, doubles, tabletops and huge berms. Race the pack or your friends, and knock time off with backflips, 360s and wheelies."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=9"></script>
+<script src="rg-api.js?v=10"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1168,7 +1168,7 @@ window.RubenAuth = (function () {
   function changePassword() {}
   function switchPlayer() { show('signin', { switching: true }); }
   function signOut() {
-    closeAvatar(); closeMsg(); closePin(); clearTimeout(msgTimer); MS.loaded = false; MS.unread = MS.requests = 0; MS.chats = []; MS.friends = [];
+    closeAvatar(); closeMsg(); closePin(); clearTimeout(msgTimer); bellStop(); MS.loaded = false; MS.unread = MS.requests = 0; MS.chats = []; MS.friends = [];
     session = null; save(); emit('signout');
     show('signin', { switching: false });
   }
@@ -1442,16 +1442,49 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-26c', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-26d', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
   try { seenInv = JSON.parse(store && store.getItem('rgSeenInv') || '{}') || {}; } catch (e) {}
   function msgKick() { clearTimeout(msgTimer); msgTimer = setTimeout(msgPoll, 400); }
+  // The doorbell: a live connection to this player's own inbox room. The server rings it whenever there's news
+  // (a message, a friend request, an invitation, an answer), so the page looks straight away instead of waiting
+  // for its next regular check.
+  var BELL = { ws: null, room: '', tries: 0, timer: null };
+  function bell(room) {
+    if (!session || !window.WebSocket || !/^https?:$/.test(location.protocol)) return;
+    if (BELL.ws && BELL.room === room) return;
+    if (BELL.kicked === room) return;                 // (another tab has it; see visibilitychange)
+    bellStop(); BELL.room = room;
+    var ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live?room=' + encodeURIComponent(room) + '&t=' + encodeURIComponent(session.token)); } catch (e) { return; }
+    BELL.ws = ws;
+    ws.onopen = function () { BELL.tries = 0; };
+    ws.onmessage = function (e) {
+      var d = String(e.data || '');
+      if (d.charAt(0) === '{') { try { var j = JSON.parse(d); if (j.t === 'hello' || j.t === 'leave') return; } catch (er) {} }
+      clearTimeout(msgTimer); msgTimer = setTimeout(msgPollNow, 150);              // ding dong: look now
+    };
+    ws.onclose = function (ev) {
+      if (BELL.ws !== ws) return;
+      BELL.ws = null;
+      if (!session) return;
+      // another tab took the doorbell: this one keeps its regular checks, and takes it back when it's looked at again
+      if (ev && ev.code === 4000) { BELL.kicked = room; return; }
+      BELL.tries++; clearTimeout(BELL.timer);
+      BELL.timer = setTimeout(function () { if (session && !BELL.ws) bell(room); }, Math.min(60000, 3000 * BELL.tries));
+    };
+  }
+  function bellStop() { BELL.kicked = ''; clearTimeout(BELL.timer); var ws = BELL.ws; BELL.ws = null; BELL.room = ''; if (ws) { try { ws.close(1000, 'bye'); } catch (e) {} } }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && BELL.kicked && !BELL.ws && session) { var r0 = BELL.kicked; BELL.kicked = ''; BELL.room = ''; bell(r0); msgKick(); }
+  });
+  setInterval(function () { if (BELL.ws && BELL.ws.readyState === 1) { try { BELL.ws.send('ping'); } catch (e) {} } }, 50000);   // (keeps it open)
   function msgPoll() {
     clearTimeout(msgTimer);
     var open = msgOpen();
-    msgTimer = setTimeout(msgPoll, open ? 5000 : boxShowing() ? 8000 : 12000);
+    msgTimer = setTimeout(msgPoll, open ? 5000 : boxShowing() ? 8000 : 20000);
     if (!session || msgBusy || document.visibilityState === 'hidden' || pinOpen()) return;
     msgBusy = true;
     server('msgState', [session.token, PAGE_ID], function (r) {
@@ -1464,6 +1497,7 @@ window.RubenAuth = (function () {
       inc.forEach(bubbleRequest);
       MS.replies.forEach(bubbleReply);
       if (r.prefs) NOTIF = r.prefs;
+      if (r.inbox) bell(r.inbox);
       if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
         verShown = true;
         bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
@@ -1510,6 +1544,7 @@ window.RubenAuth = (function () {
     if (!m) return '';
     var who = m.mine ? 'You' : m.n;
     if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return gi[2] + ' ' + (m.mine ? 'You invited them to play ' : m.n + ' invited you to play ') + gi[1]; }
+    if (m.kind === 'sys') return m.body;
     if (m.kind === 'reply') { var gq = gameInfo(m.data && m.data.g); return who + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gq[1]; }
     return who + ': ' + m.body;
   }
@@ -1543,6 +1578,8 @@ window.RubenAuth = (function () {
       '.rgm-mid small{color:#97a1b0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.rgm-un{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:700 12px/22px Inter;text-align:center}' +
       '.rgm-t{flex:none;color:#97a1b0;font-size:12px}' +
+      '.rgm-chip{flex:none;font:600 11.5px Inter,sans-serif;padding:3px 8px;border-radius:999px;border:1px solid #2a3240;color:#97a1b0}.rgm-chip.accepted{color:#7fd99a;border-color:#2f6d3f}.rgm-chip.declined{color:#ff9d8a;border-color:#6d2f2f}.rgm-chip.pending{color:#ffd27a;border-color:#6d5a2f}' +
+      '.rgm-tabs button{font-size:13.5px}' +
       '.rgm-sm{flex:none;height:32px;padding:0 11px;border-radius:9px;border:0;cursor:pointer;font:600 13.5px Inter,sans-serif;background:#2a3240;color:#e9edf3;box-shadow:none}' +
       '.rgm-sm.go{background:#52f502;color:#0b1d03}.rgm-sm.no{background:none;border:1px solid #2a3240;color:#97a1b0}' +
       '.rgm-h{font:600 12.5px Inter,sans-serif;color:#97a1b0;text-transform:uppercase;letter-spacing:.6px;margin:8px 2px 0}' +
@@ -1578,8 +1615,8 @@ window.RubenAuth = (function () {
     var top = el('div', 'rgm-top'), back = el('button', 'rgm-ib', '←'), h = el('h2'), act = el('button', 'rgm-ib'), x = el('button', 'rgm-ib', '✕');
     back.type = act.type = x.type = 'button'; back.setAttribute('aria-label', 'Back'); x.setAttribute('aria-label', 'Close');
     top.appendChild(back); top.appendChild(h); top.appendChild(act); top.appendChild(x); card.appendChild(top);
-    var tabs = el('div', 'rgm-tabs'), tC = el('button'), tF = el('button'); tC.type = tF.type = 'button';
-    tabs.appendChild(tC); tabs.appendChild(tF); card.appendChild(tabs);
+    var tabs = el('div', 'rgm-tabs'), tC = el('button'), tF = el('button'), tG = el('button'); tC.type = tF.type = tG.type = 'button';
+    tabs.appendChild(tC); tabs.appendChild(tF); tabs.appendChild(tG); card.appendChild(tabs);
     var body = el('div', 'rgm-body'); card.appendChild(body);
     var comp = el('div', 'rgm-comp'), emo = el('div', 'rgm-emo'), crow = el('div', 'rgm-crow');
     var eb = el('button', 'rgm-ib', '😊'), inp = document.createElement('input'), send = el('button', 'rgm-send', 'Send');
@@ -1595,10 +1632,11 @@ window.RubenAuth = (function () {
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     modal.addEventListener('click', function (e) { if (e.target === modal) closeMsg(); });
     document.body.appendChild(modal);
-    MP = { modal: modal, back: back, h: h, act: act, x: x, tabs: tabs, tC: tC, tF: tF, body: body, comp: comp, emo: emo, eb: eb, inp: inp, send: send, cerr: cerr, view: 'chats', chat: null, msgs: [], last: 0, timer: null };
+    MP = { modal: modal, back: back, h: h, act: act, x: x, tabs: tabs, tC: tC, tF: tF, tG: tG, body: body, comp: comp, emo: emo, eb: eb, inp: inp, send: send, cerr: cerr, view: 'chats', chat: null, msgs: [], last: 0, timer: null };
     x.addEventListener('click', closeMsg);
     tC.addEventListener('click', function () { msgView('chats'); });
     tF.addEventListener('click', function () { msgView('friends'); });
+    tG.addEventListener('click', function () { msgView('games'); });
     back.addEventListener('click', function () { if (MP.onBack) MP.onBack(); else msgView('chats'); });
     act.addEventListener('click', function () { if (MP.onAct) MP.onAct(); });
     eb.addEventListener('click', function () { emo.hidden = !emo.hidden; });
@@ -1624,7 +1662,8 @@ window.RubenAuth = (function () {
     MP.act.hidden = !opts.act; MP.act.textContent = opts.act || ''; MP.onAct = opts.onAct || null;
     MP.tabs.hidden = !opts.tabs; MP.comp.hidden = !opts.comp; MP.emo.hidden = true;
     MP.body.className = 'rgm-body' + (opts.comp ? ' rgm-msgs' : ''); MP.body.innerHTML = '';
-    MP.tC.className = MP.view === 'chats' ? 'on' : ''; MP.tF.className = MP.view === 'friends' ? 'on' : '';
+    MP.tC.className = MP.view === 'chats' ? 'on' : ''; MP.tF.className = MP.view === 'friends' ? 'on' : ''; MP.tG.className = MP.view === 'games' ? 'on' : '';
+    MP.tG.textContent = 'Game Requests';
     MP.tC.innerHTML = 'Chats' + (MS.unread ? '<b>' + MS.unread + '</b>' : '');
     MP.tF.innerHTML = 'Friends' + (MS.requests ? '<b>' + MS.requests + '</b>' : '');
   }
@@ -1633,6 +1672,37 @@ window.RubenAuth = (function () {
     if (!MP) return;
     if (MP.view === 'friends') return renderFriends();
     if (MP.view === 'chats') return renderChats();
+    if (MP.view === 'games') return renderInvites();
+  }
+  // Game Requests: every invitation sent or received, when, and what became of it
+  function when(t) {
+    if (!t) return '';
+    var d = new Date(t), today = new Date(), y = new Date(Date.now() - 86400000);
+    var hm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === today.toDateString()) return 'today ' + hm;
+    if (d.toDateString() === y.toDateString()) return 'yesterday ' + hm;
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + hm;
+  }
+  function renderInvites() {
+    frame('Messages', '', { tabs: true, act: '+ New', onAct: newGroup });
+    note('Loading…');
+    server('inviteHistory', [session.token], function (list) {
+      if (!msgOpen() || MP.view !== 'games') return;
+      MP.body.innerHTML = '';
+      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, The Wick, Sherman or Southbank.'); return; }
+      list.forEach(function (iv) {
+        var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
+        var st = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
+        var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '');
+        var right = [];
+        var chip = el('span', 'rgm-chip ' + iv.st, st); right.push(chip);
+        if (!iv.mine && iv.st === 'pending') {
+          right = [btn('Accept', 'go', function () { answerInvite({ id: iv.id, data: { g: iv.g, code: iv.code } }, true); }),
+                   btn('Decline', 'no', function () { answerInvite({ id: iv.id, data: { g: iv.g, code: iv.code } }, false); setTimeout(renderInvites, 600); })];
+        }
+        row(gi[2], text, sub, right);
+      });
+    }, function (e) { MP.body.innerHTML = ''; note(errText(e)); });
   }
   function note(t) { MP.body.appendChild(el('div', 'rgm-note', t)); }
   function row(face, title, sub, right, onClick, group) {
@@ -1769,7 +1839,7 @@ window.RubenAuth = (function () {
         MP.info = r; MP.body.innerHTML = '';
         frame(r.kind === 'group' ? r.name : nameList(r.members), r.kind === 'group' ? nameList(r.members) : '', {
           back: true, comp: true, onBack: function () { msgView('chats'); msgKick(); },
-          act: r.kind === 'group' ? '⋯' : '', onAct: function () { groupMenu(id, r); } });
+          act: r.kind === 'group' ? '+ Add' : '', onAct: function () { groupMenu(id, r); } });
         if (!r.messages.length) note(r.kind === 'group' ? 'Say hi to the group! 👋' : 'Say hi! 👋');
       }
       r.messages = r.messages.filter(function (m) { return m.id > MP.last; });     // (two answers can overlap: never draw one twice)
@@ -1793,6 +1863,7 @@ window.RubenAuth = (function () {
     var group = MP.info && MP.info.kind === 'group', b = MP.body;
     if (group && !m.mine && prevWho !== m.u) b.appendChild(el('div', 'rgm-who', m.n));
     prevWho = m.mine ? '' : m.u;
+    if (m.kind === 'sys') { var sl = el('div', 'rgm-who', m.body); sl.style.alignSelf = 'center'; b.appendChild(sl); prevWho = ''; return; }
     if (m.kind === 'reply') {
       var gr = gameInfo(m.data && m.data.g), ln = el('div', 'rgm-who', (m.mine ? 'You' : m.n) + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gr[1]);
       ln.style.alignSelf = 'center'; b.appendChild(ln); prevWho = ''; return;
@@ -1819,7 +1890,7 @@ window.RubenAuth = (function () {
   function groupMenu(id, info) {
     var backTo = function () { openChat(id); };
     clearTimeout(MP.timer); MP.view = 'groupmenu'; MP.chat = null;   // (no stray messages drawn into this screen)
-    frame(info.name, nameList(info.members), { back: true, onBack: backTo });
+    frame(info.name, 'Group: ' + nameList(info.members), { back: true, onBack: backTo });
     if (info.owner) {
       MP.body.appendChild(el('div', 'rgm-h', 'Nickname'));
       var nr = el('div', 'rgm-add'), nin = document.createElement('input'), nb = el('button', 'rgm-send', 'Save'), nerr = el('div', 'rgm-err');
@@ -1838,8 +1909,31 @@ window.RubenAuth = (function () {
     var inGroup = {}; info.members.forEach(function (m) { inGroup[String(m.u).toLowerCase()] = 1; });
     var can = MS.friends.filter(function (f) { return f.st === 'friend' && !inGroup[String(f.u).toLowerCase()]; });
     if (can.length) {
-      MP.body.appendChild(el('div', 'rgm-h', 'Add a friend'));
-      can.forEach(function (f) { row(f.n.charAt(0).toUpperCase(), f.n, '', [btn('Add', 'go', function (b) { b.disabled = true; server('chatAdd', [session.token, id, f.u], function () { msgKick(); backTo(); }, function (e) { flash(errText(e)); }); })]); });
+      MP.body.appendChild(el('div', 'rgm-h', 'Add friends'));
+      var hist = el('div', 'rgm-sug'), hAll = el('button', '', '📜 Can see earlier messages'), hNew = el('button', '', '✨ Only new messages'), seeAll = true;
+      hAll.type = hNew.type = 'button';
+      function paintH() { hAll.style.borderColor = seeAll ? '#52f502' : ''; hNew.style.borderColor = seeAll ? '' : '#52f502'; hAll.style.color = seeAll ? '#d8ffc4' : ''; hNew.style.color = seeAll ? '' : '#d8ffc4'; }
+      hAll.addEventListener('click', function () { seeAll = true; paintH(); }); hNew.addEventListener('click', function () { seeAll = false; paintH(); });
+      hist.appendChild(hAll); hist.appendChild(hNew); MP.body.appendChild(hist); paintH();
+      var picks = can.map(function (f) {
+        var l = el('label', 'rgm-pick'), c = document.createElement('input'); c.type = 'checkbox';
+        l.appendChild(c); l.appendChild(el('span', 'rgm-face', f.n.charAt(0).toUpperCase())); l.appendChild(el('b', '', f.n)); MP.body.appendChild(l);
+        return { f: f, c: c };
+      });
+      var addErr = el('div', 'rgm-err'), addGo = el('button', 'rgm-big', 'Add to the group'); addGo.type = 'button';
+      MP.body.appendChild(addErr); MP.body.appendChild(addGo);
+      addGo.addEventListener('click', function () {
+        var us = picks.filter(function (p) { return p.c.checked; }).map(function (p) { return p.f.u; });
+        if (!us.length) { addErr.textContent = 'Tick the friends to add.'; return; }
+        addGo.disabled = true; addErr.textContent = '';
+        (function next(i) {
+          if (i >= us.length) { msgKick(); backTo(); return; }
+          server('chatAdd', [session.token, id, us[i], seeAll], function () { next(i + 1); }, function (e) { addGo.disabled = false; addErr.textContent = errText(e); });
+        })(0);
+      });
+    } else {
+      MP.body.appendChild(el('div', 'rgm-h', 'Add friends'));
+      note('All your friends are already in this group.');
     }
     var lv = el('button', 'rgm-big', 'Leave this group'); lv.type = 'button'; lv.style.background = '#3a2228'; lv.style.color = '#ffb3a6'; lv.style.marginTop = '10px';
     lv.addEventListener('click', function () {
@@ -1885,6 +1979,18 @@ window.RubenAuth = (function () {
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup'].forEach(function (t) { box.addEventListener(t, function (e) { e.stopPropagation(); }); });
     host.innerHTML = ''; host.appendChild(box);
     var sent = {};                                       // who's been invited to which room (so the button says so)
+    var open = {};                                       // rooms (codes) with invitations out
+    function closeRoom(c2) { delete open[c2]; if (session) server('inviteClose', [session.token, opts.game, c2], function () {}, function () {}); }
+    setInterval(function () {                            // the lobby's gone (the game started, or they left): those invitations are over
+      var cur = opts.code ? String(opts.code() || '') : '';
+      Object.keys(open).forEach(function (c2) { if (c2 !== cur && c2) closeRoom(c2); });
+    }, 1000);
+    window.addEventListener('pagehide', function () {
+      Object.keys(open).forEach(function (c2) {
+        if (!c2 || !session || !navigator.sendBeacon) return;
+        try { navigator.sendBeacon('/api', new Blob([JSON.stringify({ fn: 'inviteClose', args: [session.token, opts.game, c2] })], { type: 'text/plain' })); } catch (e) {}
+      });
+    });
     var B = {
       el: box,
       render: function () {
@@ -1913,7 +2019,7 @@ window.RubenAuth = (function () {
           bt.addEventListener('click', function () {
             bt.disabled = true; bt.textContent = '…'; err.textContent = '';
             var c2 = opts.code ? String(opts.code() || '') : '';
-            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); bt.textContent = 'Invited ✓'; },
+            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); if (c2) open[c2] = 1; bt.textContent = 'Invited ✓'; },
               function (e) { bt.disabled = false; bt.textContent = 'Invite'; err.textContent = errText(e); });
           });
           r.appendChild(bt); list.appendChild(r);
@@ -2001,8 +2107,12 @@ window.RubenAuth = (function () {
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
-    var moved = false, t = setTimeout(function () { moved = true; go(); }, 1500);
-    server('inviteReply', [session.token, m.id, !!yes], function () { if (!moved) { clearTimeout(t); go(); } }, function () { if (!moved) { clearTimeout(t); go(); } });
+    var moved = false, t = setTimeout(function () { moved = true; go(); }, 2500);
+    server('inviteReply', [session.token, m.id, !!yes], function () { if (!moved) { clearTimeout(t); go(); } }, function (e) {
+      if (moved) return; clearTimeout(t);
+      if (/expired/i.test(errText(e))) { bubble('⌛', errText(e), null, 9000); return; }
+      go();
+    });
   }
   function answerFrom(u, game, code, since) {          // true / false / null (no answer yet) from u to my invite
     var lu = String(u).toLowerCase(), r = (MS.replies || []).filter(function (x) {
@@ -4923,7 +5033,12 @@ window.RubenLB = (function () {
       var d = m.slice(bar + 1).split(',').map(Number);
       if (!d.every(isFinite)) return;
       var type = d[0];
-      if (type === 1 && d.length >= 17) { o.snaps.push({ t: now, d: d }); if (o.snaps.length > 20) o.snaps.shift(); o.lastT = now; }
+      if (type === 1 && d.length >= 17) {
+        // played back by the sender's own clock, so updates that arrive bunched together still play evenly
+        var t = d.length >= 18 ? senderTime(id, d[17]) : netNow();
+        if (!o.snaps.length || t > o.snaps[o.snaps.length - 1].t) { o.snaps.push({ t: t, d: d }); if (o.snaps.length > 30) o.snaps.shift(); }
+        o.lastT = netNow();
+      }
       else if (type === 2) {              // the organizer is here (and says whether a race is on)
         if (!NET.hostId) NET.hostId = id;
         if (id === NET.hostId) { NET.hostSeen = now; NET.hostRacing = !!d[1]; if (state === 'lobby') renderLobby(); }
@@ -4964,24 +5079,50 @@ window.RubenLB = (function () {
     if ((state === 'race' || state === 'grid' || state === 'done') && raceMode === 'group') {
       NET.sendT -= dt;
       if (NET.sendT <= 0) {
-        NET.sendT = 0.1;
+        NET.sendT = 0.085;
         var p = P, sc = { ride: 0, crash: 1, off: 2, done: 3, wait: 4 }[p.state] || 0;
-        netSend('s' + [1, p.x, p.yDraw !== undefined ? p.yDraw : p.y, p.z, p.yaw + (p.spin || 0), p.lean, p.pitch, p.wheelie, sc, p.st, p.stand, p.shift, p.foot, speedOf(p), T.s[p.i], p.crashSpin || 1, p.air ? 1 : 0].map(r3).join(','));
+        netSend('s' + [1, p.x, p.yDraw !== undefined ? p.yDraw : p.y, p.z, p.yaw + (p.spin || 0), p.lean, p.pitch, p.wheelie, sc, p.st, p.stand, p.shift, p.foot, speedOf(p), T.s[p.i], p.crashSpin || 1, p.air ? 1 : 0, netStamp()].map(r3).join(','));      // (the last number: when I sent it, by my clock)
       }
     }
   }
-  var NET_DELAY = 0.15;
+  // Other riders, as their updates arrive: the same smoothing as Opex. Each update carries the sender's clock;
+  // everyone is shown a moment in the past (NET_DELAY), smoothly between two updates; if the next update is late
+  // they carry on the way they were going for a moment instead of freezing and then jumping.
+  var NET_DELAY = 0.17, CLK = {};
+  function netNow() { return performance.now() / 1000; }
+  function netStamp() { return Math.round(performance.now()) / 1000; }
+  function senderTime(id, sendT) {              // the sender's clock, in mine: the quickest trip seen sets the gap
+    var recv = netNow(), off = recv - sendT, C = CLK[id];
+    if (!C) C = CLK[id] = { off: off, at: recv };
+    else if (off < C.off) C.off = off;
+    else C.off += Math.min(off - C.off, (recv - C.at) * 0.02);    // (and creeps up slowly if the trip gets longer)
+    C.at = recv;
+    return sendT + C.off;
+  }
   function drawRemotes(dt) {
     riders.forEach(function (r) {
       if (!r.remote) return;
       var o = NET.others[r.id], st = r.st;
-      if (!o || !o.snaps.length || now - o.lastT > 3) { r.R.root.visible = false; r.tag.visible = false; return; }
+      if (!o || !o.snaps.length || netNow() - o.lastT > 3) { r.R.root.visible = false; r.tag.visible = false; return; }
       r.R.root.visible = true; r.tag.visible = true;
-      var tt = now - NET_DELAY, a = o.snaps[0], b = a;
-      for (var i = 0; i < o.snaps.length; i++) { if (o.snaps[i].t <= tt) a = o.snaps[i]; else { b = o.snaps[i]; break; } }
-      var f = b.t > a.t ? clamp((tt - a.t) / (b.t - a.t), 0, 1) : 1, A = a.d, B = b.d;
+      var S = o.snaps, tt = netNow() - NET_DELAY, n = S.length, i = n - 1;
+      while (i > 0 && S[i].t > tt) i--;
+      var a = S[i], b = S[i + 1] || a, f, ex = 0;
+      if (a.t > tt) { b = a; f = 0; }                                                     // (only updates from the future yet)
+      else if (b !== a) {
+        f = clamp((tt - a.t) / (b.t - a.t), 0, 1);
+        if (Math.hypot(b.d[1] - a.d[1], b.d[3] - a.d[3]) > 8) f = 0;                       // (a real jump: back on the track after a crash)
+      } else { f = 1; ex = Math.min(tt - a.t, 0.15); }                                    // (the next update is late: keep going a little)
+      var A = a.d, B = b.d;
       function L(k) { return A[k] + (B[k] - A[k]) * f; }
-      st.x = L(1); st.y = L(2); st.z = L(3); st.yaw = A[4] + wrapAngle(B[4] - A[4]) * f; st.lean = L(5); st.pitch = L(6); st.wheelie = L(7);
+      st.x = L(1); st.y = L(2); st.z = L(3);
+      if (ex > 0 && n >= 2) {                                                              // carry on at the speed between the last two updates
+        var P0 = S[n - 2], P1 = S[n - 1], gap = P1.t - P0.t;
+        if (gap > 0.01 && gap < 0.5 && Math.hypot(P1.d[1] - P0.d[1], P1.d[3] - P0.d[3]) < 8) {
+          st.x += (P1.d[1] - P0.d[1]) / gap * ex; st.y += (P1.d[2] - P0.d[2]) / gap * ex; st.z += (P1.d[3] - P0.d[3]) / gap * ex;
+        }
+      }
+      while (S.length > 3 && S[1].t < tt - 0.5) S.shift();                                // (forget what's long past) st.yaw = A[4] + wrapAngle(B[4] - A[4]) * f; st.lean = L(5); st.pitch = L(6); st.wheelie = L(7);
       st.state = ['ride', 'crash', 'off', 'done', 'wait'][B[8]] || 'ride'; st.st = L(9); st.stand = L(10); st.shift = L(11); st.foot = B[12]; st.v = L(13); st.s = L(14);
       st.crashSpin = B[15]; st.spin = 0; st.air = !!B[16];
       drawRider(r.R, st, dt);
