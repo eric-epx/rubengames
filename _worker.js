@@ -91,9 +91,22 @@ const GAMES = [
     "title": "Opex",
     "emoji": "🎯",
     "color": "#c0392b"
+  },
+  {
+    "id": "props",
+    "title": "Painters vs Props",
+    "emoji": "🎨",
+    "color": "#c2359e"
   }
 ];
 const LB_GAMES = {
+  // Painters vs Props: no leaderboard (rounds are counted as plays)
+  "props": {
+    "noScores": true,
+    "maxPerSecond": 1,
+    "maxScore": 1,
+    "minSeconds": 10
+  },
   // Opex: no leaderboard (it's a team game, not a points game). Its matches are still counted as plays; any scores
   // saved before are kept but no longer shown, and no new ones are taken.
   "opex": {
@@ -180,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-26d';
+const SITE_VERSION = '2026-12-27a';
 const INVITE_MIN = 15;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
@@ -238,7 +251,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^props-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
