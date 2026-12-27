@@ -2958,7 +2958,7 @@ window.RubenLB = (function () {
   }
   // A* from a to b (world positions): a list of points to walk through, or null
   var _g = null, _f = null, _from = null, _closed = null, _stamp = null, _gen = 0;
-  function findPath(ax, az, bx, bz) {
+  function findPath(ax, az, bx, bz, wt) {          // wt: an extra cost per cell (optional: e.g. to keep to the walls)
     var n = NNX * NNZ;
     if (!_g) { _g = new Float32Array(n); _from = new Int32Array(n); _stamp = new Int32Array(n); _closed = new Int32Array(n); }
     _gen++;
@@ -2979,7 +2979,7 @@ window.RubenLB = (function () {
         var nx = cx + dx, nz = cz + dz; if (nx < 0 || nz < 0 || nx >= NNX || nz >= NNZ) continue;
         var ni = nx + nz * NNX; if (NAV[ni] === 1 || _closed[ni] === _gen) continue;
         if (dx && dz && (NAV[cx + dx + cz * NNX] === 1 || NAV[cx + (cz + dz) * NNX] === 1)) continue;     // (no cutting corners)
-        var cost = (dx && dz ? 1.414 : 1) * (NAV[ni] === 2 ? 3 : 1), gg = _g[cur] + cost;
+        var cost = (dx && dz ? 1.414 : 1) * (NAV[ni] === 2 ? 3 : 1) * (wt ? wt[ni] : 1), gg = _g[cur] + cost;
         if (_stamp[ni] === _gen && gg >= _g[ni]) continue;
         _stamp[ni] = _gen; _g[ni] = gg; _from[ni] = cur; push(ni, gg + h(ni));
       }
@@ -2992,6 +2992,7 @@ window.RubenLB = (function () {
     out.push(navPos(pts[0]));
     while (i0 < pts.length - 1) {
       var j = pts.length - 1;
+      if (wt) j = Math.min(j, i0 + 4);                // (a weighted path keeps close to its cells: the walls it chose)
       for (; j > i0 + 1; j--) if (walkable(navPos(pts[i0]), navPos(pts[j]))) break;
       out.push(navPos(pts[j])); i0 = j;
     }
@@ -6914,7 +6915,25 @@ window.RubenLB = (function () {
         w++;
       }
     }
+    buildCoverMap();
   }
+  // where there's cover: ground beside a wall or a prop. Open ground costs a careful bot more to cross (so it keeps to the edges)
+  var OPENW = null;
+  function coverAt(i) { var x = i % NNX, z = Math.floor(i / NNX); for (var dz = -2; dz <= 2; dz++) for (var dx = -2; dx <= 2; dx++) { if (Math.abs(dx) + Math.abs(dz) > 3) continue; var nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= NNX || nz >= NNZ || NAV[nx + nz * NNX] === 1) return true; } return false; }
+  function buildCoverMap() { OPENW = new Float32Array(NAV.length); for (var i = 0; i < NAV.length; i++) OPENW[i] = NAV[i] === 1 ? 1 : coverAt(i) ? 1 : 2.6; }
+  // standing among a prop's blocked ground: the nearest open spot you can step to without going through a wall
+  function stepOutTo(x, z) {
+    var best = null, bd = 1e9;
+    for (var dz = -4; dz <= 4; dz++) for (var dx = -4; dx <= 4; dx++) {
+      var cx = x + dx, cz = z + dz; if (!navOpen(cx, cz)) continue;
+      var q = navPos(navIdx(cx, cz)), d = Math.hypot(q.x - x, q.z - z); if (d >= bd) continue;
+      var ok = true, n = Math.ceil(d / 0.3);
+      for (var i = 1; i <= n && ok; i++) { var t = i / n, k = navIdx(x + (q.x - x) * t, z + (q.z - z) * t); if (NAV0 && NAV0[k] === 1) ok = false; }
+      if (ok) { best = q; bd = d; }
+    }
+    return best;
+  }
+  function openAt(x, z) { if (!OPENW) return false; var i = navIdx(x, z); return i >= 0 && i < OPENW.length && OPENW[i] > 1; }
   // a prop is in the way: the bots' map marks the ground under it (and round it, a body's width) as blocked
   function blockNav(d) {
     var R = Math.hypot(d.box.hx, d.box.hz) + BODY_R + 0.2;
@@ -7878,7 +7897,7 @@ window.RubenLB = (function () {
   // spot beside some real props (of the same kind, if it can) and goes still again. A computer Painter walks the course and
   // keeps an eye out for anything that moves; once it's sure, it stops, aims and fires.
   // =====================================================================
-  function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(3, 9), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
+  function propBrain(skill) { return { skill: skill, careful: skill >= 0.78, scanCd: 0, holdT: 0, chk: 0, kind: 'prop', phase: 'hide', leaveAt: rand(3, 9), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
   function painterBrain(skill) { return { skill: skill, kind: 'painter', path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, thinkT: 0, susp: {}, target: null, aimT: 0, waitT: rand(0.5, 2) }; }
   function botThink(p, dt) {
     if (!p.bot || p.role === 'spec' || p.role === 'none') { p.vx = p.vz = 0; return; }
@@ -7890,7 +7909,9 @@ window.RubenLB = (function () {
   // walk along a path (returns true when there)
   function goTo(p, B, x, z, speed, dt) {
     if (!B.goal || Math.hypot(B.goal.x - x, B.goal.z - z) > 0.5 || !B.path) {
-      B.goal = { x: x, z: z }; B.path = findPath(p.x, p.z, x, z); B.pi = 0;
+      B.goal = { x: x, z: z }; B.pi = 0;
+      var st = navOpen(p.x, p.z) ? null : stepOutTo(p.x, p.z);              // (first out from beside a prop, the way that's clear)
+      B.path = st ? [st].concat(findPath(st.x, st.z, x, z, B.careful ? OPENW : null) || []) : findPath(p.x, p.z, x, z, B.careful ? OPENW : null);
       if (!B.path || !B.path.length) B.path = [{ x: x, z: z }];
     }
     var P = B.path;
@@ -7921,6 +7942,9 @@ window.RubenLB = (function () {
     propTick(p, dt);
     if (p.token !== tok0 && B.phase === 'go') { B.phase = 'settle'; B.path = null; B.spot = botHideSpot(p); }      // (touched it: the meter's full again; somewhere new to hide)
     if (p.broken && B.phase !== 'go') { B.phase = 'go'; B.path = null; }
+    // (can't get there: after a good while undisguised, a new token somewhere it can reach)
+    B.brokeT = p.broken ? (B.brokeT || 0) + dt : 0;
+    if (B.brokeT > 15) { B.brokeT = -30; p.token = nearTokenSpot(p); B.path = null; B.goal = null; }
     if (B.phase === 'hide') {
       moveBody(p, 0, 0, RUN, dt, false); bumpDecoys(p);
       // a Painter close by, looking this way: sometimes a Prop loses its nerve and runs for it
@@ -7932,10 +7956,11 @@ window.RubenLB = (function () {
         if (dot > 0.93 && Math.random() < dt * 0.08 * (1.4 - B.skill)) scare = true;
       });
       // (off in time to get there: how far it is, at a run, with a few seconds to spare)
-      var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * 1.7 / (RUN * 1.05) : 0;
+      var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * (B.careful ? 3.2 : 1.7) / (RUN * 1.05) : 0;
       if (p.meter < far + B.leaveAt || scare) { B.phase = 'go'; B.path = null; }
       return;
     }
+    if ((B.phase === 'go' || B.phase === 'settle') && B.careful && carefulPause(p, B, dt)) return;
     if (B.phase === 'go') {
       var tk = p.token; if (!tk) { B.phase = 'hide'; return; }
       goTo(p, B, tk.x, tk.z, RUN * (p.broken ? 1.18 : 1.05), dt);
@@ -7950,6 +7975,55 @@ window.RubenLB = (function () {
       } else if (p.broken && Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
     }
   }
+  // a careful (skill 4-5) bot Prop moves like a person would: along the walls, and before stepping out into the open it
+  // stops at the edge to check for Painters; if one's looking its way it keeps still (a still thing looks like a prop)
+  function pathLeft(p, B) {           // how far there is still to walk along the path
+    var P = B.path, d = 0, x = p.x, z = p.z;
+    for (var i = Math.max(0, B.pi); i < P.length; i++) { d += Math.hypot(P[i].x - x, P[i].z - z); x = P[i].x; z = P[i].z; }
+    return d;
+  }
+  function nearTokenSpot(p) {         // (a stranded bot's token: somewhere close it can walk to)
+    for (var t = 0; t < 80; t++) {
+      var n = HIDE_NODES[Math.floor(Math.random() * HIDE_NODES.length)]; if (!n) break;
+      var d = Math.hypot(n.x - p.x, n.z - p.z); if (d < 8 || d > 22 || !navOpen(n.x, n.z)) continue;
+      return { x: n.x, y: n.y, z: n.z };
+    }
+    return pickTokenSpot(p);
+  }
+  function painterWatching(p, range, cosLim) {
+    var B2 = p.broken ? { h: 1.6 } : kindBox(p.dk, p.ds), cy = p.y + B2.h * 0.6;
+    for (var i = 0; i < PEOPLE.length; i++) {
+      var q = PEOPLE[i]; if (!q.active || q.role !== 'painter') continue;
+      var dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d > range) continue;
+      var dot = (dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw)) / (d || 1); if (dot < cosLim) continue;
+      if (canSee(q.x, eyeOf(q), q.z, p.x, cy, p.z)) return true;
+    }
+    return false;
+  }
+  function carefulPause(p, B, dt) {
+    B.scanCd -= dt;
+    var tk = p.token, need = tk ? (B.phase === 'go' && B.path ? pathLeft(p, B) : Math.hypot(tk.x - p.x, tk.z - p.z) * 1.6) / (RUN * 1.05) + 5 : 0;
+    var hurry = p.broken || (B.phase === 'go' && p.meter < need);           // (no time to be careful)
+    if (B.holdT > 0) {
+      moveBody(p, 0, 0, RUN, dt, false); bumpDecoys(p); B.holdT -= dt;
+      B.chk -= dt;
+      if (B.chk <= 0) { B.chk = 0.3; if (hurry) B.holdT = 0; else if (B.holdT <= 0 && painterWatching(p, 42, 0.55)) B.holdT = rand(0.8, 1.6); }   // (still watched: wait a bit more)
+      if (B.holdT <= 0) B.scanCd = rand(3.5, 6);
+      return true;
+    }
+    if (hurry) return false;
+    B.chk -= dt;
+    if (B.chk > 0) return false;
+    B.chk = 0.25;
+    // a Painter looking this way, near enough to notice something moving: freeze
+    if (painterWatching(p, 24, 0.75)) { B.holdT = rand(1.2, 2.4) * (B.skill > 1 ? 1.2 : 1); return true; }
+    // about to leave cover for open ground: stop and look first
+    if (B.scanCd <= 0 && B.path && !openAt(p.x, p.z)) {
+      var w = B.path[Math.min(B.pi, B.path.length - 1)], dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (openAt(p.x + dx / d * 3, p.z + dz / d * 3)) { B.holdT = rand(0.6, 1.1); B.chk = B.holdT; return true; }
+    }
+    return false;
+  }
   function botHideSpot(p) {
     // next to a real prop of some kind (better: one in a cluster), 6 to 25 m from here
     for (var t = 0; t < 40; t++) {
@@ -7960,6 +8034,7 @@ window.RubenLB = (function () {
       if (!navOpen(x, z) || !reachable(x, z)) continue;
       var busy = PEOPLE.some(function (q) { return q !== p && q.active && q.role === 'prop' && Math.hypot(q.x - x, q.z - z) < 2; });
       if (busy) continue;
+      if (p.bot && p.bot.careful && t < 30 && (openAt(x, z) || painterWatching({ x: x, y: d.y, z: z, dk: p.dk, ds: p.ds }, 30, 0.6))) continue;      // (in cover, and out of sight)
       return { x: x, z: z, copy: d };
     }
     var n = HIDE_NODES[Math.floor(Math.random() * HIDE_NODES.length)];
