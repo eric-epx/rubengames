@@ -167,7 +167,13 @@
   #players li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 10px; min-height: 36px; font-size: 17px; }
   #players li.pick { cursor: pointer; } #players li.pick:hover { background: rgba(255,255,255,0.12); }
   #players li i { font-style: normal; width: 30px; text-align: center; font-size: 20px; }
-  #players li em { margin-left: auto; font-style: normal; font-size: 14px; opacity: .8; } #players li.painter { background: rgba(255,79,224,0.18); } #players li.painter em { color: #ff8ae4; opacity: 1; font-weight: 700; }
+  #players li em { margin-left: auto; font-style: normal; font-size: 14px; opacity: .8; white-space: nowrap; }
+  #players li .lv { display: flex; align-items: center; gap: 4px; font-size: 13px; opacity: .9; margin-left: 10px; } #players li .lv b { min-width: 14px; text-align: center; font-size: 15px; }
+  #players li .lv button { width: 24px; height: 24px; border-radius: 50%; border: none; background: rgba(255,255,255,0.18); color: inherit; font: 700 16px/1 system-ui, sans-serif; cursor: pointer; padding: 0; box-shadow: none; }
+  #players li .lv button:disabled { opacity: .3; cursor: default; }
+  #players li .setP { font-size: 13px; padding: 4px 10px; margin-left: 8px; box-shadow: none; background: rgba(255,79,224,0.25); border: 1px solid rgba(255,138,228,0.6); white-space: nowrap; }
+  #players li .setP:hover { background: rgba(255,79,224,0.45); }
+  #players li.botrow .nm { opacity: .8; } #players li.painter { background: rgba(255,79,224,0.18); } #players li.painter em { color: #ff8ae4; opacity: 1; font-weight: 700; }
   #players canvas.head { width: 30px; height: 30px; }
   .botPick b { min-width: 22px; text-align: center; } .botPick .gap { margin-left: 14px; } .botPick button { width: 34px; padding: 4px 0; }
   #banner { white-space: normal; width: max-content; max-width: min(860px, 88vw); text-align: center; }
@@ -2466,7 +2472,7 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1 class="pvp"><em>P</em><span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
-    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 2 minutes!<br>
+    <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 1 minute!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) &nbsp;·&nbsp; <span class="keys">R</span> lock your disguise's turning (Prop) &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
@@ -2477,12 +2483,10 @@ window.RubenLB = (function () {
     <h2 id="lobbyHead">Group Game</h2>
     <div id="mapPick" class="sizePick mapPick"><span>Map</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
-    <div id="botPick" class="sizePick botPick"><span>Bots</span><button type="button" data-b="n" data-v="-1">−</button><b id="botN">0</b><button type="button" data-b="n" data-v="1">+</button>
-      <span class="gap">Skill</span><button type="button" data-b="l" data-v="-1">−</button><b id="botLv">3</b><button type="button" data-b="l" data-v="1">+</button></div>
+    <div id="propPick" class="sizePick"><span>Players</span><button type="button" data-n="2">2 props</button><button type="button" data-n="3">3 props</button><button type="button" data-n="4">4 props</button><button type="button" data-n="5">5 props</button></div>
     <div id="setup" class="setup" hidden></div>
     <p id="lobbyNote"></p>
     <ul id="players"></ul>
-    <p id="needMore" class="needMore" hidden>You need at least one more player: invite a friend or add a bot.</p>
     <div id="friendsBox"></div>
     <div class="row"><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
@@ -6967,25 +6971,25 @@ window.RubenLB = (function () {
     tokenObj.userData.inner.rotation.y = now * 1.8; tokenObj.userData.halo.scale.setScalar(1 + Math.sin(now * 5) * 0.12);
     tokenBeam.position.set(tk.x, tk.y + 15, tk.z);
   }
-  // somewhere new for a token: a good run away from the Prop (but not across the whole course)
+  // somewhere new for a token: never close by. At least the course's width away, and no more than one and a half widths
   function pickTokenSpot(p, rng) {
     rng = rng || Math.random;
-    var lo = 16, hi = 38, best = null;
-    for (var i = 0; i < 60; i++) {
+    var W = HALF_W * 2, lo = W, hi = W * 1.5, mid = W * 1.25, best = null;
+    for (var i = 0; i < 200; i++) {
       var n = HIDE_NODES[Math.floor(rng() * HIDE_NODES.length)]; if (!n) break;
       var d = Math.hypot(n.x - p.x, n.z - p.z);
       if (!navOpen(n.x, n.z)) continue;
       if (d >= lo && d <= hi && n.d > 6) return { x: n.x, y: n.y, z: n.z };
-      if (!best || Math.abs(d - 26) < Math.abs(best.dd - 26)) best = { x: n.x, y: n.y, z: n.z, dd: d };
+      if (!best || Math.abs(d - mid) < Math.abs(best.dd - mid)) best = { x: n.x, y: n.y, z: n.z, dd: d };
     }
     return best || { x: p.x, y: p.y, z: p.z };
   }
   // =====================================================================
   // Props (paintball hide-and-seek): one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
-  // as a Painter. Props must keep moving (their disguise lasts 2 minutes; touching their own token resets it).
+  // as a Painter. Props must keep moving (their disguise lasts 1 minute; touching their own token resets it).
   // Three minutes; the Props win if any of them is still unpainted at the end (or the Painters run out of paint).
   // =====================================================================
-  var MAXP = 12, ROUND_SECS = 720, METER_SECS = 120, SHOT_SECS = 60, START_SHOTS = 12, SHOT_GAP = 0.55, PAINTER_FAST = 1.15;
+  var MAXP = 12, ROUND_SECS = 360, METER_SECS = 60, SHOT_SECS = 60, START_SHOTS = 6, SHOT_GAP = 0.55, PAINTER_FAST = 1.15;
   var state = 'menu', now = 0, last = 0, matchT = ROUND_SECS, endInfo = null, roundSeed = 1;
   var PEOPLE = [], ME = null, mySlot = -1, mode = 'offline';          // mode: offline (computer players only), host, client
   var FLAG = [];                                                       // (Opex's flags: none here)
@@ -7221,7 +7225,7 @@ window.RubenLB = (function () {
       }
     }
   }
-  // the disguise wears off: 2 minutes, then you're yourself again until you reach your token
+  // the disguise wears off: 1 minute, then you're yourself again until you reach your token
   function propTick(p, dt) {
     if (state !== 'playing') return;
     if (!p.broken) {
@@ -7233,7 +7237,7 @@ window.RubenLB = (function () {
     if (tk && Math.hypot(p.x - tk.x, p.z - tk.z) < 1.4 && Math.abs(p.y - tk.y) < 2.2) {
       p.meter = METER_SECS; p.token = pickTokenSpot(p);
       if (p.broken) { p.broken = false; p.pyaw = p.yaw; }
-      if (p === ME) { pop('Disguised again: 2 minutes!', 'gold'); banner('You\'re disguised again as ' + PROP_KINDS[p.dk].name + '!', 'gold', 2.5); sfxToken(); }
+      if (p === ME) { pop('Disguised again: 1 minute!', 'gold'); banner('You\'re disguised again as ' + PROP_KINDS[p.dk].name + '!', 'gold', 2.5); sfxToken(); }
     }
   }
   var _ray0 = new THREE.Vector3(), _ray1 = new THREE.Vector3();
@@ -7366,7 +7370,7 @@ window.RubenLB = (function () {
     buildViewGun(); drawMiniBase();
     if (ME) {
       if (ME.role === 'painter') banner('You\'re the Painter! Find the Props: ' + ME.shots + ' shots', 'gold', 4);
-      else banner('You\'re a Prop, disguised as ' + PROP_KINDS[ME.dk].name + '! Your disguise lasts 2 minutes. Touch your ' + TOKEN_DEFS[MAP_ID].name + ' to renew it', '', 6);
+      else banner('You\'re a Prop, disguised as ' + PROP_KINDS[ME.dk].name + '! Your disguise lasts 1 minute. Touch your ' + TOKEN_DEFS[MAP_ID].name + ' to renew it', '', 6);
     }
   }
   // (organizer) the end: 0 the Painters win, 1 the Props win; why: all (everyone painted), time, paint (out of paint)
@@ -7468,7 +7472,7 @@ window.RubenLB = (function () {
     if (isProp) {
       var m = $('meter'), frac = ME.meter / METER_SECS;
       m.querySelector('i').style.width = (frac * 100).toFixed(1) + '%';
-      m.className = ME.broken ? 'broken' : ME.meter <= 20 ? 'low' : '';
+      m.className = ME.broken ? 'broken' : ME.meter <= 15 ? 'low' : '';
       m.querySelector('span').textContent = ME.broken ? '⚠️ Not disguised! Get to your ' + TOKEN_DEFS[MAP_ID].name + '!' : 'Disguise ' + fmtClock(ME.meter) + (ME.lockR ? '  ·  🔒' : '');
       tokenMarker();
     }
@@ -7834,11 +7838,11 @@ window.RubenLB = (function () {
   function sfxLift(dir) { if (!audio()) return; tone(dir > 0 ? 300 : 220, actx.currentTime, 0.3, 0.04, 'sine'); }
   // =====================================================================
   // Bots (run on the organizer's game only).
-  // A computer Prop sits still in its disguise, then (before its 2 minutes are up) runs to its token, picks a new
+  // A computer Prop sits still in its disguise, then (before its 1 minute are up) runs to its token, picks a new
   // spot beside some real props (of the same kind, if it can) and goes still again. A computer Painter walks the course and
   // keeps an eye out for anything that moves; once it's sure, it stops, aims and fires.
   // =====================================================================
-  function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(8, 30), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
+  function propBrain(skill) { return { skill: skill, kind: 'prop', phase: 'hide', leaveAt: rand(3, 9), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
   function painterBrain(skill) { return { skill: skill, kind: 'painter', path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, thinkT: 0, susp: {}, target: null, aimT: 0, waitT: rand(0.5, 2) }; }
   function botThink(p, dt) {
     if (!p.bot || p.role === 'spec' || p.role === 'none') { p.vx = p.vz = 0; return; }
@@ -7891,7 +7895,9 @@ window.RubenLB = (function () {
         var fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), dot = ((p.x - q.x) * fx + (p.z - q.z) * fz) / (d || 1);
         if (dot > 0.93 && Math.random() < dt * 0.08 * (1.4 - B.skill)) scare = true;
       });
-      if (p.meter < B.leaveAt || scare) { B.phase = 'go'; B.path = null; }
+      // (off in time to get there: how far it is, at a run, with a few seconds to spare)
+      var far = p.token ? Math.hypot(p.token.x - p.x, p.token.z - p.z) * 1.35 / (RUN * 1.05) : 0;
+      if (p.meter < far + B.leaveAt || scare) { B.phase = 'go'; B.path = null; }
       return;
     }
     if (B.phase === 'go') {
@@ -7906,7 +7912,7 @@ window.RubenLB = (function () {
         // dress up as the thing beside it, turned the same way, and keep still
         if (s && s.copy && s.copy.kind === p.dk) p.pyaw = s.copy.yaw + rand(-0.3, 0.3);
         else p.pyaw = rand(0, 6.28);
-        B.phase = 'hide'; B.leaveAt = rand(8, 30); p.vx = p.vz = 0;
+        B.phase = 'hide'; B.leaveAt = rand(3, 9); p.vx = p.vz = 0;
       } else if (Math.hypot(p.vx, p.vz) > 0.3) p.pyaw = Math.atan2(-p.vx, -p.vz);
     }
   }
@@ -7991,8 +7997,10 @@ window.RubenLB = (function () {
   // =====================================================================
   var NET = { ws: null, open: false, you: '', others: {}, code: '', host: false, hostId: '', hostSeen: 0, opened: 0, sendT: 0, beaconT: 0, slots: null, phase: 0, painterHash: 0, bots: 0 };
   var LOBBY = [], pendingShots = [];
-  var BOT_N = 0, BOT_LV = 3, PAINTER_PICK = 'me';     // computer players in the game, how good they are (1-5), who starts as the Painter
-  try { BOT_LV = clamp(+localStorage.getItem('propsBotLv') || 3, 1, 5); } catch (e) {}
+  // how many Props (2 to 5; the empty places are bots), each bot's skill (1-5, 3 to start), and who starts as the Painter
+  var PROP_N = 3, MAXPROPS = 5, BOT_LV = [3, 3, 3, 3, 3, 3], PAINTER_PICK = 'me';
+  try { PROP_N = clamp(+localStorage.getItem('propsPropN') || 3, 2, MAXPROPS); } catch (e) {}
+  function botCount() { return Math.max(0, PROP_N + 1 - LOBBY.length); }
   function hashId(id) { var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
   function myName() { var u = window.RubenAuth && RubenAuth.user && RubenAuth.user(); return (u && (u.name || u.displayName)) || 'You'; }
   function r2(v) { return Math.round(v * 100) / 100; }
@@ -8023,14 +8031,14 @@ window.RubenLB = (function () {
   // ---- the menu's two buttons ----
   function hostGame() {
     $('netMsg').textContent = '';
-    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }]; PAINTER_PICK = 'me'; BOT_N = 0;
+    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }]; PAINTER_PICK = 'me';
     if (canNet()) { mode = 'host'; NET.code = String(10000 + Math.floor(Math.random() * 90000)); netOpen(NET.code, true); }
-    else { mode = 'offline'; NET.code = ''; BOT_N = 5; }
+    else { mode = 'offline'; NET.code = ''; }
     state = 'lobby'; showPanel('lobby'); renderLobby();
   }
   function soloGame() {
     $('netMsg').textContent = '';
-    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }]; PAINTER_PICK = 'me'; BOT_N = 5;
+    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }]; PAINTER_PICK = 'me';
     netClose(); mode = 'offline'; NET.code = '';
     state = 'lobby'; showPanel('lobby'); renderLobby();
   }
@@ -8056,7 +8064,7 @@ window.RubenLB = (function () {
     var out = [];
     if (mode !== 'client') {
       LOBBY.forEach(function (e) { out.push({ key: e.kind === 'me' ? 'me' : e.id, name: e.name, av: e.av, me: e.kind === 'me', host: e.kind === 'me' }); });
-      for (var i = 0; i < BOT_N; i++) out.push({ key: 'bot:' + i, name: 'Bot' + (i + 1), bot: true });
+      for (var i = 0; i < botCount(); i++) out.push({ key: 'bot:' + i, name: 'Bot' + (i + 1), bot: true });
       return out;
     }
     var mine = NET.you ? hashId(NET.you) : -1;
@@ -8075,63 +8083,67 @@ window.RubenLB = (function () {
     return L.some(function (e) { return e.key === PAINTER_PICK; }) ? PAINTER_PICK : 'me';
   }
   function renderLobby() {
-    var host = mode !== 'client', L = lobbyList(), pk = painterKey();
+    var host = mode !== 'client', L = lobbyList(), pk = painterKey(), pn = host ? PROP_N : (NET.propN || 3);
     Array.prototype.forEach.call(document.querySelectorAll('#mapPick button'), function (b) { var m = +b.getAttribute('data-m'); b.classList.toggle('on', m === MAP_ID); b.disabled = !host; });
     $('mapPick').classList.toggle('ro', !host); $('mapBlurb').textContent = MAP ? MAP.blurb + ' · Props: ' + KIND_DEFS[MAP_ID].map(function (k) { return k.name.replace(/^an? /, ''); }).join(', ') : '';
     $('lobbyHead').textContent = mode === 'offline' ? 'Solo Practice' : 'Group Game';
     $('friendsBox').hidden = mode !== 'host';
     var humans = L.filter(function (e) { return !e.bot; }).length;
-    $('botPick').classList.toggle('ro', !host);
-    $('botN').textContent = host ? BOT_N : NET.bots; $('botLv').textContent = host ? BOT_LV : (NET.botLv || 3);
-    Array.prototype.forEach.call(document.querySelectorAll('#botPick button'), function (b) {
-      var w = b.getAttribute('data-b'), v = +b.getAttribute('data-v');
-      b.disabled = !host || (w === 'n' ? (v < 0 ? BOT_N <= 0 : humans + BOT_N >= MAXP) : (v < 0 ? BOT_LV <= 1 : BOT_LV >= 5));
+    Array.prototype.forEach.call(document.querySelectorAll('#propPick button'), function (b) {
+      var n = +b.getAttribute('data-n'); b.classList.toggle('on', n === pn); b.disabled = !host;
     });
-    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick who starts as the Painter (click a name). Everyone else hides as a Prop.'
-      : host ? 'Invite friends who are online below. Click a name to make them the starting Painter; everyone else hides as a Prop.'
-      : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.' : 'You\'re in! The organizer picks the map, the bots and the Painter; waiting for them to start…';
-    // what the organizer is setting up, at a glance: the map, the bots, and what you'll be
-    var MAPI = ['🏰', '🌵', '🔥', '🌃'][MAP_ID] || '', nb = host ? BOT_N : NET.bots, me = L.filter(function (e) { return e.me; })[0], mineP = me && me.key === pk;
+    $('propPick').classList.toggle('ro', !host);
+    $('lobbyNote').innerHTML = mode === 'offline' ? 'Empty places are filled with bots. Pick who starts as the Painter; everyone else hides as a Prop.'
+      : host ? 'Invite friends who are online below. Empty places are filled with bots. Pick who starts as the Painter; everyone else hides as a Prop.'
+      : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.'
+      : L.some(function (e) { return e.me; }) ? 'You\'re in! The organizer picks the map, the players and the Painter; waiting for them to start…' : 'This game is full. Ask the organizer to make room for more props.';
+    // what the organizer is setting up, at a glance: the map, the players, and what you'll be
+    var MAPI = ['🏰', '🌵', '🔥', '🌃'][MAP_ID] || '', bots = L.filter(function (e) { return e.bot; }), me = L.filter(function (e) { return e.me; })[0], mineP = me && me.key === pk;
     var ready = host || (NET.hostSeen && me);
     $('setup').hidden = !ready || host;
-    $('mapPick').hidden = !host; $('botPick').hidden = !host;          // (a friend who joined just sees the summary)
+    $('mapPick').hidden = !host; $('propPick').hidden = !host;          // (a friend who joined just sees the summary)
     if (ready && !host) $('setup').innerHTML = '<div><small>Map</small><b>' + MAPI + ' ' + esc(MAP ? MAP.name : '') + '</b></div>' +
-      '<div><small>Bots</small><b>' + (nb ? '🤖 ' + nb + ' · skill ' + (NET.botLv || 3) : 'None') + '</b></div>' +
+      '<div><small>Players</small><b>' + pn + ' props + a Painter</b></div>' +
+      '<div><small>Bots</small><b>' + (bots.length ? '🤖 ' + bots.length : 'None') + '</b></div>' +
       '<div class="role ' + (mineP ? 'painter' : 'prop') + '"><small>You start as</small><b>' + (mineP ? '🎨 the Painter' : '📦 a Prop') + '</b></div>';
     $('players').innerHTML = L.map(function (e) {
-      var isP = e.key === pk;
-      return '<li data-key="' + esc(e.key) + '" class="' + (host ? 'pick ' : '') + (isP ? 'painter ' : '') + (e.me ? 'mine' : '') + '">' + (e.bot ? '<i>🤖</i>' : '<canvas class="head" width="60" height="60" data-key="' + esc(e.key) + '"></canvas>') +
-        '<span>' + esc(e.me ? e.name + ' (you)' : e.name) + (e.host ? ' <small>⭐</small>' : '') + '</span><em>' + (isP ? '🎨 Painter' : '📦 Prop') + '</em></li>';
+      var isP = e.key === pk, bi = e.bot ? +e.key.slice(4) : -1, lv = e.bot ? (host ? BOT_LV[bi] : (NET.botLvs ? NET.botLvs[bi] : 3)) : 0;
+      var skill = e.bot ? '<span class="lv">Skill ' + (host ? '<button type="button" data-lv="-1" data-i="' + bi + '"' + (lv <= 1 ? ' disabled' : '') + '>−</button>' : '') + '<b>' + lv + '</b>' +
+        (host ? '<button type="button" data-lv="1" data-i="' + bi + '"' + (lv >= 5 ? ' disabled' : '') + '>+</button>' : '') + '</span>' : '';
+      var right = isP ? '<em>🎨 Painter</em>' : host ? '<em>📦 Prop</em><button type="button" class="setP" data-painter="' + esc(e.key) + '">Set as Painter</button>' : '<em>📦 Prop</em>';
+      return '<li data-key="' + esc(e.key) + '" class="' + (isP ? 'painter ' : '') + (e.me ? 'mine ' : '') + (e.bot ? 'botrow' : '') + '">' + (e.bot ? '<i>🤖</i>' : '<canvas class="head" width="60" height="60" data-key="' + esc(e.key) + '"></canvas>') +
+        '<span class="nm">' + esc(e.me ? e.name + ' (you)' : e.name) + (e.host ? ' <small>⭐</small>' : '') + '</span>' + skill + right + '</li>';
     }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('#players canvas.head'), function (cv) {
       var key = cv.getAttribute('data-key'), e = L.filter(function (x) { return x.key === key; })[0];
       try { if (window.RubenAuth && RubenAuth.drawAvatar) RubenAuth.drawAvatar(cv.getContext('2d'), e && e.av, true); } catch (x) {}
     });
-    var enough = L.length >= 2;
-    $('playBtn').hidden = !host; $('playBtn').disabled = !enough || (mode === 'host' && !NET.you && !!NET.ws);
-    $('needMore').hidden = !host || enough;
+    $('playBtn').hidden = !host; $('playBtn').disabled = mode === 'host' && !NET.you && !!NET.ws;
   }
   document.addEventListener('click', function (e) {
     if (state !== 'lobby' || mode === 'client') return;
-    var li = e.target.closest && e.target.closest('#players li.pick');
-    if (li) { PAINTER_PICK = li.getAttribute('data-key'); renderLobby(); beacon(); return; }
+    var sp = e.target.closest && e.target.closest('#players button[data-painter]');
+    if (sp) { PAINTER_PICK = sp.getAttribute('data-painter'); renderLobby(); beacon(); return; }
+    var lb = e.target.closest && e.target.closest('#players button[data-lv]');
+    if (lb) { var i = +lb.getAttribute('data-i'); BOT_LV[i] = clamp(BOT_LV[i] + (+lb.getAttribute('data-lv')), 1, 5); renderLobby(); beacon(); return; }
     var mb = e.target.closest && e.target.closest('#mapPick button');
     if (mb) { switchMap(+mb.getAttribute('data-m')); afterMapSwitch(); renderLobby(); beacon(); return; }
-    var bb = e.target.closest && e.target.closest('#botPick button');
-    if (bb) {
-      var v = +bb.getAttribute('data-v');
-      if (bb.getAttribute('data-b') === 'n') BOT_N = clamp(BOT_N + v, 0, MAXP - LOBBY.length);
-      else { BOT_LV = clamp(BOT_LV + v, 1, 5); try { localStorage.setItem('propsBotLv', String(BOT_LV)); } catch (x) {} }
-      renderLobby(); beacon();
-    }
+    var pb = e.target.closest && e.target.closest('#propPick button');
+    if (pb) setPropN(+pb.getAttribute('data-n'));
   });
+  function setPropN(n) {
+    if (mode === 'client' || n === PROP_N) return;
+    if (LOBBY.length > n + 1) { pop('There are too many players for ' + n + ' props', 'small'); return; }
+    PROP_N = clamp(n, 2, 5); try { localStorage.setItem('propsPropN', String(PROP_N)); } catch (x) {}
+    renderLobby(); beacon();
+  }
   function beacon() {
     if (!NET.host || !NET.open) return;
     NET.beaconT = 1;
     var hashes = []; for (var i = 0; i < MAXP; i++) { var e = LOBBY[i]; hashes.push(e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0); }
     var pk = painterKey(), ph = 0;
     if (pk === 'me') ph = hashId(NET.you); else if (pk.indexOf('bot:') === 0) ph = -1 - (+pk.slice(4)); else ph = hashId(pk);
-    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(hashes, [MAP_ID, ph, BOT_N, BOT_LV]).join(','));
+    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(hashes, [MAP_ID, ph, PROP_N], BOT_LV).join(','));
   }
   // ---- the organizer starts the round ----
   function hostPlay() {
@@ -8139,7 +8151,7 @@ window.RubenLB = (function () {
     var L = lobbyList(); if (L.length < 2) return;
     var pk = painterKey(), roster = [], painter = 0, mine = 0;
     L.forEach(function (e, i) {
-      if (e.bot) roster.push({ kind: 'bot', skill: botSkill(BOT_LV), name: e.name });
+      if (e.bot) roster.push({ kind: 'bot', skill: botSkill(BOT_LV[+e.key.slice(4)] || 3), name: e.name });
       else { var le = LOBBY.filter(function (x) { return (x.kind === 'me' ? 'me' : x.id) === e.key; })[0]; roster.push({ kind: le.kind === 'me' ? 'me' : 'human', id: le.id, hash: le.kind === 'me' ? hashId(NET.you || 'me') : le.hash, name: le.name, av: le.av }); if (le.kind === 'me') mine = i; }
       if (e.key === pk) painter = i;
     });
@@ -8217,7 +8229,8 @@ window.RubenLB = (function () {
       if (type === 2) {
         if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) {
           NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 2 + MAXP);
-          var k = 2 + MAXP, mp = d[k] | 0; NET.painterHash = d[k + 1]; NET.bots = clamp(d[k + 2] | 0, 0, MAXP); NET.botLv = clamp(d[k + 3] | 0, 1, 5);
+          var k = 2 + MAXP, mp = d[k] | 0; NET.painterHash = d[k + 1]; NET.propN = clamp(d[k + 2] | 0, 2, MAXPROPS); NET.botLvs = d.slice(k + 3, k + 9).map(function (v) { return clamp(v | 0, 1, 5); });
+          NET.bots = Math.max(0, NET.propN + 1 - NET.slots.filter(Boolean).length);
           if (mp >= 0 && mp < MAPS.length && mp !== MAP_ID && (state === 'lobby' || state === 'menu')) { switchMap(mp); afterMapSwitch(); }
           if (state === 'lobby') renderLobby();
         } }
@@ -8248,8 +8261,8 @@ window.RubenLB = (function () {
     } else if (j2.t === 'join') {
       netAdd(j2);
       if (NET.host && (state === 'lobby' || state === 'over')) {
-        if (LOBBY.length + BOT_N >= MAXP && BOT_N > 0) BOT_N--;
-        if (LOBBY.length < MAXP) LOBBY.push({ kind: 'human', id: j2.id, hash: hashId(j2.id), name: NET.others[j2.id].name, av: NET.others[j2.id].av });
+        if (LOBBY.length >= PROP_N + 1 && PROP_N < MAXPROPS) PROP_N++;           // (a friend arrives and there's no room: one more prop)
+        if (LOBBY.length < PROP_N + 1) LOBBY.push({ kind: 'human', id: j2.id, hash: hashId(j2.id), name: NET.others[j2.id].name, av: NET.others[j2.id].av });
         beacon();
       } else if (NET.host) beacon();
     } else if (j2.t === 'leave') {
