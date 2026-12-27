@@ -1647,7 +1647,11 @@ window.RubenAuth = (function () {
       '.rgm-un{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:700 12px/22px Inter;text-align:center}' +
       '.rgm-t{flex:none;color:#97a1b0;font-size:12px}' +
       '.rgm-chip{flex:none;font:600 11.5px Inter,sans-serif;padding:3px 8px;border-radius:999px;border:1px solid #2a3240;color:#97a1b0}.rgm-chip.accepted{color:#7fd99a;border-color:#2f6d3f}.rgm-chip.declined{color:#ff9d8a;border-color:#6d2f2f}.rgm-chip.pending{color:#ffd27a;border-color:#6d5a2f}' +
-      '.rgm-tabs button{font-size:13.5px}' +
+      '.rgm-tabs button{font-size:13px;height:auto;min-height:36px;padding:4px;line-height:1.15;min-width:0;white-space:normal}' +
+      // (rows fit the panel: long names and times wrap onto a second line rather than pushing the panel sideways)
+      '.rgm-body{overflow-x:hidden}.rgm-row,.rgm-pick,.rgm-inv{min-width:0;max-width:100%;box-sizing:border-box}' +
+      '.rgm-row .rgm-mid b{white-space:normal;overflow-wrap:anywhere;font-size:14.5px;line-height:1.25}.rgm-row .rgm-mid small{white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.3;margin-top:2px}' +
+      '.rgm-row .rgm-sm{padding:0 9px;font-size:13px}' +
       '.rgm-sm{flex:none;height:32px;padding:0 11px;border-radius:9px;border:0;cursor:pointer;font:600 13.5px Inter,sans-serif;background:#2a3240;color:#e9edf3;box-shadow:none}' +
       '.rgm-sm.go{background:#52f502;color:#0b1d03}.rgm-sm.no{background:none;border:1px solid #2a3240;color:#97a1b0}' +
       '.rgm-h{font:600 12.5px Inter,sans-serif;color:#97a1b0;text-transform:uppercase;letter-spacing:.6px;margin:8px 2px 0}' +
@@ -1760,7 +1764,7 @@ window.RubenAuth = (function () {
       if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, Props, The Wick, Sherman or Southbank.'); return; }
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
-        var st = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
+        var st = { pending: 'Waiting', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
         var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '');
         var right = [];
         var chip = el('span', 'rgm-chip ' + iv.st, st); right.push(chip);
