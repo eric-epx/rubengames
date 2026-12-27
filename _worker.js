@@ -94,13 +94,13 @@ const GAMES = [
   },
   {
     "id": "props",
-    "title": "Painters vs Props",
+    "title": "P-rops",
     "emoji": "🎨",
     "color": "#c2359e"
   }
 ];
 const LB_GAMES = {
-  // Painters vs Props: no leaderboard (rounds are counted as plays)
+  // P-rops: no leaderboard (rounds are counted as plays)
   "props": {
     "noScores": true,
     "maxPerSecond": 1,
@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-27a';
+const SITE_VERSION = '2026-12-27b';
 const INVITE_MIN = 15;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };

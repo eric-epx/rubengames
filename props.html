@@ -4,9 +4,9 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Painters vs Props · Ruben Games</title>
-<meta name="description" content="Prop hunt with paint: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players.">
-<meta property="og:title" content="Painters vs Props · Ruben Games"><meta property="og:description" content="Prop hunt with paint: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
+<title>P-rops · Ruben Games</title>
+<meta name="description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players.">
+<meta property="og:title" content="P-rops · Ruben Games"><meta property="og:description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <script src="rg-api.js?v=10"></script>
@@ -141,9 +141,10 @@
   .onlineCount { display: block; font-size: 12px; font-weight: 500; opacity: 0.85; margin-top: 2px; }
   .onlineCount:empty { display: none; }
 
-  /* ---- Painters vs Props ---- */
+  /* ---- P-rops ---- */
   h1.pvp { font-size: clamp(40px, 8vw, 84px); letter-spacing: 2px; line-height: 1.05; } h1.pvp em { font-style: normal; color: #ff6ad5; } h1.pvp em + small + em, h1.pvp small + em { color: #58c7ff; }
-  h1.pvp small { font-size: 0.45em; color: #e9e4cf; vertical-align: middle; }
+  h1.pvp small { font-size: 0.45em; color: #e9e4cf; vertical-align: middle; } h1.pvp span { color: #58c7ff; }
+  .tagline { margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #ffd6f4; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
   #rolePill b { font-weight: 700; }
   #shots { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 6px; background: rgba(18,22,18,0.72); padding: 6px 14px; border-radius: 999px; font-weight: 700; }
   #shots span { margin-right: 4px; font-size: 15px; } #shots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.18); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
@@ -1461,13 +1462,13 @@ window.RubenAuth = (function () {
   // Friends first: a friend request has to be accepted before two players can message each other or send invites.
   // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
   // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
-  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Painters vs Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
+  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'P-rops', '🎨', 1], ['south', 'Southbank', '🛹', 1],
     ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
     ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-27a', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-27b', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1714,7 +1715,7 @@ window.RubenAuth = (function () {
     server('inviteHistory', [session.token], function (list) {
       if (!msgOpen() || MP.view !== 'games') return;
       MP.body.innerHTML = '';
-      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, Painters vs Props, The Wick, Sherman or Southbank.'); return; }
+      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, P-rops, The Wick, Sherman or Southbank.'); return; }
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
@@ -2458,7 +2459,8 @@ window.RubenLB = (function () {
 <div id="stick" hidden><div id="stickKnob"></div></div>
 <div id="overlay">
   <div class="panel" id="menuPanel">
-    <h1 class="pvp"><em>Painters</em> <small>vs</small> <em>Props</em></h1>
+    <h1 class="pvp"><em>P</em>-<span>rops</span></h1>
+    <p class="tagline">Paintball Hide-n-Seek</p>
     <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 30 seconds!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) or copy a prop (Prop) &nbsp;·&nbsp; <span class="keys">E</span> copy &nbsp;·&nbsp; <span class="keys">R</span> lock turning &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
@@ -6961,7 +6963,7 @@ window.RubenLB = (function () {
     return best || { x: p.x, y: p.y, z: p.z };
   }
   // =====================================================================
-  // Painters vs Props: one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
+  // P-rops (paintball hide-and-seek): one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
   // as a Painter. Props must keep moving (their disguise lasts 30 seconds; touching their own token resets it).
   // Three minutes; the Props win if any of them is still unpainted at the end (or the Painters run out of paint).
   // =====================================================================
