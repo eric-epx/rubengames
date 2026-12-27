@@ -4,9 +4,9 @@
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>P-rops · Ruben Games</title>
+<title>Props · Ruben Games</title>
 <meta name="description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players.">
-<meta property="og:title" content="P-rops · Ruben Games"><meta property="og:description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
+<meta property="og:title" content="Props · Ruben Games"><meta property="og:description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <script src="rg-api.js?v=10"></script>
@@ -141,7 +141,7 @@
   .onlineCount { display: block; font-size: 12px; font-weight: 500; opacity: 0.85; margin-top: 2px; }
   .onlineCount:empty { display: none; }
 
-  /* ---- P-rops ---- */
+  /* ---- Props ---- */
   h1.pvp { font-size: clamp(40px, 8vw, 84px); letter-spacing: 2px; line-height: 1.05; } h1.pvp em { font-style: normal; color: #ff6ad5; } h1.pvp em + small + em, h1.pvp small + em { color: #58c7ff; }
   h1.pvp small { font-size: 0.45em; color: #e9e4cf; vertical-align: middle; } h1.pvp span { color: #58c7ff; }
   .tagline { margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: 1px; color: #ffd6f4; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
@@ -171,6 +171,11 @@
   #players canvas.head { width: 30px; height: 30px; }
   .botPick b { min-width: 22px; text-align: center; } .botPick .gap { margin-left: 14px; } .botPick button { width: 34px; padding: 4px 0; }
   #banner { white-space: normal; width: max-content; max-width: min(860px, 88vw); text-align: center; }
+  .setup { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px auto 10px; max-width: 560px; }
+  .setup div { background: rgba(10,14,10,0.7); border-radius: 14px; padding: 8px 14px; min-width: 130px; border: 2px solid rgba(255,255,255,0.15); }
+  .setup small { display: block; font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: 1px; } .setup b { font-size: 19px; }
+  .setup div.role.painter { border-color: #ff4fe0; background: rgba(90,20,80,0.75); } .setup div.role.prop { border-color: #58c7ff; background: rgba(20,50,90,0.75); }
+  #players li.mine { outline: 2px solid rgba(255,255,255,0.55); outline-offset: -2px; }
   .needMore { color: #ffd199; font-size: 15px; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
@@ -1462,7 +1467,7 @@ window.RubenAuth = (function () {
   // Friends first: a friend request has to be accepted before two players can message each other or send invites.
   // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
   // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
-  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'P-rops', '🎨', 1], ['south', 'Southbank', '🛹', 1],
+  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
     ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
     ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
@@ -1715,7 +1720,7 @@ window.RubenAuth = (function () {
     server('inviteHistory', [session.token], function (list) {
       if (!msgOpen() || MP.view !== 'games') return;
       MP.body.innerHTML = '';
-      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, P-rops, The Wick, Sherman or Southbank.'); return; }
+      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, Props, The Wick, Sherman or Southbank.'); return; }
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
@@ -2459,7 +2464,7 @@ window.RubenLB = (function () {
 <div id="stick" hidden><div id="stickKnob"></div></div>
 <div id="overlay">
   <div class="panel" id="menuPanel">
-    <h1 class="pvp"><em>P</em>-<span>rops</span></h1>
+    <h1 class="pvp"><em>P</em><span>rops</span></h1>
     <p class="tagline">Paintball Hide-n-Seek</p>
     <p id="msg">One Painter hunts with a paint marker. Everyone else hides in plain sight, disguised as a barrel, a crate, a cactus… (whatever you start as, you stay as all round). One splat and a Prop becomes a Painter. Keep moving: a disguise lasts 2 minutes!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter) &nbsp;·&nbsp; <span class="keys">R</span> lock your disguise's turning (Prop) &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
@@ -2474,6 +2479,7 @@ window.RubenLB = (function () {
     <p id="mapBlurb" class="mapBlurb"></p>
     <div id="botPick" class="sizePick botPick"><span>Bots</span><button type="button" data-b="n" data-v="-1">−</button><b id="botN">0</b><button type="button" data-b="n" data-v="1">+</button>
       <span class="gap">Skill</span><button type="button" data-b="l" data-v="-1">−</button><b id="botLv">3</b><button type="button" data-b="l" data-v="1">+</button></div>
+    <div id="setup" class="setup" hidden></div>
     <p id="lobbyNote"></p>
     <ul id="players"></ul>
     <p id="needMore" class="needMore" hidden>You need at least one more player: invite a friend or add a bot.</p>
@@ -6975,7 +6981,7 @@ window.RubenLB = (function () {
     return best || { x: p.x, y: p.y, z: p.z };
   }
   // =====================================================================
-  // P-rops (paintball hide-and-seek): one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
+  // Props (paintball hide-and-seek): one Painter hunts; everyone else hides as a prop. A paintball tags a Prop, who comes back
   // as a Painter. Props must keep moving (their disguise lasts 2 minutes; touching their own token resets it).
   // Three minutes; the Props win if any of them is still unpainted at the end (or the Painters run out of paint).
   // =====================================================================
@@ -8083,10 +8089,18 @@ window.RubenLB = (function () {
     });
     $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick who starts as the Painter (click a name). Everyone else hides as a Prop.'
       : host ? 'Invite friends who are online below. Click a name to make them the starting Painter; everyone else hides as a Prop.'
-      : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
+      : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.' : 'You\'re in! The organizer picks the map, the bots and the Painter; waiting for them to start…';
+    // what the organizer is setting up, at a glance: the map, the bots, and what you'll be
+    var MAPI = ['🏰', '🌵', '🔥', '🌃'][MAP_ID] || '', nb = host ? BOT_N : NET.bots, me = L.filter(function (e) { return e.me; })[0], mineP = me && me.key === pk;
+    var ready = host || (NET.hostSeen && me);
+    $('setup').hidden = !ready || host;
+    $('mapPick').hidden = !host; $('botPick').hidden = !host;          // (a friend who joined just sees the summary)
+    if (ready && !host) $('setup').innerHTML = '<div><small>Map</small><b>' + MAPI + ' ' + esc(MAP ? MAP.name : '') + '</b></div>' +
+      '<div><small>Bots</small><b>' + (nb ? '🤖 ' + nb + ' · skill ' + (NET.botLv || 3) : 'None') + '</b></div>' +
+      '<div class="role ' + (mineP ? 'painter' : 'prop') + '"><small>You start as</small><b>' + (mineP ? '🎨 the Painter' : '📦 a Prop') + '</b></div>';
     $('players').innerHTML = L.map(function (e) {
       var isP = e.key === pk;
-      return '<li data-key="' + esc(e.key) + '" class="' + (host ? 'pick ' : '') + (isP ? 'painter' : '') + '">' + (e.bot ? '<i>🤖</i>' : '<canvas class="head" width="60" height="60" data-key="' + esc(e.key) + '"></canvas>') +
+      return '<li data-key="' + esc(e.key) + '" class="' + (host ? 'pick ' : '') + (isP ? 'painter ' : '') + (e.me ? 'mine' : '') + '">' + (e.bot ? '<i>🤖</i>' : '<canvas class="head" width="60" height="60" data-key="' + esc(e.key) + '"></canvas>') +
         '<span>' + esc(e.me ? e.name + ' (you)' : e.name) + (e.host ? ' <small>⭐</small>' : '') + '</span><em>' + (isP ? '🎨 Painter' : '📦 Prop') + '</em></li>';
     }).join('');
     Array.prototype.forEach.call(document.querySelectorAll('#players canvas.head'), function (cv) {

@@ -1410,7 +1410,7 @@ window.RubenAuth = (function () {
   // Friends first: a friend request has to be accepted before two players can message each other or send invites.
   // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
   // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
-  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'P-rops', '🎨', 1], ['south', 'Southbank', '🛹', 1],
+  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
     ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
     ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
@@ -1663,7 +1663,7 @@ window.RubenAuth = (function () {
     server('inviteHistory', [session.token], function (list) {
       if (!msgOpen() || MP.view !== 'games') return;
       MP.body.innerHTML = '';
-      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, P-rops, The Wick, Sherman or Southbank.'); return; }
+      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, Props, The Wick, Sherman or Southbank.'); return; }
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting for an answer', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;

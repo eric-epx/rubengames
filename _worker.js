@@ -94,13 +94,13 @@ const GAMES = [
   },
   {
     "id": "props",
-    "title": "P-rops",
+    "title": "Props",
     "emoji": "🎨",
     "color": "#c2359e"
   }
 ];
 const LB_GAMES = {
-  // P-rops: no leaderboard (rounds are counted as plays)
+  // Props: no leaderboard (rounds are counted as plays)
   "props": {
     "noScores": true,
     "maxPerSecond": 1,
