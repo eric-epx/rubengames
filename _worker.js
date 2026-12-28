@@ -193,11 +193,11 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28c';
+const SITE_VERSION = '2026-12-28d';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
-function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman)-\d{5}$/.test(r)) throw oops('That game room isn\'t there.'); return r; }
+function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick)-\d{5}$/.test(r)) throw oops('That game room isn\'t there.'); return r; }
 const NOTE_MAX = 16;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];

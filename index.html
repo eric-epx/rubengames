@@ -1283,7 +1283,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28c', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28d', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1813,6 +1813,7 @@ window.RubenAuth = (function () {
       '.rgf-mid{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.rgf-mid b{font:600 14.5px Outfit,Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.rgf-mid small{color:#97a1b0;font-size:12px}' +
       '.rgf-inv{flex:none;height:30px;padding:0 12px;border-radius:9px;border:0;background:#52f502;color:#0b1d03;font:700 13px Outfit,Inter,sans-serif;cursor:pointer;box-shadow:none;min-width:0;margin:0}' +
+      '.rgf-inv.again{background:#1b212b;color:#e9edf3;border:1px solid #52f502}.rgf-st{font-weight:700}.rgf-st.yes{color:#8cf25a}.rgf-st.no{color:#ffb3a6}.rgf-st.note{color:#ffd27a}' +
       '.rgf-inv:disabled{background:#2a3240;color:#97a1b0;cursor:default}.rgf-inv.no{background:#4a2228;color:#ffb3a6}' +
       '.rgf-note{color:#97a1b0;font-size:13px;line-height:1.4;padding:2px 2px 4px}.rgf-note button{background:none;border:0;color:#52f502;font:600 13px Inter,sans-serif;cursor:pointer;padding:0;box-shadow:none;min-width:0;margin:0;height:auto}' +
       '.rgf-err{color:#ff9d8a;font-size:12.5px;min-height:0}';
@@ -1859,18 +1860,21 @@ window.RubenAuth = (function () {
         on.sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; }).forEach(function (f) {
           var r = el('div', 'rgf-row');
           r.appendChild(el('span', 'rgf-face', f.n.charAt(0).toUpperCase()));
-          var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n)); mid.appendChild(el('small', '', PAGE_NAME[f.pg] || 'online')); r.appendChild(mid);
-          var k = f.u.toLowerCase() + '|' + code, done = sent[k] && Date.now() - sent[k] < 120000;
+          var k = f.u.toLowerCase() + '|' + code;
           var ans = sent[k] ? answerFrom(f.u, opts.game, code, sent[k]) : null;
+          var done = sent[k] && ans == null && Date.now() - sent[k] < 10000;      // (a few seconds after an invite, or as soon as they answer, you can send another)
           var isNote = typeof ans === 'string';
-          var bt = el('button', 'rgf-inv' + (ans === false ? ' no' : isNote ? ' note' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : isNote ? '“' + ans + '”' : done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done && ans !== false;
-          if (isNote) bt.title = f.n + ' says: ' + ans;
-          if (ans === false) bt.title = f.n + ' said no thanks. Invite again?';
+          var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n));
+          var sub = el('small', '', PAGE_NAME[f.pg] || 'online');
+          if (sent[k]) { sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span', 'rgf-st' + (ans === false ? ' no' : ans === true ? ' yes' : isNote ? ' note' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : isNote ? '“' + ans + '”' : 'Invited')); }
+          mid.appendChild(sub); r.appendChild(mid);
+          var bt = el('button', 'rgf-inv' + (sent[k] && !done ? ' again' : ''), done ? 'Invited ✓' : sent[k] ? 'Invite again' : 'Invite'); bt.type = 'button'; bt.disabled = !!done;
+          if (sent[k] && !done) bt.title = 'Send ' + f.n + ' another invitation to this lobby';
           bt.addEventListener('click', function () {
             bt.disabled = true; bt.textContent = '…'; err.textContent = '';
             var c2 = opts.code ? String(opts.code() || '') : '';
-            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); if (c2) open[c2] = 1; bt.textContent = 'Invited ✓'; },
-              function (e) { bt.disabled = false; bt.textContent = 'Invite'; err.textContent = errText(e); });
+            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); if (c2) open[c2] = 1; bt.textContent = 'Invited ✓'; setTimeout(function () { B.render(); }, 10500); },
+              function (e) { bt.disabled = false; bt.textContent = sent[f.u.toLowerCase() + '|' + c2] ? 'Invite again' : 'Invite'; err.textContent = errText(e); });
           });
           r.appendChild(bt); list.appendChild(r);
         });
@@ -1998,7 +2002,7 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex and Sherman rooms, everyone in the lobby and the game can hear each other, whichever team they are on.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
       '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
@@ -2082,7 +2086,7 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1 }, NOTE_MAX = 16;
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1 }, NOTE_MAX = 16;
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
