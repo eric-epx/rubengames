@@ -121,7 +121,11 @@
   td.act .btn + .btn { margin-left: 6px; }
   th.sortable { cursor: pointer; user-select: none; } th.sortable:hover { color: var(--text); }
   th .arr { font-size: 10px; margin-left: 3px; }
-  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); margin-left: 6px; }
+  .tag { display: inline-block; white-space: nowrap; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); margin-left: 6px; }
+  /* (no text ever splits across lines in a table: a wide table scrolls sideways instead) */
+  th, td { white-space: nowrap; padding-left: 9px; padding-right: 9px; }
+  .rq-cols > *, .rq-list { min-width: 0; } .rq-box { overflow-x: hidden; } .rq-box label { white-space: nowrap; min-width: 0; } .rq-box label .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .kpi { min-width: 0; } .kpi .k, .kpi .d, .kpi .v.small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tag.pin-ok { color: #7fd99a; border-color: #2f6d3f; }
   .tag.pin-temp { color: #ffd27a; border-color: #6d5a2f; }
   .tag.pin-no { color: #ff9d8a; border-color: #6d2f2f; }
@@ -420,7 +424,7 @@
     ];
     var box = $('kpis'); box.innerHTML = '';
     tiles.forEach(function (t) {
-      var k = el('div', 'kpi'); k.appendChild(el('div', 'k', t[0])); k.appendChild(el('div', 'v' + (t[3] ? ' small' : ''), t[1])); k.appendChild(el('div', 'd', t[2])); box.appendChild(k);
+      var k = el('div', 'kpi'); k.appendChild(el('div', 'k', t[0])); var kv = el('div', 'v' + (t[3] ? ' small' : ''), t[1]); kv.title = String(t[1]); k.appendChild(kv); var kd = el('div', 'd', t[2]); kd.title = String(t[2] || ''); k.appendChild(kd); box.appendChild(k);
     });
   }
 
@@ -452,7 +456,7 @@
     items.forEach(function (it) {
       if (it.hide) return;
       var l = el('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = cur.indexOf(it.id) >= 0;
-      l.appendChild(c); l.appendChild(document.createTextNode(it.text)); if (it.n != null) l.appendChild(el('span', 'n', fmt(it.n)));
+      l.appendChild(c); var tx = el('span', 't', it.text); tx.title = it.text; l.appendChild(tx); if (it.n != null) l.appendChild(el('span', 'n', fmt(it.n)));
       c.addEventListener('change', function () { cur = cur.filter(function (x) { return x !== it.id; }); if (c.checked) cur.push(it.id); sync(); });
       boxes.push({ id: it.id, c: c }); box.appendChild(l);
     });
@@ -686,7 +690,7 @@
   $('pSearch').addEventListener('input', function () { st.q = this.value.trim().toLowerCase(); renderPlayers(); });
   function renderPlayers() {
     var t = $('playersTbl'); t.innerHTML = '';
-    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['today', 'Plays Today', 'num'], ['scores', 'Scores saved', 'num'], ['last', 'Last played', ''], ['pin', 'PIN', ''], ['', '', 'act']];
+    var cols = [['name', 'Player', ''], ['made', 'Joined', ''], ['plays', 'Plays', 'num'], ['today', 'Today', 'num'], ['scores', 'Scores', 'num'], ['last', 'Last played', ''], ['', '', 'act']];      // (the PIN shows as a badge by the name)
     var h = el('tr');
     cols.forEach(function (c) {
       var th = el('th', c[2] + (c[0] ? ' sortable' : ''), c[1]);
@@ -700,22 +704,20 @@
     var list = DATA.players.filter(function (p) { return !p.gone && (!st.q || p.name.toLowerCase().indexOf(st.q) >= 0 || p.user.toLowerCase().indexOf(st.q) >= 0); });
     var key = { name: function (p) { return p.name.toLowerCase(); }, made: function (p) { return p.made || ''; }, plays: function (p) { return p.total; }, today: function (p) { return p.today; }, pin: function (p) { return (p.locked ? 'a' : '') + (p.pin || ''); }, scores: function (p) { return p.scores; }, last: function (p) { return p.last || ''; } }[st.sort];
     list.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir; });
-    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 8; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
+    if (!list.length) { var r0 = el('tr'), td0 = el('td', '', st.q ? 'No players match.' : 'No players yet.'); td0.colSpan = 7; td0.style.color = 'var(--muted)'; r0.appendChild(td0); t.appendChild(r0); return; }
     list.forEach(function (p) {
       var r = el('tr'), nm = el('td');
       nm.appendChild(document.createTextNode(p.name));
       if (p.user && p.user.toLowerCase() !== p.name.toLowerCase()) { nm.appendChild(document.createElement('br')); nm.appendChild(el('span', 'u', 'user name: ' + p.user)); }
       if (p.old) nm.appendChild(el('span', 'tag', 'not signed in since Google sign-in'));
       nm.appendChild(el('span', 'tag ' + (p.pin === 'set' ? 'pin-ok' : p.pin === 'temp' ? 'pin-temp' : 'pin-no'), p.pin === 'set' ? '🔒 PIN set' : p.pin === 'temp' ? '🔑 temporary PIN' : 'no PIN yet'));
+      if (p.locked) nm.appendChild(el('span', 'tag pin-no', '⛔ locked out'));
       r.appendChild(nm);
       r.appendChild(el('td', '', niceDate(p.made)));
       r.appendChild(el('td', 'num', fmt(p.total)));
       r.appendChild(el('td', 'num', fmt(p.today)));
       r.appendChild(el('td', 'num', fmt(p.scores)));
       r.appendChild(el('td', '', niceDate(p.last)));
-      var pinTd = el('td', '', p.pin === 'set' ? 'Set' : p.pin === 'temp' ? 'Temporary' : 'Not yet');
-      if (p.locked) pinTd.appendChild(el('span', 'tag', 'locked out'));
-      r.appendChild(pinTd);
       var act = el('td', 'act');
       var rp = el('button', 'btn sm', 'Reset PIN'); rp.type = 'button'; rp.addEventListener('click', function () { resetPinDlg(p); }); act.appendChild(rp);
       if (p.locked) { var ul = el('button', 'btn sm primary', 'Unlock'); ul.type = 'button'; ul.title = 'End the lockout (they keep their PIN)';
