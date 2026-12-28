@@ -113,7 +113,7 @@
   .sizePick { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 4px 0 10px; font-size: 17px; }
   .sizePick button { padding: 6px 14px; font-size: 17px; border-radius: 999px; background: rgba(10,14,10,0.55); color: #fff; border: 2px solid rgba(255,255,255,0.35); cursor: pointer; }
   .sizePick button.on { background: #f0c84a; color: #1b1b1b; border-color: #f0c84a; font-weight: 700; }
-  .sizePick.ro button { cursor: default; } .sizePick.ro button:not(.on) { opacity: .45; }
+  .sizePick.ro button { cursor: default; } .sizePick.ro button:not(.on) { opacity: .45; } .sizePick.ro button.on:disabled { opacity: 1; }
   .mapPick { flex-wrap: wrap; margin-bottom: 2px; gap: 6px; } .mapPick span { font-size: 16px; } .mapPick button { font-size: 14px; padding: 5px 9px; white-space: nowrap; }
   .mapBlurb { margin: 0 0 6px; font-size: 14px; opacity: .85; min-height: 1em; }
   .teams { display: flex; gap: 14px; justify-content: center; }
@@ -7898,7 +7898,7 @@ window.RubenLB = (function () {
   // keeps an eye out for anything that moves; once it's sure, it stops, aims and fires.
   // =====================================================================
   function propBrain(skill) { return { skill: skill, careful: skill >= 0.78, scanCd: 0, holdT: 0, chk: 0, kind: 'prop', phase: 'hide', leaveAt: rand(3, 9), path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, waitT: rand(0, 2) }; }
-  function painterBrain(skill) { return { skill: skill, kind: 'painter', path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, thinkT: 0, susp: {}, target: null, aimT: 0, waitT: rand(0.5, 2) }; }
+  function painterBrain(skill) { return { skill: skill, kind: 'painter', slow: 0, pauseT: 0, path: null, pi: 0, goal: null, stuckT: 0, lx: 0, lz: 0, repathT: 0, thinkT: 0, susp: {}, target: null, aimT: 0, waitT: rand(0.5, 2) }; }
   function botThink(p, dt) {
     if (!p.bot || p.role === 'spec' || p.role === 'none') { p.vx = p.vz = 0; return; }
     if (p.role === 'prop' && p.bot.kind !== 'prop') p.bot = propBrain(p.bot.skill);
@@ -8057,20 +8057,20 @@ window.RubenLB = (function () {
     var B = p.bot;
     B.thinkT -= dt;
     if (B.thinkT <= 0) {
-      B.thinkT = 0.25;
+      B.thinkT = 0.25 - B.skill * 0.08;
       var ex = p.x, ey = eyeOf(p), ez = p.z, best = null, bs = 0;
       PEOPLE.forEach(function (q) {
         if (!q.active || q.role !== 'prop') { delete B.susp[q.slot]; return; }
         var d = Math.hypot(q.x - ex, q.z - ez), s = B.susp[q.slot] || 0;
-        s = Math.max(0, s - 0.25 * 0.25);
+        s = Math.max(0, s - 0.06);
         var B2 = q.broken ? { h: 1.6 } : kindBox(q.dk, q.ds), cy = q.y + B2.h * 0.5;
         // can it see them? (in front of it, in range, nothing in the way)
         var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dot = ((q.x - ex) * fx + (q.z - ez) * fz) / (d || 1);
-        if (d < 32 && dot > 0.2 && canSee(ex, ey, ez, q.x, cy, q.z)) {
+        if (d < 40 && dot > 0.55 && canSee(ex, ey, ez, q.x, cy, q.z)) {
           var moving = Math.hypot(q.vx || 0, q.vz || 0) > 0.6;
           if (q.broken) s += 1.2;
-          else if (moving) s += (0.18 + B.skill * 0.3) * (1 - d / 34);
-          else if (d < 9) s += 0.006 + B.skill * 0.012;              // (something looks out of place up close)
+          else if (moving) { s += (0.24 + B.skill * 0.3) * (1 - d / 44); B.lastSeen = { x: q.x, z: q.z, t: now }; }    // (and it remembers where)
+          else if (d < 10) s += (0.008 + B.skill * 0.016) * (d < 5 ? 2 : 1);   // (something looks out of place up close)
         }
         B.susp[q.slot] = s;
         if (s > bs) { bs = s; best = q; }
@@ -8088,23 +8088,52 @@ window.RubenLB = (function () {
       p.yaw += wrapAngle(wantYaw - p.yaw) * Math.min(1, dt * 7); p.pitch += (wantPitch - p.pitch) * Math.min(1, dt * 7);
       B.aimT -= dt;
       if (B.aimT <= 0 && Math.abs(wrapAngle(wantYaw - p.yaw)) < 0.08 && canSee(p.x, eyeOf(p), p.z, T.x, ty, T.z)) {
-        var err = (0.035 - B.skill * 0.022) * (0.6 + dh / 30);
+        var err = (0.026 - B.skill * 0.014) * (0.6 + dh / 30);
         shoot(p, wantYaw + rand(-err, err), wantPitch + rand(-err, err) * 0.6);
         B.aimT = rand(1.1, 1.8); B.susp[T.slot] = (B.susp[T.slot] || 0) * 0.55;
         if (B.susp[T.slot] < 1) B.target = null;
       }
       return;
     }
-    // on patrol: off to somewhere else on the course, looking about as it goes
-    if (B.waitT > 0) { B.waitT -= dt; moveBody(p, 0, 0, RUN, dt, false); p.yaw += dt * 0.9; return; }
+    // on patrol: off to somewhere else on the course, glancing all round as it goes (the way a person would)
+    scanLook(p, B, dt);
+    if (B.waitT > 0) { B.waitT -= dt; moveBody(p, 0, 0, RUN, dt, false); return; }
+    if (B.pauseT > 0) { B.pauseT -= dt; moveBody(p, 0, 0, RUN, dt, false); return; }
+    if (Math.random() < dt * 0.06 * (0.5 + B.skill)) B.pauseT = rand(0.25, 0.8);    // (now and then a quick stop to look, not every time)
+    if (B.lastSeen && now - B.lastSeen.t < 12 && (!B.dest || !B.dest.inv)) {
+      // it saw something move but lost it: go and have a close look round there
+      B.dest = { x: B.lastSeen.x + rand(-3, 3), z: B.lastSeen.z + rand(-3, 3), inv: true }; B.path = null; B.waitT = 0;
+      if (!navOpen(B.dest.x, B.dest.z)) { B.dest.x = B.lastSeen.x; B.dest.z = B.lastSeen.z; }
+      B.lastSeen = null;
+    }
     if (!B.dest) {
       for (var t = 0; t < 20 && !B.dest; t++) { var n = HIDE_NODES[Math.floor(Math.random() * HIDE_NODES.length)]; if (n && Math.hypot(n.x - p.x, n.z - p.z) < 36 && Math.hypot(n.x - p.x, n.z - p.z) > 8) B.dest = { x: n.x, z: n.z }; }
       if (!B.dest) B.dest = { x: PAINTER_SPAWN.x, z: PAINTER_SPAWN.z };
     }
-    var there = goTo(p, B, B.dest.x, B.dest.z, RUN * 0.92, dt);
-    if (Math.hypot(p.vx, p.vz) > 0.3) faceTo(p, p.x + p.vx, p.z + p.vz, dt, 4);
-    p.pitch += (-0.12 - p.pitch) * Math.min(1, dt * 3);
-    if (there) { B.dest = null; B.path = null; B.waitT = rand(0.8, 2.5); }
+    var there = goTo(p, B, B.dest.x, B.dest.z, RUN * (B.slow > 0 ? 0.55 : 0.92), dt);
+    B.slow -= dt; if (Math.random() < dt * 0.05) B.slow = rand(0.6, 1.6);      // (and sometimes slows to a walk)
+    if (there) { B.dest = null; B.path = null; B.waitT = rand(0.5, 1.8); }
+  }
+  // Where a bot Painter looks: not just ahead. It keeps glancing in new directions (to the sides, behind it, back again)
+  // in quick turns at uneven moments, while it keeps walking. Better bots glance more often and turn faster
+  function scanLook(p, B, dt) {
+    var moving = Math.hypot(p.vx, p.vz) > 0.4;
+    if (moving) { var md = Math.atan2(-p.vx, -p.vz); B.base = B.base === undefined ? md : B.base + wrapAngle(md - B.base) * Math.min(1, dt * 5); }
+    else if (B.base === undefined) B.base = p.yaw;
+    B.lookT = (B.lookT || 0) - dt;
+    if (B.lookT <= 0) {
+      var r = Math.random(), off;
+      if (!moving) off = rand(-Math.PI, Math.PI);                                  // (standing: anywhere at all)
+      else if (r < 0.38) off = rand(-0.45, 0.45);                                  // ahead
+      else if (r < 0.8) off = (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 1.9);     // off to a side
+      else off = (Math.random() < 0.5 ? -1 : 1) * rand(2.3, Math.PI);              // a look behind
+      B.lookOff = off; B.lookPitch = rand(-0.28, 0.06);
+      B.lookT = rand(0.22, 0.95) * (1.35 - B.skill * 0.45);                        // (how long it holds a look)
+      B.turnV = rand(4.5, 10) * (0.55 + B.skill * 0.45);                           // (how fast it snaps round)
+    }
+    var want = B.base + B.lookOff, dy = wrapAngle(want - p.yaw), stepA = B.turnV * dt;
+    p.yaw += Math.abs(dy) <= stepA ? dy : (dy > 0 ? stepA : -stepA);
+    p.pitch += (B.lookPitch - p.pitch) * Math.min(1, dt * 6);
   }
   // =====================================================================
   // Playing with friends: the organizer opens a room; friends they invite come into the lobby. The organizer picks
@@ -8192,7 +8221,7 @@ window.RubenLB = (function () {
       if (!h) return;
       if (h === mine) { out.push({ key: 'me', name: myName(), av: myAvatar(), me: true, hash: h }); return; }
       var f = null; for (var id in NET.others) if (hashId(id) === h) f = { key: id, name: NET.others[id].name, av: NET.others[id].av, host: id === NET.hostId, hash: h };
-      out.push(f || { key: String(h), name: '…', hash: h });
+      out.push(f || { key: String(h), name: 'Player', hash: h });
     });
     for (var b = 0; b < NET.bots; b++) out.push({ key: 'bot:' + b, name: 'Bot' + (b + 1), bot: true, hash: -1 - b });
     return out;
@@ -8221,7 +8250,7 @@ window.RubenLB = (function () {
     var MAPI = ['🏰', '🌵', '🔥', '🌃'][MAP_ID] || '', bots = L.filter(function (e) { return e.bot; }), me = L.filter(function (e) { return e.me; })[0], mineP = me && me.key === pk;
     var ready = host || (NET.hostSeen && me);
     $('setup').hidden = !ready || host;
-    $('mapPick').hidden = !host; $('propPick').hidden = !host;          // (a friend who joined just sees the summary)
+    $('mapPick').hidden = false; $('propPick').hidden = false;          // (a friend sees everything the organizer sees; only the organizer can change it)
     if (ready && !host) $('setup').innerHTML = '<div><small>Map</small><b>' + MAPI + ' ' + esc(MAP ? MAP.name : '') + '</b></div>' +
       '<div><small>Players</small><b>' + pn + ' props + a Painter</b></div>' +
       '<div><small>Bots</small><b>' + (bots.length ? '🤖 ' + bots.length : 'None') + '</b></div>' +
@@ -8257,6 +8286,7 @@ window.RubenLB = (function () {
     PROP_N = clamp(n, 2, 5); try { localStorage.setItem('propsPropN', String(PROP_N)); } catch (x) {}
     renderLobby(); beacon();
   }
+  setInterval(function () { if (NET.host && NET.open && state === 'lobby') beacon(); }, 1500);
   function beacon() {
     if (!NET.host || !NET.open) return;
     NET.beaconT = 1;
@@ -8355,6 +8385,7 @@ window.RubenLB = (function () {
           if (state === 'lobby') renderLobby();
         } }
       } else if (type === 3 && fromHost && state === 'lobby') clientStart(d);
+      else if (type === 4 && NET.host) beacon();                          // (a friend asking for the roll call)
       else if (type === 1 && inGame) { var p = personById(id); if (p && p !== ME && d.length >= 1 + POSE_N + 1) pushSnap(p, d, 1, senderTime(id, d[1 + POSE_N])); }
       else if (type === 8 && fromHost && inGame) {
         var st = senderTime(id, d[1]), n = d[2], k2 = 3;
@@ -8378,6 +8409,7 @@ window.RubenLB = (function () {
         if (Object.keys(NET.others).length) { netClose(); hostGame(); return; }
         LOBBY[0].id = NET.you; LOBBY[0].hash = hashId(NET.you); beacon();
       } else if (Object.keys(NET.others).length >= MAXP) { netError('That game is full (' + MAXP + ' players).'); return; }
+      else { netSend('s4'); var askT = setInterval(function () { if (!NET.ws || NET.hostSeen || state !== 'lobby') { clearInterval(askT); return; } netSend('s4'); }, 1000); }
     } else if (j2.t === 'join') {
       netAdd(j2);
       if (NET.host && (state === 'lobby' || state === 'over')) {
@@ -8438,7 +8470,7 @@ window.RubenLB = (function () {
     if (!NET.ws) return;
     NET.beaconT -= dt;
     if (NET.host && NET.open && NET.beaconT <= 0) beacon();
-    if (!NET.host && state === 'lobby' && NET.open && !NET.hostSeen && Date.now() - NET.opened > 5000) { netError('That group game has ended (or hasn\'t started yet). Ask your friend to invite you again.'); return; }
+    if (!NET.host && state === 'lobby' && NET.open && !NET.hostSeen && Date.now() - NET.opened > 12000) { netError('That group game has ended (or hasn\'t started yet). Ask your friend to invite you again.'); return; }
     if (state !== 'playing') return;
     NET.sendT -= dt; if (NET.sendT > 0) return;
     if (NET.host) {
