@@ -193,8 +193,10 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-27b';
-const INVITE_MIN = 15;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
+const SITE_VERSION = '2026-12-28a';
+const INVITE_MIN = 15;
+const NOTE_MAX = 16;                 // a reply to an invitation: this many letters at most
+const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
 const AP_TOKEN_HOURS = 12;
@@ -307,7 +309,8 @@ const API = {
   },
 
   /** Create a new player, with their PIN and security questions. */
-  async authSignUp(c, username, pin, qa) {
+  async authSignUp(c, username, pin, qa, agreed) {
+    if (agreed !== true) throw oops('Please read the Rules and tick "I agree to the Rules" to make your account. (If you don\'t see the Rules, reload this page.)');
     const u = cleanUser(username), id = 'u:' + u.toLowerCase();
     pin = checkPin(pin); qa = checkQa(qa);
     const taken = await c.first('SELECT COUNT(*) AS n FROM players WHERE id = ? OR lower(username) = lower(?) OR lower(display_name) = lower(?)', id, u, u);
@@ -319,6 +322,7 @@ const API = {
       throw oops('There\'s already a player called "' + u + '". Pick them from the list.');
     }
     await c.savePin(id, pin, qa);
+    await c.run('INSERT OR REPLACE INTO rules_ok (player_id, at) VALUES (?, ?)', id, now);
     return { token: await c.makeToken(id, u), name: u, user: u, avatar: null };
   },
 
@@ -471,7 +475,8 @@ const API = {
     const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
     return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
-             prefs: pf ? JSON.parse(pf.data) : null };
+             prefs: pf ? JSON.parse(pf.data) : null, radio: (await c.setting('radio_off')) !== '1',
+             probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n };
   },
 
   /** Invite one friend to the game you're in (with its room code, for the games played together). */
@@ -511,6 +516,51 @@ const API = {
     return { ok: true };
   },
 
+  /** A short note back on an invitation instead of yes or no ("5 min!"): 16 letters at most, kept polite. */
+  async inviteNote(c, token, msgId, text) {
+    const s = await c.session(token);
+    const m = await c.first('SELECT x.id, x.chat_id, x.player_id, x.data FROM messages x JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.player_id = ? WHERE x.id = ? AND x.kind = ?', s.id, Math.floor(Number(msgId) || 0), 'invite');
+    if (!m || m.player_id === s.id) throw oops('That invitation isn\'t there any more.');
+    let note = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!note) throw oops('Type a short message first.');
+    if (note.length > NOTE_MAX) throw oops('Keep it to ' + NOTE_MAX + ' letters or less.');
+    note = cleanMessage(note);
+    let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
+    const now = Date.now();
+    await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
+    await c.postMessage(m.chat_id, s.id, 'reply', note, JSON.stringify({ g: d.g || '', code: d.code || '', note: note, ref: m.id }));
+    return { ok: true, note: note };
+  },
+
+  /** Report a Problem: with a game (kind 'game', about = the game) or with a player (kind 'player', about = who). */
+  async problemReport(c, token, kind, about, body) {
+    const s = await c.session(token), now = Date.now();
+    kind = kind === 'player' ? 'player' : 'game';
+    body = String(body || '').replace(/\r/g, '').trim();
+    if (body.length < 5) throw oops('Please say what happened (a sentence or two).');
+    if (body.length > PROBLEM_MAX) throw oops('Please keep it under ' + PROBLEM_MAX + ' letters.');
+    const recent = await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND created_at > ?', s.id, now - 3600000);
+    if (recent && recent.n >= PROBLEMS_PER_HOUR) throw oops('Thanks! You\'ve sent a lot of reports this hour. Please wait a little before sending another.');
+    let aboutId = '', aboutName = '';
+    if (kind === 'player') {
+      const p = await c.playerByUser(about);
+      if (p.id === s.id) throw oops('Pick the player the problem was with.');
+      aboutId = p.id; aboutName = p.display_name;
+    } else {
+      const g = GAMES.find(x => x.id === about);
+      aboutId = g ? g.id : 'site'; aboutName = g ? g.title : 'The website';
+    }
+    await c.run('INSERT INTO problems (from_id, kind, about, about_name, body, created_at, status, seen) VALUES (?, ?, ?, ?, ?, ?, ?, 1)', s.id, kind, aboutId, aboutName, body, now, 'open');
+    return { ok: true };
+  },
+  /** My reports, and what the admin said (reading them marks the answers seen). */
+  async problemMine(c, token) {
+    const s = await c.session(token);
+    const rows = await c.all('SELECT * FROM problems WHERE from_id = ? ORDER BY created_at DESC LIMIT 30', s.id);
+    await c.run('UPDATE problems SET seen = 1 WHERE from_id = ? AND seen = 0', s.id);
+    return rows.map(r => ({ id: r.id, kind: r.kind, about: r.about_name || '', body: r.body, at: r.created_at, status: r.status, reply: r.reply || '', repliedAt: r.replied_at || null, fresh: !r.seen }));
+  },
+
   /** The organizer started the game or left the lobby: invitations to that room nobody answered have expired. */
   async inviteClose(c, token, game, code) {
     const s = await c.session(token);
@@ -522,9 +572,9 @@ const API = {
   async inviteHistory(c, token) {
     const s = await c.session(token), now = Date.now();
     await c.run('UPDATE invites SET status = ?, answered_at = created_at + ? WHERE (from_id = ? OR to_id = ?) AND status = ? AND created_at < ?', 'expired', INVITE_MIN * 60000, s.id, s.id, 'pending', now - INVITE_MIN * 60000);
-    const rows = await c.all('SELECT i.*, pf.display_name AS from_n, pt.display_name AS to_n FROM invites i LEFT JOIN players pf ON pf.id = i.from_id LEFT JOIN players pt ON pt.id = i.to_id ' +
+    const rows = await c.all('SELECT i.*, pf.display_name AS from_n, pt.display_name AS to_n, n.note AS note FROM invites i LEFT JOIN players pf ON pf.id = i.from_id LEFT JOIN players pt ON pt.id = i.to_id LEFT JOIN invite_notes n ON n.id = i.id ' +
       'WHERE i.from_id = ? OR i.to_id = ? ORDER BY i.created_at DESC LIMIT 80', s.id, s.id);
-    return rows.map(r => ({ id: r.id, mine: r.from_id === s.id, from: r.from_n || 'Player', to: r.to_n || 'Player', g: r.game, code: r.code || '', at: r.created_at, st: r.status, done: r.answered_at || null }));
+    return rows.map(r => ({ id: r.id, mine: r.from_id === s.id, from: r.from_n || 'Player', to: r.to_n || 'Player', g: r.game, code: r.code || '', at: r.created_at, st: r.status, done: r.answered_at || null, note: r.note || '' }));
   },
 
   /** Notification sounds: for messages, friend requests and game invites, a chime (by name) or 'silent'. */
@@ -828,6 +878,26 @@ const API = {
   },
 
   /** Give a player a temporary PIN (shown to the admin once); it also clears any lockout. They pick their own PIN after signing in. */
+  /** Admin: every problem report (newest first), with who sent it. */
+  async apProblems(c, token) {
+    await c.adminCheck(token);
+    const rows = await c.all('SELECT pr.*, p.display_name AS from_n, p.username AS from_u FROM problems pr LEFT JOIN players p ON p.id = pr.from_id ORDER BY (pr.status = ?) DESC, pr.created_at DESC LIMIT 500', 'open');
+    return { problems: rows.map(r => ({ id: r.id, kind: r.kind, about: r.about_name || '', from: r.from_n || 'Player', fromUser: r.from_u || '', body: r.body, at: r.created_at, status: r.status, reply: r.reply || '', repliedAt: r.replied_at || null })),
+             radio: (await c.setting('radio_off')) !== '1' };
+  },
+  /** Admin: answer a report (the player sees it in Report a Problem, with a note to let them know); resolve it, or keep it open. */
+  async apProblemReply(c, token, id, text, resolve) {
+    await c.adminCheck(token);
+    const r = await c.first('SELECT id FROM problems WHERE id = ?', Math.floor(Number(id) || 0));
+    if (!r) throw oops('That report isn\'t there any more.');
+    text = String(text || '').trim().slice(0, PROBLEM_MAX);
+    await c.run('UPDATE problems SET reply = ?, replied_at = ?, status = ?, seen = ? WHERE id = ?', text || null, text ? Date.now() : null, resolve ? 'resolved' : 'open', text ? 0 : 1, r.id);
+    return { ok: true };
+  },
+  async apProblemDelete(c, token, id) { await c.adminCheck(token); await c.run('DELETE FROM problems WHERE id = ?', Math.floor(Number(id) || 0)); return { ok: true }; },
+  /** Admin: the team radio, on or off for the whole site. */
+  async apSetRadio(c, token, on) { await c.adminCheck(token); await c.setSetting('radio_off', on ? '0' : '1'); return { radio: !!on }; },
+
   async apResetPin(c, token, key) {
     await c.adminCheck(token);
     const p = await c.findPlayer(key), tmp = String(10000 + Math.floor(Math.random() * 90000)), salt = crypto.randomUUID();
@@ -868,6 +938,8 @@ const API = {
     st.push(c.stmt('DELETE FROM presence WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM invites WHERE from_id = ? OR to_id = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_since WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM rules_ok WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM problems WHERE from_id = ?', p.id));
     st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
@@ -883,7 +955,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1200,7 +1272,14 @@ const SCHEMA = [
   // game invitations and what became of them: pending, accepted, declined, expired (the game started or the organizer left)
   'CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, game TEXT NOT NULL, code TEXT, created_at INTEGER, status TEXT NOT NULL, answered_at INTEGER)',
   'CREATE INDEX IF NOT EXISTS invites_from ON invites (from_id, created_at)',
-  'CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, created_at)'
+  'CREATE INDEX IF NOT EXISTS invites_to ON invites (to_id, created_at)',
+  // who agreed to the Rules when they made their account (and when)
+  'CREATE TABLE IF NOT EXISTS rules_ok (player_id TEXT PRIMARY KEY, at INTEGER)',
+  // Report a Problem: about a game, or about a player; the admin answers each one
+  'CREATE TABLE IF NOT EXISTS problems (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id TEXT NOT NULL, kind TEXT NOT NULL, about TEXT, about_name TEXT, body TEXT, created_at INTEGER, status TEXT NOT NULL, reply TEXT, replied_at INTEGER, seen INTEGER DEFAULT 1)',
+  'CREATE INDEX IF NOT EXISTS problems_from ON problems (from_id, created_at)',
+  // a short note sent back on an invitation ("5 min!")
+  'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)'
 ];
 
 // ============================================================================ avatars

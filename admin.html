@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=10"></script>
+<script src="rg-api.js?v=11"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -110,6 +110,14 @@
   /* tables */
   .tbl-wrap { overflow-x: auto; margin-top: 12px; }
   .tbl-wrap.capped { overflow-y: auto; } .tbl-wrap.capped th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .headrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .seg { display: flex; gap: 4px; flex-wrap: wrap; } .seg button { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  .seg button.on { border-color: var(--accent, #52f502); color: var(--text); }
+  .prob { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 10px; } .prob.resolved { opacity: .75; }
+  .prob .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .prob .top .tag { margin-left: 0; } .prob .when { color: var(--muted); font-size: 12.5px; margin-left: auto; white-space: nowrap; }
+  .prob .body { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; } .prob .ans { background: rgba(82,245,2,0.08); border-radius: 10px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prob textarea { width: 100%; box-sizing: border-box; min-height: 60px; background: transparent; border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 8px; font: inherit; }
+  .prob .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; } .tag.game { color: #8ad8ff; border-color: #2f5a6d; } .tag.player { color: #ffb0a0; border-color: #6d3a2f; } .tag.done { color: #9fe08a; border-color: #2f6d3f; }
   .pwlabel { display: block; text-align: left; font-size: 13.5px; font-weight: 600; color: var(--muted); margin: 4px 0 6px; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -197,6 +205,21 @@
 
   <div id="dash" hidden>
     <section class="kpis" id="kpis"></section>
+
+    <section class="card" id="probCard">
+      <div class="headrow">
+        <div><h2>Problems <span class="tag pin-no" id="probOpen" hidden></span></h2><p class="sub">Reports from players about a game or about another player. Write back and mark them resolved; the player sees your answer.</p></div>
+        <div class="seg" id="probSeg"><button type="button" data-f="open" class="on">Open</button><button type="button" data-f="game">Game Problems</button><button type="button" data-f="player">Player Problems</button><button type="button" data-f="all">All</button></div>
+      </div>
+      <div id="probList"></div>
+    </section>
+
+    <section class="card" id="radioCard">
+      <div class="headrow">
+        <div><h2>Team radio</h2><p class="sub">Voice chat in the Props, Opex and Sherman lobbies and games (each player still has to turn it on, and can mute anyone). Turn it off here to switch it off for everyone.</p></div>
+        <button type="button" class="btn" id="radioBtn">…</button>
+      </div>
+    </section>
 
     <section class="card">
       <h2 id="c1Title">Reports</h2>
@@ -346,9 +369,50 @@
     $('refreshBtn').disabled = true;
     server('apData', [token], function (d) {
       $('refreshBtn').disabled = false;
-      DATA = prep(d); $('loading').hidden = true; $('dash').hidden = false; renderAll();
+      DATA = prep(d); $('loading').hidden = true; $('dash').hidden = false; renderAll(); loadProblems();
     }, function (err) { $('refreshBtn').disabled = false; $('loading').hidden = false; $('loading').textContent = 'Couldn\'t load: ' + err.message; });
   }
+
+  // ---------------------------------------------------------------- problems players reported, and the radio switch
+  var PROBS = [], PF = 'open', RADIO = true;
+  function loadProblems() {
+    server('apProblems', [token], function (d) { PROBS = d.problems || []; RADIO = d.radio !== false; renderProblems(); renderRadio(); }, function () {});
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#probSeg button'), function (b) {
+    b.addEventListener('click', function () { PF = b.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('#probSeg button'), function (x) { x.classList.toggle('on', x === b); }); renderProblems(); });
+  });
+  function renderProblems() {
+    var open = PROBS.filter(function (p) { return p.status === 'open'; }).length;
+    $('probOpen').hidden = !open; $('probOpen').textContent = open + ' open';
+    var list = PROBS.filter(function (p) { return PF === 'all' || (PF === 'open' ? p.status === 'open' : p.kind === PF); }), box = $('probList');
+    box.innerHTML = '';
+    if (!list.length) { box.appendChild(el('p', 'sub', PF === 'open' ? 'No open problems. 🎉' : 'Nothing here yet.')); return; }
+    list.forEach(function (p) {
+      var d = el('div', 'prob' + (p.status === 'resolved' ? ' resolved' : ''));
+      var top = el('div', 'top');
+      top.appendChild(el('span', 'tag ' + p.kind, p.kind === 'player' ? 'Player Problem' : 'Game Problem'));
+      if (p.status === 'resolved') top.appendChild(el('span', 'tag done', '✅ Resolved'));
+      top.appendChild(el('b', '', (p.kind === 'player' ? 'About ' : '') + p.about));
+      top.appendChild(el('span', 'sub', 'from ' + p.from + (p.fromUser && p.fromUser.toLowerCase() !== p.from.toLowerCase() ? ' (' + p.fromUser + ')' : '')));
+      var dt = new Date(p.at); top.appendChild(el('span', 'when', dt.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+      d.appendChild(top);
+      d.appendChild(el('div', 'body', p.body));
+      if (p.reply) d.appendChild(el('div', 'ans', '💬 Your answer: ' + p.reply));
+      var ta = document.createElement('textarea'); ta.placeholder = p.reply ? 'Change your answer…' : 'Write back to ' + p.from + ' (they\'ll see it under Report a Problem → My reports)'; ta.maxLength = 1000; d.appendChild(ta);
+      var acts = el('div', 'acts');
+      var send = el('button', 'btn primary', p.status === 'resolved' ? 'Send' : 'Send & resolve'); send.type = 'button';
+      var keep = el('button', 'btn', p.status === 'resolved' ? 'Re-open' : 'Send, keep open'); keep.type = 'button';
+      var del = el('button', 'btn danger', 'Delete'); del.type = 'button';
+      send.addEventListener('click', function () { reply(p, ta.value.trim() || p.reply, true); });
+      keep.addEventListener('click', function () { reply(p, ta.value.trim() || p.reply, false); });
+      del.addEventListener('click', function () { if (!confirm('Delete this report?')) return; server('apProblemDelete', [token, p.id], loadProblems, function (e) { alert(e.message); }); });
+      acts.appendChild(send); acts.appendChild(keep); acts.appendChild(del); d.appendChild(acts);
+      box.appendChild(d);
+    });
+  }
+  function reply(p, text, resolve) { server('apProblemReply', [token, p.id, text || '', resolve], loadProblems, function (e) { alert(e.message); }); }
+  function renderRadio() { var b = $('radioBtn'); b.textContent = RADIO ? '🎙️ On (click to turn off)' : '🔇 Off (click to turn on)'; b.className = 'btn' + (RADIO ? ' primary' : ''); }
+  $('radioBtn').addEventListener('click', function () { server('apSetRadio', [token, !RADIO], function (r) { RADIO = r.radio; renderRadio(); }, function (e) { alert(e.message); }); });
 
   // ---------------------------------------------------------------- dates (all in Denver days, as 'YYYY-MM-DD')
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

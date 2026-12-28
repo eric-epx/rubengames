@@ -9,7 +9,7 @@
 <meta property="og:title" content="Forest Quest · Ruben Games"><meta property="og:description" content="Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=10"></script>
+<script src="rg-api.js?v=11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
@@ -392,6 +392,8 @@ window.RubenAuth = (function () {
     key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>',
     swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h13"/><path d="M17 20l4-4-4-4"/><path d="M21 16H8"/></svg>',
     out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     shirt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3"/><path d="M8 3a4 4 0 0 0 8 0"/></svg>'
   };
 
@@ -411,7 +413,7 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Portal', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
+    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['flag', 'Report a Problem', function () { openReport(); }], ['shield', 'Safety Policies', function () { openSafety(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Portal', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       if (it[0] === 'chat') { var cnt = el('span', 'rgm-n'); cnt.hidden = true; b.appendChild(cnt); b._cnt = cnt; }
@@ -1199,6 +1201,8 @@ window.RubenAuth = (function () {
     var st = document.createElement('style'); st.id = 'rgpCss';
     st.textContent =
       '.rgp .rga-card{width:min(430px,100%)}' +
+      '.rgp-rules{background:#0f141b;border:1px solid #2a3240;border-radius:12px;padding:10px 14px;margin:6px 0 10px;text-align:left}.rgp-rules b{color:#e9edf3;font:700 15px Outfit,Inter,sans-serif}' +
+      '.rgp-rules ol{margin:6px 0 8px;padding-left:22px;color:#c9d1dd;font-size:14px;line-height:1.45}.rgp-agree{display:flex;align-items:center;gap:8px;color:#e9edf3;font:600 14.5px Inter,sans-serif;cursor:pointer}.rgp-agree input{width:18px;height:18px;accent-color:#52f502}' +
       '.rgp h2{font:700 22px/1.15 Outfit,Inter,sans-serif;margin:0 0 4px;text-align:center;color:#e9edf3}' +
       '.rgp p.rgp-lead{color:#97a1b0;font-size:14.5px;line-height:1.45;margin:0 0 16px;text-align:center}' +
       '.rgp .rgp-pin input{font:700 26px/1 Outfit,Inter,sans-serif;letter-spacing:12px;text-align:center;height:56px}' +
@@ -1259,6 +1263,12 @@ window.RubenAuth = (function () {
       });
     }
     form.appendChild(sec);
+    // a new account: the Rules, and a tick to agree to them
+    var rules = el('div', 'rgp-rules'); rules.appendChild(el('b', '', 'The Rules'));
+    var ol = document.createElement('ol'); RULES.forEach(function (r) { ol.appendChild(el('li', '', r)); }); rules.appendChild(ol);
+    var agreeL = el('label', 'rgp-agree'), agree = document.createElement('input'); agree.type = 'checkbox';
+    agreeL.appendChild(agree); agreeL.appendChild(document.createTextNode(' I agree to the Rules')); rules.appendChild(agreeL);
+    form.appendChild(rules);
     var err = el('div', 'rga-err'); err.setAttribute('role', 'alert'); form.appendChild(err);
     var go = el('button', 'rga-go'); go.type = 'submit'; form.appendChild(go);
     var links = el('div', 'rgp-links'), back = el('button', '', '← Back'), forgot = el('button', '', 'Forgot PIN?');
@@ -1266,7 +1276,7 @@ window.RubenAuth = (function () {
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }); });
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     document.body.appendChild(modal);
-    PN = { modal: modal, form: form, h: h, lead: lead, p1: p1, p2: p2, sec: sec, secNote: secNote, qs: qs, err: err, go: go, back: back, forgot: forgot, links: links, st: null };
+    PN = { modal: modal, form: form, h: h, lead: lead, p1: p1, p2: p2, sec: sec, rules: rules, agree: agree, secNote: secNote, qs: qs, err: err, go: go, back: back, forgot: forgot, links: links, st: null };
     form.addEventListener('submit', function (e) { e.preventDefault(); pinSubmit(); });
     back.addEventListener('click', function () { var st = PN.st; closePin(); if (st && st.onBack) st.onBack(); else show('signin', { switching: false }); });
     forgot.addEventListener('click', function () { if (PN.st) startRecover(PN.st.user, PN.st.name); });
@@ -1306,6 +1316,7 @@ window.RubenAuth = (function () {
     // (and if anything gets filled in by the browser before the player types, wipe it)
     [120, 500].forEach(function (ms) { setTimeout(function () { [PN.p1.i, PN.p2.i].forEach(function (i) { if (!i.dataset.typed) i.value = ''; }); }, ms); });
     [PN.p1.i, PN.p2.i].forEach(function (i) { i.dataset.typed = ''; if (!i._t) { i._t = 1; i.addEventListener('keydown', function () { i.dataset.typed = '1'; }); i.addEventListener('beforeinput', function () { i.dataset.typed = '1'; }); } });
+    PN.rules.hidden = m !== 'new'; PN.agree.checked = false;
     PN.err.textContent = ''; PN.err.className = 'rga-err';
     PN.go.hidden = !asking; PN.go.disabled = false;
     PN.go.textContent = { enter: 'Sign in', setup: 'Save my PIN', 'new': 'Start playing', change: 'Save my PIN', mine: 'Save my PIN', recover: 'Reset my PIN' }[m] || 'OK';
@@ -1338,12 +1349,13 @@ window.RubenAuth = (function () {
       if (qa.some(function (q) { return !q[1]; })) { PN.err.textContent = 'Answer all 3 security questions.'; return; }
       if (qa[0][0] === qa[1][0] || qa[0][0] === qa[2][0] || qa[1][0] === qa[2][0]) { PN.err.textContent = 'Pick 3 different questions.'; return; }
     }
+    if (m === 'new' && !PN.agree.checked) { PN.err.textContent = 'Please read the Rules and tick "I agree to the Rules".'; return; }
     PN.go.disabled = true;
     if (m === 'enter') server('authSignIn', [st.user, pin], function (r) {
       if (r && r.needsSetup) { if (canClaim(st.user)) showPin({ mode: 'setup', user: r.user, name: r.name }); else showPin({ mode: 'blocked', user: r.user, name: r.name }); return; }
       pinDone(r);
     }, pinFail);
-    else if (m === 'new') server('authSignUp', [st.user, pin, qa], pinDone, pinFail);
+    else if (m === 'new') server('authSignUp', [st.user, pin, qa, true], pinDone, pinFail);
     else if (m === 'setup') server('authSetPin', [st.token || null, st.user, pin, qa], pinDone, pinFail);
     else if (m === 'change' || m === 'mine') server('authSetPin', [st.token, st.user, pin, qa], function (r) {
       PN.err.className = 'rga-err ok'; PN.err.textContent = 'PIN saved!'; setTimeout(function () { pinDone(r); }, 500);
@@ -1382,7 +1394,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-27b', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28a', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1430,6 +1442,7 @@ window.RubenAuth = (function () {
     server('msgState', [session.token, PAGE_ID], function (r) {
       msgBusy = false; if (!r) return;
       var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
+      MS.radio = r.radio !== false; if (r.probReplies > 0) problemNews(r.probReplies);
       MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true; MS.replies = r.replies || [];
       var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), still = {};
       inc.forEach(function (f) { still[String(f.u).toLowerCase()] = 1; });
@@ -1485,7 +1498,7 @@ window.RubenAuth = (function () {
     var who = m.mine ? 'You' : m.n;
     if (m.kind === 'invite') { var gi = gameInfo(m.data && m.data.g); return gi[2] + ' ' + (m.mine ? 'You invited them to play ' : m.n + ' invited you to play ') + gi[1]; }
     if (m.kind === 'sys') return m.body;
-    if (m.kind === 'reply') { var gq = gameInfo(m.data && m.data.g); return who + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gq[1]; }
+    if (m.kind === 'reply') { var gq = gameInfo(m.data && m.data.g); if (m.data && m.data.note) return who + ': “' + m.data.note + '”'; return who + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gq[1]; }
     return who + ': ' + m.body;
   }
 
@@ -1518,6 +1531,8 @@ window.RubenAuth = (function () {
       '.rgm-mid small{color:#97a1b0;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.rgm-un{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:700 12px/22px Inter;text-align:center}' +
       '.rgm-t{flex:none;color:#97a1b0;font-size:12px}' +
+      '.rgm-toast{flex-wrap:wrap}.rgm-trow{display:flex;gap:6px;align-items:center;width:100%;padding-left:34px;box-sizing:border-box}.rgm-au{border:1px solid #2a3240;background:#1b212b;color:#c9d1dd;border-radius:999px;padding:5px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;margin-left:auto;box-shadow:none}.rgm-au.on{border-color:#52f502;color:#d8ffc4;background:#1f3214}' +
+      '.rgm-note{flex:1;min-width:0;background:#0f141b;border:1px solid #2a3240;border-radius:8px;color:#e9edf3;padding:6px 8px;font:14px Inter,sans-serif}.rgm-nc{font-size:11px;color:#97a1b0}.rgm-sent{color:#9fe08a}.rgf-inv.note{color:#ffd27a;border-color:#6d5a2f}' +
       '.rgm-chip{flex:none;font:600 11.5px Inter,sans-serif;padding:3px 8px;border-radius:999px;border:1px solid #2a3240;color:#97a1b0}.rgm-chip.accepted{color:#7fd99a;border-color:#2f6d3f}.rgm-chip.declined{color:#ff9d8a;border-color:#6d2f2f}.rgm-chip.pending{color:#ffd27a;border-color:#6d5a2f}' +
       '.rgm-tabs button{font-size:13px;height:auto;min-height:36px;padding:4px;line-height:1.15;min-width:0;white-space:normal}' +
       // (rows fit the panel: long names and times wrap onto a second line rather than pushing the panel sideways)
@@ -1637,7 +1652,7 @@ window.RubenAuth = (function () {
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
-        var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '');
+        var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.note ? ' · “' + iv.note + '”' : '') + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '');
         var right = [];
         var chip = el('span', 'rgm-chip ' + iv.st, st); right.push(chip);
         if (!iv.mine && iv.st === 'pending') {
@@ -1958,7 +1973,9 @@ window.RubenAuth = (function () {
           var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n)); mid.appendChild(el('small', '', PAGE_NAME[f.pg] || 'online')); r.appendChild(mid);
           var k = f.u.toLowerCase() + '|' + code, done = sent[k] && Date.now() - sent[k] < 120000;
           var ans = sent[k] ? answerFrom(f.u, opts.game, code, sent[k]) : null;
-          var bt = el('button', 'rgf-inv' + (ans === false ? ' no' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done && ans !== false;
+          var isNote = typeof ans === 'string';
+          var bt = el('button', 'rgf-inv' + (ans === false ? ' no' : isNote ? ' note' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : isNote ? '“' + ans + '”' : done ? 'Invited ✓' : 'Invite'); bt.type = 'button'; bt.disabled = !!done && ans !== false;
+          if (isNote) bt.title = f.n + ' says: ' + ans;
           if (ans === false) bt.title = f.n + ' said no thanks. Invite again?';
           bt.addEventListener('click', function () {
             bt.disabled = true; bt.textContent = '…'; err.textContent = '';
@@ -2048,6 +2065,137 @@ window.RubenAuth = (function () {
   }
 
   // ---- answering an invite (the friend who sent it sees yes or no in their lobby) ----
+  // ---------------------------------------------------------------- the Rules, Safety Policies, Report a Problem
+  var RULES = [
+    'Be kind: no bullying, teasing or harassment.',
+    'No bad words: no profanity or vulgarity in names, messages or on the radio.',
+    'Keep it private: never share your address, phone number, school or PIN.',
+    'Play as yourself: only use your own player, and keep your PIN secret.',
+    'Play fair: no cheating.',
+    'Report any bad behavior or problems to the site administrators (Report a Problem in your player menu).'
+  ];
+  // a simple page in a box (title, then whatever goes in it)
+  function sheet(title, wide) {
+    pinCss(); msgCss();
+    var modal = el('div', 'rga rga-modal rgp'), card = el('div', 'rga-card rgs-card' + (wide ? ' wide' : '')); modal.appendChild(card);
+    var x = el('button', 'rgs-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); card.appendChild(x);
+    card.appendChild(el('h2', '', title));
+    var body = el('div', 'rgs-body'); card.appendChild(body);
+    function close() { modal.remove(); }
+    x.addEventListener('click', close);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') close(); }); });
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    if (!document.getElementById('rgsCss')) {
+      var css = document.createElement('style'); css.id = 'rgsCss';
+      css.textContent = '.rgs-card{position:relative;max-height:88vh;overflow:auto}.rgs-card.wide{width:min(560px,100%)}.rgs-x{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:10px;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;cursor:pointer;font-size:16px;box-shadow:none}' +
+        '.rgs-body{color:#c9d1dd;font:14.5px/1.5 Inter,system-ui,sans-serif;text-align:left}.rgs-body h3{font:700 16px Outfit,Inter,sans-serif;color:#e9edf3;margin:14px 0 4px}.rgs-body ul,.rgs-body ol{margin:4px 0;padding-left:22px}.rgs-body li{margin:2px 0}' +
+        '.rgs-seg{display:flex;gap:6px;margin:4px 0 10px}.rgs-seg button{flex:1;border:1px solid #2a3240;background:#1b212b;color:#c9d1dd;border-radius:10px;padding:9px 6px;font:600 14px Inter,sans-serif;cursor:pointer;box-shadow:none}.rgs-seg button.on{border-color:#52f502;background:#1f3214;color:#d8ffc4}' +
+        '.rgs-body select,.rgs-body textarea,.rgs-body input[type=text]{width:100%;box-sizing:border-box;background:#0f141b;border:1px solid #2a3240;border-radius:10px;color:#e9edf3;padding:9px 10px;font:14.5px Inter,sans-serif}.rgs-body textarea{min-height:110px;resize:vertical}' +
+        '.rgs-body label.rgs-l{display:block;font:600 13px Inter,sans-serif;color:#97a1b0;margin:10px 0 4px}.rgs-note{font-size:12px;color:#97a1b0;text-align:right}.rgs-thanks{text-align:center;padding:10px 0}.rgs-thanks b{display:block;font:700 20px Outfit,Inter,sans-serif;color:#9fe08a;margin-bottom:6px}' +
+        '.rgs-rep{border:1px solid #2a3240;border-radius:12px;padding:10px 12px;margin:8px 0;background:#141a22}.rgs-rep .t{font-size:12px;color:#97a1b0}.rgs-rep .a{margin-top:6px;padding:8px 10px;border-radius:10px;background:#1f3214;color:#d8ffc4}.rgs-rep.fresh{border-color:#52f502}';
+      document.head.appendChild(css);
+    }
+    document.body.appendChild(modal);
+    return { modal: modal, card: card, body: body, close: close };
+  }
+  function openSafety() {
+    closeAllMenus();
+    var S = sheet('Safety Policies', true), b = S.body;
+    b.innerHTML = '<p>Ruben Games is a family arcade. Here\'s everything that keeps it safe and friendly.</p>' +
+      '<h3>The Rules</h3><ol>' + RULES.map(function (r) { return '<li>' + escH(r) + '</li>'; }).join('') + '</ol>' +
+      '<h3>Signing in</h3><ul><li>Everyone signs in to play: no guests and no watching without an account.</li><li>Each player has a secret 5-number PIN. Five wrong tries locks the player for 30 minutes.</li>' +
+      '<li>Forgotten PINs are reset with your own security questions, or by an administrator.</li><li>Everyone agrees to the Rules when they make an account.</li></ul>' +
+      '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
+      '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
+      '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
+      '<h3>The team radio</h3><ul><li>Audio is <b>off</b> until you turn it on, every time.</li><li>In the lobby everyone there can talk; once the game starts you only hear your own team.</li>' +
+      '<li>You can mute yourself, or mute any other player, at any time.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
+      '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
+      '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
+  }
+  function escH(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  var probShown = 0;
+  function problemNews(n) {
+    if (n <= probShown) return; probShown = n;
+    bubble('📬', 'An administrator answered your report.', [['Read it', function () { openReport('mine'); }, 'go']], 15000);
+  }
+  function openReport(tab) {
+    if (!session) return;
+    closeAllMenus();
+    var S = sheet('Report a Problem', true), b = S.body;
+    var seg = el('div', 'rgs-seg'), tN = el('button', '', 'New report'), tM = el('button', '', 'My reports'); tN.type = tM.type = 'button';
+    seg.appendChild(tN); seg.appendChild(tM); b.appendChild(seg);
+    var box = el('div'); b.appendChild(box);
+    tN.addEventListener('click', function () { newForm(); }); tM.addEventListener('click', function () { mine(); });
+    function mark(t) { tN.className = t === 'new' ? 'on' : ''; tM.className = t === 'mine' ? 'on' : ''; }
+    function newForm() {
+      mark('new'); box.innerHTML = '';
+      box.appendChild(el('label', 'rgs-l', 'What\'s the problem with?'));
+      var kind = el('div', 'rgs-seg'), kG = el('button', '', '🎮 A game'), kP = el('button', '', '🙋 A player'); kG.type = kP.type = 'button';
+      kind.appendChild(kG); kind.appendChild(kP); box.appendChild(kind);
+      var which = el('div'); box.appendChild(which);
+      box.appendChild(el('label', 'rgs-l', 'What happened?'));
+      var ta = document.createElement('textarea'); ta.maxLength = 1000; ta.placeholder = 'Tell us what happened, and when.'; box.appendChild(ta);
+      var cnt = el('div', 'rgs-note', '0/1000'); box.appendChild(cnt); ta.addEventListener('input', function () { cnt.textContent = ta.value.length + '/1000'; });
+      var err = el('div', 'rga-err'); box.appendChild(err);
+      var go = el('button', 'rga-go', 'Submit'); go.type = 'button'; box.appendChild(go);
+      var k = 'game', sel = null;
+      function pick(kk) {
+        k = kk; kG.className = k === 'game' ? 'on' : ''; kP.className = k === 'player' ? 'on' : ''; which.innerHTML = '';
+        which.appendChild(el('label', 'rgs-l', k === 'game' ? 'Which game?' : 'Which player?'));
+        sel = document.createElement('select');
+        if (k === 'game') {
+          GAMES_LIST.forEach(function (g) { var o = document.createElement('option'); o.value = g[0]; o.textContent = g[2] + ' ' + g[1]; sel.appendChild(o); });
+          var o2 = document.createElement('option'); o2.value = 'site'; o2.textContent = '🌐 The website (sign-in, messages, menus…)'; sel.appendChild(o2);
+        } else {
+          var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Loading players…'; sel.appendChild(o0);
+          server('authList', [], function (list) {
+            sel.innerHTML = ''; var o1 = document.createElement('option'); o1.value = ''; o1.textContent = 'Pick a player'; sel.appendChild(o1);
+            var me = session ? String(session.user).toLowerCase() : '';
+            // (friends first, then everyone)
+            var fr = {}; (MS.friends || []).forEach(function (f) { if (f.st === 'friend') fr[String(f.u).toLowerCase()] = 1; });
+            list.filter(function (p) { return String(p.u).toLowerCase() !== me; }).sort(function (a, b2) { return (fr[String(b2.u).toLowerCase()] ? 1 : 0) - (fr[String(a.u).toLowerCase()] ? 1 : 0) || (a.n.toLowerCase() < b2.n.toLowerCase() ? -1 : 1); })
+              .forEach(function (p) { var o = document.createElement('option'); o.value = p.u; o.textContent = p.n + (p.n.toLowerCase() !== String(p.u).toLowerCase() ? ' (' + p.u + ')' : ''); sel.appendChild(o); });
+          }, function () {});
+        }
+        which.appendChild(sel);
+      }
+      kG.addEventListener('click', function () { pick('game'); }); kP.addEventListener('click', function () { pick('player'); });
+      pick('game');
+      go.addEventListener('click', function () {
+        err.textContent = '';
+        if (!sel.value) { err.textContent = 'Pick the player the problem was with.'; return; }
+        if (ta.value.trim().length < 5) { err.textContent = 'Please say what happened (a sentence or two).'; return; }
+        go.disabled = true;
+        server('problemReport', [session.token, k, sel.value, ta.value], function () {
+          box.innerHTML = '<div class="rgs-thanks"><b>Thank you!</b>Thanks for sending your report, and for helping keep Ruben Games safe. An administrator will read it soon, and if they write back you\'ll see it under <i>My reports</i>.</div>';
+          var ok = el('button', 'rga-go', 'Done'); ok.type = 'button'; ok.addEventListener('click', S.close); box.appendChild(ok);
+        }, function (e) { go.disabled = false; err.textContent = errText(e); });
+      });
+    }
+    function mine() {
+      mark('mine'); box.innerHTML = '<p>Loading…</p>';
+      server('problemMine', [session.token], function (list) {
+        box.innerHTML = ''; probShown = 0;
+        if (!list.length) { box.appendChild(el('p', '', 'You haven\'t sent any reports.')); return; }
+        list.forEach(function (r) {
+          var d = el('div', 'rgs-rep' + (r.fresh ? ' fresh' : ''));
+          d.appendChild(el('b', '', (r.kind === 'player' ? '🙋 About ' : '🎮 ') + r.about));
+          d.appendChild(el('div', 't', when(r.at) + ' · ' + (r.status === 'resolved' ? '✅ Resolved' : '⏳ Open')));
+          d.appendChild(el('div', '', r.body));
+          if (r.reply) d.appendChild(el('div', 'a', '💬 ' + r.reply));
+          box.appendChild(d);
+        });
+      }, function (e) { box.innerHTML = ''; box.appendChild(el('p', '', errText(e))); });
+    }
+    if (tab === 'mine') mine(); else newForm();
+  }
+
+  // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1 }, NOTE_MAX = 16;
+  function radioWant(on) { try { if (store) store.setItem('rgRadioWant', on ? '1' : '0'); } catch (e) {} RADIO_WANT = on ? 1 : 0; }
+  var RADIO_WANT = (function () { try { return store && store.getItem('rgRadioWant') === '1' ? 1 : 0; } catch (e) { return 0; } })();
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
@@ -2062,7 +2210,7 @@ window.RubenAuth = (function () {
     var lu = String(u).toLowerCase(), r = (MS.replies || []).filter(function (x) {
       return String(x.u).toLowerCase() === lu && x.data && x.data.g === game && String(x.data.code || '') === String(code || '') && x.at >= since - 5000;
     })[0];
-    return r ? !!r.data.ok : null;
+    return r ? (r.data.note ? String(r.data.note) : !!r.data.ok) : null;        // (or their short note, like "5 min!")
   }
   // ---- little bubbles in the corner: a friend request (accept or decline right there), a friend saying no to an invite ----
   var bubbleBox = null;
@@ -2094,8 +2242,9 @@ window.RubenAuth = (function () {
   function bubbleReply(m) {
     if (seenRep[m.id]) return;
     seenRep[m.id] = 1; try { if (store) store.setItem('rgSeenRep', JSON.stringify(seenRep)); } catch (e) {}
-    if (!m.data || m.data.ok) return;                       // (a yes shows up as the friend arriving)
     if (Date.now() - m.at > 5 * 60000) return;
+    if (m.data && m.data.note) { bubble('💬', m.n + ' says: “' + m.data.note + '”', null, 10000); return; }
+    if (!m.data || m.data.ok) return;                       // (a yes shows up as the friend arriving)
     bubble('🙅', m.n + ' declined your invitation to ' + gameInfo(m.data.g)[1] + '.', null, 10000);
   }
   // ---- invites pop up wherever you are ----
@@ -2109,9 +2258,21 @@ window.RubenAuth = (function () {
     t.appendChild(el('span', 'e', gi[2]));
     var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to play ' + gi[1])); t.appendChild(mid);
     var j = el('button', 'rgm-sm go', 'Accept'), x = el('button', 'rgm-sm no', 'Decline'); j.type = x.type = 'button';
-    j.addEventListener('click', function () { t.remove(); answerInvite(m, true); });
+    var radioOk = MS.radio !== false && RADIO_GAMES[m.data && m.data.g], au = el('button', 'rgm-au', '🔇 Audio off'), auOn = false; au.type = 'button';
+    au.title = 'Talk with the other players on the team radio (you can mute anyone, any time)';
+    au.addEventListener('click', function () { auOn = !auOn; au.textContent = auOn ? '🎙️ Audio on' : '🔇 Audio off'; au.classList.toggle('on', auOn); });
+    j.addEventListener('click', function () { t.remove(); radioWant(radioOk && auOn); answerInvite(m, true); });
     x.addEventListener('click', function () { t.remove(); answerInvite(m, false); });
-    t.appendChild(j); t.appendChild(x);
+    var row = el('div', 'rgm-trow'); row.appendChild(j); row.appendChild(x); if (radioOk) row.appendChild(au); t.appendChild(row);
+    var nrow = el('form', 'rgm-trow'), ni = document.createElement('input'), ns = el('button', 'rgm-sm', 'Send'); ns.type = 'submit';
+    ni.maxLength = NOTE_MAX; ni.placeholder = 'Or send a quick message'; ni.className = 'rgm-note'; ni.autocomplete = 'off';
+    var nc = el('span', 'rgm-nc', '0/' + NOTE_MAX); ni.addEventListener('input', function () { nc.textContent = ni.value.length + '/' + NOTE_MAX; });
+    nrow.appendChild(ni); nrow.appendChild(nc); nrow.appendChild(ns); t.appendChild(nrow);
+    nrow.addEventListener('submit', function (e) {
+      e.preventDefault(); var v = ni.value.trim(); if (!v || !session) return; ns.disabled = true;
+      server('inviteNote', [session.token, m.id, v], function (r) { nrow.innerHTML = ''; nrow.appendChild(el('small', 'rgm-sent', 'Sent: “' + r.note + '”')); }, function (er) { ns.disabled = false; ni.value = ''; ni.placeholder = errText(er); });
+    });
+    ['keyup', 'keypress'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     toastBox.appendChild(t);
     setTimeout(function () { if (t.parentNode) t.remove(); }, 120000);
@@ -2141,6 +2302,262 @@ window.RubenAuth = (function () {
     }, function (e) { if (isAuthErr(e)) expired(); });
   });
 
+  // ================================================================ the team radio
+  // Voice chat between the players in a game room, straight from one player's device to another's (WebRTC): nothing
+  // passes through the website and nothing is recorded. In the lobby everyone there can talk; once the game starts you
+  // only hear (and are only heard by) your own team. Off until you turn it on; you can mute yourself or anyone else.
+  // The game passes the radio's few messages along its own room connection, as numbers (that's all a game room carries):
+  //   40 [on, mic on]  "my radio's on (or off)", every couple of seconds
+  //   41 [to, what, id, part, parts, bytes, ...]  a connection offer or answer for one player, in parts
+  var RADIO = (function () {
+    var ready = false, pendingSdp = [], G = null, on = false, micOn = true, stream = null, peers = {}, muted = {}, heard = {}, sendQ = [], sendT = null, uiBuilt = false, ui = {}, loopT = null, actxR = null;
+    var ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+    try { muted = JSON.parse(localStorage.getItem('rgRadioMuted') || '{}') || {}; } catch (e) { muted = {}; }
+    function h32(id) { var h = 7; id = String(id); for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
+    function allowed() { return !!(window.RTCPeerConnection && G && MS.radio !== false && session); }
+    // ---- sending: a queue, a part every 90 ms (the room has a speed limit, and the game shares it) ----
+    function send(arr) { sendQ.push(arr); if (!sendT) pump(); }
+    function pump() { if (!sendQ.length) { sendT = null; return; } var a = sendQ.shift(); try { G.send(a); } catch (e) {} sendT = setTimeout(pump, 90); }
+    function presence() { if (G) send([40, on ? 1 : 0, on && micOn ? 1 : 0]); }
+    // ---- text in numbers: 3 letters per number ----
+    function pack(bytes) { var out = []; for (var i = 0; i < bytes.length; i += 3) out.push((bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0)); return out; }
+    function unpack(nums, len) { var b = new Uint8Array(nums.length * 3); for (var i = 0; i < nums.length; i++) { b[i * 3] = (nums[i] >> 16) & 255; b[i * 3 + 1] = (nums[i] >> 8) & 255; b[i * 3 + 2] = nums[i] & 255; } return b.slice(0, len); }
+    function squeeze(text) {
+      var raw = new TextEncoder().encode(text);
+      if (!window.CompressionStream) return Promise.resolve({ z: 0, b: raw });
+      return new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer().then(function (ab) { return { z: 1, b: new Uint8Array(ab) }; }, function () { return { z: 0, b: raw }; });
+    }
+    function unsqueeze(z, bytes) {
+      if (!z) return Promise.resolve(new TextDecoder().decode(bytes));
+      return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    }
+    var msgSeq = 1 + Math.floor(Math.random() * 1000), parts = {};
+    function sendSdp(to, what, sdp, useId) {
+      var id = useId || msgSeq++;
+      squeeze(sdp).then(function (r) {
+        var nums = pack(r.b), per = 110, n = Math.ceil(nums.length / per);
+        for (var i = 0; i < n; i++) send([41, h32(to), what + (r.z ? 10 : 0), id, i, n, r.b.length].concat(nums.slice(i * per, (i + 1) * per)));
+      });
+    }
+    // ---- one connection per other player who has the radio on ----
+    function peerFor(id) {
+      var P = peers[id]; if (P) return P;
+      P = peers[id] = { id: id, pc: null, audio: null, level: 0, state: 'new', t0: Date.now(), sender: null, ana: null, buf: null };
+      return P;
+    }
+    function closePeer(id) {
+      var P = peers[id]; if (!P) return;
+      try { if (P.pc) P.pc.close(); } catch (e) {}
+      if (P.audio) { try { P.audio.srcObject = null; P.audio.remove(); } catch (e) {} }
+      delete peers[id];
+    }
+    function newPc(P) {
+      var pc = new RTCPeerConnection({ iceServers: ICE });
+      P.pc = pc; P.state = 'connecting'; P.t0 = Date.now();
+      var track = stream && stream.getAudioTracks()[0];
+      if (track) P.sender = pc.addTrack(track, stream); else pc.addTransceiver('audio', { direction: 'recvonly' });
+      pc.ontrack = function (e) {
+        var a = P.audio || (P.audio = document.createElement('audio')); a.autoplay = true; a.srcObject = e.streams[0] || new MediaStream([e.track]);
+        a.style.display = 'none'; if (!a.parentNode) document.body.appendChild(a);
+        var pr = a.play(); if (pr && pr.catch) pr.catch(function () { needTap(true); });
+        try { var c = ctx(); if (c) { var src = c.createMediaStreamSource(a.srcObject); P.ana = c.createAnalyser(); P.ana.fftSize = 256; P.buf = new Uint8Array(P.ana.fftSize); src.connect(P.ana); } } catch (er) {}
+        gate();
+      };
+      var upd = function () {
+        var s = pc.connectionState, i = pc.iceConnectionState;
+        P.state = s === 'connected' || i === 'connected' || i === 'completed' ? 'on' : s === 'failed' || i === 'failed' ? 'failed' : 'connecting';
+        if (P.state === 'on') P.t0 = Date.now();
+        if (s === 'failed' || s === 'closed' || i === 'failed') { if (P.pc === pc) closePeer(P.id); }
+        render();
+      };
+      pc.onconnectionstatechange = upd; pc.oniceconnectionstatechange = upd;
+      return pc;
+    }
+    function iceDone(pc) {
+      return new Promise(function (res) {
+        if (pc.iceGatheringState === 'complete') return res();
+        var t = setTimeout(res, 2500);
+        pc.addEventListener('icegatheringstatechange', function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+      });
+    }
+    function call(id) {               // (the player whose id sorts first makes the offer)
+      var P = peerFor(id); if (P.pc) return;
+      var pc = newPc(P);
+      P.offerId = msgSeq++;
+      pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return iceDone(pc); }).then(function () { if (P.pc === pc) { P.offerSdp = pc.localDescription.sdp; P.offerAt = Date.now(); sendSdp(id, 1, P.offerSdp, P.offerId); } }).catch(function () { closePeer(id); });
+    }
+    function onSdp(from, what, sdp, mid) {
+      if (!on) return;
+      if (!ready) { pendingSdp.push([from, what, sdp, mid]); return; }        // (still waiting for the microphone)
+      if (what === 1) {
+        var A = peers[from];
+        if (A && A.answeredMid === mid) { if (A.answerSdp) sendSdp(from, 2, A.answerSdp, mid); return; }     // (the same offer again: our answer must have gone astray)
+        closePeer(from);
+        var P = peerFor(from), pc = newPc(P);
+        pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
+          .then(function () { return iceDone(pc); }).then(function () { if (P.pc === pc) { P.answeredMid = mid; P.answerSdp = pc.localDescription.sdp; sendSdp(from, 2, P.answerSdp, mid); } }).catch(function () { closePeer(from); });
+      } else if (what === 2) {
+        var Q = peers[from]; if (Q && Q.pc && Q.pc.signalingState === 'have-local-offer' && Q.offerId === mid) Q.pc.setRemoteDescription({ type: 'answer', sdp: sdp }).catch(function () { closePeer(from); });
+      }
+    }
+    // ---- who hears whom: everyone in the lobby; only your team in the game; never someone you muted ----
+    function sameSide(id) { var mine = G.team(G.me()), theirs = G.team(id); return mine === null || mine === undefined || theirs === null || theirs === undefined ? true : mine === theirs; }
+    function gate() {
+      if (!G) return;
+      var track = stream && stream.getAudioTracks()[0];
+      if (track) track.enabled = micOn;
+      Object.keys(peers).forEach(function (id) {
+        var P = peers[id], ok = sameSide(id);
+        if (P.audio) P.audio.muted = !ok || !!muted[nameOf(id).toLowerCase()];
+        if (P.sender && track) { var want = ok ? track : null; if (P.sender.track !== want) { try { P.sender.replaceTrack(want); } catch (e) {} } }
+      });
+    }
+    function nameOf(id) { var p = (G && G.peers() || []).filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'Player'; }
+    // ---- the regular look round: who's here with their radio on; connect, drop, re-gate ----
+    function loop() {
+      if (!G) return;
+      var here = {}; (G.peers() || []).forEach(function (p) { here[p.id] = p; });
+      Object.keys(heard).forEach(function (id) { if (!here[id] || (Date.now() - heard[id].t > 30000 && !(peers[id] && peers[id].state === 'on'))) delete heard[id]; });   // (a tab in the background speaks up less often)
+      var me = G.me();
+      if (on && ready && me) {
+        Object.keys(heard).forEach(function (id) {
+          if (!heard[id].on) { closePeer(id); return; }
+          var P = peers[id];
+          if (P && P.pc && P.state !== 'on' && Date.now() - P.t0 > 25000 && String(me) < String(id)) { closePeer(id); P = null; }       // (stuck: the caller tries again)
+          if (!P && String(me) < String(id)) call(id);
+          else if (P && P.offerSdp && P.pc && P.pc.signalingState === 'have-local-offer' && Date.now() - P.offerAt > 8000) { P.offerAt = Date.now(); sendSdp(id, 1, P.offerSdp, P.offerId); }   // (no answer yet: ask again)
+        });
+      }
+      Object.keys(peers).forEach(function (id) { if (!on || !here[id] || !heard[id] || !heard[id].on) closePeer(id); });
+      gate(); levels(); render();
+    }
+    function ctx() { if (!actxR) { try { actxR = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (actxR.state === 'suspended') actxR.resume(); return actxR; }
+    var myAna = null, myBuf = null;
+    function lvl(ana, buf) { if (!ana) return 0; ana.getByteTimeDomainData(buf); var m = 0; for (var i = 0; i < buf.length; i++) { var v = Math.abs(buf[i] - 128); if (v > m) m = v; } return m / 128; }
+    function levels() { Object.keys(peers).forEach(function (id) { var P = peers[id]; P.level = lvl(P.ana, P.buf); }); ui.myLevel = on && micOn ? lvl(myAna, myBuf) : 0; }
+    // ---- turning it on and off ----
+    function turnOn() {
+      if (!allowed()) return;
+      if (on) return;
+      on = true; micOn = true; ready = false; pendingSdp = []; render();
+      var done = function () { ready = true; var q = pendingSdp; pendingSdp = []; q.forEach(function (a) { onSdp(a[0], a[1], a[2], a[3]); }); presence(); loop(); };
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }).then(function (s) {
+          if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+          stream = s;
+          try { var c = ctx(); if (c) { myAna = c.createAnalyser(); myAna.fftSize = 256; myBuf = new Uint8Array(256); c.createMediaStreamSource(s).connect(myAna); } } catch (e) {}
+          done();
+        }, function () { stream = null; ui.noMic = true; done(); });        // (no microphone, or not allowed: you can still listen)
+      } else done();
+    }
+    function turnOff() {
+      on = false; ready = false; pendingSdp = [];
+      Object.keys(peers).forEach(closePeer);
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+      myAna = null; presence(); render();
+    }
+    function toggleMic() { if (!on) return; micOn = !micOn; gate(); presence(); render(); }
+    function muteName(name) { var k = String(name).toLowerCase(); if (muted[k]) delete muted[k]; else muted[k] = 1; try { localStorage.setItem('rgRadioMuted', JSON.stringify(muted)); } catch (e) {} gate(); render(); }
+    var tapWanted = false;
+    function needTap(v) { tapWanted = v; render(); }
+    document.addEventListener('pointerdown', function () {
+      if (!tapWanted) return; tapWanted = false;
+      ctx(); Object.keys(peers).forEach(function (id) { var a = peers[id].audio; if (a) { var p = a.play(); if (p && p.catch) p.catch(function () {}); } }); render();
+    }, true);
+    // ---- the radio button and its panel ----
+    function buildUi() {
+      if (uiBuilt) return; uiBuilt = true; msgCss();
+      var css = document.createElement('style');
+      css.textContent = '.rgr{position:fixed;left:14px;bottom:14px;z-index:1001;font:14px Inter,system-ui,sans-serif;color:#e9edf3}.rgr-b{display:flex;align-items:center;gap:6px;border:1px solid #2a3240;background:rgba(18,22,30,0.88);color:#e9edf3;border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}' +
+        '.rgr-b.on{border-color:#52f502}.rgr-b.mute{border-color:#ff8a65}.rgr-lv{width:6px;height:16px;border-radius:3px;background:#2a3240;position:relative;overflow:hidden}.rgr-lv i{position:absolute;left:0;right:0;bottom:0;background:#52f502}' +
+        '.rgr-p{position:absolute;left:0;bottom:48px;width:min(320px,86vw);background:#141a22;border:1px solid #2a3240;border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}.rgr-p h4{margin:0 0 6px;font:700 16px Outfit,Inter,sans-serif}.rgr-p p{margin:4px 0 8px;color:#97a1b0;font-size:13px;line-height:1.4}' +
+        '.rgr-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #1e2530}.rgr-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rgr-row small{color:#97a1b0;white-space:nowrap}.rgr-dot{width:9px;height:9px;border-radius:50%;background:#2a3240;flex:none}.rgr-dot.talk{background:#52f502;box-shadow:0 0 8px #52f502}' +
+        '.rgr-p button.s{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:4px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}.rgr-p button.s.on{border-color:#ff8a65;color:#ffb199}.rgr-p .big{width:100%;margin-top:8px;border:none;border-radius:10px;padding:10px;font:700 14.5px Inter,sans-serif;cursor:pointer;background:#52f502;color:#0c1a05}.rgr-p .big.off{background:#2a3240;color:#e9edf3}';
+      document.head.appendChild(css);
+      var w = el('div', 'rga rgr'), b = el('button', 'rgr-b'), p = el('div', 'rgr-p'); b.type = 'button'; p.hidden = true;
+      w.appendChild(p); w.appendChild(b); document.body.appendChild(w);
+      b.addEventListener('click', function (e) { e.stopPropagation(); p.hidden = !p.hidden; render(); try { b.blur(); } catch (er) {} });
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup', 'wheel'].forEach(function (t) { w.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      document.addEventListener('pointerdown', function (e) { if (!w.contains(e.target)) p.hidden = true; });
+      ui = { w: w, b: b, p: p };
+    }
+    var lastHtml = '';
+    function render() {
+      if (!G || !uiBuilt) return;
+      var ok = allowed(); ui.w.hidden = !ok; if (!ok) return;
+      var talking = on && micOn && ui.myLevel > 0.08;
+      ui.b.className = 'rgr-b' + (on ? (micOn ? ' on' : ' mute') : '');
+      var bt = on ? (micOn ? '🎙️ Radio' : '🔇 Muted') : '📻 Radio off';
+      if (ui.b._t !== bt + talking) { ui.b._t = bt + talking; ui.b.innerHTML = ''; ui.b.appendChild(document.createTextNode(bt)); if (on && micOn) { var lv = el('span', 'rgr-lv'), i = el('i'); i.style.height = talking ? '100%' : '20%'; lv.appendChild(i); ui.b.appendChild(lv); } }
+      if (ui.p.hidden) return;
+      var list = (G.peers() || []), html = '';
+      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].on, sameSide(x.id)]; })]);
+      if (key === lastHtml) return; lastHtml = key;
+      var p = ui.p; p.innerHTML = '';
+      p.appendChild(el('h4', '', '📻 Team radio'));
+      if (!on) {
+        p.appendChild(el('p', '', 'Talk with the other players here. In the lobby everyone can hear you; once the game starts, only your team. You can mute anyone, any time. Nothing is recorded.'));
+        var go = el('button', 'big', 'Turn on the radio'); go.type = 'button'; go.addEventListener('click', function () { turnOn(); }); p.appendChild(go);
+        return;
+      }
+      if (ui.noMic) p.appendChild(el('p', '', 'No microphone (or it isn\'t allowed), so you can listen but not talk.'));
+      if (tapWanted) p.appendChild(el('p', '', '🔊 Click anywhere to hear the radio.'));
+      var me = el('div', 'rgr-row'); me.appendChild(el('span', 'rgr-dot' + (on && micOn && ui.myLevel > 0.08 ? ' talk' : ''))); me.appendChild(el('b', '', 'You'));
+      var mm = el('button', 's' + (micOn ? '' : ' on'), micOn ? 'Mute me' : 'Unmute me'); mm.type = 'button'; mm.addEventListener('click', toggleMic); me.appendChild(mm); p.appendChild(me);
+      if (!list.length) p.appendChild(el('p', '', 'Nobody else is here yet.'));
+      list.forEach(function (x) {
+        var P = peers[x.id], r = el('div', 'rgr-row'), mu = !!muted[String(x.name).toLowerCase()], side = sameSide(x.id), hasOn = heard[x.id] && heard[x.id].on;
+        r.appendChild(el('span', 'rgr-dot' + (P && P.level > 0.08 && side && !mu ? ' talk' : '')));
+        r.appendChild(el('b', '', x.name));
+        r.appendChild(el('small', '', !hasOn ? 'radio off' : !side ? 'other team' : !P || P.state !== 'on' ? 'connecting…' : mu ? 'muted' : ''));
+        var mb = el('button', 's' + (mu ? ' on' : ''), mu ? 'Unmute' : 'Mute'); mb.type = 'button'; mb.addEventListener('click', function () { muteName(x.name); }); r.appendChild(mb);
+        p.appendChild(r);
+      });
+      var off = el('button', 'big off', 'Turn the radio off'); off.type = 'button'; off.addEventListener('click', turnOff); p.appendChild(off);
+      p.appendChild(el('p', '', 'Tip: press B to mute or unmute yourself.'));
+    }
+    window.addEventListener('keydown', function (e) {
+      if (!G || !on || e.repeat) return;
+      if (/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+      if (e.code === 'KeyB') { toggleMic(); }
+    });
+    return {
+      // a game's lobby (or round) with other people in it: g = { game, send(numbers), me() → my id, peers() → [{ id, name }], team(id) → team, or null for everyone }
+      attach: function (g) {
+        if (G === g) return;
+        G = g; buildUi(); heard = {};
+        clearInterval(loopT); loopT = setInterval(function () { loop(); }, 500);
+        clearInterval(ui.presT); ui.presT = setInterval(presence, 2500);
+        if (RADIO_WANT) { RADIO_WANT = 0; try { if (store) store.removeItem('rgRadioWant'); } catch (e) {} if (allowed()) turnOn(); }     // (said yes to audio on the invitation)
+        render();
+      },
+      detach: function () { if (!G) return; turnOff(); G = null; clearInterval(loopT); clearInterval(ui.presT); if (uiBuilt) ui.w.hidden = true; },
+      // the game hands over the radio's messages from its room (type 40 or 41)
+      onNet: function (from, d) {
+        if (!G) return;
+        if (d[0] === 40) {
+          var was = heard[from] && heard[from].on; heard[from] = { on: d[1] === 1, mic: d[2] === 1, t: Date.now() };
+          if (!was && d[1] === 1 && on) presence();                   // (they just turned theirs on: tell them ours is)
+          return;
+        }
+        if (d[0] !== 41 || !on || d[1] !== h32(G.me())) return;
+        var what = d[2] % 10, z = d[2] >= 10 ? 1 : 0, id = from + ':' + d[3], part = d[4], n = d[5], len = d[6];
+        var M = parts[id] || (parts[id] = { got: 0, n: n, chunks: [], t: Date.now() });
+        if (!M.chunks[part]) { M.chunks[part] = d.slice(7); M.got++; }
+        if (M.got < M.n) return;
+        delete parts[id];
+        var all = []; M.chunks.forEach(function (c) { all = all.concat(c); });
+        var mid = d[3];
+        unsqueeze(z, unpack(all, len)).then(function (sdp) { onSdp(from, what, sdp, mid); }, function () {});
+      },
+      isOn: function () { return on; },
+      queue: function () { return [sendQ.length, !!sendT]; },
+      peerStates: function () { return Object.keys(peers).map(function (id) { var P = peers[id]; return { id: id, state: P.state, heard: !!(P.audio && !P.audio.muted), sending: !!(P.sender && P.sender.track), sig: P.pc && P.pc.signalingState, ice: P.pc && P.pc.iceConnectionState, cand: P.pc && P.pc.localDescription ? (P.pc.localDescription.sdp.match(/a=candidate/g) || []).length : -1 }; }); },
+      refresh: function () { gate(); render(); },
+      off: turnOff
+    };
+  })();
+
   return {
     available: !!hasServer,
     token: function () { return session ? session.token : null; },
@@ -2154,7 +2571,8 @@ window.RubenAuth = (function () {
     avatar: myAvatar, avatarColors: AV_COLORS, avatarOptions: AV_OPTS, drawAvatar: drawAvatar, editAvatar: editAvatar,
     signedIn: function () { return !!session; },
     // friends and messages: open the panel, or invite friends to a game (from a game's lobby, with its room code)
-    openMessages: openMessages, friendsBox: friendsBox, onFriends: onFriends, friendsOnline: onlineCount, notifications: openNotif, changePin: changePin
+    openMessages: openMessages, friendsBox: friendsBox, onFriends: onFriends, friendsOnline: onlineCount, notifications: openNotif, changePin: changePin, report: openReport, safety: openSafety,
+    radio: RADIO
   };
 })();
 </script>
