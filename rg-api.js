@@ -6,7 +6,7 @@
   var API_URL = '/api';
   var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
                'authPinState', 'authSetPin', 'authRecoverStart', 'authRecover',
-               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatRename', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite', 'gameInvite', 'inviteReply', 'inviteClose', 'inviteHistory', 'inviteNote', 'problemReport', 'problemMine', 'apProblems', 'apProblemReply', 'apProblemDelete', 'apSetRadio', 'prefsSet',
+               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatRename', 'chatLeave', 'chatMessages', 'chatSend', 'chatInvite', 'gameInvite', 'inviteReply', 'inviteClose', 'inviteHistory', 'inviteNote', 'lobbySay', 'lobbyRead', 'problemReport', 'problemMine', 'apProblems', 'apProblemReply', 'apProblemDelete', 'apSetRadio', 'prefsSet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun', 'lbFunPlay',
                'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin', 'apUnlock'];
   function call(fn, args, ok, fail) {

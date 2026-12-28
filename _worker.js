@@ -193,8 +193,11 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28a';
+const SITE_VERSION = '2026-12-28c';
 const INVITE_MIN = 15;
+const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
+const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
+function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman)-\d{5}$/.test(r)) throw oops('That game room isn\'t there.'); return r; }
 const NOTE_MAX = 16;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
@@ -530,6 +533,32 @@ const API = {
     await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
     await c.postMessage(m.chat_id, s.id, 'reply', note, JSON.stringify({ g: d.g || '', code: d.code || '', note: note, ref: m.id }));
     return { ok: true, note: note };
+  },
+
+  /** Lobby chat in a game room ("props-12345"): kept polite like every other message, kept for a day. */
+  async lobbySay(c, token, room, text) {
+    const s = await c.session(token), now = Date.now();
+    room = cleanRoom(room);
+    let body = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!body) throw oops('Type a message.');
+    if (body.length > LOBBY_MAX) throw oops('Keep it to ' + LOBBY_MAX + ' letters or less.');
+    body = cleanMessage(body);
+    const recent = await c.first('SELECT COUNT(*) AS n FROM lobby_chat WHERE from_id = ? AND at > ?', s.id, now - 60000);
+    if (recent && recent.n >= LOBBY_PER_MIN) throw oops('Slow down a little: wait a few seconds and try again.');
+    const pl = await c.first('SELECT display_name FROM players WHERE id = ?', s.id);
+    const name = (pl && pl.display_name) || s.user || 'Player';
+    await c.run('INSERT INTO lobby_chat (room, from_id, name, body, at) VALUES (?, ?, ?, ?, ?)', room, s.id, name, body, now);
+    if (Math.random() < 0.05) await c.run('DELETE FROM lobby_chat WHERE at < ?', now - 86400000);
+    const r = await c.first('SELECT id FROM lobby_chat WHERE from_id = ? AND room = ? ORDER BY id DESC LIMIT 1', s.id, room);
+    return { ok: true, id: r ? r.id : 0 };
+  },
+  /** The room's chat after message `after` (0 = the last few), from the last 3 hours. */
+  async lobbyRead(c, token, room, after) {
+    const s = await c.session(token);
+    room = cleanRoom(room);
+    after = Math.max(0, Math.floor(Number(after) || 0));
+    const rows = await c.all('SELECT id, from_id, name, body, at FROM lobby_chat WHERE room = ? AND id > ? AND at > ? ORDER BY id DESC LIMIT 40', room, after, Date.now() - 3 * 3600000);
+    return rows.reverse().map(function (r) { return { id: r.id, n: r.name, body: r.body, at: r.at, mine: r.from_id === s.id }; });
   },
 
   /** Report a Problem: with a game (kind 'game', about = the game) or with a player (kind 'player', about = who). */
@@ -940,6 +969,7 @@ const API = {
     st.push(c.stmt('DELETE FROM chat_since WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM rules_ok WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM problems WHERE from_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM lobby_chat WHERE from_id = ?', p.id));
     st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
@@ -955,7 +985,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1279,7 +1309,9 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS problems (id INTEGER PRIMARY KEY AUTOINCREMENT, from_id TEXT NOT NULL, kind TEXT NOT NULL, about TEXT, about_name TEXT, body TEXT, created_at INTEGER, status TEXT NOT NULL, reply TEXT, replied_at INTEGER, seen INTEGER DEFAULT 1)',
   'CREATE INDEX IF NOT EXISTS problems_from ON problems (from_id, created_at)',
   // a short note sent back on an invitation ("5 min!")
-  'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)'
+  'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS lobby_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT, from_id TEXT, name TEXT, body TEXT, at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS lobby_chat_room ON lobby_chat (room, id)'
 ];
 
 // ============================================================================ avatars

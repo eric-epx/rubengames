@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank, The Wick, Opex and Fable. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=11"></script>
+<script src="rg-api.js?v=12"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1283,7 +1283,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28a', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28c', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1998,8 +1998,8 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The team radio</h3><ul><li>Audio is <b>off</b> until you turn it on, every time.</li><li>In the lobby everyone there can talk; once the game starts you only hear your own team.</li>' +
-      '<li>You can mute yourself, or mute any other player, at any time.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex and Sherman rooms, everyone in the lobby and the game can hear each other, whichever team they are on.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
   }
@@ -2083,8 +2083,6 @@ window.RubenAuth = (function () {
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
   var RADIO_GAMES = { props: 1, opex: 1, sherman: 1 }, NOTE_MAX = 16;
-  function radioWant(on) { try { if (store) store.setItem('rgRadioWant', on ? '1' : '0'); } catch (e) {} RADIO_WANT = on ? 1 : 0; }
-  var RADIO_WANT = (function () { try { return store && store.getItem('rgRadioWant') === '1' ? 1 : 0; } catch (e) { return 0; } })();
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
@@ -2147,12 +2145,9 @@ window.RubenAuth = (function () {
     t.appendChild(el('span', 'e', gi[2]));
     var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to play ' + gi[1])); t.appendChild(mid);
     var j = el('button', 'rgm-sm go', 'Accept'), x = el('button', 'rgm-sm no', 'Decline'); j.type = x.type = 'button';
-    var radioOk = MS.radio !== false && RADIO_GAMES[m.data && m.data.g], au = el('button', 'rgm-au', '🔇 Audio off'), auOn = false; au.type = 'button';
-    au.title = 'Talk with the other players on the team radio (you can mute anyone, any time)';
-    au.addEventListener('click', function () { auOn = !auOn; au.textContent = auOn ? '🎙️ Audio on' : '🔇 Audio off'; au.classList.toggle('on', auOn); });
-    j.addEventListener('click', function () { t.remove(); radioWant(radioOk && auOn); answerInvite(m, true); });
+    j.addEventListener('click', function () { t.remove(); answerInvite(m, true); });
     x.addEventListener('click', function () { t.remove(); answerInvite(m, false); });
-    var row = el('div', 'rgm-trow'); row.appendChild(j); row.appendChild(x); if (radioOk) row.appendChild(au); t.appendChild(row);
+    var row = el('div', 'rgm-trow'); row.appendChild(j); row.appendChild(x); t.appendChild(row);
     var nrow = el('form', 'rgm-trow'), ni = document.createElement('input'), ns = el('button', 'rgm-sm', 'Send'); ns.type = 'submit';
     ni.maxLength = NOTE_MAX; ni.placeholder = 'Or send a quick message'; ni.className = 'rgm-note'; ni.autocomplete = 'off';
     var nc = el('span', 'rgm-nc', '0/' + NOTE_MAX); ni.addEventListener('input', function () { nc.textContent = ni.value.length + '/' + NOTE_MAX; });
@@ -2194,12 +2189,12 @@ window.RubenAuth = (function () {
   // ================================================================ the team radio
   // Voice chat between the players in a game room, straight from one player's device to another's (WebRTC): nothing
   // passes through the website and nothing is recorded. In the lobby everyone there can talk; once the game starts you
-  // only hear (and are only heard by) your own team. Off until you turn it on; you can mute yourself or anyone else.
+  // everyone in the game shares one channel, whatever their team. Off until you turn it on; you can mute yourself or anyone else.
   // The game passes the radio's few messages along its own room connection, as numbers (that's all a game room carries):
   //   40 [on, mic on]  "my radio's on (or off)", every couple of seconds
   //   41 [to, what, id, part, parts, bytes, ...]  a connection offer or answer for one player, in parts
   var RADIO = (function () {
-    var ready = false, pendingSdp = [], G = null, on = false, micOn = true, stream = null, peers = {}, muted = {}, heard = {}, sendQ = [], sendT = null, uiBuilt = false, ui = {}, loopT = null, actxR = null;
+    var ready = false, pendingSdp = [], G = null, on = false, micOn = false, stream = null, peers = {}, muted = {}, heard = {}, sendQ = [], sendT = null, uiBuilt = false, ui = {}, loopT = null, actxR = null;
     var ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     try { muted = JSON.parse(localStorage.getItem('rgRadioMuted') || '{}') || {}; } catch (e) { muted = {}; }
     function h32(id) { var h = 7; id = String(id); for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
@@ -2207,7 +2202,7 @@ window.RubenAuth = (function () {
     // ---- sending: a queue, a part every 90 ms (the room has a speed limit, and the game shares it) ----
     function send(arr) { sendQ.push(arr); if (!sendT) pump(); }
     function pump() { if (!sendQ.length) { sendT = null; return; } var a = sendQ.shift(); try { G.send(a); } catch (e) {} sendT = setTimeout(pump, 90); }
-    function presence() { if (G) send([40, on ? 1 : 0, on && micOn ? 1 : 0]); }
+    function presence() { if (G) send([40, on ? 1 : 0, on && micOn && stream ? 1 : 0]); }
     // ---- text in numbers: 3 letters per number ----
     function pack(bytes) { var out = []; for (var i = 0; i < bytes.length; i += 3) out.push((bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0)); return out; }
     function unpack(nums, len) { var b = new Uint8Array(nums.length * 3); for (var i = 0; i < nums.length; i++) { b[i * 3] = (nums[i] >> 16) & 255; b[i * 3 + 1] = (nums[i] >> 8) & 255; b[i * 3 + 2] = nums[i] & 255; } return b.slice(0, len); }
@@ -2240,11 +2235,10 @@ window.RubenAuth = (function () {
       if (P.audio) { try { P.audio.srcObject = null; P.audio.remove(); } catch (e) {} }
       delete peers[id];
     }
-    function newPc(P) {
+    function newPc(P, caller) {
       var pc = new RTCPeerConnection({ iceServers: ICE });
       P.pc = pc; P.state = 'connecting'; P.t0 = Date.now();
-      var track = stream && stream.getAudioTracks()[0];
-      if (track) P.sender = pc.addTrack(track, stream); else pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (caller) P.sender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;   // (the answer's one comes with the offer; the mic goes in later with replaceTrack)
       pc.ontrack = function (e) {
         var a = P.audio || (P.audio = document.createElement('audio')); a.autoplay = true; a.srcObject = e.streams[0] || new MediaStream([e.track]);
         a.style.display = 'none'; if (!a.parentNode) document.body.appendChild(a);
@@ -2271,7 +2265,7 @@ window.RubenAuth = (function () {
     }
     function call(id) {               // (the player whose id sorts first makes the offer)
       var P = peerFor(id); if (P.pc) return;
-      var pc = newPc(P);
+      var pc = newPc(P, true);
       P.offerId = msgSeq++;
       pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () { return iceDone(pc); }).then(function () { if (P.pc === pc) { P.offerSdp = pc.localDescription.sdp; P.offerAt = Date.now(); sendSdp(id, 1, P.offerSdp, P.offerId); } }).catch(function () { closePeer(id); });
     }
@@ -2282,23 +2276,23 @@ window.RubenAuth = (function () {
         var A = peers[from];
         if (A && A.answeredMid === mid) { if (A.answerSdp) sendSdp(from, 2, A.answerSdp, mid); return; }     // (the same offer again: our answer must have gone astray)
         closePeer(from);
-        var P = peerFor(from), pc = newPc(P);
-        pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
+        var P = peerFor(from), pc = newPc(P, false);
+        pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () { var tr = pc.getTransceivers()[0]; if (tr) { tr.direction = 'sendrecv'; P.sender = tr.sender; gate(); } return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
           .then(function () { return iceDone(pc); }).then(function () { if (P.pc === pc) { P.answeredMid = mid; P.answerSdp = pc.localDescription.sdp; sendSdp(from, 2, P.answerSdp, mid); } }).catch(function () { closePeer(from); });
       } else if (what === 2) {
         var Q = peers[from]; if (Q && Q.pc && Q.pc.signalingState === 'have-local-offer' && Q.offerId === mid) Q.pc.setRemoteDescription({ type: 'answer', sdp: sdp }).catch(function () { closePeer(from); });
       }
     }
-    // ---- who hears whom: everyone in the lobby; only your team in the game; never someone you muted ----
-    function sameSide(id) { var mine = G.team(G.me()), theirs = G.team(id); return mine === null || mine === undefined || theirs === null || theirs === undefined ? true : mine === theirs; }
+    // ---- who hears whom: everyone in the room hears everyone, except someone you muted; your mic only goes out when it's on ----
+    function sameSide(id) { return true; }   // one channel for everyone in the game, whatever team they're on
     function gate() {
       if (!G) return;
       var track = stream && stream.getAudioTracks()[0];
       if (track) track.enabled = micOn;
       Object.keys(peers).forEach(function (id) {
-        var P = peers[id], ok = sameSide(id);
-        if (P.audio) P.audio.muted = !ok || !!muted[nameOf(id).toLowerCase()];
-        if (P.sender && track) { var want = ok ? track : null; if (P.sender.track !== want) { try { P.sender.replaceTrack(want); } catch (e) {} } }
+        var P = peers[id];
+        if (P.audio) P.audio.muted = !!muted[nameOf(id).toLowerCase()];
+        if (P.sender) { var want = micOn && track ? track : null; if (P.sender.track !== want) { try { P.sender.replaceTrack(want); } catch (e) {} } }
       });
     }
     function nameOf(id) { var p = (G && G.peers() || []).filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'Player'; }
@@ -2326,26 +2320,29 @@ window.RubenAuth = (function () {
     function levels() { Object.keys(peers).forEach(function (id) { var P = peers[id]; P.level = lvl(P.ana, P.buf); }); ui.myLevel = on && micOn ? lvl(myAna, myBuf) : 0; }
     // ---- turning it on and off ----
     function turnOn() {
-      if (!allowed()) return;
-      if (on) return;
-      on = true; micOn = true; ready = false; pendingSdp = []; render();
-      var done = function () { ready = true; var q = pendingSdp; pendingSdp = []; q.forEach(function (a) { onSdp(a[0], a[1], a[2], a[3]); }); presence(); loop(); };
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }).then(function (s) {
-          if (!on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-          stream = s;
-          try { var c = ctx(); if (c) { myAna = c.createAnalyser(); myAna.fftSize = 256; myBuf = new Uint8Array(256); c.createMediaStreamSource(s).connect(myAna); } } catch (e) {}
-          done();
-        }, function () { stream = null; ui.noMic = true; done(); });        // (no microphone, or not allowed: you can still listen)
-      } else done();
+      if (!allowed() || on) return;
+      on = true; micOn = false; ready = true; pendingSdp = []; presence(); loop(); render();
     }
     function turnOff() {
-      on = false; ready = false; pendingSdp = [];
+      on = false; micOn = false; ready = false; pendingSdp = [];
       Object.keys(peers).forEach(closePeer);
       if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
       myAna = null; presence(); render();
     }
-    function toggleMic() { if (!on) return; micOn = !micOn; gate(); presence(); render(); }
+    function toggleMic() {
+      if (!on) return;
+      if (micOn) { micOn = false; gate(); presence(); render(); return; }
+      if (stream) { micOn = true; gate(); presence(); render(); return; }
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { ui.noMic = true; render(); return; }
+      ui.asking = true; render();
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }).then(function (st) {
+        ui.asking = false;
+        if (!on) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+        stream = st; ui.noMic = false; micOn = true;
+        try { var c = ctx(); if (c) { myAna = c.createAnalyser(); myAna.fftSize = 256; myBuf = new Uint8Array(256); c.createMediaStreamSource(st).connect(myAna); } } catch (e) {}
+        gate(); presence(); render();
+      }, function () { ui.asking = false; ui.noMic = true; render(); });         // (no microphone, or not allowed: you can still listen and chat)
+    }
     function muteName(name) { var k = String(name).toLowerCase(); if (muted[k]) delete muted[k]; else muted[k] = 1; try { localStorage.setItem('rgRadioMuted', JSON.stringify(muted)); } catch (e) {} gate(); render(); }
     var tapWanted = false;
     function needTap(v) { tapWanted = v; render(); }
@@ -2353,57 +2350,111 @@ window.RubenAuth = (function () {
       if (!tapWanted) return; tapWanted = false;
       ctx(); Object.keys(peers).forEach(function (id) { var a = peers[id].audio; if (a) { var p = a.play(); if (p && p.catch) p.catch(function () {}); } }); render();
     }, true);
-    // ---- the radio button and its panel ----
+    // ---- lobby chat: every line goes through the server's polite-words check; the room only carries "there's a new line" ----
+    var chat = { last: 0, list: [], unread: 0, busy: false, again: false, err: '', t: null, open: false, closedByMe: false };
+    function room() { return G && G.room ? G.room() : ''; }
+    function fetchChat() {
+      if (!G || !session || !room()) return;
+      if (chat.busy) { chat.again = true; return; }
+      chat.busy = true; var rm = room();
+      server('lobbyRead', [session.token, rm, chat.last], function (rows) {
+        chat.busy = false; if (rm !== room()) return;
+        (rows || []).forEach(function (r) { if (r.id <= chat.last) return; chat.last = r.id; chat.list.push(r); if (!r.mine && !chat.open) chat.unread++; });
+        if (chat.list.length > 80) chat.list = chat.list.slice(-80);
+        renderChat(); render();
+        if (chat.again) { chat.again = false; fetchChat(); }
+      }, function () { chat.busy = false; });
+    }
+    function say(text, input, btn) {
+      text = String(text || '').replace(/\s+/g, ' ').trim(); if (!text || !session || !room()) return;
+      btn.disabled = true; chat.err = '';
+      server('lobbySay', [session.token, room(), text], function (r) {
+        btn.disabled = false; input.value = ''; send([42, r.id || 0]); fetchChat(); try { input.focus(); } catch (e) {}
+      }, function (er) { btn.disabled = false; chat.err = errText(er); renderChat(); });
+    }
+    function setChat(open, byMe) {
+      chat.open = open; if (open) chat.unread = 0; if (byMe) chat.closedByMe = !open;
+      if (open && ui.p) ui.p.hidden = true;
+      if (ui.c) ui.c.hidden = !open;
+      renderChat(); render();
+      if (open && ui.ci && byMe) { try { ui.ci.focus(); } catch (e) {} }
+    }
+    function renderChat() {
+      if (!uiBuilt || !ui.c || ui.c.hidden) return;
+      var L = ui.cl, atEnd = L.scrollTop + L.clientHeight >= L.scrollHeight - 8;
+      L.innerHTML = '';
+      if (!chat.list.length) L.appendChild(el('div', 'rgc-empty', 'No messages yet. Say hi!'));
+      chat.list.forEach(function (m) {
+        var d = el('div', 'rgc-m' + (m.mine ? ' me' : '')); d.appendChild(el('b', '', m.mine ? 'You' : m.n)); d.appendChild(document.createTextNode(' ' + m.body)); L.appendChild(d);
+      });
+      L.scrollTop = L.scrollHeight;
+      ui.ce.textContent = chat.err; ui.ce.hidden = !chat.err;
+    }
+    // ---- the buttons (mic, people, chat) and their panels ----
     function buildUi() {
       if (uiBuilt) return; uiBuilt = true; msgCss();
       var css = document.createElement('style');
-      css.textContent = '.rgr{position:fixed;left:14px;bottom:14px;z-index:1001;font:14px Inter,system-ui,sans-serif;color:#e9edf3}.rgr-b{display:flex;align-items:center;gap:6px;border:1px solid #2a3240;background:rgba(18,22,30,0.88);color:#e9edf3;border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}' +
-        '.rgr-b.on{border-color:#52f502}.rgr-b.mute{border-color:#ff8a65}.rgr-lv{width:6px;height:16px;border-radius:3px;background:#2a3240;position:relative;overflow:hidden}.rgr-lv i{position:absolute;left:0;right:0;bottom:0;background:#52f502}' +
-        '.rgr-p{position:absolute;left:0;bottom:48px;width:min(320px,86vw);background:#141a22;border:1px solid #2a3240;border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}.rgr-p h4{margin:0 0 6px;font:700 16px Outfit,Inter,sans-serif}.rgr-p p{margin:4px 0 8px;color:#97a1b0;font-size:13px;line-height:1.4}' +
+      css.textContent = '.rgr{position:fixed;left:14px;bottom:14px;z-index:1001;font:14px Inter,system-ui,sans-serif;color:#e9edf3}.rgr-bar{display:flex;gap:6px}.rgr-b{display:flex;align-items:center;gap:6px;border:1px solid #2a3240;background:rgba(18,22,30,0.88);color:#e9edf3;border-radius:999px;padding:8px 14px;font:600 14px Inter,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);white-space:nowrap}' +
+        '.rgr-b.on{border-color:#52f502}.rgr-b.mute{border-color:#ff8a65}.rgr-b .n{background:#ff8a65;color:#1a0d08;border-radius:999px;font-size:11.5px;padding:1px 6px;font-weight:800}.rgr-lv{width:6px;height:16px;border-radius:3px;background:#2a3240;position:relative;overflow:hidden}.rgr-lv i{position:absolute;left:0;right:0;bottom:0;background:#52f502}' +
+        '.rgr-p{position:absolute;left:0;bottom:48px;width:min(300px,86vw);background:#141a22;border:1px solid #2a3240;border-radius:14px;padding:12px;box-shadow:0 12px 30px rgba(0,0,0,.5);box-sizing:border-box}.rgr-p h4{margin:0 0 6px;font:700 16px Outfit,Inter,sans-serif}.rgr-p p{margin:4px 0 8px;color:#97a1b0;font-size:13px;line-height:1.4}' +
         '.rgr-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #1e2530}.rgr-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rgr-row small{color:#97a1b0;white-space:nowrap}.rgr-dot{width:9px;height:9px;border-radius:50%;background:#2a3240;flex:none}.rgr-dot.talk{background:#52f502;box-shadow:0 0 8px #52f502}' +
-        '.rgr-p button.s{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:4px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}.rgr-p button.s.on{border-color:#ff8a65;color:#ffb199}.rgr-p .big{width:100%;margin-top:8px;border:none;border-radius:10px;padding:10px;font:700 14.5px Inter,sans-serif;cursor:pointer;background:#52f502;color:#0c1a05}.rgr-p .big.off{background:#2a3240;color:#e9edf3}';
+        '.rgr-p button.s{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:4px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}.rgr-p button.s.on{border-color:#ff8a65;color:#ffb199}' +
+        '.rgr-p.rgc{width:min(262px,86vw)}.rgc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.rgc-h h4{margin:0}.rgc-x{border:none;background:none;color:#97a1b0;font-size:18px;cursor:pointer;padding:0 4px;box-shadow:none}.rgc-l{height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:4px}.rgc-m{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere;background:#1b212b;border-radius:10px;padding:5px 9px;align-self:flex-start;max-width:92%}.rgc-m b{color:#9ad8ff;margin-right:2px}.rgc-m.me{align-self:flex-end;background:#1f3216}.rgc-m.me b{color:#8cf25a}.rgc-empty{color:#6c7686;font-size:13px;text-align:center;margin-top:55px}' +
+        '.rgc-f{display:flex;gap:6px;margin-top:8px}.rgc-f input{flex:1;min-width:0;border:1px solid #2a3240;background:#0d1117;color:#e9edf3;border-radius:999px;padding:8px 12px;font:14px Inter,sans-serif;outline:none}.rgc-f input:focus{border-color:#52f502}.rgc-f button{border:none;border-radius:999px;background:#52f502;color:#0c1a05;font:700 13.5px Inter,sans-serif;padding:0 14px;cursor:pointer}.rgc-e{color:#ffb199;font-size:12.5px;margin-top:6px}';
       document.head.appendChild(css);
-      var w = el('div', 'rga rgr'), b = el('button', 'rgr-b'), p = el('div', 'rgr-p'); b.type = 'button'; p.hidden = true;
-      w.appendChild(p); w.appendChild(b); document.body.appendChild(w);
-      b.addEventListener('click', function (e) { e.stopPropagation(); p.hidden = !p.hidden; render(); try { b.blur(); } catch (er) {} });
-      ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup', 'wheel'].forEach(function (t) { w.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      var w = el('div', 'rga rgr'), bar = el('div', 'rgr-bar'), b = el('button', 'rgr-b'), pb = el('button', 'rgr-b'), cb = el('button', 'rgr-b'), p = el('div', 'rgr-p'), c = el('div', 'rgr-p rgc');
+      b.type = pb.type = cb.type = 'button'; p.hidden = true; c.hidden = true;
+      // the chat window
+      var hd = el('div', 'rgc-h'); hd.appendChild(el('h4', '', '💬 Chat')); var cx = el('button', 'rgc-x', '×'); cx.type = 'button'; cx.title = 'Close'; hd.appendChild(cx); c.appendChild(hd);
+      var cl = el('div', 'rgc-l'); c.appendChild(cl);
+      var f = el('form', 'rgc-f'), ci = el('input'), cs = el('button', '', 'Send'); ci.maxLength = 200; ci.placeholder = 'Type a message…'; ci.autocomplete = 'off'; cs.type = 'submit';
+      f.appendChild(ci); f.appendChild(cs); c.appendChild(f); var ce = el('div', 'rgc-e'); ce.hidden = true; c.appendChild(ce);
+      f.addEventListener('submit', function (e) { e.preventDefault(); say(ci.value, ci, cs); });
+      cx.addEventListener('click', function () { setChat(false, true); });
+      bar.appendChild(b); bar.appendChild(pb); bar.appendChild(cb);
+      w.appendChild(p); w.appendChild(c); w.appendChild(bar); document.body.appendChild(w);
+      b.addEventListener('click', function (e) { e.stopPropagation(); toggleMic(); try { b.blur(); } catch (er) {} });
+      pb.addEventListener('click', function (e) { e.stopPropagation(); p.hidden = !p.hidden; if (!p.hidden) { c.hidden = true; chat.open = false; } lastHtml = ''; render(); try { pb.blur(); } catch (er) {} });
+      cb.addEventListener('click', function (e) { e.stopPropagation(); setChat(c.hidden, true); try { cb.blur(); } catch (er) {} });
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown', 'keyup', 'keypress', 'wheel'].forEach(function (t) { w.addEventListener(t, function (e) { e.stopPropagation(); }); });
       document.addEventListener('pointerdown', function (e) { if (!w.contains(e.target)) p.hidden = true; });
-      ui = { w: w, b: b, p: p };
+      ui = { w: w, b: b, pb: pb, cb: cb, p: p, c: c, cl: cl, ci: ci, ce: ce };
     }
     var lastHtml = '';
     function render() {
       if (!G || !uiBuilt) return;
       var ok = allowed(); ui.w.hidden = !ok; if (!ok) return;
+      // the lobby opens the chat by itself (unless you closed it); the game tucks it away
+      var inLobby = G.lobby ? !!G.lobby() : true;
+      if (inLobby !== ui.wasLobby) { ui.wasLobby = inLobby; if (inLobby && !chat.closedByMe) setChat(true, false); else if (!inLobby && chat.open) setChat(false, false); }
       var talking = on && micOn && ui.myLevel > 0.08;
       ui.b.className = 'rgr-b' + (on ? (micOn ? ' on' : ' mute') : '');
-      var bt = on ? (micOn ? '🎙️ Radio' : '🔇 Muted') : '📻 Radio off';
-      if (ui.b._t !== bt + talking) { ui.b._t = bt + talking; ui.b.innerHTML = ''; ui.b.appendChild(document.createTextNode(bt)); if (on && micOn) { var lv = el('span', 'rgr-lv'), i = el('i'); i.style.height = talking ? '100%' : '20%'; lv.appendChild(i); ui.b.appendChild(lv); } }
+      var bt = ui.asking ? '🎙️ Allow the mic…' : micOn ? '🎙️ Mic on' : '🔇 Mic muted';
+      if (ui.b._t !== bt + talking) { ui.b._t = bt + talking; ui.b.innerHTML = ''; ui.b.appendChild(document.createTextNode(bt)); if (micOn) { var lv = el('span', 'rgr-lv'), i = el('i'); i.style.height = talking ? '100%' : '20%'; lv.appendChild(i); ui.b.appendChild(lv); } }
+      ui.b.title = micOn ? 'Mute your microphone (B)' : 'Unmute your microphone (B)';
+      var list = (G.peers() || []);
+      var pt = '👥 ' + (list.length + 1); if (ui.pb._t !== pt) { ui.pb._t = pt; ui.pb.textContent = pt; ui.pb.title = 'Who\'s here: mute anyone'; }
+      var ct = '💬' + (chat.unread ? '|' + chat.unread : ''); if (ui.cb._t !== ct) { ui.cb._t = ct; ui.cb.innerHTML = ''; ui.cb.appendChild(document.createTextNode('💬 Chat')); if (chat.unread) ui.cb.appendChild(el('span', 'n', String(chat.unread))); }
       if (ui.p.hidden) return;
-      var list = (G.peers() || []), html = '';
-      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].on, sameSide(x.id)]; })]);
+      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic]; })]);
       if (key === lastHtml) return; lastHtml = key;
       var p = ui.p; p.innerHTML = '';
-      p.appendChild(el('h4', '', '📻 Team radio'));
-      if (!on) {
-        p.appendChild(el('p', '', 'Talk with the other players here. In the lobby everyone can hear you; once the game starts, only your team. You can mute anyone, any time. Nothing is recorded.'));
-        var go = el('button', 'big', 'Turn on the radio'); go.type = 'button'; go.addEventListener('click', function () { turnOn(); }); p.appendChild(go);
-        return;
-      }
-      if (ui.noMic) p.appendChild(el('p', '', 'No microphone (or it isn\'t allowed), so you can listen but not talk.'));
+      p.appendChild(el('h4', '', '📻 Radio'));
+      if (ui.noMic) p.appendChild(el('p', '', 'No microphone (or it isn\'t allowed), so you can listen and chat but not talk.'));
       if (tapWanted) p.appendChild(el('p', '', '🔊 Click anywhere to hear the radio.'));
       var me = el('div', 'rgr-row'); me.appendChild(el('span', 'rgr-dot' + (on && micOn && ui.myLevel > 0.08 ? ' talk' : ''))); me.appendChild(el('b', '', 'You'));
+      me.appendChild(el('small', '', micOn ? '' : 'mic muted'));
       var mm = el('button', 's' + (micOn ? '' : ' on'), micOn ? 'Mute me' : 'Unmute me'); mm.type = 'button'; mm.addEventListener('click', toggleMic); me.appendChild(mm); p.appendChild(me);
       if (!list.length) p.appendChild(el('p', '', 'Nobody else is here yet.'));
       list.forEach(function (x) {
-        var P = peers[x.id], r = el('div', 'rgr-row'), mu = !!muted[String(x.name).toLowerCase()], side = sameSide(x.id), hasOn = heard[x.id] && heard[x.id].on;
-        r.appendChild(el('span', 'rgr-dot' + (P && P.level > 0.08 && side && !mu ? ' talk' : '')));
+        var P = peers[x.id], r = el('div', 'rgr-row'), mu = !!muted[String(x.name).toLowerCase()], hasMic = heard[x.id] && heard[x.id].mic;
+        r.appendChild(el('span', 'rgr-dot' + (P && P.level > 0.08 && !mu ? ' talk' : '')));
         r.appendChild(el('b', '', x.name));
-        r.appendChild(el('small', '', !hasOn ? 'radio off' : !side ? 'other team' : !P || P.state !== 'on' ? 'connecting…' : mu ? 'muted' : ''));
+        r.appendChild(el('small', '', mu ? 'muted by you' : !P || P.state !== 'on' ? 'connecting…' : hasMic ? '' : 'mic muted'));
         var mb = el('button', 's' + (mu ? ' on' : ''), mu ? 'Unmute' : 'Mute'); mb.type = 'button'; mb.addEventListener('click', function () { muteName(x.name); }); r.appendChild(mb);
         p.appendChild(r);
       });
-      var off = el('button', 'big off', 'Turn the radio off'); off.type = 'button'; off.addEventListener('click', turnOff); p.appendChild(off);
-      p.appendChild(el('p', '', 'Tip: press B to mute or unmute yourself.'));
+      p.appendChild(el('p', '', 'Everyone in this game hears everyone. Your mic starts muted; press B (or the mic button) to talk. Nothing is recorded.'));
     }
     window.addEventListener('keydown', function (e) {
       if (!G || !on || e.repeat) return;
@@ -2417,13 +2468,16 @@ window.RubenAuth = (function () {
         G = g; buildUi(); heard = {};
         clearInterval(loopT); loopT = setInterval(function () { loop(); }, 500);
         clearInterval(ui.presT); ui.presT = setInterval(presence, 2500);
-        if (RADIO_WANT) { RADIO_WANT = 0; try { if (store) store.removeItem('rgRadioWant'); } catch (e) {} if (allowed()) turnOn(); }     // (said yes to audio on the invitation)
+        chat = { last: 0, list: [], unread: 0, busy: false, again: false, err: '', t: null, open: false, closedByMe: false }; ui.wasLobby = null; if (ui.c) ui.c.hidden = true;
+        clearInterval(ui.chatT); ui.chatT = setInterval(fetchChat, 12000); setTimeout(fetchChat, 600);
+        if (allowed()) turnOn();          // (the radio is always on in a game room: you listen straight away, and your mic starts muted)
         render();
       },
-      detach: function () { if (!G) return; turnOff(); G = null; clearInterval(loopT); clearInterval(ui.presT); if (uiBuilt) ui.w.hidden = true; },
+      detach: function () { if (!G) return; turnOff(); G = null; clearInterval(loopT); clearInterval(ui.presT); clearInterval(ui.chatT); if (uiBuilt) { ui.w.hidden = true; ui.c.hidden = true; ui.p.hidden = true; } },
       // the game hands over the radio's messages from its room (type 40 or 41)
       onNet: function (from, d) {
         if (!G) return;
+        if (d[0] === 42) { fetchChat(); return; }      // (someone said something in the chat)
         if (d[0] === 40) {
           var was = heard[from] && heard[from].on; heard[from] = { on: d[1] === 1, mic: d[2] === 1, t: Date.now() };
           if (!was && d[1] === 1 && on) presence();                   // (they just turned theirs on: tell them ours is)
