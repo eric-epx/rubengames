@@ -1465,13 +1465,13 @@ window.RubenAuth = (function () {
   // Friends first: a friend request has to be accepted before two players can message each other or send invites.
   // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
   // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
-  var GAMES_LIST = [['lazaro', 'Lazaro', '🏰', 1], ['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
+  var GAMES_LIST = [['space', 'Space Race', '🚀', 1], ['lazaro', 'Lazaro', '🏰', 1], ['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
     ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
     ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29j', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29k', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -2434,7 +2434,7 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman, The Wick and Lazaro rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman, The Wick, Lazaro and Space Race rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
       '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
@@ -2518,7 +2518,7 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1, lazaro: 1 }, NOTE_MAX = 24;
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1, lazaro: 1, space: 1 }, NOTE_MAX = 24;
   // note: an optional short note that goes with the answer. With one, nothing happens until the server takes it
   // (a note the filter turns down comes back to onNoteErr, so it can be changed and the answer sent again)
   function answerInvite(m, yes, note, onNoteErr) {
