@@ -9,7 +9,7 @@
 <meta property="og:title" content="Opex · Ruben Games"><meta property="og:description" content="Paintball capture the flag on four courses: stone castles in the pines, a wild west town, a burned-out boneyard and a moon city of glass towers and catwalks. Pick up paint grenades and rockets. Play with friends or against bots."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=12"></script>
+<script src="rg-api.js?v=13"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1448,7 +1448,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28e', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28f', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1497,6 +1497,7 @@ window.RubenAuth = (function () {
       msgBusy = false; if (!r) return;
       var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
       MS.radio = r.radio !== false; if (r.probReplies > 0) problemNews(r.probReplies);
+      if (typeof r.online === 'number') onlineShow(r.online);
       MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true; MS.replies = r.replies || [];
       var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), still = {};
       inc.forEach(function (f) { still[String(f.u).toLowerCase()] = 1; });
@@ -1804,6 +1805,62 @@ window.RubenAuth = (function () {
     setTimeout(function () { try { if (!inc.length) ai.focus(); } catch (e) {} }, 30);
   }
   function msgPollNow() { msgBusy = false; msgPoll(); }
+
+  // ---- how many players are online: a small badge in the top-left corner of every page ----
+  // (beside the 🏠 Arcade button when there is one up there; signed out, it asks the server on its own)
+  var onlineN = -1, onlineEl = null;
+  function onlineShow(n) {
+    onlineN = Math.max(0, n | 0);
+    if (!onlineEl) {
+      var css = document.createElement('style');
+      css.textContent = '.rgo{position:fixed;left:14px;top:14px;z-index:1001;display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:rgba(18,22,30,0.82);border:1px solid rgba(255,255,255,0.14);color:#e9edf3;font:600 13.5px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3);box-sizing:border-box;-webkit-tap-highlight-color:transparent}' +
+        '.rgo i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 7px #52f502;flex:none}.rgo:hover{background:rgba(28,34,44,0.92)}body.playing .rgo{opacity:.75}' +
+        '@media (max-width:560px){.rgo{height:30px;padding:0 10px;font-size:12.5px}.rgo .w{display:none}}';
+      document.head.appendChild(css);
+      onlineEl = el('button', 'rga rgo'); onlineEl.type = 'button';
+      onlineEl.title = 'Players signed in to Ruben Games right now';
+      onlineEl.addEventListener('click', function (e) { e.stopPropagation(); if (session) openMessages('friends'); else onlineEl.blur(); });
+      ['pointerdown', 'mousedown', 'keydown'].forEach(function (t) { onlineEl.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      document.body.appendChild(onlineEl);
+      setInterval(onlinePlace, 1500); window.addEventListener('resize', onlinePlace);
+    }
+    onlineEl.innerHTML = ''; onlineEl.appendChild(el('i'));
+    onlineEl.appendChild(document.createTextNode(String(onlineN))); onlineEl.appendChild(el('span', 'w', onlineN === 1 ? ' player online' : ' players online'));
+    onlinePlace();
+  }
+  function onlinePlace() {
+    if (!onlineEl) return;
+    var h = document.getElementById('home'), r = h && h.getClientRects().length ? h.getBoundingClientRect() : null;
+    var beside = r && r.width > 0 && r.top < 90 && r.left < 260 && getComputedStyle(h).visibility !== 'hidden';
+    var left = beside ? Math.round(r.right + 8) : 14, top = beside ? Math.round(r.top + (r.height - onlineEl.offsetHeight) / 2) : 14;
+    // (a game's score or timer up in that corner: go just to the right of it, or below it if there's no room)
+    var w = onlineEl.offsetWidth, hh = onlineEl.offsetHeight, l0 = left, t0 = top;
+    for (var k = 0; k < 8; k++) {
+      var R = onlineBlock(left, top, w, hh); if (!R) break;
+      if (R.right + 8 + w < innerWidth * 0.55) left = Math.round(R.right + 8);
+      else { left = l0; top = Math.round(R.bottom + 6); if (top > 170) { left = l0; top = t0; break; } }
+    }
+    if (onlineEl._p !== left + ',' + top) { onlineEl._p = left + ',' + top; onlineEl.style.left = left + 'px'; onlineEl.style.top = top + 'px'; }
+  }
+  function onlineBlock(x, y, w, h) {             // the biggest thing (not a whole-screen layer) in that spot, if any
+    var all = document.body.getElementsByTagName('*'), W = innerWidth, H = innerHeight, best = null, area = 0;
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i]; if (e === onlineEl || onlineEl.contains(e) || e.tagName === 'SCRIPT' || e.tagName === 'STYLE') continue;
+      var r = e.getBoundingClientRect();
+      if (!r.width || !r.height || r.width > W * 0.6 || r.height > H * 0.5) continue;
+      if (!(r.left < x + w - 14 && r.right > x + 14 && r.top < y + h - 4 && r.bottom > y + 4)) continue;     // (just touching doesn't count)
+      if (r.width * r.height <= area) continue;
+      var cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      if (e.closest && e.closest('.rgr, .rgm-toast, .rgs, .rgp')) continue;                      // (our own pop-ups come and go)
+      best = r; area = r.width * r.height;
+    }
+    return best;
+  }
+  function onlinePublic() {                       // (not signed in: the server tells anyone the number)
+    if (session) return;
+    server('onlineNow', [], function (r) { if (!session && r) onlineShow(r.n); }, function () {});
+  }
+  setTimeout(onlinePublic, 1200); setInterval(onlinePublic, 30000);
 
   // + New: pick one or more friends; optionally give it a nickname ("the gang") so it's easy to find in the list
   function newGroup() {
@@ -2167,7 +2224,7 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
       '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
@@ -2251,7 +2308,7 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1 }, NOTE_MAX = 16;
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1 }, NOTE_MAX = 16;
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
@@ -2389,7 +2446,7 @@ window.RubenAuth = (function () {
       var id = useId || msgSeq++;
       squeeze(sdp).then(function (r) {
         var nums = pack(r.b), per = 110, n = Math.ceil(nums.length / per);
-        for (var i = 0; i < n; i++) send([41, h32(to), what + (r.z ? 10 : 0), id, i, n, r.b.length].concat(nums.slice(i * per, (i + 1) * per)));
+        for (var i = 0; i < n; i++) { var part = [41, h32(to), what + (r.z ? 10 : 0), id, i, n, r.b.length].concat(nums.slice(i * per, (i + 1) * per)); if (G && G.padLen && G.padLen.indexOf(part.length) >= 0) part.push(0); send(part); }   // (the last part only: past the end is cut off)
       });
     }
     // ---- one connection per other player who has the radio on ----
@@ -2442,6 +2499,7 @@ window.RubenAuth = (function () {
       if (!on) return;
       if (!ready) { pendingSdp.push([from, what, sdp, mid]); return; }        // (still waiting for the microphone)
       if (what === 1) {
+        if (!nearOk(from, true)) return;                       // (too far away to hear each other)
         var A = peers[from];
         if (A && A.answeredMid === mid) { if (A.answerSdp) sendSdp(from, 2, A.answerSdp, mid); return; }     // (the same offer again: our answer must have gone astray)
         closePeer(from);
@@ -2464,6 +2522,7 @@ window.RubenAuth = (function () {
         if (P.sender) { var want = micOn && track ? track : null; if (P.sender.track !== want) { try { P.sender.replaceTrack(want); } catch (e) {} } }
       });
     }
+    function nearOk(id, wide) { return !G || !G.near || !!G.near(id, wide); }
     function nameOf(id) { var p = (G && G.peers() || []).filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'Player'; }
     // ---- the regular look round: who's here with their radio on; connect, drop, re-gate ----
     function loop() {
@@ -2473,14 +2532,14 @@ window.RubenAuth = (function () {
       var me = G.me();
       if (on && ready && me) {
         Object.keys(heard).forEach(function (id) {
-          if (!heard[id].on) { closePeer(id); return; }
+          if (!heard[id].on || !nearOk(id, !!peers[id])) { closePeer(id); return; }
           var P = peers[id];
           if (P && P.pc && P.state !== 'on' && Date.now() - P.t0 > 25000 && String(me) < String(id)) { closePeer(id); P = null; }       // (stuck: the caller tries again)
           if (!P && String(me) < String(id)) call(id);
           else if (P && P.offerSdp && P.pc && P.pc.signalingState === 'have-local-offer' && Date.now() - P.offerAt > 8000) { P.offerAt = Date.now(); sendSdp(id, 1, P.offerSdp, P.offerId); }   // (no answer yet: ask again)
         });
       }
-      Object.keys(peers).forEach(function (id) { if (!on || !here[id] || !heard[id] || !heard[id].on) closePeer(id); });
+      Object.keys(peers).forEach(function (id) { if (!on || !here[id] || !heard[id] || !heard[id].on || !nearOk(id, true)) closePeer(id); });
       gate(); levels(); render();
     }
     function ctx() { if (!actxR) { try { actxR = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (actxR.state === 'suspended') actxR.resume(); return actxR; }
@@ -2606,7 +2665,7 @@ window.RubenAuth = (function () {
       var pt = '👥 ' + (list.length + 1); if (ui.pb._t !== pt) { ui.pb._t = pt; ui.pb.textContent = pt; ui.pb.title = 'Who\'s here: mute anyone'; }
       var ct = '💬' + (chat.unread ? '|' + chat.unread : ''); if (ui.cb._t !== ct) { ui.cb._t = ct; ui.cb.innerHTML = ''; ui.cb.appendChild(document.createTextNode('💬')); ui.cb.appendChild(el('span', 't', 'Chat')); if (chat.unread) ui.cb.appendChild(el('span', 'n', String(chat.unread))); }
       if (ui.p.hidden) return;
-      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic]; })]);
+      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic, nearOk(x.id, true)]; })]);
       if (key === lastHtml) return; lastHtml = key;
       var p = ui.p; p.innerHTML = '';
       p.appendChild(el('h4', '', '📻 Radio'));
@@ -2620,11 +2679,11 @@ window.RubenAuth = (function () {
         var P = peers[x.id], r = el('div', 'rgr-row'), mu = !!muted[String(x.name).toLowerCase()], hasMic = heard[x.id] && heard[x.id].mic;
         r.appendChild(el('span', 'rgr-dot' + (P && P.level > 0.08 && !mu ? ' talk' : '')));
         r.appendChild(el('b', '', x.name));
-        r.appendChild(el('small', '', mu ? 'muted by you' : !P || P.state !== 'on' ? 'connecting…' : hasMic ? '' : 'mic muted'));
+        r.appendChild(el('small', '', mu ? 'muted by you' : !P && !nearOk(x.id, true) ? 'too far away' : !P || P.state !== 'on' ? 'connecting…' : hasMic ? '' : 'mic muted'));
         var mb = el('button', 's' + (mu ? ' on' : ''), mu ? 'Unmute' : 'Mute'); mb.type = 'button'; mb.addEventListener('click', function () { muteName(x.name); }); r.appendChild(mb);
         p.appendChild(r);
       });
-      p.appendChild(el('p', '', 'Everyone in this game hears everyone. Your mic starts muted; press B (or the mic button) to talk. Nothing is recorded.'));
+      p.appendChild(el('p', '', (G.near ? 'You can hear the skaters near you in the park.' : 'Everyone in this game hears everyone.') + ' Your mic starts muted; press B (or the mic button) to talk. Nothing is recorded.'));
     }
     window.addEventListener('keydown', function (e) {
       if (!G || !on || e.repeat) return;
@@ -7106,7 +7165,7 @@ window.RubenLB = (function () {
   //   box and the clock · 10 the end
   // =====================================================================
   var NET = { ws: null, open: false, you: '', others: {}, code: '', host: false, hostId: '', hostSeen: 0, opened: 0, sendT: 0, beaconT: 0, slots: null, phase: 0 };
-  var LOBBY = [], pendingShots = [];
+  var LOBBY = [], pendingShots = [], ROUND = 0;       // (ROUND: which game this is, so a friend can tell a new one from the last)
   // how many a side: 2, 3 or 4 (the organizer picks; the places stay numbered 0-3 for Red and 4-7 for Blue, and the
   // ones past the team size are simply left out of the game)
   var TEAM_SIZE = 4;
@@ -7330,15 +7389,40 @@ window.RubenLB = (function () {
   function pickMap(id) {                 // (the organizer picks the course: everyone in the lobby sees it change)
     switchMap(id); renderLobby(); beacon();
   }
+  // (organizer) the lobby list always matches who is really in the room: someone who arrived (or whose
+  // connection blinked) during a game is added when it's over; someone gone is taken off
+  function syncLobby() {
+    if (!NET.host) return false;
+    var changed = false;
+    for (var s = 0; s < LOBBY.length; s++) if (LOBBY[s] && LOBBY[s].kind !== 'me' && !NET.others[LOBBY[s].id]) { LOBBY[s] = null; changed = true; }
+    Object.keys(NET.others).forEach(function (id) {
+      var o = NET.others[id], e = LOBBY.filter(function (x) { return x && x.id === id; })[0];
+      if (e) { if (e.name !== o.name) { e.name = o.name; e.av = o.av; changed = true; } return; }
+      if (lobbyPlace({ kind: 'human', id: id, hash: hashId(id), name: o.name, av: o.av })) changed = true;
+    });
+    if (changed) compactLobby();
+    return changed;
+  }
+  setInterval(function () { if (NET.host && NET.open && state === 'lobby' && syncLobby()) { renderLobby(); beacon(); } }, 1500);
   function beacon() {
     if (!NET.host || !NET.open) return;
     NET.beaconT = 1;
-    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(LOBBY.map(function (e) { return e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0; }), [TEAM_SIZE, MAP_ID], BOT_LV).join(','));
+    var inRound = state === 'playing' || state === 'countdown' || state === 'over', ros = [];
+    for (var r = 0; r < 8; r++) { var q = inRound && PEOPLE[r]; ros.push(q && q.kind === 'human' ? q.hash || hashId(q.id || '') : 0); }
+    netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(LOBBY.map(function (e) { return e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0; }), [TEAM_SIZE, MAP_ID], BOT_LV, [inRound ? ROUND : 0], ros).join(','));
+  }
+  // (a friend) the organizer's roll call: a game is on that I'm in but never got the start of (or I'm still on the
+  // last one's results): ask to be brought in. The organizer is back in the lobby but I'm still playing: I missed the end.
+  function catchUp(d) {
+    var rs = d[20] || 0, ros = d.slice(21, 29), mine = hashId(NET.you);
+    if (d[1] === 1 && rs && rs !== ROUND && (state === 'lobby' || state === 'over') && !NET.away && ros.indexOf(mine) >= 0 && now - (NET.askT || -99) > 2.5) { NET.askT = now; NET.missed = true; netSend('s17'); }
+    if ((state === 'playing' || state === 'countdown') && d[1] === 0) { NET.zeros = (NET.zeros || 0) + 1; if (NET.zeros >= 2) { NET.zeros = 0; banner('The game is over.', '', 2); backToLobby(); } } else NET.zeros = 0;
   }
   // ---- the organizer starts the game ----
   function hostPlay() {
     if (mode === 'client') return;
-    compactLobby();
+    syncLobby(); compactLobby();
+    ROUND = 1 + Math.floor(Math.random() * 999999);
     var skills = [], roster = LOBBY.map(function (e, i) {
       if (i % TEAM_N >= TEAM_SIZE) { skills[i] = 0; return { kind: 'none' }; }          // (a place past the team size)
       if (e) return { kind: e.kind === 'me' ? 'me' : 'human', id: e.id, hash: e.kind === 'me' ? hashId(NET.you || 'me') : e.hash, name: e.name, av: e.av };
@@ -7346,8 +7430,8 @@ window.RubenLB = (function () {
     });
     var mine = 0; LOBBY.forEach(function (e, i) { if (e && e.kind === 'me') mine = i; });
     if (NET.open) {
-      var msg = 's' + [3, TEAM_SIZE].concat(LOBBY.map(function (e, i) { return e ? 0 : Math.round(skills[i] * 100); }), roster.map(function (r) { return r.kind === 'bot' ? 0 : r.hash; }), [MAP_ID]).join(',');
-      netSend(msg); setTimeout(function () { netSend(msg); }, 200);
+      var msg = 's' + [3, TEAM_SIZE].concat(LOBBY.map(function (e, i) { return e ? 0 : Math.round(skills[i] * 100); }), roster.map(function (r) { return r.kind === 'bot' ? 0 : r.hash; }), [MAP_ID, ROUND]).join(','), rd = ROUND;
+      netSend(msg); setTimeout(function () { netSend(msg); }, 200); setTimeout(function () { if (ROUND === rd && (state === 'playing' || state === 'countdown')) netSend(msg); }, 1200);
     }
     startMatch(roster, mine);
     beacon();
@@ -7364,7 +7448,8 @@ window.RubenLB = (function () {
       return { kind: 'human', id: '', hash: h, name: 'Player', av: null };
     });
     if (slot < 0) { $('lobbyNote').textContent = 'A game is under way. You\'ll play in the next one.'; return; }
-    mode = 'client'; startMatch(roster, slot, REJOIN);
+    if (d.length > 19 && d[19]) ROUND = d[19];
+    NET.away = false; NET.missed = false; NET.zeros = 0; mode = 'client'; startMatch(roster, slot, REJOIN);
   }
 
   // ---- incoming ----
@@ -7413,13 +7498,14 @@ window.RubenLB = (function () {
       var id = m.slice(1, bar), d = m.slice(bar + 1).split(',').map(Number);
       if (!d.every(isFinite)) return;
       var type = d[0], fromHost = id === NET.hostId, inGame = state === 'playing' || state === 'countdown' || state === 'over';
+      if (type === 2 && !NET.host && id === NET.hostId) catchUp(d);
       if (type === 2) {
         if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 10); NET.teamSize = d[10] >= 2 && d[10] <= 4 ? d[10] : 4; if (d.length > 11 && d[11] >= 0 && d[11] < MAPS.length && d[11] !== MAP_ID && (state === 'lobby' || state === 'menu')) switchMap(d[11] | 0); if (d.length >= 20) for (var bl = 0; bl < 8; bl++) BOT_LV[bl] = clamp(d[12 + bl] | 0, 1, 5); if (state === 'lobby') renderLobby(); } }
-      } else if (type === 3 && fromHost && state === 'lobby') clientStart(d);
+      } else if (type === 3 && fromHost && (state === 'lobby' || ((state === 'over' || state === 'playing' || state === 'countdown') && d[19] && d[19] !== ROUND))) clientStart(d);     // (a new game: even if I missed the end of the last one)
       else if (type === 40 || type === 41 || type === 42) { if (window.RubenAuth && RubenAuth.radio) RubenAuth.radio.onNet(id, d); }
       else if (type === 16 && NET.host && (state === 'playing' || state === 'countdown')) { var ap = personById(id); if (ap && !ap.bot) { ap.away = true; ap.bot = newBotBrain(0.6, 'mid'); ap.snaps = []; } }
-      else if (type === 17 && NET.host && (state === 'playing' || state === 'countdown')) { var rp = personById(id); if (rp && rp.away) { rp.away = false; rp.bot = null; rp.snaps = []; sendRejoin(rp); setTimeout(function () { sendRejoin(rp); }, 300); } }
-      else if (type === 18 && !NET.host && state === 'lobby') clientRejoin(d);
+      else if (type === 17 && NET.host && (state === 'playing' || state === 'countdown')) { var rp = personById(id); if (rp && (rp.away || rp.kind === 'human')) { rp.away = false; rp.bot = null; rp.snaps = []; sendRejoin(rp); setTimeout(function () { sendRejoin(rp); }, 300); } }
+      else if (type === 18 && !NET.host && (state === 'lobby' || state === 'over')) clientRejoin(d);
       else if (type === 1 && inGame) { var p = personById(id); if (p && p !== ME && d.length >= 12) pushSnap(p, d, 2, senderTime(id, d[11])); }
       else if (type === 8 && fromHost && inGame) {
         var st = senderTime(id, d[1]), n = d[2], k = 3;
@@ -7551,12 +7637,12 @@ window.RubenLB = (function () {
   function sendRejoin(p) {
     var skills = [], hashes = [];
     for (var i = 0; i < 8; i++) { var q = PEOPLE[i]; skills.push(q && q.kind === 'bot' ? Math.round(((q.bot && q.bot.skill) || 0.6) * 100) : 0); hashes.push(q && q.kind === 'human' ? (q.hash || hashId(q.id || '')) : 0); }
-    netSend('s' + [18, hashId(p.id), TEAM_SIZE].concat(skills, hashes, [MAP_ID, p.slot, r2(matchT), r2(p.x), r2(p.z), r2(p.yaw)]).join(','));
+    netSend('s' + [18, hashId(p.id), TEAM_SIZE].concat(skills, hashes, [MAP_ID, p.slot, r2(matchT), r2(p.x), r2(p.z), r2(p.yaw), ROUND]).join(','));
   }
   function clientRejoin(d) {
-    if (d[1] !== hashId(NET.you) || !NET.away) return;
-    var s3 = [3, d[2]].concat(d.slice(3, 11), d.slice(11, 19), [d[19]]);
-    NET.away = false; REJOIN = true; clientStart(s3); REJOIN = false;
+    if (d[1] !== hashId(NET.you) || !(NET.away || NET.missed)) return;
+    var s3 = [3, d[2]].concat(d.slice(3, 11), d.slice(11, 19), [d[19], d[25] || 0]);
+    NET.away = false; NET.missed = false; REJOIN = true; clientStart(s3); REJOIN = false;
     if (!ME) return;
     matchT = d[21]; ME.x = d[22]; ME.z = d[23]; ME.y = floorAt(ME.x, ME.z, heightAt(ME.x, ME.z) + 0.6, 0.2); ME.yaw = d[24];
     banner('Welcome back! You\'re on the ' + TEAM_NAME[ME.team] + ' team.', '', 2.5); radioRefresh();
@@ -7565,7 +7651,9 @@ window.RubenLB = (function () {
   function backToLobby() {
     hidePicks(); clearArms();
     state = 'lobby'; clearPeople(); overlay.hidden = false;
-    if (mode !== 'client') { compactLobby(); beacon(); }
+    document.body.classList.remove('playing'); $('hud').hidden = true; $('mini').hidden = true; $('jailBox').hidden = true;
+    try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+    if (mode !== 'client') { syncLobby(); compactLobby(); beacon(); }
     showPanel('lobby'); renderLobby();
   }
   // =====================================================================
@@ -8130,7 +8218,7 @@ window.RubenLB = (function () {
   }
   setInterval(lockHint, 300);
   document.addEventListener('pointerlockchange', function () {
-    locked = document.pointerLockElement === canvas;
+    locked = document.pointerLockElement === canvas; lookAvg = 0; lookDrop = 0;
     lockHint();
     if (locked) { $('pause').hidden = true; lockFails = 0; drag = null; return; }
     if ((state === 'playing' || state === 'countdown') && lookMode === 'lock') {
@@ -8146,9 +8234,18 @@ window.RubenLB = (function () {
   document.addEventListener('pointerlockerror', function () { if (lockByClick && ++lockFails >= 2) lookMode = 'drag'; lockHint(); });
   $('pause').addEventListener('click', function () { if (lookMode === 'lock') requestLock(true); $('pause').hidden = true; });
   $('pauseQuit').addEventListener('click', function (e) { e.stopPropagation(); $('pause').hidden = true; leaveMatch(); });
+  // Browsers sometimes report one huge false jump while the mouse is locked (Chrome on Windows especially),
+  // which snaps the view round. A move far bigger than the ones just before it is dropped.
+  var lookAvg = 0, lookDrop = 0;
+  function lookSpike(dx, dy) {
+    var m = Math.max(Math.abs(dx), Math.abs(dy));
+    if (m > 90 && m > lookAvg * 5 + 40 && lookDrop < 2) { lookDrop++; return null; }
+    lookDrop = 0; lookAvg = lookAvg * 0.8 + m * 0.2;
+    return [dx, dy];
+  }
   var drag = null;
   window.addEventListener('mousemove', function (e) {
-    if (locked) look(e.movementX || 0, e.movementY || 0, SENS);
+    if (locked) { var mv = lookSpike(e.movementX || 0, e.movementY || 0); if (mv) look(mv[0], mv[1], SENS); }
     else if (drag) { look(e.clientX - drag.x, e.clientY - drag.y, 0.005); drag.x = e.clientX; drag.y = e.clientY; }
   });
   canvas.addEventListener('mousedown', function (e) {

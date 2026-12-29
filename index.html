@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank, The Wick, Opex and Fable. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=12"></script>
+<script src="rg-api.js?v=13"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1283,7 +1283,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28e', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28f', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1332,6 +1332,7 @@ window.RubenAuth = (function () {
       msgBusy = false; if (!r) return;
       var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
       MS.radio = r.radio !== false; if (r.probReplies > 0) problemNews(r.probReplies);
+      if (typeof r.online === 'number') onlineShow(r.online);
       MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true; MS.replies = r.replies || [];
       var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), still = {};
       inc.forEach(function (f) { still[String(f.u).toLowerCase()] = 1; });
@@ -1639,6 +1640,62 @@ window.RubenAuth = (function () {
     setTimeout(function () { try { if (!inc.length) ai.focus(); } catch (e) {} }, 30);
   }
   function msgPollNow() { msgBusy = false; msgPoll(); }
+
+  // ---- how many players are online: a small badge in the top-left corner of every page ----
+  // (beside the 🏠 Arcade button when there is one up there; signed out, it asks the server on its own)
+  var onlineN = -1, onlineEl = null;
+  function onlineShow(n) {
+    onlineN = Math.max(0, n | 0);
+    if (!onlineEl) {
+      var css = document.createElement('style');
+      css.textContent = '.rgo{position:fixed;left:14px;top:14px;z-index:1001;display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:rgba(18,22,30,0.82);border:1px solid rgba(255,255,255,0.14);color:#e9edf3;font:600 13.5px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3);box-sizing:border-box;-webkit-tap-highlight-color:transparent}' +
+        '.rgo i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 7px #52f502;flex:none}.rgo:hover{background:rgba(28,34,44,0.92)}body.playing .rgo{opacity:.75}' +
+        '@media (max-width:560px){.rgo{height:30px;padding:0 10px;font-size:12.5px}.rgo .w{display:none}}';
+      document.head.appendChild(css);
+      onlineEl = el('button', 'rga rgo'); onlineEl.type = 'button';
+      onlineEl.title = 'Players signed in to Ruben Games right now';
+      onlineEl.addEventListener('click', function (e) { e.stopPropagation(); if (session) openMessages('friends'); else onlineEl.blur(); });
+      ['pointerdown', 'mousedown', 'keydown'].forEach(function (t) { onlineEl.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      document.body.appendChild(onlineEl);
+      setInterval(onlinePlace, 1500); window.addEventListener('resize', onlinePlace);
+    }
+    onlineEl.innerHTML = ''; onlineEl.appendChild(el('i'));
+    onlineEl.appendChild(document.createTextNode(String(onlineN))); onlineEl.appendChild(el('span', 'w', onlineN === 1 ? ' player online' : ' players online'));
+    onlinePlace();
+  }
+  function onlinePlace() {
+    if (!onlineEl) return;
+    var h = document.getElementById('home'), r = h && h.getClientRects().length ? h.getBoundingClientRect() : null;
+    var beside = r && r.width > 0 && r.top < 90 && r.left < 260 && getComputedStyle(h).visibility !== 'hidden';
+    var left = beside ? Math.round(r.right + 8) : 14, top = beside ? Math.round(r.top + (r.height - onlineEl.offsetHeight) / 2) : 14;
+    // (a game's score or timer up in that corner: go just to the right of it, or below it if there's no room)
+    var w = onlineEl.offsetWidth, hh = onlineEl.offsetHeight, l0 = left, t0 = top;
+    for (var k = 0; k < 8; k++) {
+      var R = onlineBlock(left, top, w, hh); if (!R) break;
+      if (R.right + 8 + w < innerWidth * 0.55) left = Math.round(R.right + 8);
+      else { left = l0; top = Math.round(R.bottom + 6); if (top > 170) { left = l0; top = t0; break; } }
+    }
+    if (onlineEl._p !== left + ',' + top) { onlineEl._p = left + ',' + top; onlineEl.style.left = left + 'px'; onlineEl.style.top = top + 'px'; }
+  }
+  function onlineBlock(x, y, w, h) {             // the biggest thing (not a whole-screen layer) in that spot, if any
+    var all = document.body.getElementsByTagName('*'), W = innerWidth, H = innerHeight, best = null, area = 0;
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i]; if (e === onlineEl || onlineEl.contains(e) || e.tagName === 'SCRIPT' || e.tagName === 'STYLE') continue;
+      var r = e.getBoundingClientRect();
+      if (!r.width || !r.height || r.width > W * 0.6 || r.height > H * 0.5) continue;
+      if (!(r.left < x + w - 14 && r.right > x + 14 && r.top < y + h - 4 && r.bottom > y + 4)) continue;     // (just touching doesn't count)
+      if (r.width * r.height <= area) continue;
+      var cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+      if (e.closest && e.closest('.rgr, .rgm-toast, .rgs, .rgp')) continue;                      // (our own pop-ups come and go)
+      best = r; area = r.width * r.height;
+    }
+    return best;
+  }
+  function onlinePublic() {                       // (not signed in: the server tells anyone the number)
+    if (session) return;
+    server('onlineNow', [], function (r) { if (!session && r) onlineShow(r.n); }, function () {});
+  }
+  setTimeout(onlinePublic, 1200); setInterval(onlinePublic, 30000);
 
   // + New: pick one or more friends; optionally give it a nickname ("the gang") so it's easy to find in the list
   function newGroup() {
@@ -2002,7 +2059,7 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
       '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
@@ -2086,7 +2143,7 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1 }, NOTE_MAX = 16;
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1 }, NOTE_MAX = 16;
   function answerInvite(m, yes) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
@@ -2224,7 +2281,7 @@ window.RubenAuth = (function () {
       var id = useId || msgSeq++;
       squeeze(sdp).then(function (r) {
         var nums = pack(r.b), per = 110, n = Math.ceil(nums.length / per);
-        for (var i = 0; i < n; i++) send([41, h32(to), what + (r.z ? 10 : 0), id, i, n, r.b.length].concat(nums.slice(i * per, (i + 1) * per)));
+        for (var i = 0; i < n; i++) { var part = [41, h32(to), what + (r.z ? 10 : 0), id, i, n, r.b.length].concat(nums.slice(i * per, (i + 1) * per)); if (G && G.padLen && G.padLen.indexOf(part.length) >= 0) part.push(0); send(part); }   // (the last part only: past the end is cut off)
       });
     }
     // ---- one connection per other player who has the radio on ----
@@ -2277,6 +2334,7 @@ window.RubenAuth = (function () {
       if (!on) return;
       if (!ready) { pendingSdp.push([from, what, sdp, mid]); return; }        // (still waiting for the microphone)
       if (what === 1) {
+        if (!nearOk(from, true)) return;                       // (too far away to hear each other)
         var A = peers[from];
         if (A && A.answeredMid === mid) { if (A.answerSdp) sendSdp(from, 2, A.answerSdp, mid); return; }     // (the same offer again: our answer must have gone astray)
         closePeer(from);
@@ -2299,6 +2357,7 @@ window.RubenAuth = (function () {
         if (P.sender) { var want = micOn && track ? track : null; if (P.sender.track !== want) { try { P.sender.replaceTrack(want); } catch (e) {} } }
       });
     }
+    function nearOk(id, wide) { return !G || !G.near || !!G.near(id, wide); }
     function nameOf(id) { var p = (G && G.peers() || []).filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'Player'; }
     // ---- the regular look round: who's here with their radio on; connect, drop, re-gate ----
     function loop() {
@@ -2308,14 +2367,14 @@ window.RubenAuth = (function () {
       var me = G.me();
       if (on && ready && me) {
         Object.keys(heard).forEach(function (id) {
-          if (!heard[id].on) { closePeer(id); return; }
+          if (!heard[id].on || !nearOk(id, !!peers[id])) { closePeer(id); return; }
           var P = peers[id];
           if (P && P.pc && P.state !== 'on' && Date.now() - P.t0 > 25000 && String(me) < String(id)) { closePeer(id); P = null; }       // (stuck: the caller tries again)
           if (!P && String(me) < String(id)) call(id);
           else if (P && P.offerSdp && P.pc && P.pc.signalingState === 'have-local-offer' && Date.now() - P.offerAt > 8000) { P.offerAt = Date.now(); sendSdp(id, 1, P.offerSdp, P.offerId); }   // (no answer yet: ask again)
         });
       }
-      Object.keys(peers).forEach(function (id) { if (!on || !here[id] || !heard[id] || !heard[id].on) closePeer(id); });
+      Object.keys(peers).forEach(function (id) { if (!on || !here[id] || !heard[id] || !heard[id].on || !nearOk(id, true)) closePeer(id); });
       gate(); levels(); render();
     }
     function ctx() { if (!actxR) { try { actxR = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (actxR.state === 'suspended') actxR.resume(); return actxR; }
@@ -2441,7 +2500,7 @@ window.RubenAuth = (function () {
       var pt = '👥 ' + (list.length + 1); if (ui.pb._t !== pt) { ui.pb._t = pt; ui.pb.textContent = pt; ui.pb.title = 'Who\'s here: mute anyone'; }
       var ct = '💬' + (chat.unread ? '|' + chat.unread : ''); if (ui.cb._t !== ct) { ui.cb._t = ct; ui.cb.innerHTML = ''; ui.cb.appendChild(document.createTextNode('💬')); ui.cb.appendChild(el('span', 't', 'Chat')); if (chat.unread) ui.cb.appendChild(el('span', 'n', String(chat.unread))); }
       if (ui.p.hidden) return;
-      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic]; })]);
+      var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic, nearOk(x.id, true)]; })]);
       if (key === lastHtml) return; lastHtml = key;
       var p = ui.p; p.innerHTML = '';
       p.appendChild(el('h4', '', '📻 Radio'));
@@ -2455,11 +2514,11 @@ window.RubenAuth = (function () {
         var P = peers[x.id], r = el('div', 'rgr-row'), mu = !!muted[String(x.name).toLowerCase()], hasMic = heard[x.id] && heard[x.id].mic;
         r.appendChild(el('span', 'rgr-dot' + (P && P.level > 0.08 && !mu ? ' talk' : '')));
         r.appendChild(el('b', '', x.name));
-        r.appendChild(el('small', '', mu ? 'muted by you' : !P || P.state !== 'on' ? 'connecting…' : hasMic ? '' : 'mic muted'));
+        r.appendChild(el('small', '', mu ? 'muted by you' : !P && !nearOk(x.id, true) ? 'too far away' : !P || P.state !== 'on' ? 'connecting…' : hasMic ? '' : 'mic muted'));
         var mb = el('button', 's' + (mu ? ' on' : ''), mu ? 'Unmute' : 'Mute'); mb.type = 'button'; mb.addEventListener('click', function () { muteName(x.name); }); r.appendChild(mb);
         p.appendChild(r);
       });
-      p.appendChild(el('p', '', 'Everyone in this game hears everyone. Your mic starts muted; press B (or the mic button) to talk. Nothing is recorded.'));
+      p.appendChild(el('p', '', (G.near ? 'You can hear the skaters near you in the park.' : 'Everyone in this game hears everyone.') + ' Your mic starts muted; press B (or the mic button) to talk. Nothing is recorded.'));
     }
     window.addEventListener('keydown', function (e) {
       if (!G || !on || e.repeat) return;
