@@ -193,13 +193,13 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28m';
+const SITE_VERSION = '2026-12-28n';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
 function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👏', '😀', '🙌', '💯', '🤔'];   // the emoji people can tag a message with
-const NOTE_MAX = 16;                 // a reply to an invitation: this many letters at most
+const NOTE_MAX = 24;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
 const NOTIF_DEFAULT = { msg: 'pop', req: 'chime', inv: 'arcade' };
@@ -456,8 +456,8 @@ const API = {
     const pf = await c.first('SELECT data FROM prefs WHERE player_id = ?', me);
     const ch = await c.all(
       'SELECT c.id, c.kind, c.name, c.updated_at, m.last_read, ' +
-      '(SELECT COUNT(*) FROM messages x WHERE x.chat_id = c.id AND x.id > m.last_read AND x.player_id <> ?) AS unread, ' +
-      '(SELECT MAX(id) FROM messages x WHERE x.chat_id = c.id) AS last ' +
+      "(SELECT COUNT(*) FROM messages x WHERE x.chat_id = c.id AND x.id > m.last_read AND x.player_id <> ? AND x.kind NOT IN ('invite', 'reply')) AS unread, " +
+      "(SELECT MAX(id) FROM messages x WHERE x.chat_id = c.id AND x.kind NOT IN ('invite', 'reply')) AS last " +
       'FROM chat_members m JOIN chats c ON c.id = m.chat_id WHERE m.player_id = ? ORDER BY c.updated_at DESC LIMIT 60', me, me);
     const ids = ch.map(r => r.id), lastIds = ch.map(r => r.last).filter(Boolean);
     const mem = ids.length ? await c.all('SELECT m.chat_id, p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id IN (' + ids.map(() => '?').join(',') + ')', ...ids) : [];
@@ -467,18 +467,18 @@ const API = {
       id: r.id, kind: r.kind, name: r.name || '', unread: r.unread || 0, at: r.updated_at,
       members: mem.filter(m => m.chat_id === r.id).map(m => ({ u: m.username, n: m.display_name })),
       last: byChat[r.id] ? msgOut(byChat[r.id], me) : null
-    }));
+    })).filter(r => r.last || r.kind === 'group');          // (game invitations live in Game Invites, not the chats)
     // invites sent to me in the last 15 minutes that I haven't read yet (the page pops them up)
-    const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
-      'LEFT JOIN players p ON p.id = x.player_id LEFT JOIN invites iv ON iv.id = x.id WHERE x.kind = ? AND x.player_id <> ? AND x.id > m.last_read AND x.created_at > ? AND (iv.status IS NULL OR iv.status = ?) ORDER BY x.id DESC LIMIT 5', me, 'invite', me, Date.now() - INVITE_MIN * 60000, 'pending');
+    const fresh = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM invites iv JOIN messages x ON x.id = iv.id ' +
+      'LEFT JOIN players p ON p.id = x.player_id WHERE iv.to_id = ? AND iv.status = ? AND iv.created_at > ? ORDER BY x.id DESC LIMIT 5', me, 'pending', Date.now() - INVITE_MIN * 60000);
     // answers to my invites in the last 15 minutes (so a lobby can show who said no)
     const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
-    // short notes back on my invitations ("5 min!"), for the lobby and the little bubble: they come from Game Requests, not the chat
+    // short notes back on my invitations ("5 min!"), for the lobby and the little bubble: they come from Game Invites, not the chat
     const notes = await c.all('SELECT n.id, n.note, n.at, i.game, i.code, p.username, p.display_name FROM invite_notes n JOIN invites i ON i.id = n.id LEFT JOIN players p ON p.id = i.to_id ' +
       'WHERE i.from_id = ? AND n.at > ? ORDER BY n.at DESC LIMIT 20', me, Date.now() - 15 * 60000);
     const noteReplies = notes.map(r => ({ id: 'n' + r.id + '-' + r.at, kind: 'reply', body: r.note, data: { g: r.game, code: r.code || '', note: r.note, ref: r.id }, at: r.at, u: r.username || '', n: r.display_name || 'Player', mine: false }));
-    return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)).filter(m => !(m.data && m.data.note)).concat(noteReplies), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+    return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)).concat(noteReplies.filter(n => !rep.some(r => { const d = (msgOut(r, me).data || {}); return d.ref === n.data.ref && d.note; }))), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null, radio: (await c.setting('radio_off')) !== '1',
              probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n };
   },
@@ -502,8 +502,13 @@ const API = {
   },
 
   /** Answer an invite: yes (on my way) or no thanks. The friend who invited you sees it in their lobby. */
-  async inviteReply(c, token, msgId, yes) {
+  async inviteReply(c, token, msgId, yes, note) {
     const s = await c.session(token);
+    // an optional short note that goes with the answer ("5 min!"): checked before anything is saved, so a note
+    // that isn't allowed can be fixed and the answer sent again
+    note = String(note == null ? '' : note).replace(/\s+/g, ' ').trim();
+    if (note.length > NOTE_MAX) throw oops('Keep the note to ' + NOTE_MAX + ' letters or less.');
+    if (note) note = cleanMessage(note);
     const m = await c.first('SELECT x.id, x.chat_id, x.player_id, x.data FROM messages x JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.player_id = ? WHERE x.id = ? AND x.kind = ?', s.id, Math.floor(Number(msgId) || 0), 'invite');
     if (!m || m.player_id === s.id) throw oops('That invitation isn\'t there any more.');
     let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
@@ -515,7 +520,9 @@ const API = {
     const done = await c.first('SELECT id FROM messages WHERE chat_id = ? AND player_id = ? AND kind = ? AND data LIKE ?', m.chat_id, s.id, 'reply', '%"ref":' + m.id + '}%');
     if (done) return { ok: true };
     if (inv) await c.run('UPDATE invites SET status = ?, answered_at = ? WHERE id = ?', yes ? 'accepted' : 'declined', now, inv.id);
-    await c.postMessage(m.chat_id, s.id, 'reply', '', JSON.stringify({ g: d.g || '', code: d.code || '', ok: !!yes, ref: m.id }));
+    if (note) await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
+    const rd = { g: d.g || '', code: d.code || '', ok: !!yes }; if (note) rd.note = note; rd.ref = m.id;     // (ref last: the "already answered" check above looks for it at the end)
+    await c.postMessage(m.chat_id, s.id, 'reply', '', JSON.stringify(rd));       // (not shown in the chat: it's how the organizer's lobby hears the answer)
     await c.run('UPDATE chat_members SET last_read = MAX(last_read, ?) WHERE chat_id = ? AND player_id = ?', m.id, m.chat_id, s.id);
     return { ok: true };
   },
@@ -532,7 +539,7 @@ const API = {
     let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
     const now = Date.now();
     await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
-    await c.nudge([m.player_id]);          // (not a chat message: it shows in the organizer's lobby and in Game Requests)
+    await c.nudge([m.player_id]);          // (not a chat message: it shows in the organizer's lobby and in Game Invites)
     return { ok: true, note: note };
   },
 
@@ -720,8 +727,8 @@ const API = {
     if (since && after < since.from_id) after = since.from_id;                 // (added later, without the earlier messages)
     const firstLoad = !Number(arguments[3]);
     const rows = !firstLoad
-      ? await c.all('SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id LIMIT 100', chatId, after)
-      : (await c.all('SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id DESC LIMIT 60', chatId, after)).reverse();
+      ? await c.all("SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? AND x.kind NOT IN ('invite', 'reply') ORDER BY x.id LIMIT 100", chatId, after)
+      : (await c.all("SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? AND x.kind NOT IN ('invite', 'reply') ORDER BY x.id DESC LIMIT 60", chatId, after)).reverse();
     // messages changed since the page last looked (someone edited one): their new words
     const es = Math.max(0, Math.floor(Number(editsSince) || 0)), now = Date.now();
     const edits = es ? await c.all('SELECT e.id, e.at, x.body FROM message_edits e JOIN messages x ON x.id = e.id WHERE e.chat_id = ? AND e.at > ? AND x.id > ?', chatId, es - 2000, since ? since.from_id : 0) : [];
@@ -1230,7 +1237,7 @@ class Ctx {
     const now = Date.now();
     await this.db.batch([
       this.stmt('INSERT INTO messages (chat_id, player_id, kind, body, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', chatId, me, kind, body, data, now),
-      this.stmt('UPDATE chats SET updated_at = ? WHERE id = ?', now, chatId)
+      kind === 'invite' || kind === 'reply' ? this.stmt('SELECT 1') : this.stmt('UPDATE chats SET updated_at = ? WHERE id = ?', now, chatId)
     ]);
     const row = await this.first('SELECT MAX(id) AS id FROM messages WHERE chat_id = ? AND player_id = ?', chatId, me);
     const others = await this.all('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', chatId, me);

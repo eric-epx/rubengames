@@ -1467,7 +1467,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28m', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28n', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1607,7 +1607,7 @@ window.RubenAuth = (function () {
       '.rgm-un{flex:none;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b5c;color:#fff;font:700 12px/22px Inter;text-align:center}' +
       '.rgm-t{flex:none;color:#97a1b0;font-size:12px}' +
       '.rgm-toast{flex-wrap:wrap}.rgm-trow{display:flex;gap:6px;align-items:center;width:100%;padding-left:34px;box-sizing:border-box}.rgm-au{border:1px solid #2a3240;background:#1b212b;color:#c9d1dd;border-radius:999px;padding:5px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;margin-left:auto;box-shadow:none}.rgm-au.on{border-color:#52f502;color:#d8ffc4;background:#1f3214}' +
-      '.rgm-note{flex:1;min-width:0;background:#0f141b;border:1px solid #2a3240;border-radius:8px;color:#e9edf3;padding:6px 8px;font:14px Inter,sans-serif}.rgm-nc{font-size:11px;color:#97a1b0}.rgm-sent{color:#9fe08a}.rgf-inv.note{color:#ffd27a;border-color:#6d5a2f}' +
+      '.rgm-nerr{display:block;width:100%;padding:4px 0 0 34px;box-sizing:border-box;color:#ffb3a6;font-size:12.5px;line-height:1.35}.rgm-note{flex:1;min-width:0;background:#0f141b;border:1px solid #2a3240;border-radius:8px;color:#e9edf3;padding:6px 8px;font:14px Inter,sans-serif}.rgm-nc{font-size:11px;color:#97a1b0}.rgm-sent{color:#9fe08a}.rgf-inv.note{color:#ffd27a;border-color:#6d5a2f}' +
       '.rgm-chip{flex:none;font:600 11.5px Inter,sans-serif;padding:3px 8px;border-radius:999px;border:1px solid #2a3240;color:#97a1b0}.rgm-chip.accepted{color:#7fd99a;border-color:#2f6d3f}.rgm-chip.declined{color:#ff9d8a;border-color:#6d2f2f}.rgm-chip.pending{color:#ffd27a;border-color:#6d5a2f}' +
       '.rgm-tabs button{font-size:13px;height:auto;min-height:36px;padding:4px;line-height:1.15;min-width:0;white-space:normal}' +
       // (rows fit the panel: long names and times wrap onto a second line rather than pushing the panel sideways)
@@ -1705,7 +1705,7 @@ window.RubenAuth = (function () {
     MP.tabs.hidden = !opts.tabs; MP.comp.hidden = !opts.comp; MP.emo.hidden = true;
     MP.body.className = 'rgm-body' + (opts.comp ? ' rgm-msgs' : ''); MP.body.innerHTML = '';
     MP.tC.className = MP.view === 'chats' ? 'on' : ''; MP.tF.className = MP.view === 'friends' ? 'on' : ''; MP.tG.className = MP.view === 'games' ? 'on' : '';
-    MP.tG.textContent = 'Game Requests';
+    MP.tG.textContent = 'Game Invites';
     MP.tC.innerHTML = 'Chats' + (MS.unread ? '<b>' + MS.unread + '</b>' : '');
     MP.tF.innerHTML = 'Friends' + (MS.requests ? '<b>' + MS.requests + '</b>' : '');
   }
@@ -1716,7 +1716,7 @@ window.RubenAuth = (function () {
     if (MP.view === 'chats') return renderChats();
     if (MP.view === 'games') return renderInvites();
   }
-  // Game Requests: every invitation sent or received, when, and what became of it
+  // Game Invites: every invitation sent or received, when, and what became of it
   function when(t) {
     if (!t) return '';
     var d = new Date(t), today = new Date(), y = new Date(Date.now() - 86400000);
@@ -1731,7 +1731,7 @@ window.RubenAuth = (function () {
     server('inviteHistory', [session.token], function (list) {
       if (!msgOpen() || MP.view !== 'games') return;
       MP.body.innerHTML = '';
-      if (!list.length) { note('No game requests yet. Invite friends from the lobby of Opex, Props, The Wick, Sherman or Southbank.'); return; }
+      if (!list.length) { note('No game invites yet. Invite friends from the lobby of Opex, Props, The Wick, Sherman or Southbank.'); return; }
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
@@ -1997,7 +1997,7 @@ window.RubenAuth = (function () {
     if (group && !m.mine && prevWho !== m.u) b.appendChild(el('div', 'rgm-who', m.n));
     prevWho = m.mine ? '' : m.u;
     if (m.kind === 'sys') { var sl = el('div', 'rgm-who', m.body); sl.style.alignSelf = 'center'; b.appendChild(sl); prevWho = ''; return; }
-    if (m.kind === 'reply' && m.data && m.data.note) return;       // (a short note back on an invitation lives in Game Requests, not the chat)
+    if (m.kind === 'invite' || m.kind === 'reply') return;        // (game invitations and their answers live in Game Invites, not the chat)
     if (m.kind === 'reply') {
       var gr = gameInfo(m.data && m.data.g), ln = el('div', 'rgm-who', (m.mine ? 'You' : m.n) + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gr[1]);
       ln.style.alignSelf = 'center'; b.appendChild(ln); prevWho = ''; return;
@@ -2224,10 +2224,13 @@ window.RubenAuth = (function () {
           var k = f.u.toLowerCase() + '|' + code;
           var ans = sent[k] ? answerFrom(f.u, opts.game, code, sent[k]) : null;
           var done = sent[k] && ans == null && Date.now() - sent[k] < 10000;      // (a few seconds after an invite, or as soon as they answer, you can send another)
-          var isNote = typeof ans === 'string';
+          var ok = ans ? ans.ok : null, nt = ans ? ans.note : '';
           var mid = el('span', 'rgf-mid'); mid.appendChild(el('b', '', f.n));
           var sub = el('small', '', PAGE_NAME[f.pg] || 'online');
-          if (sent[k]) { sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span', 'rgf-st' + (ans === false ? ' no' : ans === true ? ' yes' : isNote ? ' note' : ''), ans === false ? 'Declined' : ans === true ? 'Coming ✓' : isNote ? '“' + ans + '”' : 'Invited')); }
+          if (sent[k]) {
+            sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span', 'rgf-st' + (ok === false ? ' no' : ok === true ? ' yes' : ''), ok === false ? 'Declined' : ok === true ? 'Coming ✓' : 'Invited'));
+            if (nt) { sub.appendChild(document.createTextNode(' · ')); sub.appendChild(el('span', 'rgf-st note', '“' + nt + '”')); }
+          }
           mid.appendChild(sub); r.appendChild(mid);
           var bt = el('button', 'rgf-inv' + (sent[k] && !done ? ' again' : ''), done ? 'Invited ✓' : sent[k] ? 'Invite again' : 'Invite'); bt.type = 'button'; bt.disabled = !!done;
           if (sent[k] && !done) bt.title = 'Send ' + f.n + ' another invitation to this lobby';
@@ -2447,10 +2450,19 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1 }, NOTE_MAX = 16;
-  function answerInvite(m, yes) {
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1 }, NOTE_MAX = 24;
+  // note: an optional short note that goes with the answer. With one, nothing happens until the server takes it
+  // (a note the filter turns down comes back to onNoteErr, so it can be changed and the answer sent again)
+  function answerInvite(m, yes, note, onNoteErr) {
     var go = function () { if (yes) goPlay((m.data && m.data.g) || '', m.data && m.data.code); };
     if (!session) { go(); return; }
+    if (note) {
+      server('inviteReply', [session.token, m.id, !!yes, note], function () { if (onNoteErr) onNoteErr(null); go(); }, function (e) {
+        if (/expired/i.test(errText(e))) { if (onNoteErr) onNoteErr(null); bubble('⌛', errText(e), null, 9000); return; }
+        if (onNoteErr) onNoteErr(errText(e)); else go();
+      });
+      return;
+    }
     var moved = false, t = setTimeout(function () { moved = true; go(); }, 2500);
     server('inviteReply', [session.token, m.id, !!yes], function () { if (!moved) { clearTimeout(t); go(); } }, function (e) {
       if (moved) return; clearTimeout(t);
@@ -2458,11 +2470,14 @@ window.RubenAuth = (function () {
       go();
     });
   }
-  function answerFrom(u, game, code, since) {          // true / false / null (no answer yet) from u to my invite
-    var lu = String(u).toLowerCase(), r = (MS.replies || []).filter(function (x) {
+  // u's answer to my invite: null (none yet), or { ok: true / false (or null for a note on its own), note: '5 min!' or '' }
+  function answerFrom(u, game, code, since) {
+    var lu = String(u).toLowerCase(), L = (MS.replies || []).filter(function (x) {
       return String(x.u).toLowerCase() === lu && x.data && x.data.g === game && String(x.data.code || '') === String(code || '') && x.at >= since - 5000;
-    })[0];
-    return r ? (r.data.note ? String(r.data.note) : !!r.data.ok) : null;        // (or their short note, like "5 min!")
+    });
+    if (!L.length) return null;
+    var dec = L.filter(function (x) { return typeof x.data.ok === 'boolean'; })[0], nt = L.filter(function (x) { return x.data.note; })[0];
+    return { ok: dec ? dec.data.ok : null, note: nt ? String(nt.data.note) : '' };
   }
   // ---- little bubbles in the corner: a friend request (accept or decline right there), a friend saying no to an invite ----
   var bubbleBox = null;
@@ -2495,9 +2510,10 @@ window.RubenAuth = (function () {
     if (seenRep[m.id]) return;
     seenRep[m.id] = 1; try { if (store) store.setItem('rgSeenRep', JSON.stringify(seenRep)); } catch (e) {}
     if (Date.now() - m.at > 5 * 60000) return;
-    if (m.data && m.data.note) { bubble('💬', m.n + ' says: “' + m.data.note + '”', null, 10000); return; }
-    if (!m.data || m.data.ok) return;                       // (a yes shows up as the friend arriving)
-    bubble('🙅', m.n + ' declined your invitation to ' + gameInfo(m.data.g)[1] + '.', null, 10000);
+    var nt = m.data && m.data.note ? ': “' + m.data.note + '”' : '';
+    if (m.data && m.data.ok === true) { if (nt) bubble('💬', m.n + ' is coming to ' + gameInfo(m.data.g)[1] + nt, null, 10000); return; }   // (a plain yes shows up as the friend arriving)
+    if (m.data && m.data.ok === false) { bubble('🙅', m.n + ' declined your invitation to ' + gameInfo(m.data.g)[1] + (nt || '.'), null, 10000); return; }
+    if (nt) bubble('💬', m.n + ' says' + nt, null, 10000);
   }
   // ---- invites pop up wherever you are ----
   var toastBox = null;
@@ -2509,18 +2525,26 @@ window.RubenAuth = (function () {
     var gi = gameInfo(m.data && m.data.g), t = el('div', 'rgm-toast');
     t.appendChild(el('span', 'e', gi[2]));
     var mid = el('span', 'rgm-mid'); mid.appendChild(el('b', '', m.n + ' invited you to play ' + gi[1])); t.appendChild(mid);
+    // an optional note first ("5 min!"), then the answer: the note goes with whichever button is clicked
+    var nrow = el('div', 'rgm-trow'), ni = document.createElement('input');
+    ni.maxLength = NOTE_MAX; ni.placeholder = 'Add a note (optional)'; ni.className = 'rgm-note'; ni.autocomplete = 'off';
+    var nc = el('span', 'rgm-nc', '0/' + NOTE_MAX); ni.addEventListener('input', function () { nc.textContent = ni.value.length + '/' + NOTE_MAX; ner.hidden = true; });
+    nrow.appendChild(ni); nrow.appendChild(nc); t.appendChild(nrow);
+    var ner = el('small', 'rgm-nerr'); ner.hidden = true;
     var j = el('button', 'rgm-sm go', 'Accept'), x = el('button', 'rgm-sm no', 'Decline'); j.type = x.type = 'button';
-    j.addEventListener('click', function () { t.remove(); answerInvite(m, true); });
-    x.addEventListener('click', function () { t.remove(); answerInvite(m, false); });
-    var row = el('div', 'rgm-trow'); row.appendChild(j); row.appendChild(x); t.appendChild(row);
-    var nrow = el('form', 'rgm-trow'), ni = document.createElement('input'), ns = el('button', 'rgm-sm', 'Send'); ns.type = 'submit';
-    ni.maxLength = NOTE_MAX; ni.placeholder = 'Or send a quick message'; ni.className = 'rgm-note'; ni.autocomplete = 'off';
-    var nc = el('span', 'rgm-nc', '0/' + NOTE_MAX); ni.addEventListener('input', function () { nc.textContent = ni.value.length + '/' + NOTE_MAX; });
-    nrow.appendChild(ni); nrow.appendChild(nc); nrow.appendChild(ns); t.appendChild(nrow);
-    nrow.addEventListener('submit', function (e) {
-      e.preventDefault(); var v = ni.value.trim(); if (!v || !session) return; ns.disabled = true;
-      server('inviteNote', [session.token, m.id, v], function (r) { nrow.innerHTML = ''; nrow.appendChild(el('small', 'rgm-sent', 'Sent: “' + r.note + '”')); }, function (er) { ns.disabled = false; ni.value = ''; ni.placeholder = errText(er); });
-    });
+    var answer = function (yes) {
+      var v = ni.value.replace(/\s+/g, ' ').trim();
+      if (!v) { t.remove(); answerInvite(m, yes); return; }
+      j.disabled = x.disabled = ni.disabled = true; ner.hidden = true;
+      answerInvite(m, yes, v, function (err) {
+        if (!err) { t.remove(); return; }
+        j.disabled = x.disabled = ni.disabled = false; ner.textContent = err; ner.hidden = false; try { ni.focus(); } catch (e) {}
+      });
+    };
+    j.addEventListener('click', function () { answer(true); });
+    x.addEventListener('click', function () { answer(false); });
+    ni.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    var row = el('div', 'rgm-trow'); row.appendChild(j); row.appendChild(x); t.appendChild(row); t.appendChild(ner);
     ['keyup', 'keypress'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(function (ty) { t.addEventListener(ty, function (e) { e.stopPropagation(); }); });
     toastBox.appendChild(t);
