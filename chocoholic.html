@@ -1402,7 +1402,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28j', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28k', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1670,7 +1670,8 @@ window.RubenAuth = (function () {
       list.forEach(function (iv) {
         var gi = gameInfo(iv.g), text = iv.mine ? 'You invited ' + iv.to + ' to ' + gi[1] : iv.from + ' invited you to ' + gi[1];
         var st = { pending: 'Waiting', accepted: 'Accepted', declined: 'Declined', expired: 'Expired' }[iv.st] || iv.st;
-        var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.note ? ' · “' + iv.note + '”' : '') + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '');
+        var sub = (iv.mine ? 'Sent ' : 'Received ') + when(iv.at) + (iv.st === 'pending' ? '' : ' · ' + st) + (iv.done && iv.st !== 'pending' ? ' ' + when(iv.done) : '') +
+          (iv.note ? ' · 💬 ' + (iv.mine ? iv.to : 'You') + ': “' + iv.note + '”' : '');
         var right = [];
         var chip = el('span', 'rgm-chip ' + iv.st, st); right.push(chip);
         if (!iv.mine && iv.st === 'pending') {
@@ -1931,6 +1932,7 @@ window.RubenAuth = (function () {
     if (group && !m.mine && prevWho !== m.u) b.appendChild(el('div', 'rgm-who', m.n));
     prevWho = m.mine ? '' : m.u;
     if (m.kind === 'sys') { var sl = el('div', 'rgm-who', m.body); sl.style.alignSelf = 'center'; b.appendChild(sl); prevWho = ''; return; }
+    if (m.kind === 'reply' && m.data && m.data.note) return;       // (a short note back on an invitation lives in Game Requests, not the chat)
     if (m.kind === 'reply') {
       var gr = gameInfo(m.data && m.data.g), ln = el('div', 'rgm-who', (m.mine ? 'You' : m.n) + (m.data && m.data.ok ? ' accepted the invitation to ' : ' declined the invitation to ') + gr[1]);
       ln.style.alignSelf = 'center'; b.appendChild(ln); prevWho = ''; return;

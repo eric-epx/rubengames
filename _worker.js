@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28j';
+const SITE_VERSION = '2026-12-28k';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -474,7 +474,11 @@ const API = {
     // answers to my invites in the last 15 minutes (so a lobby can show who said no)
     const rep = await c.all('SELECT x.id, x.chat_id, x.kind, x.body, x.data, x.created_at, x.player_id, p.username, p.display_name FROM messages x JOIN chat_members m ON m.chat_id = x.chat_id AND m.player_id = ? ' +
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
-    return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+    // short notes back on my invitations ("5 min!"), for the lobby and the little bubble: they come from Game Requests, not the chat
+    const notes = await c.all('SELECT n.id, n.note, n.at, i.game, i.code, p.username, p.display_name FROM invite_notes n JOIN invites i ON i.id = n.id LEFT JOIN players p ON p.id = i.to_id ' +
+      'WHERE i.from_id = ? AND n.at > ? ORDER BY n.at DESC LIMIT 20', me, Date.now() - 15 * 60000);
+    const noteReplies = notes.map(r => ({ id: 'n' + r.id + '-' + r.at, kind: 'reply', body: r.note, data: { g: r.game, code: r.code || '', note: r.note, ref: r.id }, at: r.at, u: r.username || '', n: r.display_name || 'Player', mine: false }));
+    return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)).filter(m => !(m.data && m.data.note)).concat(noteReplies), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null, radio: (await c.setting('radio_off')) !== '1',
              probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n };
   },
@@ -528,7 +532,7 @@ const API = {
     let d = {}; try { d = JSON.parse(m.data) || {}; } catch (e) {}
     const now = Date.now();
     await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
-    await c.postMessage(m.chat_id, s.id, 'reply', note, JSON.stringify({ g: d.g || '', code: d.code || '', note: note, ref: m.id }));
+    await c.nudge([m.player_id]);          // (not a chat message: it shows in the organizer's lobby and in Game Requests)
     return { ok: true, note: note };
   },
 
