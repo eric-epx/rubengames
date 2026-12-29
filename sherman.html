@@ -9,7 +9,7 @@
 <meta property="og:title" content="Sherman · Ruben Games"><meta property="og:description" content="Top-down tank battles on a WWII battlefield. Ricochet shells off walls, lay mines and knock out every enemy tank across 100 missions, or team up with a friend."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=14"></script>
+<script src="rg-api.js?v=15"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1394,7 +1394,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28g', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28h', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1552,6 +1552,9 @@ window.RubenAuth = (function () {
       '.rgm-msgs{gap:4px}.rgm-b{max-width:78%;padding:8px 12px;border-radius:16px;background:#232a35;font-size:15px;line-height:1.38;word-wrap:break-word;white-space:pre-wrap;align-self:flex-start}' +
       '.rgm-b.me{align-self:flex-end;background:#2f6d16;color:#f2ffe8}.rgm-who{font:600 12px Inter;color:#97a1b0;margin:6px 6px 0;align-self:flex-start}' +
       '.rgm-b.big{font-size:34px;background:none;padding:0 4px}' +
+      '.rgm-b{position:relative}.rgm-ed{font-size:11.5px;opacity:.6;margin-left:6px;white-space:nowrap;font-style:italic}.rgm-edb{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;font-size:13px;line-height:1;padding:0;cursor:pointer;opacity:0;transition:opacity .12s;box-shadow:none}' +
+      '.rgm-b.me:hover .rgm-edb,.rgm-edb:focus{opacity:1}@media (hover:none){.rgm-edb{opacity:.55}}.rgm-b.editing{width:78%;max-width:78%;background:#1b2a14;padding:8px}.rgm-b.editing textarea{width:100%;box-sizing:border-box;min-height:44px;resize:vertical;border:1px solid #52f502;border-radius:10px;background:#0d1117;color:#e9edf3;font:15px Inter,sans-serif;padding:7px 9px;outline:none}' +
+      '.rgm-edrow{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}.rgm-edrow small{flex:1;color:#ffb3a6;font-size:12px;white-space:normal}.rgm-edrow button{border:none;border-radius:999px;padding:5px 12px;font:700 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;margin:0}.rgm-edrow .sv{background:#52f502;color:#0c1a05}.rgm-edrow .cx{background:#2a3240;color:#e9edf3}' +
       '.rgm-inv{align-self:stretch;max-width:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#21304a,#1b2333);border:1px solid #3a5a8a}' +
       '.rgm-inv.me{border-color:#2f6d16;background:linear-gradient(135deg,#1e3318,#18221a)}.rgm-inv .e{font-size:28px}.rgm-inv .rgm-mid small{white-space:normal}' +
       '.rgm-comp{border-top:1px solid #2a3240;padding:10px;display:flex;flex-direction:column;gap:8px}' +
@@ -1880,8 +1883,10 @@ window.RubenAuth = (function () {
   function loadMsgs(first) {
     clearTimeout(MP.timer);
     var id = MP.chat; if (!id || !session) return;
-    server('chatMessages', [session.token, id, MP.last], function (r) {
+    server('chatMessages', [session.token, id, MP.last, first ? 0 : MP.editsAt || 0], function (r) {
       if (MP.chat !== id) return;
+      if (r.now) MP.editsAt = r.now;
+      (r.edits || []).forEach(function (x) { var bb = MP.body.querySelector('.rgm-b[data-mid="' + x.id + '"]'); if (bb && bb._m && !bb.classList.contains('editing') && (bb._m.body !== x.body || !bb._m.ed)) msgWords(bb, x.body, true); });
       if (first) {
         MP.info = r; MP.body.innerHTML = '';
         frame(r.kind === 'group' ? r.name : nameList(r.members), r.kind === 'group' ? nameList(r.members) : '', {
@@ -1924,8 +1929,40 @@ window.RubenAuth = (function () {
       if (!m.mine) card.appendChild(btn('Accept', 'go', function () { answerInvite(m, true); }));
       b.appendChild(card); prevWho = ''; return;
     }
-    var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12;
-    b.appendChild(el('div', 'rgm-b' + (m.mine ? ' me' : '') + (big ? ' big' : ''), m.body));
+    var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12 && !m.ed;
+    var bub = el('div', 'rgm-b' + (m.mine ? ' me' : '') + (big ? ' big' : '')); bub.setAttribute('data-mid', m.id);
+    bub._m = m; msgWords(bub, m.body, m.ed);
+    b.appendChild(bub);
+  }
+  // a text message's words, with "(edited)" after them if it was changed; your own get a ✏️ to change them
+  function msgWords(bub, body, ed) {
+    var m = bub._m; m.body = body; m.ed = ed ? 1 : 0;
+    bub.innerHTML = ''; bub.classList.remove('editing');
+    if (ed) bub.classList.remove('big');
+    bub.appendChild(document.createTextNode(body));
+    if (ed) bub.appendChild(el('span', 'rgm-ed', '(edited)'));
+    if (m.mine && m.kind === 'text') {
+      var eb = el('button', 'rgm-edb', '✏️'); eb.type = 'button'; eb.title = 'Edit this message'; eb.setAttribute('aria-label', 'Edit this message');
+      eb.addEventListener('click', function (e) { e.stopPropagation(); editMsg(bub); });
+      bub.appendChild(eb);
+    }
+  }
+  function editMsg(bub) {
+    var m = bub._m; if (bub.classList.contains('editing')) return;
+    bub.innerHTML = ''; bub.classList.add('editing'); bub.classList.remove('big');
+    var ta = el('textarea'); ta.value = m.body; ta.maxLength = 1000; bub.appendChild(ta);
+    var row = el('div', 'rgm-edrow'), er = el('small', ''), cx = el('button', 'cx', 'Cancel'), sv = el('button', 'sv', 'Save'); cx.type = sv.type = 'button';
+    row.appendChild(er); row.appendChild(cx); row.appendChild(sv); bub.appendChild(row);
+    var done = function () { msgWords(bub, m.body, m.ed); };
+    var save = function () {
+      var t = ta.value.trim(); if (!t) { er.textContent = 'A message can\'t be empty.'; return; }
+      if (t === m.body) { done(); return; }
+      sv.disabled = true; er.textContent = '';
+      server('chatEdit', [session.token, m.id, t], function (r) { msgWords(bub, r.body, true); }, function (e) { sv.disabled = false; er.textContent = errText(e); });
+    };
+    cx.addEventListener('click', done); sv.addEventListener('click', save);
+    ta.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); done(); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } });
+    setTimeout(function () { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }, 20);
   }
   function sendMsg() {
     var t = MP.inp.value.trim(); if (!t || !MP.chat) return;
@@ -2004,7 +2041,7 @@ window.RubenAuth = (function () {
     st.textContent =
       '.rgf{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgba(10,14,20,.55);border:1px solid rgba(255,255,255,.12);text-align:left;font-family:Inter,system-ui,sans-serif;color:#e9edf3}' +
       '.rgf[hidden]{display:none}.rgf-h{display:flex;align-items:center;gap:8px;font:700 14px Outfit,Inter,sans-serif;letter-spacing:.3px;margin-bottom:6px}' +
-      '.rgf-h i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 8px #52f502;flex:none}' +
+      '.rgf-h i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 8px #52f502;flex:none}.rgf-h.none i{background:#6c7686;box-shadow:none}' +
       '.rgf-list{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto}' +
       '.rgf-row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06)}' +
       '.rgf-face{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#8bff4d,#3cc200);color:#0b1d03;font:700 14px Outfit,sans-serif;position:relative}' +
@@ -2047,6 +2084,7 @@ window.RubenAuth = (function () {
         var code = opts.code ? String(opts.code() || '') : '';
         var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; });
         htxt.textContent = !MS.loaded ? 'Friends online' : on.length === 1 ? '1 friend online now' : on.length + ' friends online now';
+        head.classList.toggle('none', !MS.loaded || !on.length);          // (gray when nobody's on, like the corner badge)
         list.innerHTML = '';
         if (!MS.loaded) { list.appendChild(el('div', 'rgf-note', 'Looking for your friends…')); return; }
         if (!on.length) {

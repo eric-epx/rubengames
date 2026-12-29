@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28g';
+const SITE_VERSION = '2026-12-28h';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -712,19 +712,22 @@ const API = {
   },
 
   /** A chat's messages (the newest 60, or those after `after`); marks them read. */
-  async chatMessages(c, token, chatId, after) {
+  async chatMessages(c, token, chatId, after, editsSince) {
     const s = await c.session(token), m = await c.member(chatId, s.id);
     after = Math.max(0, Math.floor(Number(after) || 0));
     const since = await c.first('SELECT from_id FROM chat_since WHERE chat_id = ? AND player_id = ?', chatId, s.id);
     if (since && after < since.from_id) after = since.from_id;                 // (added later, without the earlier messages)
     const firstLoad = !Number(arguments[3]);
     const rows = !firstLoad
-      ? await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id LIMIT 100', chatId, after)
-      : (await c.all('SELECT x.*, p.username, p.display_name FROM messages x LEFT JOIN players p ON p.id = x.player_id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id DESC LIMIT 60', chatId, after)).reverse();
+      ? await c.all('SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id LIMIT 100', chatId, after)
+      : (await c.all('SELECT x.*, p.username, p.display_name, e.at AS edited_at FROM messages x LEFT JOIN players p ON p.id = x.player_id LEFT JOIN message_edits e ON e.id = x.id WHERE x.chat_id = ? AND x.id > ? ORDER BY x.id DESC LIMIT 60', chatId, after)).reverse();
+    // messages changed since the page last looked (someone edited one): their new words
+    const es = Math.max(0, Math.floor(Number(editsSince) || 0)), now = Date.now();
+    const edits = es ? await c.all('SELECT e.id, e.at, x.body FROM message_edits e JOIN messages x ON x.id = e.id WHERE e.chat_id = ? AND e.at > ? AND x.id > ?', chatId, es - 2000, since ? since.from_id : 0) : [];
     const top = rows.length ? rows[rows.length - 1].id : 0;
     if (top > (m.last_read || 0)) await c.run('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND player_id = ?', top, chatId, s.id);
     const members = await c.all('SELECT p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id = ?', chatId);
-    return { kind: m.kind, name: m.name || '', owner: m.created_by === s.id, members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)) };
+    return { kind: m.kind, name: m.name || '', owner: m.created_by === s.id, members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)), edits: edits.map(r => ({ id: r.id, body: r.body, at: r.at })), now };
   },
 
   /** Send a message (emoji welcome; kept friendly: the same filter as player names, and no links, emails or phone numbers). */
@@ -733,6 +736,23 @@ const API = {
     await c.canSend(s.id, chatId, m);
     const body = cleanMessage(text);
     return c.postMessage(chatId, s.id, 'text', body, null);
+  },
+
+  /** Change the words of one of your own messages (kept polite like any other). Everyone sees it marked "edited". */
+  async chatEdit(c, token, msgId, text) {
+    const s = await c.session(token);
+    const x = await c.first('SELECT id, chat_id, player_id, kind FROM messages WHERE id = ?', Math.floor(Number(msgId) || 0));
+    if (!x || x.player_id !== s.id || x.kind !== 'text') throw oops('You can only edit your own messages.');
+    const m = await c.member(x.chat_id, s.id);
+    await c.canSend(s.id, x.chat_id, m);
+    const body = cleanMessage(text), now = Date.now();
+    await c.db.batch([
+      c.stmt('UPDATE messages SET body = ? WHERE id = ?', body, x.id),
+      c.stmt('INSERT OR REPLACE INTO message_edits (id, chat_id, at) VALUES (?, ?, ?)', x.id, x.chat_id, now)
+    ]);
+    const others = await c.all('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', x.chat_id, s.id);
+    await c.nudge(others.map(o => o.player_id));
+    return { ok: true, id: x.id, body, at: now };
   },
 
   /** Invite the chat to a game (with the 5-digit room code for the games played together). */
@@ -973,6 +993,7 @@ const API = {
     st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM message_edits WHERE id IN (SELECT id FROM messages WHERE player_id = ?)', p.id));
     st.push(c.stmt('DELETE FROM messages WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM players WHERE id = ?', p.id));
     await c.db.batch(st);
@@ -985,7 +1006,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1310,6 +1331,8 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS problems_from ON problems (from_id, created_at)',
   // a short note sent back on an invitation ("5 min!")
   'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS message_edits (id INTEGER PRIMARY KEY, chat_id TEXT, at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS message_edits_chat ON message_edits (chat_id, at)',
   'CREATE TABLE IF NOT EXISTS lobby_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT, from_id TEXT, name TEXT, body TEXT, at INTEGER)',
   'CREATE INDEX IF NOT EXISTS lobby_chat_room ON lobby_chat (room, id)'
 ];
@@ -1407,7 +1430,7 @@ function cleanChatName(name) {
 }
 function msgOut(r, me) {
   let d = null; try { d = r.data ? JSON.parse(r.data) : null; } catch (e) {}
-  return { id: r.id, chat: r.chat_id, kind: r.kind, body: r.body || '', data: d, at: r.created_at, u: r.username || '', n: r.display_name || 'Player', mine: r.player_id === me };
+  return { id: r.id, chat: r.chat_id, kind: r.kind, body: r.body || '', data: d, at: r.created_at, u: r.username || '', n: r.display_name || 'Player', mine: r.player_id === me, ed: r.edited_at ? 1 : 0 };
 }
 function cleanName(raw) {
   const v = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();

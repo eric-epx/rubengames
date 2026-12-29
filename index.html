@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ruben Games"><meta property="og:description" content="Free browser games: Blowin' in the Wind, Feisty Frosty, Confessions of a Chocoholic, Forest Quest, Duck Dinner, Door Dasher, Chimney, Jurassic Paint, Southbank, The Wick, Opex and Fable. Play on any computer, tablet or phone."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=14"></script>
+<script src="rg-api.js?v=15"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1283,7 +1283,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28g', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28h', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1441,6 +1441,9 @@ window.RubenAuth = (function () {
       '.rgm-msgs{gap:4px}.rgm-b{max-width:78%;padding:8px 12px;border-radius:16px;background:#232a35;font-size:15px;line-height:1.38;word-wrap:break-word;white-space:pre-wrap;align-self:flex-start}' +
       '.rgm-b.me{align-self:flex-end;background:#2f6d16;color:#f2ffe8}.rgm-who{font:600 12px Inter;color:#97a1b0;margin:6px 6px 0;align-self:flex-start}' +
       '.rgm-b.big{font-size:34px;background:none;padding:0 4px}' +
+      '.rgm-b{position:relative}.rgm-ed{font-size:11.5px;opacity:.6;margin-left:6px;white-space:nowrap;font-style:italic}.rgm-edb{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;font-size:13px;line-height:1;padding:0;cursor:pointer;opacity:0;transition:opacity .12s;box-shadow:none}' +
+      '.rgm-b.me:hover .rgm-edb,.rgm-edb:focus{opacity:1}@media (hover:none){.rgm-edb{opacity:.55}}.rgm-b.editing{width:78%;max-width:78%;background:#1b2a14;padding:8px}.rgm-b.editing textarea{width:100%;box-sizing:border-box;min-height:44px;resize:vertical;border:1px solid #52f502;border-radius:10px;background:#0d1117;color:#e9edf3;font:15px Inter,sans-serif;padding:7px 9px;outline:none}' +
+      '.rgm-edrow{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}.rgm-edrow small{flex:1;color:#ffb3a6;font-size:12px;white-space:normal}.rgm-edrow button{border:none;border-radius:999px;padding:5px 12px;font:700 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;margin:0}.rgm-edrow .sv{background:#52f502;color:#0c1a05}.rgm-edrow .cx{background:#2a3240;color:#e9edf3}' +
       '.rgm-inv{align-self:stretch;max-width:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#21304a,#1b2333);border:1px solid #3a5a8a}' +
       '.rgm-inv.me{border-color:#2f6d16;background:linear-gradient(135deg,#1e3318,#18221a)}.rgm-inv .e{font-size:28px}.rgm-inv .rgm-mid small{white-space:normal}' +
       '.rgm-comp{border-top:1px solid #2a3240;padding:10px;display:flex;flex-direction:column;gap:8px}' +
@@ -1769,8 +1772,10 @@ window.RubenAuth = (function () {
   function loadMsgs(first) {
     clearTimeout(MP.timer);
     var id = MP.chat; if (!id || !session) return;
-    server('chatMessages', [session.token, id, MP.last], function (r) {
+    server('chatMessages', [session.token, id, MP.last, first ? 0 : MP.editsAt || 0], function (r) {
       if (MP.chat !== id) return;
+      if (r.now) MP.editsAt = r.now;
+      (r.edits || []).forEach(function (x) { var bb = MP.body.querySelector('.rgm-b[data-mid="' + x.id + '"]'); if (bb && bb._m && !bb.classList.contains('editing') && (bb._m.body !== x.body || !bb._m.ed)) msgWords(bb, x.body, true); });
       if (first) {
         MP.info = r; MP.body.innerHTML = '';
         frame(r.kind === 'group' ? r.name : nameList(r.members), r.kind === 'group' ? nameList(r.members) : '', {
@@ -1813,8 +1818,40 @@ window.RubenAuth = (function () {
       if (!m.mine) card.appendChild(btn('Accept', 'go', function () { answerInvite(m, true); }));
       b.appendChild(card); prevWho = ''; return;
     }
-    var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12;
-    b.appendChild(el('div', 'rgm-b' + (m.mine ? ' me' : '') + (big ? ' big' : ''), m.body));
+    var big = /^(\p{Extended_Pictographic}|\uFE0F|\u200D|\s){1,8}$/u.test(m.body) && m.body.replace(/\s/g, '').length <= 12 && !m.ed;
+    var bub = el('div', 'rgm-b' + (m.mine ? ' me' : '') + (big ? ' big' : '')); bub.setAttribute('data-mid', m.id);
+    bub._m = m; msgWords(bub, m.body, m.ed);
+    b.appendChild(bub);
+  }
+  // a text message's words, with "(edited)" after them if it was changed; your own get a ✏️ to change them
+  function msgWords(bub, body, ed) {
+    var m = bub._m; m.body = body; m.ed = ed ? 1 : 0;
+    bub.innerHTML = ''; bub.classList.remove('editing');
+    if (ed) bub.classList.remove('big');
+    bub.appendChild(document.createTextNode(body));
+    if (ed) bub.appendChild(el('span', 'rgm-ed', '(edited)'));
+    if (m.mine && m.kind === 'text') {
+      var eb = el('button', 'rgm-edb', '✏️'); eb.type = 'button'; eb.title = 'Edit this message'; eb.setAttribute('aria-label', 'Edit this message');
+      eb.addEventListener('click', function (e) { e.stopPropagation(); editMsg(bub); });
+      bub.appendChild(eb);
+    }
+  }
+  function editMsg(bub) {
+    var m = bub._m; if (bub.classList.contains('editing')) return;
+    bub.innerHTML = ''; bub.classList.add('editing'); bub.classList.remove('big');
+    var ta = el('textarea'); ta.value = m.body; ta.maxLength = 1000; bub.appendChild(ta);
+    var row = el('div', 'rgm-edrow'), er = el('small', ''), cx = el('button', 'cx', 'Cancel'), sv = el('button', 'sv', 'Save'); cx.type = sv.type = 'button';
+    row.appendChild(er); row.appendChild(cx); row.appendChild(sv); bub.appendChild(row);
+    var done = function () { msgWords(bub, m.body, m.ed); };
+    var save = function () {
+      var t = ta.value.trim(); if (!t) { er.textContent = 'A message can\'t be empty.'; return; }
+      if (t === m.body) { done(); return; }
+      sv.disabled = true; er.textContent = '';
+      server('chatEdit', [session.token, m.id, t], function (r) { msgWords(bub, r.body, true); }, function (e) { sv.disabled = false; er.textContent = errText(e); });
+    };
+    cx.addEventListener('click', done); sv.addEventListener('click', save);
+    ta.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); done(); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } });
+    setTimeout(function () { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {} }, 20);
   }
   function sendMsg() {
     var t = MP.inp.value.trim(); if (!t || !MP.chat) return;
@@ -1893,7 +1930,7 @@ window.RubenAuth = (function () {
     st.textContent =
       '.rgf{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:rgba(10,14,20,.55);border:1px solid rgba(255,255,255,.12);text-align:left;font-family:Inter,system-ui,sans-serif;color:#e9edf3}' +
       '.rgf[hidden]{display:none}.rgf-h{display:flex;align-items:center;gap:8px;font:700 14px Outfit,Inter,sans-serif;letter-spacing:.3px;margin-bottom:6px}' +
-      '.rgf-h i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 8px #52f502;flex:none}' +
+      '.rgf-h i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 8px #52f502;flex:none}.rgf-h.none i{background:#6c7686;box-shadow:none}' +
       '.rgf-list{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto}' +
       '.rgf-row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.06)}' +
       '.rgf-face{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#8bff4d,#3cc200);color:#0b1d03;font:700 14px Outfit,sans-serif;position:relative}' +
@@ -1936,6 +1973,7 @@ window.RubenAuth = (function () {
         var code = opts.code ? String(opts.code() || '') : '';
         var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; });
         htxt.textContent = !MS.loaded ? 'Friends online' : on.length === 1 ? '1 friend online now' : on.length + ' friends online now';
+        head.classList.toggle('none', !MS.loaded || !on.length);          // (gray when nobody's on, like the corner badge)
         list.innerHTML = '';
         if (!MS.loaded) { list.appendChild(el('div', 'rgf-note', 'Looking for your friends…')); return; }
         if (!on.length) {
@@ -2834,51 +2872,73 @@ window.RubenAuth = (function () {
         '<g fill="#fff8e2"><rect x="120" y="36" width="22" height="3"/><rect x="258" y="36" width="22" height="3"/></g></svg>';
     },
     // The Wick — a deep-sand motocross track: woods, a big berm, a rider flying a tabletop
-    // Opex — paintball capture the flag on four courses: a slice of each (castle, western town, junkyard, city of stars)
+    // Opex — paintball capture the flag: a field of inflatable bunkers, a flag at each end, a player in a mask
+    // running the blue flag home while the other team's paint flies
     opex: function () {
-      var band = function (i, x0) { return '<clipPath id="ox-c' + i + '"><path d="M' + x0 + ' 0 H' + (x0 + 122) + ' L' + (x0 + 98) + ' 160 H' + (x0 - 24) + 'Z"/></clipPath>'; };
-      var splat = function (x, y, r, c) { var p = ''; for (var k = 0; k < 7; k++) { var a = k / 7 * 6.28 + r, d = r * (1.1 + (k % 3) * 0.35); p += '<circle cx="' + (x + Math.cos(a) * d).toFixed(1) + '" cy="' + (y + Math.sin(a) * d).toFixed(1) + '" r="' + (r * (0.28 + (k % 2) * 0.16)).toFixed(1) + '"/>'; } return '<g fill="' + c + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>' + p + '</g>'; };
-      return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' + '<clipPath id="ox-c1"><path d="M-60 0 H122 L98 160 H-60Z"/></clipPath>' + band(2, 98) + band(3, 196) + '<clipPath id="ox-c4"><path d="M318 0 H460 V160 H294Z"/></clipPath>' +
-        '<linearGradient id="ox-s1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb0dc"/><stop offset="1" stop-color="#dbe9f1"/></linearGradient>' +
-        '<linearGradient id="ox-s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8fd0"/><stop offset="1" stop-color="#f1d9b0"/></linearGradient>' +
-        '<linearGradient id="ox-s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e6a70"/><stop offset="1" stop-color="#d8b88e"/></linearGradient>' +
-        '<linearGradient id="ox-s4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05061a"/><stop offset="1" stop-color="#4a3470"/></linearGradient></defs>' +
-        '<rect width="400" height="160" fill="#b99766"/><g transform="translate(40 0) scale(0.8 1)">' +
-        // Flesh Wound: pines and a stone tower
-        '<g clip-path="url(#ox-c1)"><rect x="-60" width="200" height="160" fill="url(#ox-s1)"/>' + tree(-22, 120, 70, '#3a6b33') + tree(18, 120, 76, '#2f5a2c') + tree(98, 118, 62, '#3a6b33') +
-        '<g fill="#8d9096" stroke="#6b6e74" stroke-width="1.5"><rect x="40" y="52" width="34" height="70"/><rect x="74" y="74" width="34" height="48"/></g>' +
-        '<g fill="#8d9096"><rect x="40" y="44" width="8" height="9"/><rect x="53" y="44" width="8" height="9"/><rect x="66" y="44" width="8" height="9"/></g>' +
-        '<path d="M50 122 v-18 a7 7 0 0 1 14 0 v18Z" fill="#3a2a1c"/><rect x="-60" y="120" width="200" height="40" fill="#b99766"/></g>' +
-        // Singing Bush: a mesa, a false-fronted saloon, a saguaro
-        '<g clip-path="url(#ox-c2)"><rect x="70" width="160" height="160" fill="url(#ox-s2)"/><path d="M150 96 L160 62 H214 L226 96Z" fill="#c07a4e"/><path d="M156 76 H220" stroke="#a85a3a" stroke-width="4"/>' +
-        '<rect x="104" y="58" width="62" height="64" fill="#6e8c58"/><rect x="104" y="58" width="62" height="5" fill="#556e44"/><rect x="112" y="64" width="46" height="11" fill="#efe2c0"/>' +
-        '<text x="135" y="72.5" font-family="Georgia, serif" font-size="9" font-weight="700" fill="#3a2414" text-anchor="middle">SALOON</text>' +
-        '<rect x="100" y="88" width="70" height="4" fill="#7a5636"/><rect x="104" y="92" width="3" height="30" fill="#7a5636"/><rect x="163" y="92" width="3" height="30" fill="#7a5636"/>' +
-        '<path d="M128 122 v-20 h14 v20Z" fill="#3a2414"/><rect x="70" y="120" width="160" height="40" fill="#d6b07c"/>' +
-        '<g fill="#3f7a3a"><rect x="186" y="78" width="9" height="46" rx="4.5"/><path d="M186 100 h-8 v-14 a4 4 0 0 1 8 0Z"/><path d="M195 94 h8 v-16 a4 4 0 0 0 -8 0Z"/></g></g>' +
-        // Boneyard: dead towers, a burning junk pile, a rusted school bus
-        '<g clip-path="url(#ox-c3)"><rect x="170" width="160" height="160" fill="url(#ox-s3)"/>' +
-        '<g fill="#8a8680"><rect x="214" y="34" width="22" height="90"/><rect x="242" y="50" width="18" height="74"/><rect x="290" y="40" width="24" height="84"/></g>' +
-        '<g fill="#2a2a2e">' + [0, 1, 2, 3, 4, 5].map(function (r) { return '<rect x="218" y="' + (40 + r * 12) + '" width="5" height="5"/><rect x="227" y="' + (40 + r * 12) + '" width="5" height="5"/><rect x="295" y="' + (46 + r * 12) + '" width="5" height="5"/><rect x="304" y="' + (46 + r * 12) + '" width="5" height="5"/>'; }).join('') + '</g>' +
-        '<g fill="#4a4440" opacity=".7"><circle cx="270" cy="62" r="10"/><circle cx="276" cy="48" r="12"/><circle cx="284" cy="32" r="14"/></g>' +
-        '<path d="M256 118 q6 -26 14 -14 q4 -16 10 -2 q6 -10 8 6 Z" fill="#ff8a2a"/><path d="M262 118 q4 -14 8 -8 q4 -8 6 2 Z" fill="#ffd34a"/>' +
-        '<rect x="196" y="96" width="62" height="24" rx="3" fill="#d8a83a"/><rect x="196" y="106" width="62" height="2.5" fill="#1a1a1a"/>' +
-        [0, 1, 2, 3, 4].map(function (k) { return '<rect x="' + (200 + k * 11) + '" y="99" width="8" height="6" fill="#2a2a2a"/>'; }).join('') +
-        '<g fill="#7a3a1a" opacity=".55"><circle cx="214" cy="114" r="4"/><circle cx="240" cy="100" r="3"/></g><circle cx="206" cy="121" r="5" fill="#1a1a1a"/><circle cx="246" cy="121" r="5" fill="#1a1a1a"/>' +
-        '<rect x="170" y="122" width="160" height="38" fill="#6a645c"/><path d="M180 140 h12 M232 136 h10 M286 146 h9" stroke="#d9d4c8" stroke-width="2"/></g>' +
-        // City of Stars: stars, a ringed planet, a habitat dome with neon trim
-        '<g clip-path="url(#ox-c4)"><rect x="266" width="200" height="160" fill="url(#ox-s4)"/>' +
-        '<g fill="#fff">' + [[300, 14], [322, 30], [350, 12], [388, 22], [372, 44], [312, 52], [396, 60], [340, 40], [414, 18], [438, 40], [426, 70], [450, 10]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.1"/>'; }).join('') + '</g>' +
-        '<circle cx="364" cy="38" r="15" fill="#c890b0"/><ellipse cx="364" cy="38" rx="27" ry="6" fill="none" stroke="#e6cde8" stroke-width="2.5" transform="rotate(-18 364 38)"/>' +
-        '<path d="M298 122 v-14 a32 24 0 0 1 64 0 v14Z" fill="#dfe3ea"/><rect x="298" y="104" width="64" height="3" fill="#46f0ff"/><path d="M322 122 v-12 h16 v12Z" fill="#1a2238"/><rect x="320" y="107" width="20" height="2.5" fill="#ff4ae0"/>' +
-        '<path d="M380 122 l4 -16 l4 16Z" fill="#46f0ff" opacity=".85"/><rect x="266" y="120" width="200" height="40" fill="#8a8aa0"/><path d="M420 122 l5 -20 l5 20Z" fill="#ff4ae0" opacity=".8"/><ellipse cx="300" cy="140" rx="12" ry="3.5" fill="#6a6a80"/></g>' +
-        '<g stroke="#fff" stroke-width="3" opacity=".9"><path d="M122 0 L98 160"/><path d="M220 0 L196 160"/><path d="M318 0 L294 160"/></g>' +
-        // the game itself: a flag at each end, paint flying across
-        '<line x1="28" y1="150" x2="28" y2="96" stroke="#444" stroke-width="2.5"/><path d="M28 96 l26 8 l-26 8Z" fill="#d32f2a"/>' +
-        '<line x1="374" y1="150" x2="374" y2="96" stroke="#444" stroke-width="2.5"/><path d="M374 96 l-26 8 l26 8Z" fill="#2a5fd3"/>' +
-        '<path d="M60 128 Q200 70 330 112" stroke="#ff7a1a" stroke-width="2" stroke-dasharray="3 7" fill="none"/><path d="M344 132 Q210 96 82 126" stroke="#22d3ff" stroke-width="2" stroke-dasharray="3 7" fill="none"/>' +
-        splat(150, 108, 6, '#22d3ff') + splat(262, 84, 6.5, '#ff7a1a') + splat(330, 112, 4.5, '#ff7a1a') + splat(80, 128, 4.5, '#22d3ff') +
-        '</g></svg>';
+      var splat = function (x, y, r, c) {
+        var p = '<g fill="' + c + '"><circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+        for (var k = 0; k < 8; k++) { var a = k / 8 * 6.283 + r * 0.7, d = r * (1.05 + (k % 3) * 0.32); p += '<circle cx="' + (x + Math.cos(a) * d).toFixed(1) + '" cy="' + (y + Math.sin(a) * d * 0.8).toFixed(1) + '" r="' + (r * (0.28 + (k % 2) * 0.16)).toFixed(1) + '"/>'; }
+        return p + '<circle cx="' + (x + r * 1.9).toFixed(1) + '" cy="' + (y + r * 0.9).toFixed(1) + '" r="' + (r * 0.22).toFixed(1) + '"/></g>';
+      };
+      var can = function (x, y, w, h, c, d) {         // an upright inflatable "can": body, rounded top, seams
+        return '<g><rect x="' + x + '" y="' + (y - h) + '" width="' + w + '" height="' + h + '" rx="' + (w * 0.18) + '" fill="' + c + '"/>' +
+          '<ellipse cx="' + (x + w / 2) + '" cy="' + (y - h + 2) + '" rx="' + (w / 2) + '" ry="' + (w * 0.16) + '" fill="' + d + '"/>' +
+          '<path d="M' + (x + w * 0.3) + ' ' + (y - h + 4) + ' V' + (y - 2) + ' M' + (x + w * 0.7) + ' ' + (y - h + 4) + ' V' + (y - 2) + '" stroke="' + d + '" stroke-width="1.4" opacity=".7"/>' +
+          '<ellipse cx="' + (x + w / 2) + '" cy="' + y + '" rx="' + (w / 2 + 3) + '" ry="3" fill="#000" opacity=".18"/></g>';
+      };
+      var dorito = function (x, y, w, h, c, d) {      // a triangle bunker
+        return '<g><path d="M' + x + ' ' + y + ' L' + (x + w / 2) + ' ' + (y - h) + ' L' + (x + w) + ' ' + y + 'Z" fill="' + c + '" stroke="' + d + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+          '<path d="M' + (x + w / 2) + ' ' + (y - h) + ' L' + (x + w * 0.52) + ' ' + y + '" stroke="' + d + '" stroke-width="1.2" opacity=".6"/>' +
+          '<ellipse cx="' + (x + w / 2) + '" cy="' + y + '" rx="' + (w / 2 + 2) + '" ry="3" fill="#000" opacity=".18"/></g>';
+      };
+      var flag = function (x, c, d, wave) {
+        return '<g><rect x="' + (x - 1.5) + '" y="34" width="3" height="80" rx="1.5" fill="#e9e6de"/><circle cx="' + x + '" cy="33" r="3" fill="#f4d35e"/>' +
+          '<path d="M' + (x + 1) + ' 37 C' + (x + 12) + ' ' + (29 - wave) + ' ' + (x + 22) + ' ' + (47 + wave) + ' ' + (x + 34) + ' 39 C' + (x + 32) + ' 46 ' + (x + 33) + ' 53 ' + (x + 35) + ' 60 C' + (x + 22) + ' ' + (68 + wave) + ' ' + (x + 12) + ' ' + (50 - wave) + ' ' + (x + 1) + ' 59Z" fill="' + c + '"/>' +
+          '<path d="M' + (x + 1) + ' 37 C' + (x + 12) + ' ' + (29 - wave) + ' ' + (x + 22) + ' ' + (47 + wave) + ' ' + (x + 34) + ' 39" stroke="' + d + '" stroke-width="1.5" fill="none"/>' +
+          '<ellipse cx="' + x + '" cy="114" rx="14" ry="3.5" fill="' + c + '" opacity=".5"/></g>';
+      };
+      var ball = function (x, y, c, dx) {             // a paintball in flight with its streak
+        return '<path d="M' + x + ' ' + y + ' h' + dx + '" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 3" opacity=".75"/><circle cx="' + x + '" cy="' + y + '" r="2.6" fill="' + c + '" stroke="#fff" stroke-width=".8"/>';
+      };
+      var pines = ''; for (var i = 0; i < 17; i++) pines += tree(-6 + i * 25 + (i % 3) * 5, 90, 26 + (i * 7 % 13), i % 2 ? '#2f5a2c' : '#3a6b33');
+      var net = ''; for (var n = 0; n <= 10; n++) net += '<rect x="' + (n * 40 - 1) + '" y="44" width="2" height="48" fill="#5b5f66" opacity=".55"/>';
+      return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
+        '<linearGradient id="ox-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76b4e6"/><stop offset="1" stop-color="#e4f1fa"/></linearGradient>' +
+        '<linearGradient id="ox-turf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cbb45"/><stop offset="1" stop-color="#3d8a29"/></linearGradient></defs>' +
+        '<rect width="400" height="160" fill="url(#ox-sky)"/>' +
+        '<path d="M0 78 Q60 58 130 72 T260 66 T400 74 V96 H0Z" fill="#8fbf86" opacity=".8"/>' + pines +
+        // the field: netting at the back, striped turf, the halfway line
+        net + '<path d="M0 52 H400 M0 66 H400 M0 80 H400" stroke="#5b5f66" stroke-width=".8" opacity=".35"/>' +
+        '<rect y="88" width="400" height="72" fill="url(#ox-turf)"/>' +
+        '<g fill="#fff" opacity=".07"><path d="M40 88 H90 L60 160 H0Z"/><path d="M140 88 H190 L180 160 H110Z"/><path d="M240 88 H290 L310 160 H240Z"/><path d="M340 88 H400 V160 H360Z"/></g>' +
+        '<path d="M200 89 L201 160" stroke="#fff" stroke-width="2.4" stroke-dasharray="7 6" opacity=".8"/>' +
+        // the two flags: red at home on the left; the blue stand on the right is empty
+        flag(58, '#e23a32', '#a8231d', 4) +
+        '<g><rect x="344.5" y="34" width="3" height="80" rx="1.5" fill="#e9e6de"/><circle cx="346" cy="33" r="3" fill="#f4d35e"/><ellipse cx="346" cy="114" rx="14" ry="3.5" fill="#2f6fe0" opacity=".5"/></g>' +
+        // the bunkers, with paint on them
+        can(98, 118, 20, 34, '#ffcf33', '#d9a513') + dorito(128, 124, 32, 28, '#7a4fd6', '#5a35a8') + can(176, 102, 16, 24, '#21b8c4', '#168a93') +
+        can(270, 98, 14, 22, '#ffcf33', '#d9a513') +
+        '<rect x="196" y="130" width="54" height="13" rx="6.5" fill="#7a4fd6"/><path d="M200 136 H246" stroke="#5a35a8" stroke-width="1.4" opacity=".7"/><ellipse cx="223" cy="143" rx="29" ry="3" fill="#000" opacity=".18"/>' +
+        splat(106, 98, 3.4, '#2f6fe0') + splat(143, 112, 3, '#2f6fe0') + splat(276, 88, 2.4, '#e23a32') + splat(232, 135, 2.4, '#2f6fe0') +
+        // a blue player behind the triangle, firing
+        '<g transform="translate(314 104)"><rect x="-7" y="-14" width="14" height="14" rx="4" fill="#2f6fe0"/><circle cx="0" cy="-20" r="6.5" fill="#2b2d33"/>' +
+        '<rect x="-7" y="-23" width="8" height="5" rx="2" fill="#151820"/><rect x="-6" y="-22" width="3" height="1.6" rx=".8" fill="#9fe2ff"/>' +
+        '<rect x="-22" y="-12" width="16" height="4.5" rx="2" fill="#3a3d44"/><ellipse cx="-13" cy="-15" rx="4.5" ry="3.3" fill="#e9e6de"/><rect x="-30" y="-11" width="9" height="2.4" rx="1.2" fill="#2b2d33"/></g>' + dorito(290, 112, 32, 24, '#ff8a2b', '#d2661a') + splat(302, 100, 2.6, '#e23a32') +
+        ball(258, 92, '#2f6fe0', 22) + ball(214, 100, '#2f6fe0', 26) + ball(176, 84, '#2f6fe0', 22) +
+        // the red runner, in a mask, carrying the blue flag home
+        '<g transform="translate(236 122)">' +
+        '<path d="M4 -16 L24 -60" stroke="#e9e6de" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="-61" r="2.4" fill="#f4d35e"/>' +
+        '<path d="M23 -58 C30 -63 36 -52 46 -57 C44 -51 45 -45 47 -40 C38 -36 31 -46 17 -42Z" fill="#2f6fe0" stroke="#1f4fb0" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M28 -55 C33 -57 37 -50 42 -52" stroke="#6f9ff0" stroke-width="1.4" fill="none"/>' +
+        '<path d="M-1 -20 L-9 -10 L-17 -6 M2 -20 L10 -9 L8 1" stroke="#25272c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>' +
+        '<path d="M-17 -6 l-5 1 M8 1 l6 0" stroke="#111" stroke-width="5" stroke-linecap="round"/>' +
+        '<g transform="rotate(-14 0 -30)"><rect x="-8" y="-44" width="16" height="25" rx="5" fill="#e23a32"/><rect x="-8" y="-36" width="16" height="3" fill="#ffd8d4" opacity=".8"/></g>' +
+        '<circle cx="-6" cy="-51" r="8" fill="#2b2d33"/><rect x="-16" y="-55" width="11" height="6.5" rx="2.5" fill="#151820"/><rect x="-14.5" y="-54" width="4" height="2" rx="1" fill="#9fe2ff"/>' +
+        '<path d="M-12 -46 q-3 3 -1 6" stroke="#3a3d44" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+        '<path d="M-3 -38 L-16 -33" stroke="#e23a32" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="-34" y="-37" width="20" height="5.5" rx="2.4" fill="#3a3d44"/><ellipse cx="-23" cy="-41" rx="5.5" ry="4" fill="#ffcf33"/><rect x="-44" y="-36" width="11" height="2.8" rx="1.4" fill="#2b2d33"/>' +
+        '<path d="M22 -30 h14 M26 -22 h12 M20 -14 h10" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></g>' +
+        '</svg>';
     },
     wick: function () {
       return '<svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice"><defs>' +
