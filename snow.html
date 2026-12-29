@@ -1438,7 +1438,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28n', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -5074,7 +5074,7 @@ window.RubenLB = (function () {
         var vy0 = launchVy(r, spd, P.vu, e, P.u);
         P.y = groundAt(P.u - P.vu * tt, P.d - spd * tt) + r.H * e + vy0 * tt - 0.5 * G * tt * tt;
         takeoff(vy0 - G * tt, 'ramp');
-      } else if (P.onFeeder && !feed && P.d >= P.onFeeder.d0 && Math.abs(P.u - P.onFeeder.u) < 0.9) {
+      } else if (P.onRamp && P.y - groundAt(P.u, P.d) > 0.5 && rampLocal(P.onRamp, P.u, P.d).s >= P.onRamp.L * 0.6 && (!ramp || (ramp.r === P.onRamp && ramp.e < (P.onRampE || 1) - 0.04 && g2 < P.y - 0.12))) { var rs = P.onRamp; takeoff(launchVy(rs, spd, P.vu, (P.onRampE || 1) * Math.min(1, rampLocal(rs, P.u, P.d).s / rs.L), P.u), 'ramp'); } else if (P.onFeeder && !feed && P.d >= P.onFeeder.d0 && Math.abs(P.u - P.onFeeder.u) < 0.9) {     // (first: off the side of a kicker near its top, riding across it, is still a launch, not a drop)
         startGrind(P.onFeeder); afterMove(); return;     // up the run-up and onto the rail
       } else if (g2 < P.y - 0.35) {
         takeoff(P.gvy, 'ollie');                         // dropped off something small

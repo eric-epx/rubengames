@@ -1444,7 +1444,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28n', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -5549,11 +5549,14 @@ window.RubenLB = (function () {
   // v: speed along the dirt · velYaw: the way it's actually rolling (a touch behind yaw at speed) ·
   // in the air: pN the bike's own pitch (it follows its flight a little), pOff the rider's lean on top of that
   // (whole turns of it are flips), spin the twist round
+  var YAW_MAX = Math.PI / 2;                     // a bike points no further round than straight across the course
+  var BACK_OK = 8;                               // metres back up the course you can be (off a wall, say) and still score
+  function pointsHere() { return !P || P.finished || P.d >= (P.maxD || 0) - BACK_OK; }
   function newPlayer() {
     return { u: 0, d: 0, y: surfaceAt(0, 0), yaw: 0, velYaw: 0, v: 0, vu: 0, vd: 0, vy: 0, gvy: 0, hPrev: null, throttle: 0, steer: 0,
              air: false, airFrom: '', airT: 0, jump: null, pitch: 0, pN: 0, pOff: 0, pOffV: 0, kickV: 0, holdT: 0, holdDir: 0, spin: 0, spinV: 0,
              flipTot: 0, spinTot: 0, lean: 0, slip: 0, rough: 0, block: {}, pending: [], landT: -9, maxY: 0, wallBase: null,
-             crashed: false, crashT: 0, prevY: 0, prevD: 0, prevU: 0, finished: false, what: '', S: 0, stand: 0.55, shift: 0, foot: 0, braking: 0, wheelie: 0 };
+             crashed: false, crashT: 0, prevY: 0, prevD: 0, prevU: 0, finished: false, what: '', S: 0, stand: 0.55, shift: 0, foot: 0, braking: 0, wheelie: 0, maxD: 0 };
   }
 
   function pop(text, cls) {
@@ -5565,6 +5568,7 @@ window.RubenLB = (function () {
   var hintTimer = 0;
   function hint(text, secs) { var h = $('hint'); h.textContent = text; h.classList.add('on'); hintTimer = secs || 2.5; }
   function addScore(n) {
+    if (!pointsHere()) return;
     score += n; $('score').textContent = '⭐ ' + score;
     var s = $('score'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop');
   }
@@ -5709,6 +5713,10 @@ window.RubenLB = (function () {
     // across a wall, gravity tries to pull the bike down it: keep up your speed to hold a line along the wall
     if (!P.finished && Math.abs(sR) > 0.08) w -= G * sR / Math.sqrt(1 + sR * sR) * 0.55 / Math.max(vh, 3.5);
     P.yaw = wrapAngle(P.yaw + w * dt);
+    // a bike never points back up the course: at most straight across it (or straight up a wall). So there's no
+    // riding back uphill to take the same jumps again
+    if (Math.abs(P.yaw) > YAW_MAX) P.yaw = Math.sign(P.yaw) * YAW_MAX;
+    if (Math.abs(P.velYaw) > YAW_MAX) P.velYaw = Math.sign(P.velYaw) * YAW_MAX;
     // the way it actually rolls trails the way it points a little at speed (soft dirt), and scrubs a little speed
     var kGrip = (16 - 6 * P.rough) / (1 + vh / 18);
     var sl2 = wrapAngle(P.yaw - P.velYaw);
@@ -5723,6 +5731,7 @@ window.RubenLB = (function () {
     // move
     P.u += P.vu * dt; P.d += P.vd * dt;
     if (P.d < 0) { P.d = 0; P.vd = 0; }
+    if (P.d > P.maxD) P.maxD = P.d;                                     // (the furthest down the course this run)
     // the top of the wall is as high as a bike goes: ride into it and it turns you along the wall (losing some speed)
     if (wallAt(P.u, P.d)) P.trailT = now;
     // (no top-of-wall stop along a trail's stretch of wall, or for a few seconds after coming off one: the bike just
@@ -5732,7 +5741,7 @@ window.RubenLB = (function () {
       var side = P.u > 0 ? 1 : -1, into = Math.abs(Math.sin(P.velYaw));
       P.u = side * lipHere;
       P.v *= 1 - 0.45 * into; P.vu = 0;
-      P.yaw = P.velYaw = P.vd >= 0 ? -side * 0.12 : side * (Math.PI - 0.12);       // along the wall, a touch back down it
+      P.yaw = P.velYaw = -side * 0.12;                                     // turned back down the hill, a touch down the wall
       if (!stats.toldTop) { stats.toldTop = true; hint('That\'s the top of the wall: keep your speed up to ride along it.', 3); }
     }
     if (Math.abs(P.u) > U_MAX * ws(P.u, P.d) && !onShelf) P.u = Math.sign(P.u) * U_MAX * ws(P.u, P.d);
@@ -5933,6 +5942,7 @@ window.RubenLB = (function () {
         else { msgTxt = ['Overshot it!', 'small bad']; keep *= 0.85; bonus = false; }
       }
     }
+    if (Math.abs(yawNow) > YAW_MAX) yawNow = Math.sign(yawNow) * YAW_MAX;
     P.v = Math.max(0, along) * keep; P.yaw = yawNow; P.velYaw = yawNow; P.spin = 0; P.pOff = 0; P.pOffV = 0;
     P.gvy = (P.v / Math.sqrt(1 + sF * sF)) * sF;
     var hard = impact > 9;
