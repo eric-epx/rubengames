@@ -1448,7 +1448,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28d', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28e', verShown = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -2569,6 +2569,7 @@ window.RubenAuth = (function () {
         '.rgr-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #1e2530}.rgr-row b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rgr-row small{color:#97a1b0;white-space:nowrap}.rgr-dot{width:9px;height:9px;border-radius:50%;background:#2a3240;flex:none}.rgr-dot.talk{background:#52f502;box-shadow:0 0 8px #52f502}' +
         '.rgr-p button.s{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:4px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap}.rgr-p button.s.on{border-color:#ff8a65;color:#ffb199}' +
         '.rgr-p.rgc{width:min(262px,86vw)}.rgc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.rgc-h h4{margin:0}.rgc-x{border:none;background:none;color:#97a1b0;font-size:18px;cursor:pointer;padding:0 4px;box-shadow:none}.rgc-l{height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-right:4px}.rgc-m{font-size:13.5px;line-height:1.35;overflow-wrap:anywhere;background:#1b212b;border-radius:10px;padding:5px 9px;align-self:flex-start;max-width:92%}.rgc-m b{color:#9ad8ff;margin-right:2px}.rgc-m.me{align-self:flex-end;background:#1f3216}.rgc-m.me b{color:#8cf25a}.rgc-empty{color:#6c7686;font-size:13px;text-align:center;margin-top:55px}' +
+        '@media (max-width:720px),(max-height:500px){.rgr{left:8px;bottom:8px}.rgr-b{padding:6px 10px;font-size:13px}.rgr-b .t{display:none}.rgr-p{bottom:40px}}' +
         '.rgc-f{display:flex;gap:6px;margin-top:8px}.rgc-f input{flex:1;min-width:0;border:1px solid #2a3240;background:#0d1117;color:#e9edf3;border-radius:999px;padding:8px 12px;font:14px Inter,sans-serif;outline:none}.rgc-f input:focus{border-color:#52f502}.rgc-f button{border:none;border-radius:999px;background:#52f502;color:#0c1a05;font:700 13.5px Inter,sans-serif;padding:0 14px;cursor:pointer}.rgc-e{color:#ffb199;font-size:12.5px;margin-top:6px}';
       document.head.appendChild(css);
       var w = el('div', 'rga rgr'), bar = el('div', 'rgr-bar'), b = el('button', 'rgr-b'), pb = el('button', 'rgr-b'), cb = el('button', 'rgr-b'), p = el('div', 'rgr-p'), c = el('div', 'rgr-p rgc');
@@ -2598,12 +2599,12 @@ window.RubenAuth = (function () {
       if (inLobby !== ui.wasLobby) { ui.wasLobby = inLobby; if (inLobby && !chat.closedByMe) setChat(true, false); else if (!inLobby && chat.open) setChat(false, false); }
       var talking = on && micOn && ui.myLevel > 0.08;
       ui.b.className = 'rgr-b' + (on ? (micOn ? ' on' : ' mute') : '');
-      var bt = ui.asking ? '🎙️ Allow the mic…' : micOn ? '🎙️ Mic on' : '🔇 Mic muted';
-      if (ui.b._t !== bt + talking) { ui.b._t = bt + talking; ui.b.innerHTML = ''; ui.b.appendChild(document.createTextNode(bt)); if (micOn) { var lv = el('span', 'rgr-lv'), i = el('i'); i.style.height = talking ? '100%' : '20%'; lv.appendChild(i); ui.b.appendChild(lv); } }
+      var bt = ui.asking ? '🎙️|Allow the mic…' : micOn ? '🎙️|Mic on' : '🔇|Mic muted';
+      if (ui.b._t !== bt + talking) { ui.b._t = bt + talking; ui.b.innerHTML = ''; var bp = bt.split('|'); ui.b.appendChild(document.createTextNode(bp[0])); ui.b.appendChild(el('span', 't', bp[1])); if (micOn) { var lv = el('span', 'rgr-lv'), i = el('i'); i.style.height = talking ? '100%' : '20%'; lv.appendChild(i); ui.b.appendChild(lv); } }
       ui.b.title = micOn ? 'Mute your microphone (B)' : 'Unmute your microphone (B)';
       var list = (G.peers() || []);
       var pt = '👥 ' + (list.length + 1); if (ui.pb._t !== pt) { ui.pb._t = pt; ui.pb.textContent = pt; ui.pb.title = 'Who\'s here: mute anyone'; }
-      var ct = '💬' + (chat.unread ? '|' + chat.unread : ''); if (ui.cb._t !== ct) { ui.cb._t = ct; ui.cb.innerHTML = ''; ui.cb.appendChild(document.createTextNode('💬 Chat')); if (chat.unread) ui.cb.appendChild(el('span', 'n', String(chat.unread))); }
+      var ct = '💬' + (chat.unread ? '|' + chat.unread : ''); if (ui.cb._t !== ct) { ui.cb._t = ct; ui.cb.innerHTML = ''; ui.cb.appendChild(document.createTextNode('💬')); ui.cb.appendChild(el('span', 't', 'Chat')); if (chat.unread) ui.cb.appendChild(el('span', 'n', String(chat.unread))); }
       if (ui.p.hidden) return;
       var key = JSON.stringify([on, micOn, tapWanted, ui.noMic, list.map(function (x) { var P = peers[x.id]; return [x.id, x.name, P ? P.state : '', P && P.level > 0.08, !!muted[String(x.name).toLowerCase()], heard[x.id] && heard[x.id].mic]; })]);
       if (key === lastHtml) return; lastHtml = key;
