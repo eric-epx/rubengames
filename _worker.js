@@ -97,6 +97,12 @@ const GAMES = [
     "title": "Props",
     "emoji": "🎨",
     "color": "#c2359e"
+  },
+  {
+    "id": "lazaro",
+    "title": "Lazaro",
+    "emoji": "🏰",
+    "color": "#b8862b"
   }
 ];
 const LB_GAMES = {
@@ -193,11 +199,11 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28p';
+const SITE_VERSION = '2026-12-29b';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
-function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
+function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick|lazaro)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👏', '😀', '🙌', '💯', '🤔'];   // the emoji people can tag a message with
 const NOTE_MAX = 24;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
@@ -257,7 +263,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^props-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^props-\d{5}$/, /^lazaro-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
@@ -1070,7 +1076,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM reactions'), c.stmt('DELETE FROM react_log'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM lz_games'), c.stmt('DELETE FROM reactions'), c.stmt('DELETE FROM react_log'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1146,6 +1152,426 @@ function bestsRebuild(c, playerId) {
 }
 
 // ============================================================================ per-request helpers
+
+// ============================================================================ LAZARO ENGINE (start)
+// Lazaro, a board game for 3 to 6 players. The server keeps the whole game and enforces every rule; each player
+// only ever gets their own hand (plus what a Spy or Thief lets them see). Pages ask for the game now and then and
+// whenever someone pings the game's live room; slow decisions (a defender's booster, a turn) time out by themselves.
+const LZ_SOLDIERS = 10;
+const LZ_HAND = 3, LZ_HAND_BARN = 6;
+const LZ_TURN_S = 180, LZ_DEFEND_S = 25, LZ_PICK_S = 30;   // seconds for a turn, to answer an attack, to pick a prize / discards
+const LZ_CARDS = {
+  assassin: { n: 6, t: 'atk', v: 2 }, knight: { n: 3, t: 'atk', v: 3 }, lava_bomb: { n: 2, t: 'atk', v: 4 },
+  smokescreen: { n: 4, t: 'def', v: 1 }, guard: { n: 3, t: 'def', v: 2 }, dragon_skins: { n: 2, t: 'def', v: 3 }, bunker: { n: 2, t: 'def', v: 99 },
+  single_gold: { n: 18, t: 'gold', v: 1 }, double_gold: { n: 6, t: 'gold', v: 2 }, triple_gold: { n: 3, t: 'gold', v: 3 },
+  spy: { n: 4, t: 'spec' }, thief: { n: 3, t: 'spec' }, alchemist: { n: 4, t: 'spec', v: 1 }, witch_doctor: { n: 2, t: 'spec', v: 2 },
+  double_time: { n: 3, t: 'spec' }, dungeon: { n: 3, t: 'spec' }
+};
+const LZ_TILES = {
+  crossbow: { n: 3, t: 'atk', cost: 10, v: 5 }, lightning_sword: { n: 4, t: 'atk', cost: 8, v: 4 }, trebuchet: { n: 3, t: 'atk', cost: 7, v: 0 },
+  fire_axe: { n: 3, t: 'atk', cost: 6, v: 3 }, helmet: { n: 3, t: 'def', cost: 3, v: 1 }, chainmail_armor: { n: 4, t: 'def', cost: 6, v: 2 },
+  plasma_shield: { n: 3, t: 'def', cost: 9, v: 3 }, castle: { n: 3, t: 'castle', cost: 7 }, barn: { n: 2, t: 'spec', cost: 8 },
+  gold_mine: { n: 3, t: 'spec', cost: 5 }, servant: { n: 3, t: 'spec', cost: 9 }, lazaro_stone: { n: 2, t: 'spec', cost: 15 }
+};
+const LZ_CARD_NAME = { assassin: 'Assassin', knight: 'Knight', lava_bomb: 'Lava Bomb', smokescreen: 'Smokescreen', guard: 'Guard', dragon_skins: 'Dragon Skin', bunker: 'Bunker',
+  single_gold: 'Single Gold', double_gold: 'Double Gold', triple_gold: 'Triple Gold', spy: 'Spy', thief: 'Thief', alchemist: 'Alchemist', witch_doctor: 'Witch Doctor', double_time: 'Double Time', dungeon: 'Dungeon' };
+const LZ_TILE_NAME = { crossbow: 'Crossbow', lightning_sword: 'Lightning Sword', trebuchet: 'Trebuchet', fire_axe: 'Fire Axe', helmet: 'Helmet', chainmail_armor: 'Chainmail Armor',
+  plasma_shield: 'Plasma Shield', castle: 'Castle', barn: 'Barn', gold_mine: 'Gold Mine', servant: 'Servant', lazaro_stone: 'Lazaro Stone' };
+const LZ_CASTLE_BREAK = 7;
+
+function lzShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function lzErr(m) { return oops(m); }
+
+// ---- a new game: shuffle, deal, fill the store, and start the first turn ----
+function lzNewGame(players) {
+  const deck = [], pool = [];
+  for (const k in LZ_CARDS) for (let i = 0; i < LZ_CARDS[k].n; i++) deck.push(k);
+  for (const k in LZ_TILES) for (let i = 0; i < LZ_TILES[k].n; i++) pool.push(k);
+  lzShuffle(deck); lzShuffle(pool);
+  const S = { P: [], deck, disc: [], pool, store: [], uid: 1, turn: 0, turnNo: 0, phase: 'play', acts: 1, used: 0, pend: null, steal: null, spy: null,
+    deadline: 0, log: [], logN: 0, winner: -1, misses: {} };
+  players.forEach((p, i) => S.P.push({ id: p.id, name: p.name, sold: LZ_SOLDIERS, gold: 3, hand: [], tiles: [], out: false, dungeon: 0 }));
+  S.P.forEach(p => { for (let i = 0; i < 3; i++) lzDraw(S, p); });
+  for (let i = 0; i < 2 * S.P.length && S.pool.length; i++) S.store.push({ k: S.pool.pop(), u: S.uid++ });
+  lzLog(S, 'start', -1, -1, 'The game begins! Everyone has ' + LZ_SOLDIERS + ' soldiers, 3 gold and 3 fortune cards.');
+  S.turn = Math.floor(Math.random() * S.P.length) - 1; if (S.turn < 0) S.turn = S.P.length - 1;
+  lzNextTurn(S);
+  return S;
+}
+function lzDraw(S, p) {
+  if (!S.deck.length && S.disc.length) { S.deck = lzShuffle(S.disc); S.disc = []; }
+  if (S.deck.length) p.hand.push(S.deck.pop());
+}
+function lzLog(S, snd, by, to, text, extra) {
+  const e = Object.assign({ n: ++S.logN, s: snd, by, to, x: text, at: Date.now() }, extra || {});
+  S.log.push(e); if (S.log.length > 80) S.log = S.log.slice(-80);
+}
+function lzAlive(S) { return S.P.map((p, i) => i).filter(i => !S.P[i].out); }
+function lzHas(p, k) { return p.tiles.some(t => t.k === k); }
+function lzCount(p, k) { return p.tiles.filter(t => t.k === k).length; }
+function lzLimit(p) { return lzHas(p, 'barn') ? LZ_HAND_BARN : LZ_HAND; }
+function lzBestDef(p) { let b = null; p.tiles.forEach(t => { const T = LZ_TILES[t.k]; if (T.t === 'def' && (!b || T.v > LZ_TILES[b.k].v)) b = t; }); return b; }
+
+// ---- turns ----
+function lzNextTurn(S) {
+  S.pend = null; S.steal = null; S.used = 0; S.acts = 1;
+  if (lzAlive(S).length <= 1) return lzEnd(S);
+  for (let guard = 0; guard < 40; guard++) {
+    S.turn = (S.turn + 1) % S.P.length;
+    const p = S.P[S.turn];
+    if (p.out) continue;
+    if (p.dungeon > 0) { p.dungeon--; lzLog(S, 'skip', S.turn, -1, p.name + ' is in the Dungeon and misses this turn.'); continue; }
+    break;
+  }
+  const p = S.P[S.turn];
+  S.turnNo++; S.phase = 'play'; S.deadline = Date.now() + LZ_TURN_S * 1000;
+  // the start of a turn: gold, a fortune card, and (with a Lazaro Stone) a soldier back
+  const g = lzHas(p, 'gold_mine') ? 2 : 1, c = lzHas(p, 'servant') ? 2 : 1;
+  p.gold += g; for (let i = 0; i < c; i++) lzDraw(S, p);
+  let back = 0; for (let i = 0; i < lzCount(p, 'lazaro_stone'); i++) if (p.sold < LZ_SOLDIERS) { p.sold++; back++; }
+  lzLog(S, 'turn', S.turn, -1, p.name + '\'s turn: +' + g + ' gold, +' + c + (c === 1 ? ' card' : ' cards') + (back ? ', and the Lazaro Stone brings back ' + back + (back === 1 ? ' soldier' : ' soldiers') : '') + '.');
+}
+function lzEnd(S) {
+  const a = lzAlive(S);
+  S.phase = 'over'; S.pend = null; S.steal = null; S.deadline = 0; S.winner = a.length ? a[0] : -1;
+  if (S.winner >= 0) lzLog(S, 'win', S.winner, -1, '👑 ' + S.P[S.winner].name + ' wins Lazaro!');
+}
+// after an action: another one (Double Time) or the end of the turn
+function lzAfterAction(S) {
+  if (S.phase === 'over') return;
+  if (S.used < S.acts) { S.phase = 'play'; return; }
+  lzEndTurn(S);
+}
+function lzEndTurn(S) {
+  const p = S.P[S.turn];
+  S.steal = null;
+  if (!p.out && p.hand.length > lzLimit(p)) { S.phase = 'discard'; S.deadline = Date.now() + LZ_PICK_S * 1000; return; }
+  lzNextTurn(S);
+}
+// someone is out (beaten or left): their hand goes, castles aimed at them stand empty
+function lzKnockOut(S, i) {
+  const p = S.P[i]; p.out = true; p.sold = 0; p.dungeon = 0;
+  S.disc.push(...p.hand); p.hand = [];
+  S.P.forEach(q => q.tiles.forEach(t => { if (t.k === 'castle' && t.vs === i) t.vs = -1; }));
+}
+
+// ---- an attack, once the defender has answered (or not) ----
+function lzResolve(S, boostIdx) {
+  const A = S.pend, att = S.P[A.by], def = S.P[A.to];
+  let save = 0, bt = lzBestDef(def), boost = null;
+  if (bt) save += LZ_TILES[bt.k].v;
+  if (bt && boostIdx != null && boostIdx >= 0) {
+    const k = def.hand[boostIdx];
+    if (!k || LZ_CARDS[k].t !== 'def') throw lzErr('That isn\'t a defense card.');
+    boost = k; def.hand.splice(boostIdx, 1); S.disc.push(k);
+    save += LZ_CARDS[k].v;
+  }
+  const all = boost === 'bunker', dmg = all ? 0 : Math.max(0, A.atk - save);
+  def.sold = Math.max(0, def.sold - dmg);
+  const how = (bt ? ' ' + def.name + '\'s ' + LZ_TILE_NAME[bt.k] + ' saves ' + LZ_TILES[bt.k].v : '') + (boost ? (bt ? ' and' : '') + ' a ' + LZ_CARD_NAME[boost] + (all ? ' blocks everything' : ' saves ' + LZ_CARDS[boost].v) : '');
+  lzLog(S, boost ? 'block' : dmg ? 'hit' : 'block', A.by, A.to, att.name + '\'s attack: ' + A.atk + (A.atk === 1 ? ' life.' : ' lives.') + (how ? how + '.' : '') + ' ' + def.name + ' loses ' + dmg + (dmg === 1 ? ' soldier' : ' soldiers') + (def.sold ? ' (' + def.sold + ' left).' : '.'),
+    { dmg, boost: boost || '' });
+  S.pend = null;
+  if (!def.sold) {
+    lzLog(S, 'dead', A.by, A.to, '💀 ' + def.name + ' has no soldiers left and is out of the game!');
+    const tiles = def.tiles.slice();
+    lzKnockOut(S, A.to);
+    if (lzAlive(S).length <= 1) { def.tiles = []; S.pool.push(...tiles.map(t => t.k)); lzShuffle(S.pool); return lzEnd(S); }
+    if (tiles.length) { S.phase = 'prize'; S.pend = { type: 'prize', by: A.by, from: A.to }; S.deadline = Date.now() + LZ_PICK_S * 1000; return; }
+  }
+  S.phase = 'play';
+  lzAfterAction(S);
+}
+function lzTakePrize(S, uid) {
+  const A = S.pend, att = S.P[A.by], vic = S.P[A.from];
+  let t = vic.tiles.find(x => x.u === uid);
+  if (!t) t = vic.tiles[Math.floor(Math.random() * vic.tiles.length)];
+  vic.tiles = vic.tiles.filter(x => x !== t);
+  if (t.k === 'castle') t.vs = -1;
+  att.tiles.push(t);
+  S.pool.push(...vic.tiles.map(x => x.k)); lzShuffle(S.pool); vic.tiles = [];
+  lzLog(S, 'prize', A.by, A.from, att.name + ' takes ' + vic.name + '\'s ' + LZ_TILE_NAME[t.k] + ' as a victory prize.');
+  S.pend = null; S.phase = 'play';
+  lzAfterAction(S);
+}
+
+// ---- time running out (checked whenever anyone looks at the game) ----
+function lzTick(S) {
+  let changed = false;
+  for (let guard = 0; guard < 30 && S.phase !== 'over' && S.deadline && Date.now() > S.deadline; guard++) {
+    changed = true;
+    const p = S.P[S.turn];
+    if (S.phase === 'defend') { lzLog(S, 'note', S.pend.to, -1, S.P[S.pend.to].name + ' didn\'t answer in time.'); lzResolve(S, -1); continue; }
+    if (S.phase === 'prize') { lzTakePrize(S, -1); continue; }
+    if (S.phase === 'discard') { while (p.hand.length > lzLimit(p)) S.disc.push(p.hand.pop()); lzLog(S, 'note', S.turn, -1, 'Time\'s up: ' + p.name + '\'s extra cards are thrown away.'); lzNextTurn(S); continue; }
+    // a whole turn went by: the turn ends (twice in a row and they've left the table)
+    S.misses[p.id] = (S.misses[p.id] || 0) + 1;
+    if (S.misses[p.id] >= 2) { lzLog(S, 'note', S.turn, -1, p.name + ' has been away for two turns and leaves the game.'); lzLeave(S, S.turn); continue; }
+    lzLog(S, 'note', S.turn, -1, 'Time\'s up for ' + p.name + '.');
+    S.steal = null;
+    while (p.hand.length > lzLimit(p)) S.disc.push(p.hand.pop());
+    lzNextTurn(S);
+  }
+  return changed;
+}
+function lzLeave(S, i) {
+  const p = S.P[i]; if (p.out) return;
+  S.pool.push(...p.tiles.map(t => t.k)); lzShuffle(S.pool); p.tiles = [];
+  lzKnockOut(S, i);
+  lzLog(S, 'note', i, -1, p.name + ' has left the game.');
+  if (lzAlive(S).length <= 1) return lzEnd(S);
+  if (S.turn === i) { lzNextTurn(S); return; }
+  // the one they were fighting (or the one beaten) left: the attacker's turn carries on
+  if (S.pend && (S.pend.to === i || S.pend.from === i)) { S.pend = null; S.phase = 'play'; S.deadline = Date.now() + LZ_TURN_S * 1000; lzAfterAction(S); }
+  if (S.steal && S.steal.to === i) S.steal = null;
+}
+
+// ---- a player's move. Throws (with a plain-English reason) if the rules don't allow it ----
+function lzMove(S, me, a) {
+  if (S.phase === 'over') throw lzErr('The game is over.');
+  const p = S.P[me]; if (!p || p.out) throw lzErr('You\'re out of this game.');
+  const mine = S.turn === me, card = (i) => { const k = p.hand[i | 0]; if (!k) throw lzErr('That card isn\'t in your hand.'); return k; };
+  const useCard = (i) => { const k = p.hand.splice(i | 0, 1)[0]; S.disc.push(k); return k; };
+  const other = (t) => { if (t == null || t === '' || isNaN(+t)) throw lzErr('Pick a player first.'); t = t | 0; const q = S.P[t]; if (!q || t === me) throw lzErr('Pick another player.'); if (q.out) throw lzErr(q.name + ' is already out.'); return q; };
+  const myTurn = (ph) => { if (!mine) throw lzErr('Wait for your turn.'); if (S.phase !== (ph || 'play')) throw lzErr(S.phase === 'defend' ? 'Wait for ' + S.P[S.pend.to].name + ' to defend.' : S.phase === 'prize' ? 'Pick your victory prize first.' : S.phase === 'discard' ? 'Throw away cards until you have ' + lzLimit(p) + '.' : 'Not right now.'); };
+  if (mine) delete S.misses[p.id];
+  switch (a.a) {
+    case 'cash': {                      // gold cards can be cashed in any time
+      const k = card(a.i); if (LZ_CARDS[k].t !== 'gold') throw lzErr('Only gold cards can be cashed in.');
+      useCard(a.i); p.gold += LZ_CARDS[k].v;
+      lzLog(S, 'coins', me, -1, p.name + ' cashes in ' + LZ_CARD_NAME[k] + ' (+' + LZ_CARDS[k].v + ' gold).'); return;
+    }
+    case 'spy': {
+      myTurn(); const k = card(a.i); if (k !== 'spy') throw lzErr('That isn\'t a Spy card.');
+      useCard(a.i); S.spy = { by: me, turnNo: S.turnNo };
+      lzLog(S, 'spy', me, -1, p.name + ' sends a Spy to look at everyone\'s cards…'); return;
+    }
+    case 'thief': {
+      myTurn(); if (S.steal) throw lzErr('Pick a card to take first.');
+      const k = card(a.i); if (k !== 'thief') throw lzErr('That isn\'t a Thief card.');
+      const q = other(a.to); useCard(a.i);
+      if (!q.hand.length) { lzLog(S, 'thief', me, a.to | 0, p.name + ' sends a Thief to ' + q.name + '… who has no cards to steal!'); return; }
+      S.steal = { by: me, to: a.to | 0 };
+      lzLog(S, 'thief', me, a.to | 0, p.name + ' sends a Thief after ' + q.name + '\'s cards…'); return;
+    }
+    case 'steal': {
+      if (!mine || !S.steal) throw lzErr('There\'s nothing to steal right now.');
+      const q = S.P[S.steal.to], j = a.j | 0; if (!q.hand[j]) throw lzErr('Pick one of their cards.');
+      const k = q.hand.splice(j, 1)[0]; p.hand.push(k);
+      lzLog(S, 'stole', me, S.steal.to, p.name + ' steals a card from ' + q.name + '!', { k: '' });
+      S.steal = null; return;
+    }
+    case 'revive': {
+      myTurn(); const k = card(a.i); if (k !== 'alchemist' && k !== 'witch_doctor') throw lzErr('That card doesn\'t bring soldiers back.');
+      const dead = LZ_SOLDIERS - p.sold; if (!dead) throw lzErr('None of your soldiers are dead, so there\'s no one to bring back.');
+      useCard(a.i); const n = Math.min(dead, LZ_CARDS[k].v); p.sold += n;
+      lzLog(S, 'revive', me, -1, p.name + '\'s ' + LZ_CARD_NAME[k] + ' brings ' + n + (n === 1 ? ' soldier' : ' soldiers') + ' back to life (' + p.sold + ' now).'); return;
+    }
+    case 'double': {
+      myTurn(); const k = card(a.i); if (k !== 'double_time') throw lzErr('That isn\'t a Double Time card.');
+      if (S.acts >= 2) throw lzErr('You already have two actions this turn.');
+      useCard(a.i); S.acts = 2;
+      lzLog(S, 'double', me, -1, p.name + ' plays Double Time: two actions this turn!'); return;
+    }
+    case 'dungeon': {
+      myTurn(); const k = card(a.i); if (k !== 'dungeon') throw lzErr('That isn\'t a Dungeon card.');
+      const q = other(a.to); if (q.dungeon) throw lzErr(q.name + ' is already headed for the Dungeon.');
+      useCard(a.i); q.dungeon = 1;
+      lzLog(S, 'dungeon', me, a.to | 0, p.name + ' throws ' + q.name + ' in the Dungeon! ' + q.name + ' will miss their next turn.'); return;
+    }
+    case 'discard': {
+      if (!mine || (S.phase !== 'discard' && S.phase !== 'play')) throw lzErr('You can only throw cards away on your turn.');
+      const idx = [...new Set([].concat(a.i).map(x => x | 0))].sort((x, y) => y - x);
+      idx.forEach(i => { if (!p.hand[i]) throw lzErr('That card isn\'t in your hand.'); });
+      idx.forEach(i => useCard(i));
+      lzLog(S, 'card', me, -1, p.name + ' throws away ' + idx.length + (idx.length === 1 ? ' card.' : ' cards.'));
+      if (S.phase === 'discard' && p.hand.length <= lzLimit(p)) lzNextTurn(S);
+      return;
+    }
+    case 'place': {                     // aim a castle (one that isn't aimed at anyone) at a player
+      myTurn(); const t = p.tiles.find(x => x.u === (a.u | 0) && x.k === 'castle'); if (!t) throw lzErr('That isn\'t one of your castles.');
+      if (t.vs >= 0 && !S.P[t.vs].out) throw lzErr('That castle already guards against ' + S.P[t.vs].name + '.');
+      const q = other(a.to); if (p.tiles.some(x => x.k === 'castle' && x.vs === (a.to | 0))) throw lzErr('You already have a castle against ' + q.name + '.');
+      t.vs = a.to | 0; lzLog(S, 'castle', me, t.vs, p.name + '\'s Castle now blocks every attack from ' + q.name + '.'); return;
+    }
+    case 'buy': {
+      myTurn(); if (S.steal) throw lzErr('Pick a card to take first.');
+      if (S.used >= S.acts) throw lzErr('You\'ve used your action this turn.');
+      const s = S.store.findIndex(x => x.u === (a.u | 0)); if (s < 0) throw lzErr('That tile isn\'t in the store any more.');
+      const t = S.store[s], T = LZ_TILES[t.k];
+      if (p.gold < T.cost) throw lzErr('The ' + LZ_TILE_NAME[t.k] + ' costs ' + T.cost + ' gold and you have ' + p.gold + '.');
+      if (t.k === 'castle') {
+        const q = other(a.to); if (p.tiles.some(x => x.k === 'castle' && x.vs === (a.to | 0))) throw lzErr('You already have a castle against ' + q.name + '.');
+        t.vs = a.to | 0;
+      }
+      p.gold -= T.cost; S.store.splice(s, 1); p.tiles.push(t);
+      if (S.pool.length) S.store.splice(s, 0, { k: S.pool.pop(), u: S.uid++ });
+      lzLog(S, 'buy', me, t.k === 'castle' ? t.vs : -1, p.name + ' buys the ' + LZ_TILE_NAME[t.k] + ' for ' + T.cost + ' gold.' + (t.k === 'castle' ? ' It blocks every attack from ' + S.P[t.vs].name + '.' : ''), { k: t.k });
+      S.used++; lzAfterAction(S); return;
+    }
+    case 'attack': {
+      myTurn(); if (S.steal) throw lzErr('Pick a card to take first.');
+      if (S.used >= S.acts) throw lzErr('You\'ve used your action this turn.');
+      const q = other(a.to), to = a.to | 0;
+      const t = p.tiles.find(x => x.u === (a.u | 0)); if (!t || LZ_TILES[t.k].t !== 'atk') throw lzErr('Pick one of your attack tiles.');
+      let bk = '';
+      if (a.b != null && a.b >= 0) { bk = card(a.b); if (LZ_CARDS[bk].t !== 'atk') throw lzErr('Only an attack booster (Assassin, Knight or Lava Bomb) can go with an attack.'); }
+      const roll = t.k === 'trebuchet' ? 1 + Math.floor(Math.random() * 6) : 0;
+      const atk = (t.k === 'trebuchet' ? roll : LZ_TILES[t.k].v) + (bk ? LZ_CARDS[bk].v : 0);
+      if (bk) useCard(a.b);
+      S.used++;
+      const castle = q.tiles.find(x => x.k === 'castle' && x.vs === me);
+      const what = LZ_TILE_NAME[t.k] + (roll ? ' (rolled a ' + roll + ')' : '') + (bk ? ' + ' + LZ_CARD_NAME[bk] : '');
+      if (castle) {                       // their castle stands in the way: only 7 lives (or a Lava Bomb) knocks it down
+        if (atk >= LZ_CASTLE_BREAK || bk === 'lava_bomb') {
+          q.tiles = q.tiles.filter(x => x !== castle); S.pool.push('castle'); lzShuffle(S.pool);
+          lzLog(S, 'castlefall', me, to, p.name + ' attacks with the ' + what + ' (' + atk + ') and knocks down ' + q.name + '\'s Castle! No soldiers are lost.', { k: t.k, roll, boost: bk, atk });
+        } else lzLog(S, 'castlehold', me, to, p.name + ' attacks ' + q.name + ' with the ' + what + ' (' + atk + '), but ' + q.name + '\'s Castle holds. It takes ' + LZ_CASTLE_BREAK + ' lives or a Lava Bomb.', { k: t.k, roll, boost: bk, atk });
+        lzAfterAction(S); return;
+      }
+      lzLog(S, 'attack', me, to, p.name + ' attacks ' + q.name + ' with the ' + what + ': ' + atk + (atk === 1 ? ' life!' : ' lives!'), { k: t.k, roll, boost: bk, atk });
+      S.pend = { type: 'attack', by: me, to, k: t.k, roll, boost: bk, atk };
+      // the defender gets a moment to add a defense booster, if they could play one
+      if (lzBestDef(q) && q.hand.some(k => LZ_CARDS[k].t === 'def')) { S.phase = 'defend'; S.deadline = Date.now() + LZ_DEFEND_S * 1000; return; }
+      lzResolve(S, -1); return;
+    }
+    case 'defend': {
+      if (S.phase !== 'defend' || S.pend.to !== me) throw lzErr('You aren\'t being attacked right now.');
+      if (a.i != null && a.i >= 0) { const k = card(a.i); if (LZ_CARDS[k].t !== 'def') throw lzErr('Only a defense booster can be played now.'); }
+      S.deadline = Date.now() + LZ_TURN_S * 1000;   // (the attacker's turn carries on after this)
+      lzResolve(S, a.i == null ? -1 : a.i | 0); return;
+    }
+    case 'prize': {
+      if (S.phase !== 'prize' || S.pend.by !== me) throw lzErr('There\'s no prize to pick.');
+      S.deadline = Date.now() + LZ_TURN_S * 1000;
+      lzTakePrize(S, a.u | 0); return;
+    }
+    case 'end': {
+      myTurn(); if (S.steal) throw lzErr('Pick a card to take first.');
+      lzLog(S, 'end', me, -1, p.name + ' ends their turn.');
+      lzEndTurn(S); return;
+    }
+    default: throw lzErr('Unknown move.');
+  }
+}
+
+// ---- what one player is allowed to see ----
+function lzViewOf(S, me) {
+  const p = S.P[me], spying = S.spy && S.spy.by === me && S.spy.turnNo === S.turnNo && S.turn === me;
+  return {
+    players: S.P.map((q, i) => ({ name: q.name, sold: q.sold, gold: q.gold, cards: q.hand.length, tiles: q.tiles.map(t => ({ k: t.k, u: t.u, vs: t.k === 'castle' ? (t.vs == null ? -1 : t.vs) : undefined })),
+      out: q.out, dungeon: q.dungeon, limit: lzLimit(q), hand: i === me || spying || (S.steal && S.steal.by === me && S.steal.to === i) ? q.hand.slice() : null })),
+    me, store: S.store, deck: S.deck.length, disc: S.disc.length, pool: S.pool.length, turn: S.turn, turnNo: S.turnNo, phase: S.phase, acts: S.acts, used: S.used,
+    pend: S.pend, steal: S.steal, spying: !!spying, deadline: S.deadline, now: Date.now(), winner: S.winner, log: S.log.slice(-40)
+  };
+}
+
+const LZ_API = {
+  /** Open a new Lazaro table; you're the organizer. */
+  async lzHost(c, token) {
+    const s = await c.session(token), me = await c.first('SELECT display_name FROM players WHERE id = ?', s.id);
+    const now = Date.now();
+    await c.run('DELETE FROM lz_games WHERE updated_at < ?', now - 2 * 86400000);
+    for (let i = 0; i < 20; i++) {
+      const code = String(10000 + Math.floor(Math.random() * 90000));
+      const r = await c.run('INSERT OR IGNORE INTO lz_games (code, host_id, status, players, state, ver, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+        code, s.id, 'lobby', JSON.stringify([{ id: s.id, name: me ? me.display_name : 'Player' }]), '', now);
+      if (r.meta && r.meta.changes === 1) return lzView(c, s, code);
+    }
+    throw lzErr('Couldn\'t open a table. Please try again.');
+  },
+  /** Come into a table's lobby (from an invitation), or back into a game you're in. */
+  async lzJoin(c, token, code) {
+    const s = await c.session(token), me = await c.first('SELECT display_name FROM players WHERE id = ?', s.id);
+    return lzWrite(c, String(code), (g) => {
+      const pl = JSON.parse(g.players);
+      if (pl.some(x => x.id === s.id)) return;
+      if (g.status !== 'lobby') throw lzErr(g.status === 'play' ? 'That game has already started.' : 'That game is over.');
+      if (pl.length >= 6) throw lzErr('That table is full (6 players).');
+      pl.push({ id: s.id, name: me ? me.display_name : 'Player' }); g.players = JSON.stringify(pl);
+    }, s);
+  },
+  async lzView(c, token, code) { const s = await c.session(token); return lzWrite(c, String(code), null, s); },
+  async lzStart(c, token, code) {
+    const s = await c.session(token);
+    return lzWrite(c, String(code), (g) => {
+      if (g.host_id !== s.id) throw lzErr('Only the organizer can start the game.');
+      if (g.status !== 'lobby') throw lzErr('The game has already started.');
+      const pl = JSON.parse(g.players); if (pl.length < 3) throw lzErr('Lazaro needs at least 3 players.');
+      g.status = 'play'; g.state = JSON.stringify(lzNewGame(lzShuffle(pl.slice())));
+    }, s);
+  },
+  async lzAct(c, token, code, move) {
+    const s = await c.session(token);
+    return lzWrite(c, String(code), (g) => {
+      if (g.status !== 'play') throw lzErr('The game isn\'t on.');
+      const S = JSON.parse(g.state), me = S.P.findIndex(p => p.id === s.id);
+      if (me < 0) throw lzErr('You aren\'t in this game.');
+      lzMove(S, me, move || {});
+      if (S.phase === 'over') g.status = 'over';
+      g.state = JSON.stringify(S);
+    }, s);
+  },
+  /** After a game: the organizer opens the same table again, with the same players, for another game. */
+  async lzAgain(c, token, code) {
+    const s = await c.session(token);
+    return lzWrite(c, String(code), (g) => {
+      if (g.host_id !== s.id) throw lzErr('Only the organizer can start another game.');
+      if (g.status !== 'over') throw lzErr('This game isn\'t over yet.');
+      const S = JSON.parse(g.state), left = new Set(S.P.filter(p => p.out && S.log.some(e => e.s === 'note' && / left the game|leaves the game/.test(e.x) && e.by === S.P.indexOf(p))).map(p => p.id));
+      g.players = JSON.stringify(JSON.parse(g.players).filter(x => !left.has(x.id)));
+      g.status = 'lobby'; g.state = '';
+    }, s);
+  },
+  async lzLeave(c, token, code) {
+    const s = await c.session(token);
+    return lzWrite(c, String(code), (g) => {
+      const pl = JSON.parse(g.players);
+      if (g.status === 'lobby') {
+        if (g.host_id === s.id) g.status = 'gone';         // the organizer leaving closes the table
+        g.players = JSON.stringify(pl.filter(x => x.id !== s.id)); return;
+      }
+      if (g.status === 'play') {
+        const S = JSON.parse(g.state), me = S.P.findIndex(p => p.id === s.id);
+        if (me >= 0) lzLeave(S, me);
+        if (S.phase === 'over') g.status = 'over';
+        g.state = JSON.stringify(S);
+      }
+    }, s);
+  }
+};
+// read the table, change it (safely: if someone else changed it at the same moment, try again), and answer with my view
+async function lzWrite(c, code, change, s) {
+  for (let tries = 0; tries < 6; tries++) {
+    const g = await c.first('SELECT * FROM lz_games WHERE code = ?', code);
+    if (!g || g.status === 'gone') throw lzErr('That game table is closed.');
+    const ver = g.ver;
+    let S = g.status === 'lobby' ? null : JSON.parse(g.state || 'null');
+    let dirty = false;
+    if (S && g.status === 'play' && lzTick(S)) { g.state = JSON.stringify(S); if (S.phase === 'over') g.status = 'over'; dirty = true; }
+    if (change) { change(g); dirty = true; }
+    if (dirty) {
+      const r = await c.run('UPDATE lz_games SET status = ?, players = ?, state = ?, ver = ver + 1, updated_at = ? WHERE code = ? AND ver = ?', g.status, g.players, g.state, Date.now(), code, ver);
+      if (!(r.meta && r.meta.changes === 1)) continue;        // someone else got there first: read it again
+      g.ver = ver + 1;
+    }
+    return lzView(c, s, code, g);
+  }
+  throw lzErr('The table is busy. Please try again.');
+}
+async function lzView(c, s, code, g) {
+  if (!g) g = await c.first('SELECT * FROM lz_games WHERE code = ?', code);
+  const pl = JSON.parse(g.players);
+  const out = { code, status: g.status, ver: g.ver, host: g.host_id === s.id, hostName: (pl.find(x => x.id === g.host_id) || {}).name || '', lobby: pl.map(x => ({ name: x.name, me: x.id === s.id, host: x.id === g.host_id })) };
+  if (g.status !== 'lobby' && g.state) {
+    const S = JSON.parse(g.state), me = S.P.findIndex(p => p.id === s.id);
+    out.game = me >= 0 ? lzViewOf(S, me) : null;
+    if (me < 0) out.watching = true;
+  }
+  return out;
+}
+Object.assign(API, LZ_API);
+// ============================================================================ LAZARO ENGINE (end)
 
 class Ctx {
   constructor(env, request) { this.env = env; this.db = env.DB; this.request = request; }
@@ -1395,6 +1821,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS problems_from ON problems (from_id, created_at)',
   // a short note sent back on an invitation ("5 min!")
   'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS lz_games (code TEXT PRIMARY KEY, host_id TEXT, status TEXT, players TEXT, state TEXT, ver INTEGER, updated_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, player_id TEXT NOT NULL, emoji TEXT NOT NULL, at INTEGER, PRIMARY KEY (msg_id, player_id, emoji))',
   'CREATE TABLE IF NOT EXISTS react_log (msg_id INTEGER PRIMARY KEY, chat_id TEXT, at INTEGER)',
   'CREATE INDEX IF NOT EXISTS react_log_chat ON react_log (chat_id, at)',

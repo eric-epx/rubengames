@@ -9,7 +9,7 @@
 <meta property="og:title" content="Forest Quest · Ruben Games"><meta property="og:description" content="Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=17"></script>
+<script src="rg-api.js?v=18"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
@@ -1393,13 +1393,13 @@ window.RubenAuth = (function () {
   // Friends first: a friend request has to be accepted before two players can message each other or send invites.
   // Group chats are made from your friends. Messages are checked on the server (kept friendly; no links, emails or
   // phone numbers). The page asks the server for news every 20 seconds (every few seconds while it's open).
-  var GAMES_LIST = [['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
+  var GAMES_LIST = [['lazaro', 'Lazaro', '🏰', 1], ['opex', 'Opex', '🎯', 1], ['wick', 'The Wick', '🏍️', 1], ['sherman', 'Sherman', '🎖️', 1], ['props', 'Props', '🎨', 1], ['south', 'Southbank', '🛹', 1],
     ['dino', 'Jurassic Paint', '🦖'], ['fable', 'Fable', '⛰️'], ['snow', 'Chimney', '🏂'], ['door', 'Door Dasher', '🍕'], ['duck', 'Duck Dinner', '🦆'],
     ['forest', 'Forest Quest', '🌲'], ['chocoholic', 'Confessions of a Chocoholic', '🍫'], ['snowman', 'Feisty Frosty', '⛄'], ['balloon', 'Blowin\' in the Wind', '🎃']];
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28p', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -2139,6 +2139,13 @@ window.RubenAuth = (function () {
         if (!session) return;
         var code = opts.code ? String(opts.code() || '') : '';
         var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; });
+        var sig = [MS.loaded, code, on.length, MS.friends.some(function (f) { return f.st === 'friend'; })].concat(on.map(function (f) {      // nothing changed: leave the buttons alone (rebuilding them can swallow a click)
+          var k = f.u.toLowerCase() + '|' + code, ans = sent[k] ? answerFrom(f.u, opts.game, code, sent[k]) : null;
+          return [f.n, f.pg, sent[k] || 0, ans ? ans.ok + ':' + ans.note : '', sent[k] && ans == null && Date.now() - sent[k] < 10000].join('~');
+        })).join('|');
+        if (sig === B.sig) return;
+        if (list.querySelector('.rgf-inv[data-busy]')) return;               // (an invite is on its way: wait for it)
+        B.sig = sig;
         htxt.textContent = !MS.loaded ? 'Friends online' : on.length === 1 ? '1 friend online now' : on.length + ' friends online now';
         head.classList.toggle('none', !MS.loaded || !on.length);          // (gray when nobody's on, like the corner badge)
         list.innerHTML = '';
@@ -2167,10 +2174,10 @@ window.RubenAuth = (function () {
           var bt = el('button', 'rgf-inv' + (sent[k] && !done ? ' again' : ''), done ? 'Invited ✓' : sent[k] ? 'Invite again' : 'Invite'); bt.type = 'button'; bt.disabled = !!done;
           if (sent[k] && !done) bt.title = 'Send ' + f.n + ' another invitation to this lobby';
           bt.addEventListener('click', function () {
-            bt.disabled = true; bt.textContent = '…'; err.textContent = '';
+            bt.disabled = true; bt.textContent = '…'; err.textContent = ''; bt.setAttribute('data-busy', '1');
             var c2 = opts.code ? String(opts.code() || '') : '';
-            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); if (c2) open[c2] = 1; bt.textContent = 'Invited ✓'; setTimeout(function () { B.render(); }, 10500); },
-              function (e) { bt.disabled = false; bt.textContent = sent[f.u.toLowerCase() + '|' + c2] ? 'Invite again' : 'Invite'; err.textContent = errText(e); });
+            server('gameInvite', [session.token, f.u, opts.game, c2], function () { sent[f.u.toLowerCase() + '|' + c2] = Date.now(); if (c2) open[c2] = 1; bt.textContent = 'Invited ✓'; bt.removeAttribute('data-busy'); B.sig = ''; setTimeout(function () { B.render(); }, 10500); },
+              function (e) { bt.removeAttribute('data-busy'); bt.disabled = false; bt.textContent = sent[f.u.toLowerCase() + '|' + c2] ? 'Invite again' : 'Invite'; err.textContent = errText(e); });
           });
           r.appendChild(bt); list.appendChild(r);
         });
@@ -2298,7 +2305,7 @@ window.RubenAuth = (function () {
       '<h3>Names and messages</h3><ul><li>Player names, group chat names, messages and invitation notes all go through a bad-word filter.</li>' +
       '<li>Messages can\'t contain links, email addresses or phone numbers.</li><li>Email addresses are never shown to other players.</li></ul>' +
       '<h3>Friends and invitations</h3><ul><li>You can only message someone after they accept your friend request.</li><li>Only friends can invite you to a game, and you can always say no.</li></ul>' +
-      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman and The Wick rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
+      '<h3>The radio and lobby chat</h3><ul><li>In the Props, Opex, Sherman, The Wick and Lazaro rooms, everyone in the lobby and the game can hear each other, whichever team they are on. In Southbank you hear the skaters near you, and the chat is for everyone in the park.</li><li>Your microphone is <b>muted</b> every time you join. Nobody hears you until you unmute it yourself (the mic button, or the B key).</li>' +
       '<li>You can mute yourself, or mute any other player, at any time.</li><li>Lobby chat goes through the same bad-word, link, email and phone-number filters as all other messages.</li><li>Nothing is ever recorded or saved: the sound goes straight between the players\' devices.</li>' +
       '<li>An administrator can switch the radio off for the whole site.</li></ul>' +
       '<h3>Reporting</h3><ul><li>Use <b>Report a Problem</b> in your player menu if someone breaks the Rules or a game isn\'t working.</li><li>Reports go straight to the site administrators, who read every one and can write back to you.</li></ul>';
@@ -2382,7 +2389,7 @@ window.RubenAuth = (function () {
   }
 
   // ---- the team radio: which games have it, and whether you said yes to audio when you accepted an invite ----
-  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1 }, NOTE_MAX = 24;
+  var RADIO_GAMES = { props: 1, opex: 1, sherman: 1, wick: 1, south: 1, lazaro: 1 }, NOTE_MAX = 24;
   // note: an optional short note that goes with the answer. With one, nothing happens until the server takes it
   // (a note the filter turns down comes back to onNoteErr, so it can be changed and the answer sent again)
   function answerInvite(m, yes, note, onNoteErr) {
