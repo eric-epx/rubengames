@@ -98,8 +98,8 @@
   #mid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; margin-top: 4px; }
   #store { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
   .tile, .card { background: var(--parch); color: var(--ink); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 16px rgba(0,0,0,.35); position: relative; }
-  .tile .art { height: 104px; background-size: cover; background-position: center; position: relative; }
-  .card .art { height: 112px; background-size: cover; background-position: center; position: relative; }
+  .tile .art { aspect-ratio: 560 / 381; background-size: cover; background-position: center; position: relative; }
+  .card .art { aspect-ratio: 560 / 451; background-size: cover; background-position: center; position: relative; }
   .art .cost { position: absolute; top: 6px; right: 6px; background: var(--gold); color: var(--ink); font-weight: 900; border-radius: 999px; padding: 2px 9px; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
   .art .kind { position: absolute; top: 6px; left: 6px; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 2px 8px; color: #fff; background: rgba(0,0,0,.6); }
   .tile .art .kind { left: auto; right: 6px; }                       /* tile art keeps its picture on the left: labels go on the right */
@@ -169,8 +169,7 @@
   }
   @media (max-width: 560px) {
     .screen { padding: 56px 10px 120px; }
-    #store, #hand, #myTiles { grid-template-columns: repeat(2, 1fr); }
-    .tile .art, .card .art { height: 84px; }
+    #store, #hand, #myTiles, .gallery { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
@@ -1485,7 +1484,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29e', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29f', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
