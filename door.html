@@ -1275,7 +1275,7 @@ window.RubenAuth = (function () {
       w.classList.add('pw'); w.appendChild(i); w.appendChild(eye); f.appendChild(w); form.appendChild(f);
       return { f: f, i: i, eye: eye };
     }
-    var p1 = pinField('Your 5-digit PIN'), p2 = pinField('Type it again');
+    var p0 = pinField('Current PIN'), p1 = pinField('Your 5-digit PIN'), p2 = pinField('Type it again');     // (p0: only when changing a PIN you have)
     // security questions: pick 3 and answer them (setup), or answer the 3 you picked (forgot PIN)
     var sec = el('div', 'rgp-sec'); sec.appendChild(el('b', '', 'Security questions')); var secNote = el('small', '', 'If you forget your PIN, answering these gets you back in. Pick 3 and remember your answers.'); sec.appendChild(secNote);
     var qs = [0, 1, 2].map(function (k) {
@@ -1310,7 +1310,7 @@ window.RubenAuth = (function () {
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }); });
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     document.body.appendChild(modal);
-    PN = { modal: modal, form: form, h: h, lead: lead, p1: p1, p2: p2, sec: sec, rules: rules, agree: agree, secNote: secNote, qs: qs, err: err, go: go, back: back, forgot: forgot, links: links, st: null };
+    PN = { modal: modal, form: form, h: h, lead: lead, p0: p0, p1: p1, p2: p2, sec: sec, rules: rules, agree: agree, secNote: secNote, qs: qs, err: err, go: go, back: back, forgot: forgot, links: links, st: null };
     form.addEventListener('submit', function (e) { e.preventDefault(); pinSubmit(); });
     back.addEventListener('click', function () { var st = PN.st; closePin(); if (st && st.onBack) st.onBack(); else show('signin', { switching: false }); });
     forgot.addEventListener('click', function () { if (PN.st) startRecover(PN.st.user, PN.st.name); });
@@ -1329,7 +1329,7 @@ window.RubenAuth = (function () {
       setup: 'Ruben Games has PINs now, ' + nm + '. Pick 5 numbers you\'ll remember: you\'ll type them each time you sign in.',
       'new': 'Pick a 5-number PIN you\'ll remember: you\'ll type it each time you sign in.',
       change: 'You signed in with a PIN from ' + HELP_CONTACT + '. Now pick your own 5 numbers.',
-      mine: 'Pick a new 5-number PIN.',
+      mine: 'Type the PIN you have now, then pick a new 5-number PIN.',
       recover: 'Answer your 3 security questions, then pick a new PIN.',
       blocked: nm + ' hasn\'t set up a PIN yet. Set it up on the device ' + nm + ' usually plays on, or ask ' + HELP_CONTACT + ' to reset it.'
     };
@@ -1337,6 +1337,7 @@ window.RubenAuth = (function () {
     var asking = m !== 'blocked';
     PN.p1.f.hidden = !asking; PN.p1.f.querySelector('span').textContent = m === 'enter' ? 'PIN' : m === 'recover' || m === 'change' || m === 'mine' ? 'New 5-digit PIN' : 'Your 5-digit PIN';
     PN.p2.f.hidden = !asking || m === 'enter';
+    PN.p0.f.hidden = m !== 'mine';
     var pickQs = m === 'setup' || m === 'new' || (m === 'change' && st.needQs);
     PN.sec.hidden = !(pickQs || m === 'recover');
     if (m === 'recover') PN.form.insertBefore(PN.sec, PN.p1.f); else PN.form.insertBefore(PN.sec, PN.err);   // (forgot PIN: the questions come first)
@@ -1345,11 +1346,11 @@ window.RubenAuth = (function () {
       q.a.value = ''; q.sel.hidden = m === 'recover'; q.txt.hidden = m !== 'recover';
       if (m === 'recover') q.txt.textContent = (st.questions || [])[k] || ''; else q.sel.value = String(k);
     });
-    PN.p1.i.value = PN.p2.i.value = '';
-    [PN.p1, PN.p2].forEach(function (p) { p.i.classList.add('rgp-dots'); p.eye.textContent = 'Show'; });
+    PN.p0.i.value = PN.p1.i.value = PN.p2.i.value = '';
+    [PN.p0, PN.p1, PN.p2].forEach(function (p) { p.i.classList.add('rgp-dots'); p.eye.textContent = 'Show'; });
     // (and if anything gets filled in by the browser before the player types, wipe it)
-    [120, 500].forEach(function (ms) { setTimeout(function () { [PN.p1.i, PN.p2.i].forEach(function (i) { if (!i.dataset.typed) i.value = ''; }); }, ms); });
-    [PN.p1.i, PN.p2.i].forEach(function (i) { i.dataset.typed = ''; if (!i._t) { i._t = 1; i.addEventListener('keydown', function () { i.dataset.typed = '1'; }); i.addEventListener('beforeinput', function () { i.dataset.typed = '1'; }); } });
+    [120, 500].forEach(function (ms) { setTimeout(function () { [PN.p0.i, PN.p1.i, PN.p2.i].forEach(function (i) { if (!i.dataset.typed) i.value = ''; }); }, ms); });
+    [PN.p0.i, PN.p1.i, PN.p2.i].forEach(function (i) { i.dataset.typed = ''; if (!i._t) { i._t = 1; i.addEventListener('keydown', function () { i.dataset.typed = '1'; }); i.addEventListener('beforeinput', function () { i.dataset.typed = '1'; }); } });
     PN.rules.hidden = m !== 'new'; PN.agree.checked = false;
     PN.err.textContent = ''; PN.err.className = 'rga-err';
     PN.go.hidden = !asking; PN.go.disabled = false;
@@ -1357,11 +1358,12 @@ window.RubenAuth = (function () {
     PN.back.hidden = !!st.noBack; PN.back.textContent = m === 'setup' && st.noBack ? '' : '← Back';
     PN.forgot.hidden = m !== 'enter';
     PN.modal.hidden = false;
-    setTimeout(function () { try { (m === 'recover' ? PN.qs[0].a : PN.p1.i).focus(); } catch (e) {} }, 40);
+    setTimeout(function () { try { (m === 'recover' ? PN.qs[0].a : m === 'mine' ? PN.p0.i : PN.p1.i).focus(); } catch (e) {} }, 40);
   }
   function pinFail(e) {
     PN.go.disabled = false; PN.err.className = 'rga-err'; PN.err.textContent = errText(e);
     if (PN.st && PN.st.mode === 'enter') { PN.p1.i.value = ''; try { PN.p1.i.focus(); } catch (er) {} }
+    if (PN.st && PN.st.mode === 'mine' && /current PIN|wrong PINs|locked/i.test(errText(e))) { PN.p0.i.value = ''; try { PN.p0.i.focus(); } catch (er) {} }
   }
   function pinDone(r) {
     var st = PN && PN.st;
@@ -1375,6 +1377,7 @@ window.RubenAuth = (function () {
     var st = PN.st; if (!st) return;
     var pin = PN.p1.i.value, m = st.mode;
     PN.err.textContent = '';
+    if (m === 'mine' && !/^\d{5}$/.test(PN.p0.i.value)) { PN.err.textContent = 'Type your current PIN first (5 numbers).'; try { PN.p0.i.focus(); } catch (e) {} return; }
     if (!/^\d{5}$/.test(pin)) { PN.err.textContent = 'Your PIN is 5 numbers.'; return; }
     if (m !== 'enter' && PN.p2.i.value !== pin) { PN.err.textContent = 'The two PINs don\'t match. Type them again.'; PN.p2.i.value = ''; return; }
     var qa = null;
@@ -1391,7 +1394,7 @@ window.RubenAuth = (function () {
     }, pinFail);
     else if (m === 'new') server('authSignUp', [st.user, pin, qa, true], pinDone, pinFail);
     else if (m === 'setup') server('authSetPin', [st.token || null, st.user, pin, qa], pinDone, pinFail);
-    else if (m === 'change' || m === 'mine') server('authSetPin', [st.token, st.user, pin, qa], function (r) {
+    else if (m === 'change' || m === 'mine') server('authSetPin', [st.token, st.user, pin, qa, m === 'mine' ? PN.p0.i.value : null], function (r) {
       PN.err.className = 'rga-err ok'; PN.err.textContent = 'PIN saved!'; setTimeout(function () { pinDone(r); }, 500);
     }, pinFail);
     else if (m === 'recover') {
@@ -1428,7 +1431,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28h', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28i', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}

@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28h';
+const SITE_VERSION = '2026-12-28i';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -344,19 +344,7 @@ const API = {
     if (pin === undefined || pin === null || pin === '') throw oops('This page is out of date. Please reload it (press F5, or the ⟳ button), then sign in with your PIN.');
     pin = String(pin).trim();
     if (!/^\d{5}$/.test(pin)) throw oops('Your PIN is 5 numbers.');
-    if (row.pin_lock > now) throw oops(lockText(row.pin_lock - now));
-    const parts = String(row.pin).split('$');
-    if (!safeEq(await pwHash(parts[0], pin), parts[1])) {
-      const fails = (row.pin_fails || 0) + 1;
-      if (fails >= PIN_MAX_FAILS) {
-        await c.run('UPDATE pins SET pin_fails = 0, pin_lock = ? WHERE player_id = ?', now + PIN_LOCK_MIN * 60000, p.id);
-        throw oops('Too many wrong PINs. ' + lockText(PIN_LOCK_MIN * 60000));
-      }
-      await c.run('UPDATE pins SET pin_fails = ? WHERE player_id = ?', fails, p.id);
-      const left = PIN_MAX_FAILS - fails;
-      throw oops('That PIN isn\'t right. ' + left + (left === 1 ? ' try' : ' tries') + ' left.');
-    }
-    await c.run('UPDATE pins SET pin_fails = 0, pin_lock = 0 WHERE player_id = ?', p.id);
+    await pinTry(c, p, row, pin, '');
     const r = await c.signedIn(p);
     if (row.temp) { r.mustChange = true; r.hasSq = !!row.sq; }   // the admin gave them a temporary PIN: they pick their own now
     return r;
@@ -368,7 +356,7 @@ const API = {
    * the page only offers that on a device this player has already played on.
    * qa: [[question index, answer] x3]; may be left out when changing a PIN if they already have questions.
    */
-  async authSetPin(c, token, who, pin, qa) {
+  async authSetPin(c, token, who, pin, qa, current) {
     pin = checkPin(pin); if (qa) qa = checkQa(qa);
     let p;
     if (token) {
@@ -377,6 +365,14 @@ const API = {
       if (!p) throw authErr();
       const row = await c.pinRow(p.id);
       if (s.v !== 2 && row && row.pin) throw authErr('Please sign in with your PIN.');   // an old sign-in can't replace a PIN
+      // changing a PIN you have: type the one you have now first (so nobody can change it on a computer you left
+      // signed in). Not after signing in with a temporary PIN from the administrator: they pick their own straight away.
+      if (row && row.pin && !row.temp) {
+        const cur = String(current == null ? '' : current).trim();
+        if (!/^\d{5}$/.test(cur)) throw oops('Type your current PIN first.');
+        await pinTry(c, p, row, cur, 'current ');
+        if (cur === pin) throw oops('That\'s the PIN you have now. Pick a different one.');
+      }
     } else {
       p = await c.playerByUser(who);
       const row = await c.pinRow(p.id);
@@ -1411,6 +1407,23 @@ function isRudeText(text) {
   const singles = raw.toLowerCase().match(/(?:\b[a-z0-9@$!*][\s._\-*]+){2,}[a-z0-9@$!*]\b/g) || [];
   for (const r of singles) if (isRude(r.replace(/[^a-z0-9@$!*]/g, ''))) return true;
   return false;
+}
+// One PIN try against the saved one, with the lockout (5 wrong in a row: locked for 30 minutes). Throws if wrong.
+async function pinTry(c, p, row, pin, what) {
+  const now = Date.now();
+  if (row.pin_lock > now) throw oops(lockText(row.pin_lock - now));
+  const parts = String(row.pin).split('$');
+  if (!safeEq(await pwHash(parts[0], pin), parts[1])) {
+    const fails = (row.pin_fails || 0) + 1;
+    if (fails >= PIN_MAX_FAILS) {
+      await c.run('UPDATE pins SET pin_fails = 0, pin_lock = ? WHERE player_id = ?', now + PIN_LOCK_MIN * 60000, p.id);
+      throw oops('Too many wrong PINs. ' + lockText(PIN_LOCK_MIN * 60000));
+    }
+    await c.run('UPDATE pins SET pin_fails = ? WHERE player_id = ?', fails, p.id);
+    const left = PIN_MAX_FAILS - fails;
+    throw oops('That ' + what + 'PIN isn\'t right. ' + left + (left === 1 ? ' try' : ' tries') + ' left.');
+  }
+  await c.run('UPDATE pins SET pin_fails = 0, pin_lock = 0 WHERE player_id = ?', p.id);
 }
 function cleanMessage(text) {
   let t = String(text == null ? '' : text).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
