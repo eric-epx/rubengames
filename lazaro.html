@@ -1485,7 +1485,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29d', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3216,7 +3216,8 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   // =====================================================================
   var AC = null, MASTER = null, REV = null, soundOn = true;
   try { soundOn = localStorage.getItem('lazaroSound') !== '0'; } catch (e) {}
-  function ctx() {
+  function ctx() { try { return ctx0(); } catch (e) { return null; } }      // (a browser that won't make sound just stays quiet)
+  function ctx0() {
     if (!AC) {
       var C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
       AC = new C(); MASTER = AC.createGain(); MASTER.gain.value = 0.55; MASTER.connect(AC.destination);
@@ -3388,8 +3389,14 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   // ---- talking to the server ----
   function token() { return window.RubenAuth && RubenAuth.token ? RubenAuth.token() : ''; }
   function call(fn, args, ok, fail) {
-    var r = google.script.run.withSuccessHandler(function (v) { ok && ok(v); }).withFailureHandler(function (e) { (fail || toastErr)(e); });
-    r[fn].apply(r, args);
+    var bad = function (e) { if (!(e && e.message)) e = new Error(String(e || 'Something went wrong. Please try again.')); (fail || toastErr)(e); };
+    var r = window.google && google.script && google.script.run;
+    if (!r || typeof r.withSuccessHandler !== 'function') return bad(new Error('This page didn\'t finish loading. Please refresh it.'));
+    r = r.withSuccessHandler(function (v) {
+      try { ok && ok(v); } catch (e) { if (window.console) console.error(e); bad(new Error('Something went wrong on this page (' + (e && e.message || e) + '). Please refresh it.')); }
+    }).withFailureHandler(bad);
+    if (typeof r[fn] !== 'function') return bad(new Error('This page is out of date. Please refresh it (Ctrl+F5, or pull down on a phone).'));
+    try { r[fn].apply(r, args); } catch (e) { bad(e); }
   }
   function toastErr(e) { toast(String(e && e.message || e).replace(/^AUTH:\s*/, '')); }
   var toastT = 0;
@@ -3403,7 +3410,10 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   function host() {
     $('menuErr').textContent = '';
     if (!token()) { $('menuErr').textContent = 'Please sign in first.'; return; }
-    call('lzHost', [token()], function (v) { enter(v); }, function (e) { $('menuErr').textContent = e.message; });
+    var btn = $('hostBtn'), label = btn.textContent; if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '⏳ Opening a table…';
+    var done = function () { btn.disabled = false; btn.textContent = label; };
+    call('lzHost', [token()], function (v) { done(); enter(v); }, function (e) { done(); $('menuErr').textContent = e.message; });
   }
   function join(c) {
     call('lzJoin', [token(), c], function (v) { enter(v); }, function (e) { show('menu'); $('menuErr').textContent = e.message; });
@@ -3823,8 +3833,8 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
         var gal = el('div', 'gallery'), src = tab === 'cards' ? CARD : TILE;
         Object.keys(src).forEach(function (k) {
           var X = src[k], d = el('div', tab === 'cards' ? 'card' : 'tile'), a = el('div', 'art'); a.style.backgroundImage = img(k);
-          a.appendChild(el('span', 'kind ' + X.t, tab === 'cards' ? (X.t === 'atk' ? 'Attack booster' : X.t === 'def' ? 'Defense booster' : KIND[X.t]) : KIND[X.t]));
-          if (X.cost) a.appendChild(el('span', 'cost', '🪙 ' + X.cost)); d.appendChild(a);
+          if (X.cost) a.appendChild(el('span', 'cost', '🪙 ' + X.cost));          // (price first: the type label tucks in under it)
+          a.appendChild(el('span', 'kind ' + X.t, tab === 'cards' ? (X.t === 'atk' ? 'Attack booster' : X.t === 'def' ? 'Defense booster' : KIND[X.t]) : KIND[X.t])); d.appendChild(a);
           var b = el('div', 'body'); b.appendChild(el('h4', '', X.n)); b.appendChild(el('div', 'fx', X.fx)); if (X.how) b.appendChild(el('div', 'why', X.how)); d.appendChild(b); gal.appendChild(d);
         });
         body.appendChild(gal);
@@ -3901,7 +3911,7 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   // Starting up
   // =====================================================================
   $('heroImg').src = IMG.card_back || '';
-  $('hostBtn').addEventListener('click', function () { SND.ctx(); host(); });
+  $('hostBtn').addEventListener('click', function () { try { SND.ctx(); } catch (e) {} host(); });       // (sound trouble must never stop the table opening)
   $('rulesBtn').addEventListener('click', function () { openRules('turn'); });
   $('rulesBtn2').addEventListener('click', function () { openRules('turn'); });
   $('startBtn').addEventListener('click', function () { SND.ctx(); call('lzStart', [token(), code], function (v) { apply(v); ping(); }, function (e) { $('lobbyErr').textContent = e.message; }); });
