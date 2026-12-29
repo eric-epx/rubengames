@@ -234,7 +234,7 @@
 <style>
   .rga, .rga * { box-sizing: border-box; }
   .rga { --a-bg: #0d1016; --a-surface: #151a22; --a-surface2: #1b212b; --a-text: #e9edf3; --a-muted: #97a1b0;
-    --a-border: #2a3240; --a-brand: #f0a64a; --a-err: #ff9d8a;
+    --a-border: #2a3240; --a-brand: #52f502; --a-err: #ff9d8a;
     font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--a-text);
     -webkit-user-select: text; user-select: text; }
 
@@ -250,7 +250,7 @@
     transition: border-color .15s ease, transform .15s ease; font-family: 'Inter', system-ui, sans-serif; }
   .rga-pill:hover, .rga-pill[aria-expanded="true"] { border-color: var(--a-brand); }
   .rga-pill:active { transform: scale(0.97); }
-  .rga-pill:focus-visible { outline: 3px solid rgba(240,166,74,0.5); outline-offset: 2px; }
+  .rga-pill:focus-visible { outline: 3px solid rgba(82,245,2,0.5); outline-offset: 2px; }
   .rga-label { min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
   .rga-label small { font-size: 11px; font-weight: 500; color: #aab3c0; letter-spacing: 0.2px; }
   .rga-label b { font: 600 16px/1.2 'Outfit', sans-serif; color: #fff; max-width: 100%;
@@ -282,7 +282,7 @@
   .rga-logoimg { display: block; width: min(260px, 82%); height: auto; filter: drop-shadow(0 6px 16px rgba(82,245,2,0.16)); }
   .rga-logo { width: 46px; height: 46px; border-radius: 13px; flex: none; display: grid; place-items: center;
     background: linear-gradient(145deg, #f6b765, #c9662a); color: #1a0e05; font: 700 19px 'Outfit', sans-serif; letter-spacing: 0.5px;
-    box-shadow: 0 6px 18px rgba(240,166,74,0.25); }
+    box-shadow: 0 6px 18px rgba(82,245,2,0.25); }
   .rga-title { font: 700 24px/1.1 'Outfit', sans-serif; letter-spacing: -0.3px; }
   .rga-sub { color: var(--a-muted); font-size: 14.5px; margin-top: 3px; }
   .rga-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--a-bg); border: 1px solid var(--a-border); margin-bottom: 18px; }
@@ -324,9 +324,9 @@
   .rga-note { color: var(--a-muted); font-size: 14px; padding: 8px 4px; }
   .rga-note.rga-bad { color: #ff9b8a; }
   .rga-err { color: var(--a-err); font-size: 14px; min-height: 20px; margin: -2px 0 10px; line-height: 1.4; }
-  .rga-go { width: 100%; height: 50px; border: 0; border-radius: 12px; cursor: pointer; background: var(--a-brand); color: #1a0e05;
-    font: 600 17px 'Outfit', sans-serif; letter-spacing: 0.2px; box-shadow: 0 4px 14px rgba(240,166,74,0.22); }
-  .rga-go:hover { background: #f5b462; }
+  .rga-go { width: 100%; height: 50px; border: 0; border-radius: 12px; cursor: pointer; background: var(--a-brand); color: #0c1a05;
+    font: 600 17px 'Outfit', sans-serif; letter-spacing: 0.2px; box-shadow: 0 4px 14px rgba(82,245,2,0.22); }
+  .rga-go:hover { background: #74ff36; }
   .rga-go:disabled { opacity: 0.65; cursor: default; }
   .rga-cancel { width: 100%; height: 42px; margin-top: 8px; border: 1px solid var(--a-border); border-radius: 12px; cursor: pointer;
     background: none; color: var(--a-text); font: 500 15px 'Inter', system-ui, sans-serif; box-shadow: none; }
@@ -1431,7 +1431,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28k', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28l', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
