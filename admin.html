@@ -10,7 +10,7 @@
 <meta property="og:title" content="Admin · Ruben Games"><meta property="og:description" content="Ruben Games admin"><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=16"></script>
+<script src="rg-api.js?v=17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -166,6 +166,7 @@
   .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .toolbar input[type=search] { min-width: 200px; }
   @media (max-width: 560px) { header { padding-top: 22px; } h1 small { display: block; margin: 0; } .card { padding: 16px 14px; } td, th { padding: 7px 6px; } }
+.cslist{max-height:320px;overflow-y:auto;margin:6px 0 4px}.opt.cs .u{display:block;color:var(--muted,#97a1b0);font-size:12.5px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -787,6 +788,8 @@
       if (p.locked) { var ul = el('button', 'btn sm primary', 'Unlock'); ul.type = 'button'; ul.title = 'End the lockout (they keep their PIN)';
         ul.addEventListener('click', function () { ul.disabled = true; server('apUnlock', [token, p.key], function () { load(true); }, function (e) { ul.disabled = false; alert(e.message); }); }); act.appendChild(ul); }
       var rn = el('button', 'btn sm', 'Rename'); rn.type = 'button'; rn.addEventListener('click', function () { renameDlg(p); });
+      var cs = el('button', 'btn sm', 'Clear scores'); cs.type = 'button'; cs.title = 'Take ' + p.name + '\'s scores off chosen games\' leaderboards'; cs.disabled = !p.scores;
+      cs.addEventListener('click', function () { clearScoresDlg(p); }); act.appendChild(cs);
       var del = el('button', 'btn sm danger', 'Delete'); del.type = 'button'; del.addEventListener('click', function () { deleteDlg(p); });
       act.appendChild(rn); act.appendChild(del); r.appendChild(act);
       t.appendChild(r);
@@ -839,6 +842,40 @@
         server('apRename', [token, p.key, v], function () { closeModal(); load(true); }, function (e) { unbusy(ok); err.textContent = e.message; });
       });
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') b.ok.click(); });
+    });
+  }
+
+  // Clear a player's scores on chosen games (say, a cheat on one game): gone from those leaderboards for good
+  function clearScoresDlg(p) {
+    openModal(function (card) {
+      card.appendChild(el('h2', '', 'Clear ' + p.name + '\'s scores'));
+      var sub = el('p', 'sub', 'Tick the games to clear. Every score ' + p.name + ' has on those games (all levels) is erased and taken off the leaderboards. This can\'t be undone. Their account and their scores on other games stay.');
+      card.appendChild(sub);
+      var list = el('div', 'cslist'); list.textContent = 'Loading…'; card.appendChild(list);
+      var ticks = [];
+      var b = btns(card, 'Clear scores', 'danger solid', function (ok, err) {
+        var games = ticks.filter(function (t) { return t.box.checked; }).map(function (t) { return t.g; });
+        if (!games.length) { err.textContent = 'Tick at least one game.'; return; }
+        var names = ticks.filter(function (t) { return t.box.checked; }).map(function (t) { return t.name; }).join(', ');
+        if (ok.dataset.sure !== '1') { ok.dataset.sure = '1'; ok.textContent = 'Yes, clear ' + names; err.textContent = 'Click again to clear ' + p.name + '\'s scores on ' + names + '.'; return; }
+        busy(ok, 'Clearing…'); err.textContent = '';
+        server('apPurgeScores', [token, p.key, games], function (r) {
+          list.innerHTML = ''; list.appendChild(el('p', '', '✅ Cleared ' + fmt(r.removed) + (r.removed === 1 ? ' score' : ' scores') + ' on ' + names + '.'));
+          ok.hidden = true; ok.previousSibling.textContent = 'Done'; err.textContent = ''; load(true);
+        }, function (e) { unbusy(ok); err.textContent = e.message; });
+      });
+      b.ok.disabled = true;
+      server('apScoresOf', [token, p.key], function (rows) {
+        list.innerHTML = '';
+        if (!rows.length) { list.appendChild(el('p', '', p.name + ' has no saved scores.')); return; }
+        rows.forEach(function (r) {
+          var o = el('label', 'opt cs'), box = el('input'); box.type = 'checkbox';
+          var t = el('div'); t.appendChild(el('b', '', (r.emoji ? r.emoji + ' ' : '') + r.name)); t.appendChild(el('span', 'u', fmt(r.n) + (r.n === 1 ? ' score' : ' scores') + ' · best ' + fmt(r.best)));
+          o.appendChild(box); o.appendChild(t); list.appendChild(o);
+          box.addEventListener('change', function () { b.ok.disabled = !ticks.some(function (x) { return x.box.checked; }); b.ok.dataset.sure = ''; b.ok.textContent = 'Clear scores'; b.err.textContent = ''; });
+          ticks.push({ g: r.game, name: r.name, box: box });
+        });
+      }, function (e) { list.textContent = ''; b.err.textContent = e.message; });
     });
   }
 

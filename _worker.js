@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28o';
+const SITE_VERSION = '2026-12-28p';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -1000,6 +1000,33 @@ const API = {
     if (await c.nameTaken(nm.value, p.id)) throw oops('"' + nm.value + '" is already taken.');
     await c.run('UPDATE players SET display_name = ?, updated_at = ? WHERE id = ?', nm.value, Date.now(), p.id);
     return { ok: true };
+  },
+
+  /** One player's saved scores, game by game: how many, and their best. */
+  async apScoresOf(c, token, key) {
+    await c.adminCheck(token);
+    const p = await c.findPlayer(key);
+    const rows = await c.all('SELECT game, COUNT(*) AS n, MAX(score) AS best FROM scores WHERE player_id = ? GROUP BY game', p.id);
+    return rows.map(r => { const g = GAMES.find(x => x.id === r.game); return { game: r.game, name: g ? g.title : r.game, emoji: g ? g.emoji : '', n: r.n, best: r.best }; })
+      .sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+  },
+  /** Clear one player's scores on some games (all levels): off the leaderboards for good. Their plays still count. */
+  async apPurgeScores(c, token, key, games) {
+    await c.adminCheck(token);
+    const p = await c.findPlayer(key);
+    const ids = [...new Set((Array.isArray(games) ? games : [games]).map(String))];
+    if (!ids.length) throw oops('Pick at least one game.');
+    ids.forEach(g => { if (!GAMES.some(x => x.id === g)) throw oops('Unknown game.'); });
+    let removed = 0;
+    for (const g of ids) {
+      const n = await c.first('SELECT COUNT(*) AS n FROM scores WHERE player_id = ? AND game = ?', p.id, g);
+      removed += n ? n.n : 0;
+      await c.db.batch([
+        c.stmt('DELETE FROM scores WHERE player_id = ? AND game = ?', p.id, g),
+        c.stmt('DELETE FROM bests WHERE player_id = ? AND game = ?', p.id, g)
+      ]);
+    }
+    return { ok: true, removed };
   },
 
   /** Delete a player. With moveToKey their scores + plays go to that player; without, they're erased too. */
