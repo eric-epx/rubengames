@@ -199,7 +199,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-29h';
+const SITE_VERSION = '2026-12-29j';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -452,11 +452,11 @@ const API = {
     const s = await c.session(token), me = s.id, now = Date.now();
     page = /^[a-z]{2,12}$/.test(String(page || '')) ? String(page) : 'index';
     await c.run('INSERT INTO presence (player_id, seen, page) VALUES (?, ?, ?) ON CONFLICT (player_id) DO UPDATE SET seen = excluded.seen, page = excluded.page', me, now, page);
-    const fr = await c.all('SELECT f.a, f.b, f.status, f.from_id, p.username, p.display_name, pr.seen, pr.page FROM friends f JOIN players p ON p.id = (CASE WHEN f.a = ? THEN f.b ELSE f.a END) ' +
-      'LEFT JOIN presence pr ON pr.player_id = p.id WHERE f.a = ? OR f.b = ?', me, me, me);
+    const fr = await c.all('SELECT f.a, f.b, f.status, f.from_id, p.username, p.display_name, pr.seen, pr.page, pv.since AS priv FROM friends f JOIN players p ON p.id = (CASE WHEN f.a = ? THEN f.b ELSE f.a END) ' +
+      'LEFT JOIN presence pr ON pr.player_id = p.id LEFT JOIN privacy pv ON pv.player_id = p.id WHERE f.a = ? OR f.b = ?', me, me, me);
     const friends = fr.map(r => {
       const o = { u: r.username, n: r.display_name, st: r.status === 'friends' ? 'friend' : (r.from_id === me ? 'out' : 'in') };
-      if (o.st === 'friend' && r.seen && now - r.seen < ONLINE_MS) { o.on = 1; o.pg = r.page || 'index'; }     // online right now (and where)
+      if (o.st === 'friend' && r.seen && now - r.seen < ONLINE_MS && !r.priv) { o.on = 1; o.pg = r.page || 'index'; }     // online right now (and where), unless they're in Privacy Mode
       return o;
     });
     const pf = await c.first('SELECT data FROM prefs WHERE player_id = ?', me);
@@ -485,6 +485,7 @@ const API = {
       'WHERE i.from_id = ? AND n.at > ? ORDER BY n.at DESC LIMIT 20', me, Date.now() - 15 * 60000);
     const noteReplies = notes.map(r => ({ id: 'n' + r.id + '-' + r.at, kind: 'reply', body: r.note, data: { g: r.game, code: r.code || '', note: r.note, ref: r.id }, at: r.at, u: r.username || '', n: r.display_name || 'Player', mine: false }));
     return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)).concat(noteReplies.filter(n => !rep.some(r => { const d = (msgOut(r, me).data || {}); return d.ref === n.data.ref && d.note; }))), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
+             priv: !!(await c.first('SELECT since FROM privacy WHERE player_id = ?', me)),
              prefs: pf ? JSON.parse(pf.data) : null, radio: (await c.setting('radio_off')) !== '1',
              probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n };
   },
@@ -493,6 +494,7 @@ const API = {
   async gameInvite(c, token, who, game, code) {
     const s = await c.session(token), p = await c.playerByUser(who);
     if (!(await c.areFriends(s.id, p.id))) throw oops(p.display_name + ' has to accept your friend request first.');
+    if (await c.first('SELECT since FROM privacy WHERE player_id = ?', p.id)) throw oops(p.display_name + ' isn\'t taking game invitations right now.');
     const g = GAMES.find(x => x.id === game);
     if (!g) throw oops('Unknown game.');
     code = code == null || code === '' ? '' : String(code);
@@ -618,6 +620,14 @@ const API = {
     const rows = await c.all('SELECT i.*, pf.display_name AS from_n, pt.display_name AS to_n, n.note AS note FROM invites i LEFT JOIN players pf ON pf.id = i.from_id LEFT JOIN players pt ON pt.id = i.to_id LEFT JOIN invite_notes n ON n.id = i.id ' +
       'WHERE i.from_id = ? OR i.to_id = ? ORDER BY i.created_at DESC LIMIT 80', s.id, s.id);
     return rows.map(r => ({ id: r.id, mine: r.from_id === s.id, from: r.from_n || 'Player', to: r.to_n || 'Player', g: r.game, code: r.code || '', at: r.created_at, st: r.status, done: r.answered_at || null, note: r.note || '' }));
+  },
+
+  /** Privacy Mode on or off: while on, friends don't see you online (or which game you're in) and can't invite you. */
+  async privacySet(c, token, on) {
+    const s = await c.session(token);
+    if (on) await c.run('INSERT OR IGNORE INTO privacy (player_id, since) VALUES (?, ?)', s.id, Date.now());
+    else await c.run('DELETE FROM privacy WHERE player_id = ?', s.id);
+    return { priv: !!on };
   },
 
   /** Notification sounds: for messages, friend requests and game invites, a chime (by name) or 'silent'. */
@@ -1060,6 +1070,7 @@ const API = {
     st.push(c.stmt('DELETE FROM problems WHERE from_id = ?', p.id));
     st.push(c.stmt('DELETE FROM lobby_chat WHERE from_id = ?', p.id));
     st.push(c.stmt('DELETE FROM prefs WHERE player_id = ?', p.id));
+    st.push(c.stmt('DELETE FROM privacy WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM message_edits WHERE id IN (SELECT id FROM messages WHERE player_id = ?)', p.id));
@@ -1076,7 +1087,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM lz_games'), c.stmt('DELETE FROM reactions'), c.stmt('DELETE FROM react_log'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM lz_games'), c.stmt('DELETE FROM reactions'), c.stmt('DELETE FROM react_log'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM privacy'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1493,13 +1504,18 @@ const LZ_API = {
   },
   async lzView(c, token, code) { const s = await c.session(token); return lzWrite(c, String(code), null, s); },
   async lzStart(c, token, code) {
-    const s = await c.session(token);
-    return lzWrite(c, String(code), (g) => {
+    const s = await c.session(token); let seated = [];
+    const view = await lzWrite(c, String(code), (g) => {
       if (g.host_id !== s.id) throw lzErr('Only the organizer can start the game.');
       if (g.status !== 'lobby') throw lzErr('The game has already started.');
       const pl = JSON.parse(g.players); if (pl.length < 3) throw lzErr('Lazaro needs at least 3 players.');
-      g.status = 'play'; g.state = JSON.stringify(lzNewGame(lzShuffle(pl.slice())));
+      g.status = 'play'; g.state = JSON.stringify(lzNewGame(lzShuffle(pl.slice()))); seated = pl;
     }, s);
+    // the stats: every player at the table has played a game of Lazaro (a 6-player game is 6 plays)
+    const now = Date.now();
+    if (seated.length) await c.db.batch(seated.map(p => c.stmt('INSERT INTO plays (play_id, player_id, game, difficulty, played_at, day, done) VALUES (?, ?, ?, ?, ?, ?, 1)',
+      crypto.randomUUID(), p.id, 'lazaro', 'group', now, denverDay(now))));
+    return view;
   },
   async lzAct(c, token, code, move) {
     const s = await c.session(token);
@@ -1604,6 +1620,15 @@ class Ctx {
         this.stmt('DELETE FROM bests WHERE game = ?', r.game),
         this.stmt('INSERT OR REPLACE INTO settings (k, v) VALUES (?, ?)', r.key, String(Date.now()))
       ]);
+    }
+    // one-time: Lazaro games played before plays were counted (from the tables still on file: one round per table)
+    const claim = await this.run('INSERT OR IGNORE INTO settings (k, v) VALUES (?, ?)', 'lz_plays_backfill_1', String(Date.now()));   // (claimed first: only one server copy ever does it)
+    if (claim.meta && claim.meta.changes === 1) {
+      const tabs = await this.all("SELECT players, updated_at FROM lz_games WHERE status IN ('play', 'over') AND state <> ''");
+      const st = [];
+      for (const t of tabs) { let pl = []; try { pl = JSON.parse(t.players) || []; } catch (e) {}
+        for (const p of pl) st.push(this.stmt('INSERT INTO plays (play_id, player_id, game, difficulty, played_at, day, done) VALUES (?, ?, ?, ?, ?, ?, 1)', crypto.randomUUID(), p.id, 'lazaro', 'group', t.updated_at, denverDay(t.updated_at))); }
+      if (st.length) await this.db.batch(st);
     }
     SCHEMA_DONE = true;
   }
@@ -1808,6 +1833,7 @@ const SCHEMA = [
   // who's online (the page asks the server for news every 20 seconds while it's open) and on which page; notification sounds
   'CREATE TABLE IF NOT EXISTS presence (player_id TEXT PRIMARY KEY, seen INTEGER, page TEXT)',
   'CREATE TABLE IF NOT EXISTS prefs (player_id TEXT PRIMARY KEY, data TEXT)',
+  'CREATE TABLE IF NOT EXISTS privacy (player_id TEXT PRIMARY KEY, since INTEGER)',     // Privacy Mode: friends don't see you online and can't invite you
   // someone added to a group who only sees messages from when they joined
   'CREATE TABLE IF NOT EXISTS chat_since (chat_id TEXT NOT NULL, player_id TEXT NOT NULL, from_id INTEGER NOT NULL, PRIMARY KEY (chat_id, player_id))',
   // game invitations and what became of them: pending, accepted, declined, expired (the game started or the organizer left)

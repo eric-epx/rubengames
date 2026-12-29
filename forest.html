@@ -9,7 +9,7 @@
 <meta property="og:title" content="Forest Quest · Ruben Games"><meta property="og:description" content="Run a spooky forest path to the treasure chest. Jump logs, streams and boulders, dodge lightning, grab gold."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=18"></script>
+<script src="rg-api.js?v=19"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Cinzel+Decorative:wght@700&display=swap" rel="stylesheet">
@@ -384,6 +384,7 @@ window.RubenAuth = (function () {
   function onReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else fn(); }
 
   var ICON = {
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
@@ -413,10 +414,12 @@ window.RubenAuth = (function () {
     var who = el('div', 'rga-who');                 // only shown when the sign-in name differs
     var un = el('small'); who.appendChild(un);
     menu.appendChild(who);
-    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['flag', 'Report a Problem', function () { openReport(); }], ['shield', 'Safety Policies', function () { openSafety(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Portal', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
+    [['chat', 'Messages & Friends', function () { openMessages(); }], ['bell', 'Notifications', function () { openNotif(); }], ['eye', 'Privacy Mode', function () { openPrivacy(); }], ['flag', 'Report a Problem', function () { openReport(); }], ['shield', 'Safety Policies', function () { openSafety(); }], ['shirt', 'Customize Avatar', editAvatar], ['edit', 'Edit Player Name', editName], ['lock', 'Change PIN', changePin], ['swap', 'Switch Player', switchPlayer], ['out', 'Sign Out', signOut], ['key', 'Admin Portal', function () { try { window.top.location.href = '/admin'; } catch (e) { location.href = '/admin'; } }]].forEach(function (it) {
       var b = el('button', 'rga-item'); b.type = 'button'; b.setAttribute('role', 'menuitem');
       b.innerHTML = ICON[it[0]]; b.appendChild(document.createTextNode(it[1]));
       if (it[0] === 'chat') { var cnt = el('span', 'rgm-n'); cnt.hidden = true; b.appendChild(cnt); b._cnt = cnt; }
+      if (it[0] === 'eye' && !document.getElementById('rga-pv-css')) { var pcs = document.createElement('style'); pcs.id = 'rga-pv-css'; pcs.textContent = '.rga-pv{margin-left:auto;font:800 10.5px Inter,system-ui,sans-serif;letter-spacing:.04em;color:#0d1a05;background:#52f502;border-radius:999px;padding:2px 7px}.rga-pv[hidden]{display:none}'; document.head.appendChild(pcs); }
+      if (it[0] === 'eye') { var pv = el('span', 'rga-pv', 'ON'); pv.hidden = !(typeof MS !== 'undefined' && MS && MS.priv); b.appendChild(pv); privTags.push(pv); }
       b.addEventListener('click', function () { close(); it[2](); });
       menu.appendChild(b);
     });
@@ -1137,7 +1140,8 @@ window.RubenAuth = (function () {
     window.addEventListener(t, function (e) {
       if (pinOpen() && !PN.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
       // (our own pop-ups that sit on top of an open window, like an invitation's quick-message box, still get their keys)
-      if (e.target && e.target.closest && e.target.closest('.rgm-toast, .rgm-bubbles, .rgm-pick, .rgol, .rgr')) return;
+      if (e.target && e.target.closest && e.target.closest('.rgm-toast, .rgm-bubbles, .rgm-pick, .rgm-rxp, .rgol, .rgr')) return;
+      if (PV && !PV.modal.hidden && !PV.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'keydown' && e.key === 'Escape') closePrivacy(); return; }
       if (notifOpen() && !NT.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'keydown' && e.key === 'Escape') closeNotif(); return; }
       if (msgOpen() && !MP.modal.contains(e.target)) {
         e.stopImmediatePropagation(); e.preventDefault();
@@ -1399,7 +1403,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29h', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29j', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1456,6 +1460,7 @@ window.RubenAuth = (function () {
       inc.forEach(bubbleRequest);
       MS.replies.forEach(bubbleReply);
       if (r.prefs) NOTIF = r.prefs;
+      if (MS.priv !== !!r.priv) { MS.priv = !!r.priv; privPaint(); }
       if (r.inbox) bell(r.inbox);
       if (r.ver && r.ver !== RG_VERSION) verStale = true;
       if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
@@ -1563,7 +1568,7 @@ window.RubenAuth = (function () {
       '.rgm-rxb{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid #2a3240;background:#1b212b;font-size:13px;line-height:1;padding:0;cursor:pointer;opacity:0;transition:opacity .12s;box-shadow:none}.rgm-b.me .rgm-rxb{left:auto;right:calc(100% + 40px)}' +
       '.rgm-b:hover .rgm-rxb,.rgm-rxb:focus,.rgm-rxb.open{opacity:1}@media (hover:none){.rgm-rxb{opacity:.55}}' +
       '.rgm-rx{display:flex;flex-wrap:wrap;gap:4px;margin:3px 2px 2px}.rgm-rx:empty{display:none}.rgm-rx button{display:flex;align-items:center;gap:4px;border:1px solid #2a3240;background:#1b212b;color:#c9d1dd;border-radius:999px;padding:2px 8px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;margin:0;line-height:1.5}.rgm-rx button.mine{border-color:#52f502;background:#1f3216;color:#dfffcf}.rgm-rx button span{font-size:14px}' +
-      '.rgm-pick{position:fixed;z-index:1003;display:grid;grid-template-columns:repeat(6,34px);gap:2px;padding:6px;background:#141a22;border:1px solid #2a3240;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.5)}.rgm-pick button{width:34px;height:34px;border:none;background:none;border-radius:8px;font-size:20px;cursor:pointer;padding:0;box-shadow:none;margin:0}.rgm-pick button:hover{background:#232a35}' +
+      '.rgm-rxp{position:fixed;z-index:1003;display:flex;flex-wrap:wrap;max-width:calc(100vw - 16px);gap:2px;padding:6px;background:#141a22;border:1px solid #2a3240;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.5);box-sizing:border-box}.rgm-rxp[hidden]{display:none!important}.rgm-rxp button{width:34px;height:34px;border:none;background:none;border-radius:8px;font-size:20px;cursor:pointer;padding:0;box-shadow:none;margin:0}.rgm-rxp button:hover{background:#232a35}' +
       '.rgm-edrow{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px}.rgm-edrow small{flex:1;color:#ffb3a6;font-size:12px;white-space:normal}.rgm-edrow button{border:none;border-radius:999px;padding:5px 12px;font:700 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;margin:0}.rgm-edrow .sv{background:#52f502;color:#0c1a05}.rgm-edrow .cx{background:#2a3240;color:#e9edf3}' +
       '.rgm-inv{align-self:stretch;max-width:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#21304a,#1b2333);border:1px solid #3a5a8a}' +
       '.rgm-inv.me{border-color:#2f6d16;background:linear-gradient(135deg,#1e3318,#18221a)}.rgm-inv .e{font-size:28px}.rgm-inv .rgm-mid small{white-space:normal}' +
@@ -1628,7 +1633,7 @@ window.RubenAuth = (function () {
     buildMsg(); closeAllMenus();
     MP.modal.hidden = false; msgView(view || (MS.requests && !MS.unread ? 'friends' : 'chats')); msgKick();
   }
-  function closeMsg() { if (!MP) return; var was = !MP.modal.hidden; MP.modal.hidden = true; clearTimeout(MP.timer); MP.chat = null; if (was) msgKick(); }
+  function closeMsg() { if (!MP) return; hidePick(); var was = !MP.modal.hidden; MP.modal.hidden = true; clearTimeout(MP.timer); MP.chat = null; if (was) msgKick(); }
   function frame(title, sub, opts) {
     opts = opts || {};
     MP.h.textContent = title; if (sub) { var s = el('small', '', sub); MP.h.appendChild(s); }
@@ -1776,6 +1781,7 @@ window.RubenAuth = (function () {
     if (!onlineEl) {
       var css = document.createElement('style');
       css.textContent = '.rgo{position:fixed;left:14px;top:14px;z-index:1001;display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:rgba(18,22,30,0.82);border:1px solid rgba(255,255,255,0.14);color:#e9edf3;font:600 13.5px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3);box-sizing:border-box;-webkit-tap-highlight-color:transparent}' +
+        '.rgo .rgo-pv{font-size:15px;margin-right:-2px}.rgol .rgol-pv{background:#1f2633;border:1px solid #3a4558;border-radius:10px;padding:8px 10px;line-height:1.45}.rgol .rgol-pv button{margin:6px 0 0}' +
         '.rgo i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 7px #52f502;flex:none}.rgo.none i{background:#6c7686;box-shadow:none}.rgo:hover{background:rgba(28,34,44,0.92)}body.playing .rgo{opacity:.75}' +
         '@media (max-width:560px){.rgo{height:30px;padding:0 10px;font-size:12.5px}.rgo .w{display:none}}' +
         '.rgol{position:fixed;z-index:1002;width:min(290px,calc(100vw - 20px));max-height:min(380px,70vh);overflow-y:auto;background:#141a22;border:1px solid #2a3240;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5);color:#e9edf3;font:14px Inter,system-ui,sans-serif;box-sizing:border-box}' +
@@ -1792,7 +1798,7 @@ window.RubenAuth = (function () {
       setInterval(onlinePlace, 1500); window.addEventListener('resize', onlinePlace);
     }
     onlineEl.hidden = false; onlineEl.classList.toggle('none', !n);
-    var key = String(n); if (onlineEl._k !== key) { onlineEl._k = key; onlineEl.innerHTML = ''; onlineEl.appendChild(el('i')); onlineEl.appendChild(document.createTextNode(String(n))); onlineEl.appendChild(el('span', 'w', n === 1 ? ' friend online' : ' friends online')); }
+    var key = n + (MS.priv ? 'p' : ''); if (onlineEl._k !== key) { onlineEl._k = key; onlineEl.innerHTML = ''; if (MS.priv) onlineEl.appendChild(el('span', 'rgo-pv', '🕶️')); onlineEl.appendChild(el('i')); onlineEl.appendChild(document.createTextNode(String(n))); onlineEl.appendChild(el('span', 'w', n === 1 ? ' friend online' : ' friends online')); }
     onlinePlace();
     if (onlineList && !onlineList.hidden) onlineFill();
   }
@@ -1807,8 +1813,12 @@ window.RubenAuth = (function () {
   function onlineFill() {
     var L = onlineList, r = onlineEl.getBoundingClientRect(); L.style.left = Math.max(10, Math.round(r.left)) + 'px'; L.style.top = Math.round(r.bottom + 8) + 'px';
     var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; }).sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
-    var key = JSON.stringify(on.map(function (f) { return [f.u, f.n, f.pg]; })); if (L._k === key) return; L._k = key;
+    var key = JSON.stringify(on.map(function (f) { return [f.u, f.n, f.pg]; })) + (MS.priv ? 'p' : ''); if (L._k === key) return; L._k = key;
     L.innerHTML = ''; L.appendChild(el('h4', '', on.length === 1 ? '1 friend online' : on.length + ' friends online'));
+    if (MS.priv) {                                       // (a reminder: you're hidden, and how to come back)
+      var pn = el('p', 'rgol-pv', '🕶️ Privacy Mode is on: your friends can\'t see you\'re online or invite you to games. ');
+      var pb = el('button', '', 'Turn it off'); pb.type = 'button'; pb.addEventListener('click', function () { L.hidden = true; setPrivacy(false); }); pn.appendChild(pb); L.appendChild(pn);
+    }
     if (!on.length) {
       var any = MS.friends.some(function (f) { return f.st === 'friend'; });
       L.appendChild(el('p', '', any ? 'None of your friends are on Ruben Games right now.' : 'You haven\'t added any friends yet.'));
@@ -1967,11 +1977,15 @@ window.RubenAuth = (function () {
     server('chatReact', [session.token, m.id, e, on], function (r) { if (MP.rx) MP.rx[m.id] = r.reacts; drawReacts(bub, r.reacts); }, function (er) { flash(errText(er)); });
   }
   var pickEl = null;
+  function hidePick() { if (pickEl && !pickEl.hidden) { pickEl.hidden = true; if (pickEl._btn) pickEl._btn.classList.remove('open'); } }
   function pickReact(bub, btn) {
     if (!pickEl) {
-      pickEl = el('div', 'rga rgm-pick'); pickEl.hidden = true; document.body.appendChild(pickEl);
+      pickEl = el('div', 'rga rgm-rxp'); pickEl.hidden = true; document.body.appendChild(pickEl);
       ['pointerdown', 'mousedown', 'click', 'keydown'].forEach(function (t) { pickEl.addEventListener(t, function (ev) { ev.stopPropagation(); }); });
-      document.addEventListener('pointerdown', function (ev) { if (!pickEl.hidden && !pickEl.contains(ev.target)) { pickEl.hidden = true; if (pickEl._btn) pickEl._btn.classList.remove('open'); } });
+      document.addEventListener('pointerdown', function (ev) { if (!pickEl.contains(ev.target)) hidePick(); }, true);   // (capture: nothing inside a dialog can keep it open)
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') hidePick(); }, true);
+      // and never outlive the message it belongs to (the window closed, the chat changed, the thread redrew)
+      setInterval(function () { if (!pickEl.hidden && !(pickEl._btn && pickEl._btn.isConnected && pickEl._btn.offsetParent && MP && !MP.modal.hidden)) hidePick(); }, 300);
     }
     pickEl.innerHTML = ''; pickEl._btn = btn; btn.classList.add('open');
     var have = {}; ((MP.rx && MP.rx[bub._m.id]) || []).forEach(function (r) { if (r.mine) have[r.e] = 1; });
@@ -2188,6 +2202,53 @@ window.RubenAuth = (function () {
     return B;
   }
   function boxShowing() { return boxes.some(function (b) { return b.el && b.el.offsetParent; }); }
+
+  // ---- Privacy Mode: use the site without friends seeing you're online, and without game invitations ----
+  var privTags = [], PV = null;
+  function privPaint() {
+    privTags.forEach(function (t) { t.hidden = !MS.priv; });
+    if (onlineEl) { onlineEl._k = ''; onlineShow(); }
+    if (onlineList) { onlineList._k = ''; if (!onlineList.hidden) onlineFill(); }
+    if (PV) PV.paint();
+  }
+  function setPrivacy(on) {
+    if (!session) return;
+    MS.priv = !!on; privPaint();
+    server('privacySet', [session.token, !!on], function (r) { MS.priv = !!(r && r.priv); privPaint(); msgKick(); },
+      function (e) { MS.priv = !on; privPaint(); if (PV) PV.err.textContent = errText(e); else flash(errText(e)); });
+  }
+  function closePrivacy() { if (PV) PV.modal.hidden = true; }
+  function openPrivacy() {
+    if (!session) return;
+    closeAllMenus();
+    if (!PV) {
+      var modal = el('div', 'rga rga-modal rgp'); pinCss();
+      var card = el('div', 'rga-card'); modal.appendChild(card);
+      card.appendChild(el('h2', '', '🕶️ Privacy Mode'));
+      card.appendChild(el('p', 'rgp-lead', 'Play on Ruben Games without anyone knowing you\'re here.'));
+      var ul = el('ul', 'rgpv-list');
+      ['Your friends won\'t see you as online, or which game you\'re playing.', 'Nobody can send you game invitations.', 'You can still play every game, send invitations yourself, and send and get messages.', 'If you join a group game (or Southbank), the players in that game will see you there.'].forEach(function (t) { ul.appendChild(el('li', '', t)); });
+      card.appendChild(ul);
+      var state = el('div', 'rgpv-state'); card.appendChild(state);
+      var tg = el('button', 'rga-go', ''); tg.type = 'button'; tg.addEventListener('click', function () { PV.err.textContent = ''; setPrivacy(!MS.priv); }); card.appendChild(tg);
+      var err = el('div', 'rga-err'); card.appendChild(err);
+      var done = el('button', 'rgpv-done', 'Done'); done.type = 'button'; done.addEventListener('click', closePrivacy); card.appendChild(done);
+      var css = document.createElement('style');
+      css.textContent = '.rgpv-list{margin:4px 0 14px;padding-left:20px;color:#c9d1dc;font:400 14px/1.55 Inter,system-ui,sans-serif}.rgpv-state{margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px solid #2a3240;background:#1b212b;color:#e9edf3;font:600 14px Inter,system-ui,sans-serif}' +
+        '.rgpv-state.on{border-color:#52f502;background:#1f3214;color:#d8ffc4}.rgpv-done{display:block;margin:10px auto 0;border:none;background:none;color:#9aa6b6;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:none}' ;
+      document.head.appendChild(css);
+      ['keydown', 'keyup', 'keypress'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'keydown' && e.key === 'Escape') closePrivacy(); }); });
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(function (t) { modal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+      modal.addEventListener('click', function (e) { if (e.target === modal) closePrivacy(); });
+      document.body.appendChild(modal);
+      PV = { modal: modal, err: err, paint: function () {
+        state.className = 'rgpv-state' + (MS.priv ? ' on' : '');
+        state.textContent = MS.priv ? '🕶️ Privacy Mode is ON: you\'re hidden.' : 'Privacy Mode is off: your friends can see when you\'re online.';
+        tg.textContent = MS.priv ? 'Turn Privacy Mode off' : 'Turn Privacy Mode on';
+      } };
+    }
+    PV.err.textContent = ''; PV.paint(); PV.modal.hidden = false;
+  }
 
   // ---- notification sounds ----
   // For each kind of news (messages, friend requests, game invites): a chime, or silent. Saved with the player.
