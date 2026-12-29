@@ -193,7 +193,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28f';
+const SITE_VERSION = '2026-12-28g';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -479,8 +479,7 @@ const API = {
       'LEFT JOIN players p ON p.id = x.player_id WHERE x.kind = ? AND x.player_id <> ? AND x.created_at > ? ORDER BY x.id DESC LIMIT 20', me, 'reply', me, Date.now() - 15 * 60000);
     return { ver: SITE_VERSION, inbox: 'inbox-' + await c.playerKey(me), friends, chats, invites: fresh.map(m => msgOut(m, me)), replies: rep.map(m => msgOut(m, me)), unread: chats.reduce((t, x) => t + x.unread, 0), requests: friends.filter(f => f.st === 'in').length,
              prefs: pf ? JSON.parse(pf.data) : null, radio: (await c.setting('radio_off')) !== '1',
-             probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n,
-             online: ((await c.first('SELECT COUNT(*) AS n FROM presence WHERE seen > ?', now - ONLINE_MS)) || { n: 0 }).n };
+             probReplies: ((await c.first('SELECT COUNT(*) AS n FROM problems WHERE from_id = ? AND seen = 0', me)) || { n: 0 }).n };
   },
 
   /** Invite one friend to the game you're in (with its room code, for the games played together). */
@@ -534,12 +533,6 @@ const API = {
     await c.run('INSERT OR REPLACE INTO invite_notes (id, note, at) VALUES (?, ?, ?)', m.id, note, now);
     await c.postMessage(m.chat_id, s.id, 'reply', note, JSON.stringify({ g: d.g || '', code: d.code || '', note: note, ref: m.id }));
     return { ok: true, note: note };
-  },
-
-  /** How many signed-in players are on the site right now (just a number: no names). */
-  async onlineNow(c) {
-    const r = await c.first('SELECT COUNT(*) AS n FROM presence WHERE seen > ?', Date.now() - ONLINE_MS);
-    return { n: r ? r.n : 0 };
   },
 
   /** Lobby chat in a game room ("props-12345"): kept polite like every other message, kept for a day. */

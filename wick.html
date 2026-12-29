@@ -9,7 +9,7 @@
 <meta property="og:title" content="The Wick · Ruben Games"><meta property="og:description" content="Motocross racing in deep sand: six sectors of whoops, doubles, tabletops and huge berms. Race the pack or your friends, and knock time off with backflips, 360s and wheelies."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=13"></script>
+<script src="rg-api.js?v=14"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1455,7 +1455,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28f', verShown = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28g', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1504,7 +1504,7 @@ window.RubenAuth = (function () {
       msgBusy = false; if (!r) return;
       var prevU = MS.unread, prevR = MS.requests, first = !MS.loaded;
       MS.radio = r.radio !== false; if (r.probReplies > 0) problemNews(r.probReplies);
-      if (typeof r.online === 'number') onlineShow(r.online);
+      onlineShow();
       MS.friends = r.friends || []; MS.chats = r.chats || []; MS.unread = r.unread || 0; MS.requests = r.requests || 0; MS.loaded = true; MS.replies = r.replies || [];
       var inc = MS.friends.filter(function (f) { return f.st === 'in'; }), still = {};
       inc.forEach(function (f) { still[String(f.u).toLowerCase()] = 1; });
@@ -1513,6 +1513,7 @@ window.RubenAuth = (function () {
       MS.replies.forEach(bubbleReply);
       if (r.prefs) NOTIF = r.prefs;
       if (r.inbox) bell(r.inbox);
+      if (r.ver && r.ver !== RG_VERSION) verStale = true;
       if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
         verShown = true;
         bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
@@ -1552,7 +1553,7 @@ window.RubenAuth = (function () {
   function joinUrl(g, code) { return '/' + g + (code ? '?join=' + code : ''); }
   function goPlay(g, code) {
     var here = (location.pathname.replace(/^\//, '').replace(/\.html$/, '') || 'index');
-    if (here === g && (!code || (typeof window.RG_JOIN === 'function' && window.RG_JOIN(code)))) { closeMsg(); return; }   // already on that game's menu: join right here
+    if (here === g && !verStale && (!code || (typeof window.RG_JOIN === 'function' && window.RG_JOIN(code)))) { closeMsg(); return; }   // already on that game's menu: join right here (unless this page is out of date: then a fresh copy)
     try { window.top.location.href = joinUrl(g, code); } catch (e) { location.href = joinUrl(g, code); }
   }
   function previewOf(m) {
@@ -1813,27 +1814,61 @@ window.RubenAuth = (function () {
   }
   function msgPollNow() { msgBusy = false; msgPoll(); }
 
-  // ---- how many players are online: a small badge in the top-left corner of every page ----
-  // (beside the 🏠 Arcade button when there is one up there; signed out, it asks the server on its own)
-  var onlineN = -1, onlineEl = null;
-  function onlineShow(n) {
-    onlineN = Math.max(0, n | 0);
+  // ---- how many of your friends are online: a small badge in the top-left corner of every page ----
+  // (beside the 🏠 Arcade button when there is one up there). Click it: who they are, and where.
+  var onlineEl = null, onlineList = null;
+  function onlineShow() {
+    var n = onlineCount();
+    if (n === null) { if (onlineEl) { onlineEl.hidden = true; if (onlineList) onlineList.hidden = true; } return; }       // (signed out: no badge)
     if (!onlineEl) {
       var css = document.createElement('style');
       css.textContent = '.rgo{position:fixed;left:14px;top:14px;z-index:1001;display:flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:999px;background:rgba(18,22,30,0.82);border:1px solid rgba(255,255,255,0.14);color:#e9edf3;font:600 13.5px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3);box-sizing:border-box;-webkit-tap-highlight-color:transparent}' +
-        '.rgo i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 7px #52f502;flex:none}.rgo:hover{background:rgba(28,34,44,0.92)}body.playing .rgo{opacity:.75}' +
-        '@media (max-width:560px){.rgo{height:30px;padding:0 10px;font-size:12.5px}.rgo .w{display:none}}';
+        '.rgo i{width:9px;height:9px;border-radius:50%;background:#52f502;box-shadow:0 0 7px #52f502;flex:none}.rgo.none i{background:#6c7686;box-shadow:none}.rgo:hover{background:rgba(28,34,44,0.92)}body.playing .rgo{opacity:.75}' +
+        '@media (max-width:560px){.rgo{height:30px;padding:0 10px;font-size:12.5px}.rgo .w{display:none}}' +
+        '.rgol{position:fixed;z-index:1002;width:min(290px,calc(100vw - 20px));max-height:min(380px,70vh);overflow-y:auto;background:#141a22;border:1px solid #2a3240;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.5);color:#e9edf3;font:14px Inter,system-ui,sans-serif;box-sizing:border-box}' +
+        '.rgol h4{margin:0 0 6px;font:700 15px Outfit,Inter,sans-serif}.rgol-r{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid #1e2530}.rgol-f{width:30px;height:30px;border-radius:50%;background:#2a3240;display:grid;place-items:center;font-weight:700;flex:none;position:relative}' +
+        '.rgol-f:after{content:"";position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#52f502;border:2px solid #141a22}.rgol-m{flex:1;min-width:0}.rgol-m b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rgol-m small{color:#97a1b0;font-size:12px}' +
+        '.rgol button{border:1px solid #2a3240;background:#1b212b;color:#e9edf3;border-radius:999px;padding:5px 10px;font:600 12.5px Inter,sans-serif;cursor:pointer;box-shadow:none;white-space:nowrap;margin:0}.rgol p{margin:4px 0 6px;color:#97a1b0;font-size:13px;line-height:1.4}';
       document.head.appendChild(css);
       onlineEl = el('button', 'rga rgo'); onlineEl.type = 'button';
-      onlineEl.title = 'Players signed in to Ruben Games right now';
-      onlineEl.addEventListener('click', function (e) { e.stopPropagation(); if (session) openMessages('friends'); else onlineEl.blur(); });
+      onlineEl.title = 'Your friends who are on Ruben Games right now';
+      onlineEl.addEventListener('click', function (e) { e.stopPropagation(); onlineToggle(); try { onlineEl.blur(); } catch (er) {} });
       ['pointerdown', 'mousedown', 'keydown'].forEach(function (t) { onlineEl.addEventListener(t, function (e) { e.stopPropagation(); }); });
       document.body.appendChild(onlineEl);
+      document.addEventListener('pointerdown', function (e) { if (onlineList && !onlineList.hidden && !onlineList.contains(e.target) && e.target !== onlineEl) onlineList.hidden = true; });
       setInterval(onlinePlace, 1500); window.addEventListener('resize', onlinePlace);
     }
-    onlineEl.innerHTML = ''; onlineEl.appendChild(el('i'));
-    onlineEl.appendChild(document.createTextNode(String(onlineN))); onlineEl.appendChild(el('span', 'w', onlineN === 1 ? ' player online' : ' players online'));
+    onlineEl.hidden = false; onlineEl.classList.toggle('none', !n);
+    var key = String(n); if (onlineEl._k !== key) { onlineEl._k = key; onlineEl.innerHTML = ''; onlineEl.appendChild(el('i')); onlineEl.appendChild(document.createTextNode(String(n))); onlineEl.appendChild(el('span', 'w', n === 1 ? ' friend online' : ' friends online')); }
     onlinePlace();
+    if (onlineList && !onlineList.hidden) onlineFill();
+  }
+  function onlineToggle() {
+    if (!onlineList) {
+      onlineList = el('div', 'rga rgol'); onlineList.hidden = true; document.body.appendChild(onlineList);
+      ['pointerdown', 'mousedown', 'click', 'keydown', 'wheel'].forEach(function (t) { onlineList.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    }
+    onlineList.hidden = !onlineList.hidden;
+    if (!onlineList.hidden) { onlineFill(); msgKick(); }
+  }
+  function onlineFill() {
+    var L = onlineList, r = onlineEl.getBoundingClientRect(); L.style.left = Math.max(10, Math.round(r.left)) + 'px'; L.style.top = Math.round(r.bottom + 8) + 'px';
+    var on = MS.friends.filter(function (f) { return f.st === 'friend' && f.on; }).sort(function (a, b) { return a.n.toLowerCase() < b.n.toLowerCase() ? -1 : 1; });
+    var key = JSON.stringify(on.map(function (f) { return [f.u, f.n, f.pg]; })); if (L._k === key) return; L._k = key;
+    L.innerHTML = ''; L.appendChild(el('h4', '', on.length === 1 ? '1 friend online' : on.length + ' friends online'));
+    if (!on.length) {
+      var any = MS.friends.some(function (f) { return f.st === 'friend'; });
+      L.appendChild(el('p', '', any ? 'None of your friends are on Ruben Games right now.' : 'You haven\'t added any friends yet.'));
+      var fb = el('button', '', any ? 'Your friends' : 'Add friends'); fb.type = 'button'; fb.addEventListener('click', function () { L.hidden = true; openMessages('friends'); }); L.appendChild(fb);
+      return;
+    }
+    on.forEach(function (f) {
+      var row = el('div', 'rgol-r'); row.appendChild(el('span', 'rgol-f', f.n.charAt(0).toUpperCase()));
+      var m = el('span', 'rgol-m'); m.appendChild(el('b', '', f.n)); m.appendChild(el('small', '', PAGE_NAME[f.pg] || 'online')); row.appendChild(m);
+      var mb = el('button', '', '💬 Message'); mb.type = 'button'; mb.title = 'Send ' + f.n + ' a message';
+      mb.addEventListener('click', function () { L.hidden = true; openMessages('chats'); dmThen(f.u, openChat); }); row.appendChild(mb);
+      L.appendChild(row);
+    });
   }
   function onlinePlace() {
     if (!onlineEl) return;
@@ -1863,11 +1898,7 @@ window.RubenAuth = (function () {
     }
     return best;
   }
-  function onlinePublic() {                       // (not signed in: the server tells anyone the number)
-    if (session) return;
-    server('onlineNow', [], function (r) { if (!session && r) onlineShow(r.n); }, function () {});
-  }
-  setTimeout(onlinePublic, 1200); setInterval(onlinePublic, 30000);
+
 
   // + New: pick one or more friends; optionally give it a nickname ("the gang") so it's easy to find in the list
   function newGroup() {
@@ -2024,7 +2055,7 @@ window.RubenAuth = (function () {
   // The friend gets a pop-up (and a sound); "Join" takes them into the room's lobby: no code to type.
   var boxes = [], friendCbs = [];
   function onlineCount() { return session && MS.loaded ? MS.friends.filter(function (f) { return f.st === 'friend' && f.on; }).length : null; }
-  function fireFriends() { var n = onlineCount(); friendCbs.forEach(function (cb) { try { cb(n); } catch (e) {} }); }
+  function fireFriends() { var n = onlineCount(); friendCbs.forEach(function (cb) { try { cb(n); } catch (e) {} }); try { onlineShow(); } catch (e) {} }
   function onFriends(cb) { friendCbs.push(cb); cb(onlineCount()); if (session) msgKick(); }
   var PAGE_NAME = { index: 'in the arcade' };
   GAMES_LIST.forEach(function (g) { PAGE_NAME[g[0]] = 'playing ' + g[1]; });
@@ -2702,6 +2733,7 @@ window.RubenAuth = (function () {
       attach: function (g) {
         if (G === g) return;
         G = g; buildUi(); heard = {};
+        if (verStale) bubble('✨', 'This page is out of date, so the radio and chat may not reach everyone. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
         clearInterval(loopT); loopT = setInterval(function () { loop(); }, 500);
         clearInterval(ui.presT); ui.presT = setInterval(presence, 2500);
         chat = { last: 0, list: [], unread: 0, busy: false, again: false, err: '', t: null, open: false, closedByMe: false }; ui.wasLobby = null; if (ui.c) ui.c.hidden = true;
@@ -6052,7 +6084,8 @@ window.RubenLB = (function () {
     var m = /[?&]join=(\d{5})/.exec(location.search); if (!m) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
     var tries = 0;
-    (function wait() { if (state === 'menu' && window.RubenAuth && RubenAuth.signedIn && RubenAuth.signedIn()) window.RG_JOIN(m[1]); else if (++tries < 240) setTimeout(wait, 500); })();
+    function wait() { if (state === 'menu' && window.RubenAuth && RubenAuth.signedIn && RubenAuth.signedIn()) window.RG_JOIN(m[1]); else if (++tries < 240) setTimeout(wait, 500); }
+    setTimeout(wait, 0);          // (after the page has finished setting up, so its start screen can't cover the lobby)
   })();
   $('code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 5); });
   $('code').addEventListener('keydown', function (e) {
@@ -6086,7 +6119,7 @@ window.RubenLB = (function () {
   }
   if (renderer) basePixels = renderer.getPixelRatio();
   resize();
-  showPanel('menu');
+  if (state === 'menu') showPanel('menu');          // (an invitation may already have opened the lobby)
   try { if (document.fonts && document.fonts.load) document.fonts.load('40px "Russo One"').then(function () { try { redrawBanners(); } catch (e) {} }); } catch (e) {}
 
   var lb = RubenLB.create({ game: 'wick', column: 'Time', level: 'easy', oneMode: true, corner: true, meEl: $('me'), boardEl: $('lb'),
