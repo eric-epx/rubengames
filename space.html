@@ -1429,7 +1429,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29k', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29l', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3157,8 +3157,8 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1>Space Race</h1>
     <p id="msg">Race through a drifting asteroid field, through the <b>purple rings</b> in order, and dock at the space station.
-      Grab <b>ice crystals</b> to charge your freeze ray and freeze rivals for 5 seconds. There's no air in space: your ship <b>drifts</b> until a thruster stops it.<br>
-      <span id="howto"><span class="keys">Mouse</span> aim the nose &nbsp;·&nbsp; <span class="keys">W</span><span class="keys">S</span> main engine &nbsp;·&nbsp; <span class="keys">A</span><span class="keys">D</span> side thrusters &nbsp;·&nbsp;
+      Grab <b>ice crystals</b> to charge your freeze ray and freeze rivals for 5 seconds.<br>
+      <span id="howto"><span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">W</span><span class="keys">S</span> forward / back &nbsp;·&nbsp; <span class="keys">A</span><span class="keys">D</span> sideways &nbsp;·&nbsp;
         <span class="keys">Space</span><span class="keys">Shift</span> up / down &nbsp;·&nbsp; <span class="keys">Click</span> freeze ray</span></p>
     <div class="row"><button id="sndBtn" class="ghost" type="button">🔊 Sound on</button><button id="invBtn" class="ghost" type="button">Mouse</button></div>
     <div class="row" id="choiceRow">
@@ -3246,9 +3246,9 @@ window.RubenLB = (function () {
         var np = clamp(pitch + (R() < 0.5 ? -1 : 1) * lerp(0.26, 0.62, R()), -0.75, 0.75);   // and up or down
         if (i === 1) { ny = yaw + (R() < 0.5 ? -1 : 1) * lerp(0.3, 0.5, R()); np = (R() < 0.5 ? -1 : 1) * lerp(0.15, 0.3, R()); }
         var d = v3(-Math.sin(ny) * Math.cos(np), Math.sin(np), -Math.cos(ny) * Math.cos(np));
-        var len = i === RINGS + 1 ? 430 : lerp(400, 540, R());
+        var len = i === RINGS + 1 ? 520 : lerp(560, 720, R());
         var p = vadd(pts[i - 1], vmul(d, len)), ok = true;
-        for (var j = 0; j < i - 1 && ok; j++) if (vlen(vsub(p, pts[j])) < 330) ok = false;          // the course never doubles back on itself
+        for (var j = 0; j < i - 1 && ok; j++) if (vlen(vsub(p, pts[j])) < 420) ok = false;          // the course never doubles back on itself
         for (var j2 = 0; j2 < i - 1 && ok; j2++) { if (segDist(pts[j2], pts[j2 + 1], p) < 200) ok = false; }
         if (ok || tries === 39) best = { p: p, yaw: ny, pitch: np, d: d };
       }
@@ -3293,7 +3293,8 @@ window.RubenLB = (function () {
     var F = { drift: drift, n: 0, solid: 0, tier: [], ax: [], ay: [], az: [], dx: [], dy: [], dz: [], spd: [], ph: [], size: [], shape: [], spin: [], axis: [] };
     var keepOut = [{ p: C.start, r: 70 }].concat(C.rings.map(function (g) { return { p: g.c, r: g.dock ? 150 : 0 }; }));
     for (var tier = 0; tier < 5; tier++) {
-      for (var i = 0; i < TIER_N[tier]; i++) {
+      var count = tier >= 2 && tier <= 3 ? Math.round(TIER_N[tier] * C.total / 6100) : TIER_N[tier];     // (the same crowd of rocks, however long the course)
+      for (var i = 0; i < count; i++) {
         var size = lerp(TIER_SIZE[tier][0], TIER_SIZE[tier][1], Math.pow(R(), 1.6));
         var here = pointOnCourse(C, lerp(-0.02, 1.0, R())), base = here.p;
         // away from the racing line: the biggest rocks stand well off it, the smaller ones crowd round it
@@ -3687,11 +3688,11 @@ window.RubenLB = (function () {
   }
 
   // =====================================================================
-  // Flying. There's no air in space: a ship keeps whatever speed it has until a thruster changes it.
-  //   W / S: main engine forwards / backwards   A / D: side thrusters   Space / Shift: up / down thrusters
-  //   mouse: point the nose (pitch and yaw)     Q / E: roll
+  // Flying, the Opex / Props way: the mouse turns you left and right and looks up and down (the horizon stays level),
+  //   W / S fly forwards / backwards where you're looking, A / D slide sideways, Space / Shift go straight up / down.
+  //   Let go and the ship slows to a stop. (A rock still knocks you back for a moment.)
   // =====================================================================
-  var ACC_F = 26, ACC_B = 18, ACC_SIDE = 14, ACC_UP = 14, VMAX = 88;     // m/s² and m/s (a speed governor keeps races sane)
+  var VMAX = 70, V_BACK = 30, V_SIDE = 34, V_UP = 30, GRIP = 2.6;     // top speeds (m/s), and how quickly the ship gets to them
   var C = null, F = null, ICE = [], ships = [], me = null, raceT = 0;
   var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
@@ -3699,7 +3700,7 @@ window.RubenLB = (function () {
     var s = { id: o.id || '', name: o.name || 'Racer', idx: o.idx || 0, color: SHIP_COLORS[(o.idx || 0) % SHIP_COLORS.length], bot: !!o.bot, remote: !!o.remote,
       pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), prev: new THREE.Vector3(), next: 0, finished: false, finishT: 0, left: false,
       frozen: 0, ice: 0, iceT: new Float32Array(ICE.length), bumpT: 0, bumps: 0, fireCd: 0, thrust: { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0 }, thrustAmt: 0,
-      skill: o.skill || 1, top: o.top || 70, acc: o.acc || 20, aiT: 0, aiFire: 0, mesh: null, tag: null, snaps: [], dockT: 0 };
+      yaw: 0, pitch: 0, stun: 0, skill: o.skill || 1, top: o.top || 70, acc: o.acc || 20, aiT: 0, aiFire: 0, mesh: null, tag: null, snaps: [], dockT: 0 };
     return s;
   }
   function gridSlot(i, n) {               // side by side at the start, two rows of three, all pointing at ring 1
@@ -3708,16 +3709,16 @@ window.RubenLB = (function () {
   }
   function placeOnGrid(s) {
     var p = gridSlot(s.idx, ships.length); s.pos.set(p[0], p[1], p[2]); s.prev.copy(s.pos); s.vel.set(0, 0, 0);
-    var r1 = C.rings[0].c; _m.lookAt(s.pos, new THREE.Vector3(r1[0], r1[1], r1[2]), new THREE.Vector3(0, 1, 0)); s.q.setFromRotationMatrix(_m);
+    var r1 = C.rings[0].c, dx = r1[0] - s.pos.x, dy = r1[1] - s.pos.y, dz = r1[2] - s.pos.z;
+    s.yaw = Math.atan2(-dx, -dz); s.pitch = Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)); aimShip(s);
   }
   function fwdOf(s, out) { return out.set(0, 0, -1).applyQuaternion(s.q); }
 
   // point the nose: mouse x turns about the ship's own up, mouse y about its own right (so you can loop, in space)
-  function turnShip(s, dYaw, dPitch, dRoll) {
-    if (dYaw) { _q.setFromAxisAngle(_u.set(0, 1, 0), dYaw); s.q.multiply(_q); }
-    if (dPitch) { _q.setFromAxisAngle(_r.set(1, 0, 0), dPitch); s.q.multiply(_q); }
-    if (dRoll) { _q.setFromAxisAngle(_f.set(0, 0, 1), dRoll); s.q.multiply(_q); }
-    s.q.normalize();
+  var _e = new THREE.Euler(0, 0, 0, 'YXZ');
+  function aimShip(s) { _e.set(s.pitch, s.yaw, 0, 'YXZ'); s.q.setFromEuler(_e); }
+  function turnShip(s, dYaw, dPitch) {
+    s.yaw += dYaw || 0; s.pitch = clamp(s.pitch + (dPitch || 0), -1.45, 1.45); aimShip(s);
   }
 
   // one step of one ship: thrusters, drift, rocks, rings, crystals
@@ -3729,12 +3730,18 @@ window.RubenLB = (function () {
     if (s.immune > 0) s.immune -= dt;
     if (s.frozen > 0) { s.frozenSum = (s.frozenSum || 0) + dt; s.frozen = Math.max(0, s.frozen - dt); if (s.frozen === 0) s.immune = 2; s.vel.set(0, 0, 0); s.thrustAmt = 0; return; }     // frozen in place
     if (!s.bot) {
-      var t = s.thrust; fwdOf(s, _f); _r.set(1, 0, 0).applyQuaternion(s.q); _u.set(0, 1, 0).applyQuaternion(s.q);
-      _a.set(0, 0, 0).addScaledVector(_f, ACC_F * t.f - ACC_B * t.b).addScaledVector(_r, ACC_SIDE * (t.r - t.l)).addScaledVector(_u, ACC_UP * (t.u - t.d));
-      s.thrustAmt = Math.min(1, _a.length() / ACC_F);
-    } else botThink(s, dt, _a);
-    s.vel.addScaledVector(_a, dt);
-    var sp = s.vel.length(), cap = s.bot ? s.top : VMAX; if (sp > cap) s.vel.multiplyScalar(cap / sp);
+      var t = s.thrust; fwdOf(s, _f); _r.set(1, 0, 0).applyQuaternion(s.q);
+      _a.set(0, 0, 0).addScaledVector(_f, VMAX * t.f - V_BACK * t.b).addScaledVector(_r, V_SIDE * (t.r - t.l)).addScaledVector(_u.set(0, 1, 0), V_UP * (t.u - t.d));
+      if (_a.length() > VMAX) _a.setLength(VMAX);
+      s.thrustAmt = Math.min(1, _a.length() / VMAX);
+      s.stun = Math.max(0, s.stun - dt);
+      var k = 1 - Math.exp(-dt * (s.stun > 0 ? 0.4 : GRIP));         // (just hit a rock: the controls barely bite for a moment)
+      s.vel.lerp(_a, k);
+    } else {
+      botThink(s, dt, _a);
+      s.vel.addScaledVector(_a, dt);
+      var sp = s.vel.length(); if (sp > s.top) s.vel.multiplyScalar(s.top / sp);
+    }
     s.pos.addScaledVector(s.vel, dt);
     bumpRocks(s);
     bumpStation(s);
@@ -3758,6 +3765,7 @@ window.RubenLB = (function () {
         rvx *= 0.6; rvy *= 0.6; rvz *= 0.6;
         s.vel.set(F.vx[i] + rvx, F.vy[i] + rvy, F.vz[i] + rvz);
         if (s.bot) { s.away = s.away || new THREE.Vector3(); s.away.set(nx, ny, nz); }
+        else s.stun = 0.45;
         if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, hit, F.size[i]); }
       }
     }
@@ -3771,7 +3779,7 @@ window.RubenLB = (function () {
     var axisD = Math.sqrt(Math.max(0, _a.lengthSq() - along * along));
     if (axisD < DOCK_R - SHIP_R) return;
     _d.normalize(); s.pos.copy(c).addScaledVector(_d, R + SHIP_R);
-    var vn = s.vel.dot(_d); if (vn < 0) { s.vel.addScaledVector(_d, -vn * 1.45); s.vel.multiplyScalar(0.6); if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, -vn, 60); } }
+    var vn = s.vel.dot(_d); if (vn < 0) { s.vel.addScaledVector(_d, -vn * 1.45); s.vel.multiplyScalar(0.6); if (!s.bot) s.stun = 0.45; if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, -vn, 60); } }
   }
   function passRings(s) {
     var rg = C.rings[s.next]; if (!rg) return;
@@ -4096,7 +4104,7 @@ window.RubenLB = (function () {
     var R = rng(seed * 3 + 11), names = BOT_NAMES.slice().sort(function () { return R() - 0.5; });
     for (var b = 0; b < bots && list.length < MAX_RACERS; b++) {
       var skill = lerp(0.85, 1.15, R());
-      list.push({ id: 'bot' + b, name: names[b] + ' 🤖', bot: true, remote: mode === 'group' && !NET.host, skill: skill, top: lerp(48, 64, R()), acc: lerp(15, 20, R()) });
+      list.push({ id: 'bot' + b, name: names[b] + ' 🤖', bot: true, remote: mode === 'group' && !NET.host, skill: skill, top: lerp(55, 70, R()), acc: lerp(16, 21, R()) });
     }
     list.forEach(function (o, i) {
       o.idx = i; var s = newShip(o); ships.push(s); placeOnGrid(s);
@@ -4105,7 +4113,7 @@ window.RubenLB = (function () {
     });
     raceT = -delay; firstFinish = 0; resultsAt = 0; beams.forEach(function (b) { scene.remove(b.m); }); beams = [];
     for (var k in KEYS) KEYS[k] = 0;
-    state = 'count'; showPanel(null); hint(isTouch ? 'Left thumb: thrusters · drag: aim · ❄ FIRE' : 'Mouse: aim · W/S: engine · A/D: side thrusters · Space/Shift: up/down · click: freeze ray', 6);
+    state = 'count'; showPanel(null); hint(isTouch ? 'Left thumb: fly · drag: look · ❄ FIRE' : 'Mouse: look · W/S: forward/back · A/D: sideways · Space/Shift: up/down · click: freeze ray', 6);
     if (!isTouch && lookMode === 'lock') requestLock(false);
     try { if (window.google && google.script && google.script.run && RubenAuth.token && RubenAuth.token()) google.script.run.withFailureHandler(function () {}).lbFunPlay(RubenAuth.token(), 'space'); } catch (e) {}
     lastCount = 99;
@@ -4179,7 +4187,6 @@ window.RubenLB = (function () {
       if (me) {
         var t = me.thrust; t.f = KEYS.f; t.b = KEYS.b; t.l = KEYS.l; t.r = KEYS.r; t.u = KEYS.u; t.d = KEYS.d;
         if (touchMove.active) { t.f = Math.max(0, -touchMove.y); t.b = Math.max(0, touchMove.y); t.r = Math.max(0, touchMove.x); t.l = Math.max(0, -touchMove.x); }
-        if (KEYS.rl || KEYS.rr) turnShip(me, 0, 0, (KEYS.rl - KEYS.rr) * 1.7 * dt);
         if (!me.finished) stepShip(me, dt); else stepShip(me, dt);
       }
       ships.forEach(function (s) {
@@ -4404,8 +4411,8 @@ window.RubenLB = (function () {
   // =====================================================================
   // Controls: the mouse points the nose (pointer lock, as in Opex), keys fire the thrusters
   // =====================================================================
-  var SENS = 0.0021, locked = false, lookMode = 'lock', lockFails = 0, lockByClick = false, drag = null;
-  function look(dx, dy, k) { if (!me || me.finished || (state !== 'race' && state !== 'count')) return; turnShip(me, -dx * k, -dy * k * (invertY ? -1 : 1), 0); }
+  var SENS = 0.0023, locked = false, lookMode = 'lock', lockFails = 0, lockByClick = false, drag = null;
+  function look(dx, dy, k) { if (!me || me.finished || (state !== 'race' && state !== 'count')) return; turnShip(me, -dx * k, -dy * k * (invertY ? -1 : 1)); }
   var invertY = false; try { invertY = localStorage.getItem('spaceInvert') === '1'; } catch (e) {}
   function requestLock(byClick) {
     if (!canvas.requestPointerLock || isTouch) { lookMode = isTouch ? 'touch' : 'drag'; return; }
@@ -4437,7 +4444,7 @@ window.RubenLB = (function () {
     else { if (lookMode === 'lock') requestLock(true); drag = { x: e.clientX, y: e.clientY }; if (lookMode === 'drag') myShoot(); }
   });
   window.addEventListener('mouseup', function () { drag = null; });
-  var KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'u', ShiftLeft: 'd', ShiftRight: 'd', KeyQ: 'rl', KeyE: 'rr' };
+  var KEYMAP = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'u', ShiftLeft: 'd', ShiftRight: 'd' };
   function typing(e) { var t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
   window.addEventListener('keydown', function (e) {
     if (typing(e) || document.querySelector('.rga-modal:not([hidden])')) return;
@@ -4464,7 +4471,7 @@ window.RubenLB = (function () {
   function touchEnd(e) { if (e.pointerId === touchMove.id) { touchMove.id = null; touchMove.active = false; touchMove.x = touchMove.y = 0; $('stick').hidden = true; $('stickKnob').style.transform = ''; } delete touchLook[e.pointerId]; }
   canvas.addEventListener('pointerup', touchEnd); canvas.addEventListener('pointercancel', touchEnd);
   $('fireBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); myShoot(); });
-  if (isTouch) { $('invBtn').hidden = true; document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Left thumb</span> thrusters &nbsp;·&nbsp; <span class="keys">Drag</span> aim the nose &nbsp;·&nbsp; <span class="keys">❄</span> freeze ray'; }
+  if (isTouch) { $('invBtn').hidden = true; document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Left thumb</span> fly &nbsp;·&nbsp; <span class="keys">Drag</span> look &nbsp;·&nbsp; <span class="keys">❄</span> freeze ray'; }
 
   function resize() {
     if (!renderer) return;
@@ -4494,7 +4501,7 @@ window.RubenLB = (function () {
   $('sndBtn').addEventListener('click', function (e) { blurBtn(e); setSound(!soundOn); if (soundOn) sfx('ring'); });
   $('sndHud').addEventListener('click', function (e) { setSound(!soundOn); e.currentTarget.blur(); });
   $('invBtn').addEventListener('click', function (e) { blurBtn(e); invertY = !invertY; try { localStorage.setItem('spaceInvert', invertY ? '1' : '0'); } catch (er) {} paintInvert(); });
-  function paintInvert() { $('invBtn').textContent = invertY ? '✈️ Mouse: pull back to climb' : '🖱️ Mouse: push forward to dive'; }
+  function paintInvert() { $('invBtn').textContent = invertY ? '✈️ Mouse: inverted (pull back to look up)' : '🖱️ Mouse: normal (push forward to look up)'; }
   paintInvert(); paintSoloBots(); setSound(soundOn);
   if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   if (window.RubenAuth && RubenAuth.friendsBox) RubenAuth.friendsBox($('friendsBox'), { game: 'space', code: function () { return state === 'lobby' && NET.host && NET.code ? NET.code : ''; } });
@@ -4523,7 +4530,7 @@ window.RubenLB = (function () {
   draw = function (dt) {
     if ((state === 'menu' || state === 'lobby') && menuShip && renderer) {
       raceT += dt; placeRocks(F, raceT);
-      turnShip(menuShip, dt * 0.03, Math.sin(now * 0.2) * dt * 0.02, 0); menuShip.pos.addScaledVector(fwdOf(menuShip, new THREE.Vector3()), dt * 9);
+      turnShip(menuShip, dt * 0.03, Math.sin(now * 0.2) * dt * 0.02); menuShip.pos.addScaledVector(fwdOf(menuShip, new THREE.Vector3()), dt * 9);
       var keep = me; me = menuShip; _menuDraw(dt); me = keep; return;
     }
     _menuDraw(dt);
