@@ -72,17 +72,21 @@
 
   /* rivals across the top */
   #rivals { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-  .seat { background: var(--parch); color: var(--ink); border-radius: 14px; padding: 10px 12px; position: relative; border: 3px solid transparent; transition: border-color .2s, box-shadow .2s; }
-  .seat.turn { border-color: var(--gold); box-shadow: 0 0 22px rgba(224,179,65,.5); }
+  .seat { background: var(--parch); color: var(--ink); border-radius: 14px; padding: 10px 12px; position: relative; border: 4px solid transparent; transition: border-color .2s, box-shadow .2s; }
+  .seat.turn { border: 4px solid #f2c64a; box-shadow: 0 0 0 3px rgba(242,198,74,.35), 0 0 30px 8px rgba(242,198,74,.75); animation: turnGlow 1.6s ease-in-out infinite; }   /* whose turn: hard to miss */
+  @keyframes turnGlow { 0%,100% { box-shadow: 0 0 0 3px rgba(242,198,74,.35), 0 0 24px 6px rgba(242,198,74,.6); } 50% { box-shadow: 0 0 0 6px rgba(242,198,74,.5), 0 0 44px 14px rgba(242,198,74,.9); } }
+  .seat.turn .nm .tagx { background: #f2c64a; color: #2b1d10; }
+  #guide.mine { animation: turnGlow 1.6s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .seat.turn, #guide.mine { animation: none; } }
   .seat.out { opacity: .5; filter: grayscale(.8); }
-  .seat.hit { animation: shake .5s; }
+  .seat.hit { animation: shake .5s !important; }
   @keyframes shake { 0%,100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
   .seat .nm { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px; }
   .seat .nm .tagx { font-size: 11px; font-weight: 700; background: var(--ink); color: var(--parch); border-radius: 999px; padding: 1px 7px; }
   .stats { display: flex; gap: 10px; margin: 6px 0; font-weight: 700; font-size: 14px; flex-wrap: wrap; }
   .pips { display: flex; gap: 2px; margin: 4px 0; }
-  .pips i { width: 14px; height: 16px; border-radius: 3px 3px 7px 7px; background: #9a2a20; border: 1px solid #5e140e; }
-  .pips i.dead { background: #c9b88f; border-color: #a8966d; }
+  .pips i { width: 16px; height: 19px; background: #8f2219; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2020%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M10.6%202.3C11.8.6%2014.6%200%2016.8.9c-1.9.2-3.3%201-4.1%202.2ZM10%202.4c2.9%200%204.9%201.9%204.9%204.6v5.6c0%20.9-.6%201.6-1.4%201.6H6.5c-.8%200-1.4-.7-1.4-1.6V7c0-2.7%202-4.6%204.9-4.6ZM6.4%207.6h7.2v1.3H6.4ZM9.4%2010h1.2v3H9.4ZM2.6%2024c0-4.9%201.7-8%204-8.9.9.7%202.1%201%203.4%201s2.5-.3%203.4-1c2.3.9%204%204%204%208.9Z%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2020%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M10.6%202.3C11.8.6%2014.6%200%2016.8.9c-1.9.2-3.3%201-4.1%202.2ZM10%202.4c2.9%200%204.9%201.9%204.9%204.6v5.6c0%20.9-.6%201.6-1.4%201.6H6.5c-.8%200-1.4-.7-1.4-1.6V7c0-2.7%202-4.6%204.9-4.6ZM6.4%207.6h7.2v1.3H6.4ZM9.4%2010h1.2v3H9.4ZM2.6%2024c0-4.9%201.7-8%204-8.9.9.7%202.1%201%203.4%201s2.5-.3%203.4-1c2.3.9%204%204%204%208.9Z%22/%3E%3C/svg%3E") center / contain no-repeat; }   /* a little knight per soldier */
+  .pips i.dead { background: #c4b089; }
   .minis { display: flex; flex-wrap: wrap; gap: 4px; }
   .mini { width: 52px; height: 36px; border-radius: 5px; background-size: cover; background-position: center; position: relative; border: 1px solid #7a5a2a; }
   .mini b { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.62); color: #fff; font-size: 8.5px; line-height: 1.25; text-align: center; padding: 0 1px; border-radius: 0 0 4px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1484,7 +1488,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29f', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29h', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3506,6 +3510,7 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
     // the store
     var S = $('store'); S.innerHTML = '';
     G.store.forEach(function (t) { S.appendChild(storeTile(t)); });
+    storeGrid();
     $('storeNote').textContent = G.pool + ' more tiles in the supply · deck ' + G.deck + ' cards';
     // the story so far
     var log = $('log'); log.innerHTML = '';
@@ -3919,6 +3924,19 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
     if (d[0] === 60) { setTimeout(refresh, 80); return; }
     if ((d[0] === 40 || d[0] === 41 || d[0] === 42) && radio()) radio().onNet(id, d);
   }
+
+  // The store is always an even number of tiles (2 per player): lay it out in full rows, never a ragged last row.
+  // Columns = the widest count that divides the tiles evenly and still fits (tiles at least 150px wide).
+  function storeGrid() {
+    var S = $('store'), n = S.children.length; if (!n) return;
+    var w = S.clientWidth || S.parentNode.clientWidth;
+    function pick(min) { var fit = Math.max(1, Math.floor((w + 10) / (min + 10))), best = 1; for (var c = 1; c <= Math.min(n, fit); c++) if (n % c === 0) best = c; return { fit: fit, best: best }; }
+    var a = pick(150), b = pick(128), best = a.best;
+    if (b.best > best && best < a.fit * 0.6) best = b.best;                  // (slightly smaller tiles beat a much narrower grid)
+    if (best === 1 && a.fit > 1) best = Math.min(a.fit, n);                 // (an odd count, once the supply runs dry: just fill rows)
+    S.style.gridTemplateColumns = 'repeat(' + best + ', minmax(0, 1fr))';
+  }
+  window.addEventListener('resize', storeGrid);
 
   // =====================================================================
   // Starting up
