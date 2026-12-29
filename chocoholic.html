@@ -1141,6 +1141,8 @@ window.RubenAuth = (function () {
   ['keydown', 'keyup', 'keypress'].forEach(function (t) {
     window.addEventListener(t, function (e) {
       if (pinOpen() && !PN.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      // (our own pop-ups that sit on top of an open window, like an invitation's quick-message box, still get their keys)
+      if (e.target && e.target.closest && e.target.closest('.rgm-toast, .rgm-bubbles, .rgm-pick, .rgol, .rgr')) return;
       if (notifOpen() && !NT.modal.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); if (t === 'keydown' && e.key === 'Escape') closeNotif(); return; }
       if (msgOpen() && !MP.modal.contains(e.target)) {
         e.stopImmediatePropagation(); e.preventDefault();
@@ -1402,7 +1404,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-28l', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-28m', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
