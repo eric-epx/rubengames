@@ -193,11 +193,12 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-28i';
+const SITE_VERSION = '2026-12-28j';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
 function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👏', '😀', '🙌', '💯', '🤔'];   // the emoji people can tag a message with
 const NOTE_MAX = 16;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
 const NOTIF_SOUNDS = ['chime', 'bell', 'pop', 'arcade', 'ding', 'silent'];
@@ -720,10 +721,14 @@ const API = {
     // messages changed since the page last looked (someone edited one): their new words
     const es = Math.max(0, Math.floor(Number(editsSince) || 0)), now = Date.now();
     const edits = es ? await c.all('SELECT e.id, e.at, x.body FROM message_edits e JOIN messages x ON x.id = e.id WHERE e.chat_id = ? AND e.at > ? AND x.id > ?', chatId, es - 2000, since ? since.from_id : 0) : [];
+    // emoji tags: for the messages sent now, and for any older ones whose tags changed since the last look
+    let rIds = rows.map(r => r.id);
+    if (es) rIds = rIds.concat((await c.all('SELECT msg_id FROM react_log WHERE chat_id = ? AND at > ?', chatId, es - 2000)).map(r => r.msg_id));
+    const reacts = await reactionsFor(c, [...new Set(rIds)], s.id);
     const top = rows.length ? rows[rows.length - 1].id : 0;
     if (top > (m.last_read || 0)) await c.run('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND player_id = ?', top, chatId, s.id);
     const members = await c.all('SELECT p.username, p.display_name FROM chat_members m JOIN players p ON p.id = m.player_id WHERE m.chat_id = ?', chatId);
-    return { kind: m.kind, name: m.name || '', owner: m.created_by === s.id, members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)), edits: edits.map(r => ({ id: r.id, body: r.body, at: r.at })), now };
+    return { kind: m.kind, name: m.name || '', owner: m.created_by === s.id, members: members.map(r => ({ u: r.username, n: r.display_name })), messages: rows.map(r => msgOut(r, s.id)), edits: edits.map(r => ({ id: r.id, body: r.body, at: r.at })), reacts, now };
   },
 
   /** Send a message (emoji welcome; kept friendly: the same filter as player names, and no links, emails or phone numbers). */
@@ -749,6 +754,30 @@ const API = {
     const others = await c.all('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', x.chat_id, s.id);
     await c.nudge(others.map(o => o.player_id));
     return { ok: true, id: x.id, body, at: now };
+  },
+
+  /** Tag a message with an emoji (or take your tag off: on = false). Anyone in the chat can, on any message. */
+  async chatReact(c, token, msgId, emoji, on) {
+    const s = await c.session(token);
+    if (REACTIONS.indexOf(String(emoji)) < 0) throw oops('Pick one of the emoji.');
+    const x = await c.first('SELECT id, chat_id, kind FROM messages WHERE id = ?', Math.floor(Number(msgId) || 0));
+    if (!x || x.kind !== 'text') throw oops('That message isn\'t there any more.');
+    await c.member(x.chat_id, s.id);
+    const since = await c.first('SELECT from_id FROM chat_since WHERE chat_id = ? AND player_id = ?', x.chat_id, s.id);
+    if (since && x.id <= since.from_id) throw oops('That message isn\'t there any more.');
+    const now = Date.now();
+    if (on !== false) {
+      const mine = await c.first('SELECT COUNT(*) AS n FROM reactions WHERE msg_id = ? AND player_id = ?', x.id, s.id);
+      if (mine && mine.n >= 6) throw oops('That\'s plenty of emoji on one message!');
+    }
+    await c.db.batch([
+      on === false ? c.stmt('DELETE FROM reactions WHERE msg_id = ? AND player_id = ? AND emoji = ?', x.id, s.id, String(emoji))
+        : c.stmt('INSERT OR IGNORE INTO reactions (msg_id, player_id, emoji, at) VALUES (?, ?, ?, ?)', x.id, s.id, String(emoji), now),
+      c.stmt('INSERT OR REPLACE INTO react_log (msg_id, chat_id, at) VALUES (?, ?, ?)', x.id, x.chat_id, now)
+    ]);
+    const others = await c.all('SELECT player_id FROM chat_members WHERE chat_id = ? AND player_id <> ?', x.chat_id, s.id);
+    await c.nudge(others.map(o => o.player_id));
+    return { ok: true, id: x.id, reacts: (await reactionsFor(c, [x.id], s.id))[x.id] || [] };
   },
 
   /** Invite the chat to a game (with the 5-digit room code for the games played together). */
@@ -990,6 +1019,7 @@ const API = {
     st.push(c.stmt('DELETE FROM friends WHERE a = ? OR b = ?', p.id, p.id));
     st.push(c.stmt('DELETE FROM chat_members WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM message_edits WHERE id IN (SELECT id FROM messages WHERE player_id = ?)', p.id));
+    st.push(c.stmt('DELETE FROM reactions WHERE player_id = ? OR msg_id IN (SELECT id FROM messages WHERE player_id = ?)', p.id, p.id));
     st.push(c.stmt('DELETE FROM messages WHERE player_id = ?', p.id));
     st.push(c.stmt('DELETE FROM players WHERE id = ?', p.id));
     await c.db.batch(st);
@@ -1002,7 +1032,7 @@ const API = {
     if (confirm !== 'ERASE') throw oops('Type ERASE to confirm.');
     await c.db.batch([
       c.stmt('DELETE FROM scores'), c.stmt('DELETE FROM bests'), c.stmt('DELETE FROM plays'), c.stmt('DELETE FROM players'), c.stmt('DELETE FROM avatars'),
-      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
+      c.stmt('DELETE FROM pins'), c.stmt('DELETE FROM presence'), c.stmt('DELETE FROM invites'), c.stmt('DELETE FROM chat_since'), c.stmt('DELETE FROM rules_ok'), c.stmt('DELETE FROM problems'), c.stmt('DELETE FROM invite_notes'), c.stmt('DELETE FROM lobby_chat'), c.stmt('DELETE FROM message_edits'), c.stmt('DELETE FROM reactions'), c.stmt('DELETE FROM react_log'), c.stmt('DELETE FROM prefs'), c.stmt('DELETE FROM friends'), c.stmt('DELETE FROM chat_members'), c.stmt('DELETE FROM messages'), c.stmt('DELETE FROM chats'),
       c.stmt('DELETE FROM settings WHERE k = ?', 'auth_secret')
     ]);
     return { ok: true };
@@ -1327,6 +1357,9 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS problems_from ON problems (from_id, created_at)',
   // a short note sent back on an invitation ("5 min!")
   'CREATE TABLE IF NOT EXISTS invite_notes (id INTEGER PRIMARY KEY, note TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, player_id TEXT NOT NULL, emoji TEXT NOT NULL, at INTEGER, PRIMARY KEY (msg_id, player_id, emoji))',
+  'CREATE TABLE IF NOT EXISTS react_log (msg_id INTEGER PRIMARY KEY, chat_id TEXT, at INTEGER)',
+  'CREATE INDEX IF NOT EXISTS react_log_chat ON react_log (chat_id, at)',
   'CREATE TABLE IF NOT EXISTS message_edits (id INTEGER PRIMARY KEY, chat_id TEXT, at INTEGER)',
   'CREATE INDEX IF NOT EXISTS message_edits_chat ON message_edits (chat_id, at)',
   'CREATE TABLE IF NOT EXISTS lobby_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT, from_id TEXT, name TEXT, body TEXT, at INTEGER)',
@@ -1407,6 +1440,22 @@ function isRudeText(text) {
   const singles = raw.toLowerCase().match(/(?:\b[a-z0-9@$!*][\s._\-*]+){2,}[a-z0-9@$!*]\b/g) || [];
   for (const r of singles) if (isRude(r.replace(/[^a-z0-9@$!*]/g, ''))) return true;
   return false;
+}
+// Emoji tags on some messages: { msgId: [{ e, n, mine, who: [names] }] }, the emoji in the palette's order
+async function reactionsFor(c, ids, me) {
+  const out = {}; if (!ids.length) return out;
+  ids.forEach(id => { out[id] = []; });
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const rows = await c.all('SELECT r.msg_id, r.emoji, r.player_id, p.display_name FROM reactions r LEFT JOIN players p ON p.id = r.player_id WHERE r.msg_id IN (' + part.map(() => '?').join(',') + ') ORDER BY r.at', ...part);
+    rows.forEach(r => {
+      const L = out[r.msg_id]; let e = L.find(x => x.e === r.emoji);
+      if (!e) { e = { e: r.emoji, n: 0, mine: false, who: [] }; L.push(e); }
+      e.n++; if (r.player_id === me) e.mine = true; if (e.who.length < 12) e.who.push(r.display_name || 'Player');
+    });
+  }
+  Object.keys(out).forEach(id => out[id].sort((a, b) => REACTIONS.indexOf(a.e) - REACTIONS.indexOf(b.e)));
+  return out;
 }
 // One PIN try against the saved one, with the lockout (5 wrong in a row: locked for 30 minutes). Throws if wrong.
 async function pinTry(c, p, row, pin, what) {
