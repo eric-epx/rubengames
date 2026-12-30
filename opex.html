@@ -9,7 +9,7 @@
 <meta property="og:title" content="Opex · Ruben Games"><meta property="og:description" content="Paintball capture the flag on four courses: stone castles in the pines, a wild west town, a burned-out boneyard and a moon city of glass towers and catwalks. Pick up paint grenades and rockets. Play with friends or against bots."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=19"></script>
+<script src="rg-api.js?v=20"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1457,7 +1457,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3193,7 +3193,7 @@ window.RubenLB = (function () {
     <p id="msg">Capture the flag with paintball. Grab the other team's flag and bring it home!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> aim &amp; shoot &nbsp;·&nbsp; <span class="keys">Right-click</span> switch weapon &nbsp;·&nbsp; <span class="keys">C</span> invisibility cloak &nbsp;·&nbsp; <span class="keys">Space</span> crouch &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Single Player</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game<small id="onlineCount" class="onlineCount"></small></button></div>
     <div id="joinBox" hidden>
       <p class="joinAsk">Enter your friend's 5-digit game code</p>
       <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Game code"><button id="joinBtn" type="button">Join</button><button id="joinBack" class="ghost" type="button">Back</button></div>
@@ -7525,10 +7525,10 @@ window.RubenLB = (function () {
     $('sizePick').classList.toggle('ro', !host);
     Array.prototype.forEach.call(document.querySelectorAll('#mapPick button'), function (b) { var m = +b.getAttribute('data-m'); b.classList.toggle('on', m === MAP_ID); b.disabled = !host; });
     $('mapPick').classList.toggle('ro', !host); $('mapBlurb').textContent = MAP ? MAP.blurb : '';
-    $('lobbyHead').textContent = mode === 'offline' ? 'Single Player' : 'Group Game';
+    $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode === 'offline';
-    $('lobbyNote').innerHTML = mode === 'offline' ? 'Press <b>Play</b> to take on the bots.'
-      : host ? 'Invite friends who are online below. Drag a name to the other team (or onto someone to swap them), or click a name to move it across. Empty places are filled with bots.'
+    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick the team size and the bots\' skill, then press <b>Play</b>. (Sign in on the live arcade to invite friends.)'
+      : host ? 'Invite friends who are online below, pick the team size, and set each bot\'s skill: every empty place is a bot. Drag a name to the other team (or onto someone to swap them), or click a name to move it across.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.slots && NET.you && NET.slots.indexOf(hashId(NET.you)) < 0 && NET.phase !== 1 ? 'The teams are full. Ask the organizer to pick a bigger game.' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
     [0, 1].forEach(function (t) {
       var html = '';
@@ -9212,7 +9212,6 @@ window.RubenLB = (function () {
   // =====================================================================
   var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {}, funPlay: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
-  $('soloBtn').addEventListener('click', function () { audio(); soloGame(); });
   // "X friends online now" on the group button, so you know if a group game is on
   if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   // Join Game first asks for the code; Back (or Esc) goes back to the two choices
@@ -9247,7 +9246,7 @@ window.RubenLB = (function () {
   } catch (e) {
     if (window.console) console.error('Opex 3D:', e);
     renderer = null;
-    glFailed(e, [$('hostBtn'), $('soloBtn'), $('joinBtn')], msgEl);
+    glFailed(e, [$('hostBtn'), $('joinBtn')], msgEl);
   }
   resize();
   if (state === 'menu') showPanel('menu');          // (an invitation may already have opened the lobby)

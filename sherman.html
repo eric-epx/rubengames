@@ -9,7 +9,7 @@
 <meta property="og:title" content="Sherman · Ruben Games"><meta property="og:description" content="Top-down tank battles on a WWII battlefield. Ricochet shells off walls, lay mines and knock out every enemy tank across 100 missions, or team up with a friend."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=19"></script>
+<script src="rg-api.js?v=20"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -33,7 +33,7 @@
   button:disabled { opacity: .5; cursor: default; }
   button.alt { background: #8a6a3a; box-shadow: 0 4px 0 #574222, 0 8px 20px rgba(0,0,0,0.3); }
   button.ghost { background: rgba(255,255,255,0.14); box-shadow: none; border: 1px solid rgba(255,255,255,0.4); }
-  #soloBtn { font-size: 26px; padding: 13px 40px; }
+  #hostBtn { font-size: 26px; padding: 13px 40px; }
   #sndBtn { font-size: 14px; padding: 4px 14px; background: rgba(0,0,0,0.35); box-shadow: none; margin-bottom: 8px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
   #choiceRow[hidden], #joinBox[hidden], #startRow[hidden] { display: none; }
@@ -1403,7 +1403,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3125,8 +3125,7 @@ window.RubenLB = (function () {
     <p id="msg">Knock out every enemy tank. One hit and any tank is done for, and shells bounce off walls, so watch your own!<br>
       <span id="howto"><span class="keys">↑</span> <span class="keys">↓</span> <span class="keys">←</span> <span class="keys">→</span> drive &nbsp;·&nbsp; <span class="keys">Mouse</span> aim &nbsp;·&nbsp; <span class="keys">Click</span> fire &nbsp;·&nbsp; <span class="keys">Space</span> lay a mine &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎖️ Single Player</button><button id="hostBtn" class="alt" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
-    <div class="row" id="startRow" hidden><label>Start at <select id="startAt"></select></label></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎖️ Create Game<small id="onlineCount" class="onlineCount"></small></button></div>
     <div id="joinBox" hidden>
       <p class="joinAsk">Enter your friend's 5-digit game code</p>
       <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Game code"><button id="joinBtn" type="button">Join</button><button id="joinBack" class="ghost" type="button">Back</button></div>
@@ -3137,10 +3136,12 @@ window.RubenLB = (function () {
     <div id="lb"></div>
   </div>
   <div class="panel" id="lobbyPanel" hidden>
-    <h2>Group Game</h2>
+    <h2 id="lobbyHead">Your Game</h2>
     <div id="codeBig" hidden></div>
     <p id="lobbyNote"></p>
     <ul class="slots"><li id="slot1"></li><li id="slot2"></li></ul>
+    <div class="row" id="p2Ctl" hidden><button id="botAdd" class="ghost" type="button">🤖 Add a bot teammate</button><button id="botDel" class="ghost" type="button">Remove the bot</button></div>
+    <div class="row" id="startRow" hidden><label>Start at <select id="startAt"></select></label></div>
     <div id="friendsBox"></div>
     <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the mission</button><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
@@ -3935,7 +3936,8 @@ window.RubenLB = (function () {
   }
   function nearestPlayer(t) {
     var best = null, bd = 1e9;
-    TANKS.forEach(function (o) { if (o.alive && o.side === 'P') { var d = Math.hypot(o.x - t.x, o.z - t.z); if (d < bd) { bd = d; best = o; } } });
+    var foe = t.side === 'E' ? 'P' : 'E';          // (a bot teammate fights the enemies; the enemies fight the players)
+    TANKS.forEach(function (o) { if (o.alive && o.side === foe) { var d = Math.hypot(o.x - t.x, o.z - t.z); if (d < bd) { bd = d; best = o; } } });
     return best ? { t: best, d: bd } : null;
   }
   function aiInit(t) {
@@ -3944,7 +3946,7 @@ window.RubenLB = (function () {
   }
   function aiThink(t, dt) {
     var T = t.type, A = t.ai; if (!A) aiInit(t), A = t.ai;
-    var np = nearestPlayer(t);
+    var np = nearestPlayer(t), foe = t.side === 'E' ? 'P' : 'E';
     t.fireCool -= dt;
     // ---- look for a shot ----
     A.seekT -= dt;
@@ -3952,18 +3954,18 @@ window.RubenLB = (function () {
       A.seekT = rand(0.18, 0.3);
       var best = null;
       TANKS.forEach(function (p) {
-        if (!p.alive || p.side !== 'P') return;
+        if (!p.alive || p.side !== foe) return;
         // straight at them (aiming off for the way they're moving)
         var d = Math.hypot(p.x - t.x, p.z - t.z), lead = d / T.shell * (0.5 + 0.5 * (1 - T.err * 8)), ax = p.x + (p.vx || 0) * lead, az = p.z + (p.vz || 0) * lead;
         var ang = Math.atan2(ax - t.x, az - t.z), r = evalShot(t, ang, T.bounces);
-        if (r && r.tank && r.tank.side === 'P' && (!best || r.dist < best.dist)) best = { ang: ang, dist: r.dist };
+        if (r && r.tank && r.tank.side === foe && (!best || r.dist < best.dist)) best = { ang: ang, dist: r.dist };
       });
       if (!best && T.bank > 0) {
         // banked shots: try every way round and keep the shortest that reaches a player first
         var off = Math.random() * 0.1;
         for (var k = 0; k < 90; k++) {
           var a2 = off + k * (Math.PI * 2 / 90), r2b = evalShot(t, a2, Math.min(T.bounces, T.bank));
-          if (r2b && r2b.tank && r2b.tank.side === 'P' && r2b.legs > 0 && (!best || r2b.dist < best.dist)) best = { ang: a2, dist: r2b.dist };
+          if (r2b && r2b.tank && r2b.tank.side === foe && r2b.legs > 0 && (!best || r2b.dist < best.dist)) best = { ang: a2, dist: r2b.dist };
         }
       }
       if (best && !A.had) A.react = gameT + T.react * rand(0.7, 1.3);
@@ -3978,7 +3980,7 @@ window.RubenLB = (function () {
     } else if (A.sol && Math.abs(dTur) < 0.05 && gameT > A.react && t.fireCool <= 0 && t.shells < T.max) {
       // still a good shot? (things move)
       var chk = evalShot(t, t.turret, T.bounces);
-      if (chk && chk.tank && chk.tank.side === 'P') {
+      if (chk && chk.tank && chk.tank.side === foe) {
         fireFrom(t, t.turret + rand(-T.err, T.err), T.shell, T.bounces);
         t.fireCool = T.gap * rand(0.8, 1.25);
         if (T.burst > 1) { A.burst = T.burst - 1; A.burstT = 0.2; }
@@ -4006,7 +4008,7 @@ window.RubenLB = (function () {
     // ---- lay a mine now and then (where the players will want to drive) and move off ----
     if (T.mines > 0) {
       A.mineT -= dt;
-      if (A.mineT <= 0 && t.mines < T.mines && np && np.d < 10 && !TANKS.some(function (o) { return o !== t && o.alive && o.side === 'E' && Math.hypot(o.x - t.x, o.z - t.z) < 2.2; })) {
+      if (A.mineT <= 0 && t.mines < T.mines && np && np.d < 10 && !TANKS.some(function (o) { return o !== t && o.alive && o.side === t.side && Math.hypot(o.x - t.x, o.z - t.z) < 2.2; })) {
         A.mineT = rand(4, 9); dropMine(t); A.goalT = 0;
       }
     }
@@ -4023,7 +4025,7 @@ window.RubenLB = (function () {
         var c = Math.floor(Math.random() * GW * GH); if (B.dist[c] < 1 || B.dist[c] > 7) continue;
         var ccx = cx(c % GW), ccz = cz(Math.floor(c / GW)), sc = Math.random() * 2;
         if (np) sc += Math.abs(Math.hypot(np.t.x - ccx, np.t.z - ccz) - pref);
-        TANKS.forEach(function (o) { if (o !== t && o.alive && o.side === 'E' && Math.hypot(o.x - ccx, o.z - ccz) < 2) sc += 3; });
+        TANKS.forEach(function (o) { if (o !== t && o.alive && o.side === t.side && Math.hypot(o.x - ccx, o.z - ccz) < 2) sc += 3; });
         if (sc < bs) { bs = sc; bestC = c; }
       }
       A.path = [];
@@ -4099,9 +4101,12 @@ window.RubenLB = (function () {
   function netMineRequest(t) { netSend([7, r2(t.x), r2(t.z)]); }
 
   // ---- the menu's buttons ----
+  // one button for everything: a lobby with a partner seat that can stay empty (the 100 single-player missions) or take
+  // a friend or a bot teammate (the 20 two-player missions). Not signed in to the live arcade: the lobby's just for you and a bot
+  var lobbyBot = false;
   function hostGame() {
-    $('netMsg').textContent = '';
-    if (!canNet()) { $('netMsg').textContent = 'Playing with a friend needs the live arcade (rubengames.com), signed in.'; return; }
+    $('netMsg').textContent = ''; lobbyBot = false;
+    if (!canNet()) { mode = 'offline'; AUTH = true; NET.code = ''; state = 'lobby'; showPanel('lobby'); renderLobby(); return; }
     mode = 'host'; AUTH = true; NET.code = String(10000 + Math.floor(Math.random() * 90000)); netOpen(NET.code, true);
     state = 'lobby'; showPanel('lobby'); renderLobby();
   }
@@ -4130,13 +4135,19 @@ window.RubenLB = (function () {
   })();
   function friendName() { var o = NET.others[mode === 'host' ? NET.friendId : NET.hostId]; return o ? o.name : ''; }
   function renderLobby() {
-    var host = mode === 'host';
-    var f = friendName();
-    $('slot1').innerHTML = '<b>P1</b> ' + esc(host ? myName() + ' (you)' : f || '…');
-    $('slot2').innerHTML = '<b>P2</b> ' + (host ? (f ? esc(f) : '<i>waiting for a friend…</i>') : esc(myName() + ' (you)'));
-    $('lobbyNote').innerHTML = host ? (f ? 'Ready! Press <b>Play</b> to start the 20 two-player missions.' : 'Invite a friend who\'s online below.')
+    var host = mode !== 'client';
+    var f = mode === 'host' ? friendName() : '', bot = host && !f && lobbyBot;
+    $('slot1').innerHTML = '<b>P1</b> ' + esc(host ? myName() + ' (you)' : friendName() || '…');
+    $('slot2').innerHTML = '<b>P2</b> ' + (host ? (f ? esc(f) : bot ? '🤖 Bot teammate' : '<i>empty</i>') : esc(myName() + ' (you)'));
+    $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
+    $('friendsBox').hidden = mode !== 'host';
+    $('p2Ctl').hidden = !host || !!f; $('botAdd').hidden = bot; $('botDel').hidden = !bot;
+    $('startRow').hidden = !host || !!f || bot || !$('startRow').dataset.many;
+    $('lobbyNote').innerHTML = host ? (f ? 'Ready! Press <b>Play</b> to start the 20 two-player missions together.'
+        : bot ? 'Press <b>Play</b> to start the 20 two-player missions with a bot teammate.'
+        : 'Press <b>Play</b> for the 100 single-player missions, or ' + (mode === 'host' ? 'invite a friend who\'s online below or ' : '') + 'add a bot teammate for the 20 two-player missions.')
       : !NET.hostSeen ? 'Looking for the game…' : 'You\'re in! Waiting for ' + esc(f || 'the organizer') + ' to start…';
-    $('playBtn').hidden = !host; $('playBtn').disabled = !f;
+    $('playBtn').hidden = !host; $('playBtn').disabled = false;
     var away = mode === 'client' && NET.away && NET.phase === 1;
     $('rejoinBtn').hidden = !away;
     if (away) $('lobbyNote').innerHTML = 'You stepped out of the mission. ' + esc(f || 'Your friend') + ' is carrying on: jump back in any time.';
@@ -4175,7 +4186,12 @@ window.RubenLB = (function () {
     clientPhase(CODE_PHASE[d[6]] || 'intro', d[1], d[2]);
   }
   function hostPlay() {
-    if (mode !== 'host' || !NET.friendId) return;
+    if (mode === 'client') return;
+    if (mode !== 'host' || !NET.friendId) {                // (no friend: on your own, or with a bot teammate)
+      var withBot = lobbyBot, from = +$('startAt').value || 1;
+      netClose(); mode = 'offline'; AUTH = true;
+      startCampaign(withBot ? { coop: true, start: 1, bot: true } : { coop: false, start: from }); return;
+    }
     netSend([3, 1]); setTimeout(function () { netSend([3, 1]); }, 200);
     startCampaign({ coop: true, start: 1 });
   }
@@ -4313,8 +4329,10 @@ window.RubenLB = (function () {
   function missionCount() { return run.coop ? COOP_MISSIONS : MISSIONS; }
   function reached() { try { return clamp(+localStorage.getItem(REACH_KEY) || 1, 1, MISSIONS); } catch (e) { return 1; } }
 
+  // a bot teammate: drives and shoots like the cleverer enemy commanders, with a player's tank (speed, shells, gun)
+  var ALLY_T = { id: 'ally', name: 'Bot', col: 0xff4a3d, speed: PLAYER.speed * 0.85, turret: 3.4, gap: 0.8, shell: PLAYER.shellSpeed, bounces: 1, max: PLAYER.maxShells, bank: 1, err: 0.03, react: 0.45, mines: 0, dodge: 0.75, burst: 1 };
   function startCampaign(o) {
-    run = { coop: !!o.coop, idx: o.start || 1, lives: o.lives || LIVES0, kills: o.kills || [0, 0], start: o.start || 1, ranked: !o.rejoin && (o.start || 1) === 1, cleared: o.cleared || 0, dead: {} };
+    run = { bot: !!o.bot, coop: !!o.coop, idx: o.start || 1, lives: o.lives || LIVES0, kills: o.kills || [0, 0], start: o.start || 1, ranked: !o.rejoin && (o.start || 1) === 1, cleared: o.cleared || 0, dead: {} };
     if (o.dead) run.dead[run.idx] = o.dead;
     overlay.hidden = true; document.body.classList.add('playing'); showPanel(null);
     $('hud').hidden = false;
@@ -4327,6 +4345,7 @@ window.RubenLB = (function () {
     buildArena(M); clearOrdnance(); clearTanks(); FX.forEach(function (f) { scene.remove(f.sp); fxPool.push(f.sp); }); FX = [];
     var dead = run.dead[run.idx] || {};
     M.spawns.forEach(function (sp, k) { if (k < (run.coop ? 2 : 1)) addTank({ id: k + 1, side: 'P', slot: k, x: sp.x, z: sp.z, hull: Math.PI / 2 }); });
+    if (run.coop && run.bot) { var al = tankById(2); if (al) { al.ally = true; al.type = ALLY_T; al.name = 'Bot'; } }
     if (mode === 'host' && NET.away2) setTimeout(parkP2, 0);          // (the friend's still out in the lobby)
     M.enemies.forEach(function (e, k) { if (!dead[k]) { var t = addTank({ id: 10 + k, side: 'E', type: e.type, x: e.x, z: e.z, hull: -Math.PI / 2, num: k + 1 }); t.turret = -Math.PI / 2; t.k = k; } });
     ME = tankById(mode === 'client' ? 2 : 1);
@@ -4490,7 +4509,7 @@ window.RubenLB = (function () {
       TANKS.forEach(function (t) {
         if (t === ME || !t.alive) return;
         if (t.remote) applySnaps(t);
-        else if (AUTH && t.side === 'E' && state === 'playing') aiThink(t, dt);
+        else if (AUTH && (t.side === 'E' || t.ally) && state === 'playing') aiThink(t, dt);
         // the ghost: seen at the start, then nearly invisible
         if (t.type && t.type.ghost) setTankAlpha(t, state === 'playing' && gameT > 1.2 ? 0.05 : 1);
       });
@@ -4532,7 +4551,7 @@ window.RubenLB = (function () {
     $('plate').innerHTML = 'Mission ' + run.idx + ' <span class="tk">▰</span>×' + foes;
     $('lives').textContent = '❤️'.repeat(Math.max(0, Math.min(run.lives, 9))) + (run.lives > 9 ? ' ×' + run.lives : '');
     $('k1').innerHTML = '<b>P1</b> ' + run.kills[0];
-    $('k2').hidden = !run.coop; $('k2').innerHTML = '<b>P2</b> ' + run.kills[1];
+    $('k2').hidden = !run.coop; $('k2').innerHTML = '<b>' + (run.bot ? '🤖' : 'P2') + '</b> ' + run.kills[1];
   }
   var bannerT = 0;
   function banner(text, cls, secs) {
@@ -4545,13 +4564,13 @@ window.RubenLB = (function () {
   }
   function showPanel(which) {
     ['menu', 'lobby', 'results'].forEach(function (p) { $(p + 'Panel').hidden = p !== which; });
-    if (which === 'menu') refreshMenu();
+    if (which === 'menu' || which === 'lobby') refreshMenu();
   }
   function refreshMenu() {
     var r = reached(), sel = $('startAt'), cps = [];
     for (var m = 1; m <= r; m += 10) cps.push(m);
     sel.innerHTML = cps.map(function (m) { return '<option value="' + m + '">Mission ' + m + (m === 1 ? ' (leaderboard)' : '') + '</option>'; }).join('');
-    $('startRow').hidden = cps.length < 2;
+    $('startRow').dataset.many = cps.length < 2 ? '' : '1';
     var md = 0; try { md = +localStorage.getItem(MEDAL_KEY) || 0; } catch (e) {}
     $('medalNow').innerHTML = md ? 'Best medal: <b style="color:' + MEDALS[md - 1].col + '">🎖️ ' + MEDALS[md - 1].name + '</b>' : 'Medals: Bronze 11 · Silver 32 · Gold 84 · Platinum 125 tanks';
   }
@@ -4641,8 +4660,9 @@ window.RubenLB = (function () {
     if (on) { $('code').value = ''; setTimeout(function () { $('code').focus(); }, 0); }
   }
   function tryJoin() { audio(); joinGame(); if (!$('netMsg').textContent) { $('choiceRow').hidden = false; $('joinBox').hidden = true; } }
-  $('soloBtn').addEventListener('click', function () { audio(); mode = 'offline'; AUTH = true; startCampaign({ coop: false, start: +$('startAt').value || 1 }); });
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
+  $('botAdd').addEventListener('click', function () { lobbyBot = true; renderLobby(); });
+  $('botDel').addEventListener('click', function () { lobbyBot = false; renderLobby(); });
   // "X friends online now" on the group button
   if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   $('joinBack').addEventListener('click', function () { showJoin(false); });
@@ -4655,7 +4675,7 @@ window.RubenLB = (function () {
   $('playBtn').addEventListener('click', function () { audio(); hostPlay(); });
   $('leaveBtn').addEventListener('click', leaveLobby);
   $('rejoinBtn').addEventListener('click', function () { audio(); rejoinMission(); });
-  $('resAgain').addEventListener('click', function () { audio(); if (run.coop) { if (mode === 'host' && NET.friendId) hostPlay(); else quitToMenu(); } else startCampaign({ coop: false, start: run.start }); });
+  $('resAgain').addEventListener('click', function () { audio(); if (run.coop && run.bot) startCampaign({ coop: true, start: 1, bot: true }); else if (run.coop) { if (mode === 'host' && NET.friendId) hostPlay(); else quitToMenu(); } else startCampaign({ coop: false, start: run.start }); });
   $('resMenu').addEventListener('click', quitToMenu);
   $('sndBtn').addEventListener('click', function () { setSound(!soundOn); if (soundOn) { audio(); sfxBeep(true); } });
   setSound(soundOn);
@@ -4664,7 +4684,7 @@ window.RubenLB = (function () {
     init3D(); buildDots(); menuScene();
   } catch (e) {
     $('msg').innerHTML = 'Sherman needs WebGL (3D graphics), and this browser couldn\'t start it.<br><small>' + esc(e && e.message || e) + '</small>';
-    ['soloBtn', 'hostBtn'].forEach(function (b) { $(b).disabled = true; });
+    ['hostBtn'].forEach(function (b) { $(b).disabled = true; });
   }
   try {
     lb = RubenLB.create({ game: 'sherman', column: 'Tanks', level: 'easy', oneMode: true, corner: true, meEl: $('me'), boardEl: $('lb') });

@@ -212,7 +212,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-29o';
+const SITE_VERSION = '2026-12-30a';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -1214,7 +1214,7 @@ function lzNewGame(players) {
   lzShuffle(deck); lzShuffle(pool);
   const S = { P: [], deck, disc: [], pool, store: [], uid: 1, turn: 0, turnNo: 0, phase: 'play', acts: 1, used: 0, pend: null, steal: null, spy: null,
     deadline: 0, log: [], logN: 0, winner: -1, misses: {} };
-  players.forEach((p, i) => S.P.push({ id: p.id, name: p.name, sold: LZ_SOLDIERS, gold: 3, hand: [], tiles: [], out: false, dungeon: 0 }));
+  players.forEach((p, i) => S.P.push({ id: p.id, name: p.name, bot: !!p.bot, sold: LZ_SOLDIERS, gold: 3, hand: [], tiles: [], out: false, dungeon: 0 }));
   S.P.forEach(p => { for (let i = 0; i < 3; i++) lzDraw(S, p); });
   for (let i = 0; i < 2 * S.P.length && S.pool.length; i++) S.store.push({ k: S.pool.pop(), u: S.uid++ });
   lzLog(S, 'start', -1, -1, 'The game begins! Everyone has ' + LZ_SOLDIERS + ' soldiers, 3 gold and 3 fortune cards.');
@@ -1321,7 +1321,7 @@ function lzTakePrize(S, uid) {
 
 // ---- time running out (checked whenever anyone looks at the game) ----
 function lzTick(S) {
-  let changed = false;
+  let changed = lzBotStep(S);
   for (let guard = 0; guard < 30 && S.phase !== 'over' && S.deadline && Date.now() > S.deadline; guard++) {
     changed = true;
     const p = S.P[S.turn];
@@ -1337,6 +1337,104 @@ function lzTick(S) {
     lzNextTurn(S);
   }
   return changed;
+}
+// =====================================================================
+// Bots: computer players run by the server. Whenever anyone looks at the table (every few seconds), a bot whose
+// move it is takes one step of its turn (so people can follow along); every bot move goes through the same rules.
+// =====================================================================
+const LZ_BOT_NAMES = ['Sir Rowan', 'Lady Wren', 'Baron Ash', 'Duke Finch', 'Countess Ivy', 'Lord Bramble', 'Dame Hazel', 'Squire Pip'];
+const LZ_BOT_WAIT = 1600;                 // a moment between a bot's steps
+function lzBotValue(k) {                  // how much a bot wants to keep a card (low ones go first when it has too many)
+  const C = LZ_CARDS[k];
+  return C.t === 'gold' ? 1 : k === 'bunker' ? 9 : k === 'lava_bomb' ? 8 : k === 'double_time' ? 7 : k === 'witch_doctor' ? 6 : C.t === 'atk' ? 3 + C.v : C.t === 'def' ? 3 + C.v : k === 'thief' ? 5 : k === 'dungeon' ? 5 : k === 'alchemist' ? 4 : 2;
+}
+function lzBotWho(S) {                    // which bot has to do something now (or -1)
+  if (S.phase === 'over') return -1;
+  if (S.phase === 'defend') return S.P[S.pend.to].bot ? S.pend.to : -1;
+  if (S.phase === 'prize') return S.P[S.pend.by].bot ? S.pend.by : -1;
+  return S.P[S.turn] && S.P[S.turn].bot && !S.P[S.turn].out ? S.turn : -1;
+}
+function lzBotStep(S) {
+  const b = lzBotWho(S); if (b < 0) { if (S.botAt) { S.botAt = 0; return true; } return false; }
+  const now = Date.now();
+  if (!S.botAt) { S.botAt = now + LZ_BOT_WAIT; return true; }
+  if (now < S.botAt) return false;
+  S.botAt = now + LZ_BOT_WAIT;
+  const try1 = (m) => { try { lzMove(S, b, m); return true; } catch (e) { return false; } };
+  const p = S.P[b], foes = () => lzAlive(S).filter(i => i !== b);
+  if (S.phase === 'defend') {               // the best defense card it has (a Bunker when the hit would hurt)
+    const bt = lzBestDef(p), save = bt ? LZ_TILES[bt.k].v : 0, hurt = Math.max(0, S.pend.atk - save);
+    let pick = -1, best = 0;
+    p.hand.forEach((k, i) => { const C = LZ_CARDS[k]; if (C.t !== 'def') return; const v = k === 'bunker' ? (hurt >= 3 || hurt >= p.sold ? 50 : -1) : Math.min(C.v, hurt); if (v > best) { best = v; pick = i; } });
+    if (!try1({ a: 'defend', i: pick })) try1({ a: 'defend', i: -1 });
+    return true;
+  }
+  if (S.phase === 'prize') {                // the most valuable tile
+    const vic = S.P[S.pend.from]; let t = vic.tiles.slice().sort((x, y) => (LZ_TILES[y.k].cost || 0) - (LZ_TILES[x.k].cost || 0))[0];
+    try1({ a: 'prize', u: t ? t.u : -1 }); return true;
+  }
+  if (S.phase === 'discard') {              // throw away the cards it values least
+    const keep = lzLimit(p), order = p.hand.map((k, i) => ({ i, v: lzBotValue(k) })).sort((x, y) => x.v - y.v);
+    const drop = order.slice(0, Math.max(0, p.hand.length - keep)).map(x => x.i);
+    if (!try1({ a: 'discard', i: drop })) { while (p.hand.length > keep) S.disc.push(p.hand.pop()); lzNextTurn(S); }
+    return true;
+  }
+  if (S.phase !== 'play') return false;
+  // ---- its turn: first the cards (gold, soldiers back, a thief, the dungeon, double time), then its action, then done ----
+  if (S.steal && S.steal.by === b) {
+    const q = S.P[S.steal.to], j = q.hand.map((k, i) => ({ i, v: lzBotValue(k) })).sort((x, y) => y.v - x.v)[0];
+    if (!(j && try1({ a: 'steal', j: j.i }))) S.steal = null; return true;
+  }
+  if (!S.botPrep || S.botPrep !== S.turnNo) {
+    S.botPrep = S.turnNo; let did = false;
+    for (let i = p.hand.length - 1; i >= 0; i--) if (LZ_CARDS[p.hand[i]].t === 'gold') did = try1({ a: 'cash', i }) || did;
+    for (let i = p.hand.length - 1; i >= 0; i--) { const k = p.hand[i]; if ((k === 'alchemist' && p.sold <= LZ_SOLDIERS - 1) || (k === 'witch_doctor' && p.sold <= LZ_SOLDIERS - 2)) did = try1({ a: 'revive', i }) || did; }
+    const strongest = foes().sort((x, y) => (S.P[y].sold + S.P[y].tiles.length * 2) - (S.P[x].sold + S.P[x].tiles.length * 2))[0];
+    let di = p.hand.indexOf('dungeon'); if (di >= 0 && strongest != null && !S.P[strongest].dungeon) did = try1({ a: 'dungeon', i: di, to: strongest }) || did;
+    let ti = p.hand.indexOf('thief'), rich = foes().sort((x, y) => S.P[y].hand.length - S.P[x].hand.length)[0];
+    if (ti >= 0 && rich != null && S.P[rich].hand.length >= 2) { did = try1({ a: 'thief', i: ti, to: rich }) || did; if (S.steal) return true; }
+    let dt = p.hand.indexOf('double_time'); if (dt >= 0 && S.acts < 2 && (p.gold >= 6 || p.tiles.some(t => LZ_TILES[t.k].t === 'atk'))) did = try1({ a: 'double', i: dt }) || did;
+    p.tiles.forEach(t => { if (t.k === 'castle' && (t.vs == null || t.vs < 0 || S.P[t.vs].out) && strongest != null) try1({ a: 'place', u: t.u, to: strongest }); });
+    if (did) return true;
+  }
+  if (S.used < S.acts && lzBotAct(S, b, try1)) return true;
+  try1({ a: 'end' }); S.botPrep = 0; return true;
+}
+// its action: attack when the damage is worth it, otherwise buy the most useful tile it can afford
+function lzBotAct(S, b, try1) {
+  const p = S.P[b], atks = p.tiles.filter(t => LZ_TILES[t.k].t === 'atk');
+  let best = null;
+  atks.forEach(t => {
+    const base = t.k === 'trebuchet' ? 3.5 : LZ_TILES[t.k].v;
+    lzAlive(S).forEach(i => {
+      if (i === b) return;
+      const q = S.P[i], castle = q.tiles.some(x => x.k === 'castle' && x.vs === b);
+      let bi = -1, bv = 0; p.hand.forEach((k, j) => { const C = LZ_CARDS[k]; if (C.t === 'atk' && C.v > bv && (!castle || k === 'lava_bomb' || base + C.v >= LZ_CASTLE_BREAK)) { bv = C.v; bi = j; } });
+      if (castle && !(bi >= 0 && (p.hand[bi] === 'lava_bomb' || base + bv >= LZ_CASTLE_BREAK))) return;
+      const save = lzBestDef(q) ? LZ_TILES[lzBestDef(q).k].v : 0, dmg = castle ? 1.5 : Math.max(0, base + bv - save), kill = !castle && dmg >= q.sold;
+      const score = dmg + (kill ? 6 : 0) + (10 - q.sold) * 0.15;
+      if (dmg >= 1 && (!best || score > best.score)) best = { score, u: t.u, to: i, b: bi };
+    });
+  });
+  if (best && try1({ a: 'attack', u: best.u, to: best.to, b: best.b })) return true;
+  // buying: what helps most right now
+  const hasAtk = Math.max(0, ...atks.map(t => LZ_TILES[t.k].v || 3)), bd = lzBestDef(p), hasDef = bd ? LZ_TILES[bd.k].v : 0;
+  const threat = lzAlive(S).filter(i => i !== b).sort((x, y) => Math.max(0, ...S.P[y].tiles.map(t => LZ_TILES[t.k].t === 'atk' ? (LZ_TILES[t.k].v || 3) : 0)) - Math.max(0, ...S.P[x].tiles.map(t => LZ_TILES[t.k].t === 'atk' ? (LZ_TILES[t.k].v || 3) : 0)))[0];
+  let pick = null;
+  S.store.forEach(t => {
+    const T = LZ_TILES[t.k]; if (T.cost > p.gold) return;
+    let v = 0;
+    if (T.t === 'atk') v = (T.v || 3) > hasAtk ? 6 + (T.v || 3) * 1.5 - (hasAtk ? 3 : 0) : 0;
+    else if (T.t === 'def') v = T.v > hasDef ? 5 + T.v * 1.5 - (hasDef ? 2 : 0) : 0;
+    else if (t.k === 'gold_mine') v = lzHas(p, 'gold_mine') ? 1 : S.turnNo < S.P.length * 6 ? 7 : 3;
+    else if (t.k === 'servant') v = lzHas(p, 'servant') ? 1 : 4.5;
+    else if (t.k === 'barn') v = lzHas(p, 'barn') ? 0 : 2;
+    else if (t.k === 'lazaro_stone') v = p.sold <= 8 ? 7 : 4;
+    else if (t.k === 'castle') v = threat != null && !p.tiles.some(x => x.k === 'castle' && x.vs === threat) ? 4.5 : 0;
+    if (v > 0 && (!pick || v > pick.v)) pick = { v, u: t.u, to: t.k === 'castle' ? threat : undefined };
+  });
+  if (pick && try1({ a: 'buy', u: pick.u, to: pick.to })) return true;
+  return false;
 }
 function lzLeave(S, i) {
   const p = S.P[i]; if (p.out) return;
@@ -1516,18 +1614,36 @@ const LZ_API = {
     }, s);
   },
   async lzView(c, token, code) { const s = await c.session(token); return lzWrite(c, String(code), null, s); },
+  /** The organizer adds a bot player to the lobby (or takes one away: `slot` is its place in the lobby). */
+  async lzBot(c, token, code, add, slot) {
+    const s = await c.session(token);
+    return lzWrite(c, String(code), (g) => {
+      if (g.host_id !== s.id) throw lzErr('Only the organizer can add or remove bots.');
+      if (g.status !== 'lobby') throw lzErr('The game has already started.');
+      const pl = JSON.parse(g.players);
+      if (add) {
+        if (pl.length >= 6) throw lzErr('The table is full (6 players).');
+        const used = new Set(pl.map(x => x.name)), name = LZ_BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Bot';
+        pl.push({ id: 'bot:' + crypto.randomUUID().slice(0, 8), name: name + ' 🤖', bot: true });
+      } else {
+        const i = slot | 0; if (!pl[i] || !pl[i].bot) throw lzErr('That isn\'t a bot.');
+        pl.splice(i, 1);
+      }
+      g.players = JSON.stringify(pl);
+    }, s);
+  },
   async lzStart(c, token, code) {
     const s = await c.session(token); let seated = [];
     const view = await lzWrite(c, String(code), (g) => {
       if (g.host_id !== s.id) throw lzErr('Only the organizer can start the game.');
       if (g.status !== 'lobby') throw lzErr('The game has already started.');
-      const pl = JSON.parse(g.players); if (pl.length < 3) throw lzErr('Lazaro needs at least 3 players.');
+      const pl = JSON.parse(g.players); if (pl.length < 3) throw lzErr('Lazaro needs at least 3 players (add bots or invite friends).');
       g.status = 'play'; g.state = JSON.stringify(lzNewGame(lzShuffle(pl.slice()))); seated = pl;
     }, s);
     // the stats: every player at the table has played a game of Lazaro (a 6-player game is 6 plays)
     const now = Date.now();
     if (seated.length) await c.db.batch(seated.map(p => c.stmt('INSERT INTO plays (play_id, player_id, game, difficulty, played_at, day, done) VALUES (?, ?, ?, ?, ?, ?, 1)',
-      crypto.randomUUID(), p.id, 'lazaro', 'group', now, denverDay(now))));
+      crypto.randomUUID(), p.id, 'lazaro', 'group', now, denverDay(now))).filter((x, i) => !seated[i].bot));
     return view;
   },
   async lzAct(c, token, code, move) {
@@ -1591,7 +1707,7 @@ async function lzWrite(c, code, change, s) {
 async function lzView(c, s, code, g) {
   if (!g) g = await c.first('SELECT * FROM lz_games WHERE code = ?', code);
   const pl = JSON.parse(g.players);
-  const out = { code, status: g.status, ver: g.ver, host: g.host_id === s.id, hostName: (pl.find(x => x.id === g.host_id) || {}).name || '', lobby: pl.map(x => ({ name: x.name, me: x.id === s.id, host: x.id === g.host_id })) };
+  const out = { code, status: g.status, ver: g.ver, host: g.host_id === s.id, hostName: (pl.find(x => x.id === g.host_id) || {}).name || '', lobby: pl.map(x => ({ name: x.name, me: x.id === s.id, host: x.id === g.host_id, bot: !!x.bot })) };
   if (g.status !== 'lobby' && g.state) {
     const S = JSON.parse(g.state), me = S.P.findIndex(p => p.id === s.id);
     out.game = me >= 0 ? lzViewOf(S, me) : null;

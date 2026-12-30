@@ -9,7 +9,7 @@
 <meta property="og:title" content="Props · Ruben Games"><meta property="og:description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=19"></script>
+<script src="rg-api.js?v=20"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -1510,7 +1510,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3243,7 +3243,7 @@ window.RubenLB = (function () {
     <p id="msg">One Painter hunts Props disguised as everyday things (barrels, crates, cacti…). Props must collect an invisibility token every minute to stay disguised, so keep moving! Painters have 6 minutes to tag every Prop, and every tagged Prop becomes a Painter. Paint is limited, so aim well.<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter)  &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row" id="choiceRow"><button id="soloBtn" type="button">🎯 Solo Practice</button><button id="hostBtn" type="button">👥 Group Game<small id="onlineCount" class="onlineCount"></small></button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game<small id="onlineCount" class="onlineCount"></small></button></div>
     <p id="netMsg"></p>
     <div id="me"></div>
   </div>
@@ -9016,15 +9016,15 @@ window.RubenLB = (function () {
     var host = mode !== 'client', L = lobbyList(), pk = painterKey(), pn = host ? PROP_N : (NET.propN || 3);
     Array.prototype.forEach.call(document.querySelectorAll('#mapPick button'), function (b) { var m = +b.getAttribute('data-m'); b.classList.toggle('on', m === MAP_ID); b.disabled = !host; });
     $('mapPick').classList.toggle('ro', !host); $('mapBlurb').textContent = MAP ? MAP.blurb + ' · Props: ' + KIND_DEFS[MAP_ID].map(function (k) { return k.name.replace(/^an? /, ''); }).join(', ') : '';
-    $('lobbyHead').textContent = mode === 'offline' ? 'Solo Practice' : 'Group Game';
+    $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode !== 'host';
     var humans = L.filter(function (e) { return !e.bot; }).length;
     Array.prototype.forEach.call(document.querySelectorAll('#propPick button'), function (b) {
       var n = +b.getAttribute('data-n'); b.classList.toggle('on', n === pn); b.disabled = !host;
     });
     $('propPick').classList.toggle('ro', !host);
-    $('lobbyNote').innerHTML = mode === 'offline' ? 'Empty places are filled with bots. Pick who starts as the Painter; everyone else hides as a Prop.'
-      : host ? 'Invite friends who are online below. Empty places are filled with bots. Pick who starts as the Painter; everyone else hides as a Prop.'
+    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick how many props there are (empty places are bots) and who starts as the Painter. (Sign in on the live arcade to invite friends.)'
+      : host ? 'Invite friends who are online below and pick how many props there are: every empty place is a bot. Pick who starts as the Painter; everyone else hides as a Prop.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.'
       : L.some(function (e) { return e.me; }) ? 'You\'re in! The organizer picks the map, the players and the Painter; waiting for them to start…' : 'This game is full. Ask the organizer to make room for more props.';
     // what the organizer is setting up, at a glance: the map, the players, and what you'll be
@@ -9369,7 +9369,6 @@ window.RubenLB = (function () {
   // =====================================================================
   var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {}, funPlay: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
-  $('soloBtn').addEventListener('click', function () { audio(); soloGame(); });
   if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   $('playBtn').addEventListener('click', function () { audio(); hostPlay(); });
   $('leaveBtn').addEventListener('click', leaveLobby);
@@ -9390,7 +9389,7 @@ window.RubenLB = (function () {
   } catch (e) {
     if (window.console) console.error('Props 3D:', e);
     renderer = null;
-    glFailed(e, [$('hostBtn'), $('soloBtn')], msgEl);
+    glFailed(e, [$('hostBtn')], msgEl);
   }
   resize();
   if (state === 'menu') showPanel('menu');          // (an invitation may already have opened the lobby)
