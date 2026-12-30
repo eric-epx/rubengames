@@ -127,6 +127,11 @@
   body.touch.racing #boostBtn { display: flex; position: fixed; right: 118px; bottom: calc(34% - 30px); z-index: 5; width: 70px; height: 70px; border-radius: 50%; padding: 0; flex-direction: column; align-items: center; justify-content: center;
     font-size: 28px; background: rgba(230,130,20,0.78); border: 2px solid #ffc24a; box-shadow: 0 0 16px rgba(255,176,46,0.6); }
   #boostBtn small { font-size: 11px; font-weight: 700; }
+  /* the same Create Game button in every multiplayer game: one size, shape and font (each game keeps its own colors and icon) */
+  #hostBtn#hostBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1444,7 +1449,22 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
+  // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
+  // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
+  var verNewSince = 0, verNewSeen = '';
+  function verCheck(v) {
+    if (!v || v === RG_VERSION) { verNewSince = 0; verNewSeen = ''; return; }
+    if (v < RG_VERSION) return;                                   // (an old copy of the server, mid-update: nothing to do)
+    verStale = true;
+    if (v !== verNewSeen) { verNewSeen = v; verNewSince = Date.now(); return; }
+    if (verShown || Date.now() - verNewSince < 20000) return;
+    var told = ''; try { told = localStorage.getItem('rgVerTold') || ''; } catch (e) {}
+    if (told === v) { verShown = true; return; }                  // (already offered for this update: once is enough)
+    verShown = true; try { localStorage.setItem('rgVerTold', v); } catch (e) {}
+    bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
+  }
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1503,11 +1523,7 @@ window.RubenAuth = (function () {
       if (r.prefs) NOTIF = r.prefs;
       if (MS.priv !== !!r.priv) { MS.priv = !!r.priv; privPaint(); }
       if (r.inbox) bell(r.inbox);
-      if (r.ver && r.ver !== RG_VERSION) verStale = true;
-      if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
-        verShown = true;
-        bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
-      }
+      verCheck(r.ver);
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
       newInv.forEach(toastInvite);
@@ -3180,7 +3196,7 @@ window.RubenLB = (function () {
         <span class="keys">Click</span> freeze rocket &nbsp;·&nbsp; <span class="keys">Space</span> boost</span></p>
     <div class="row"><button id="sndBtn" class="ghost" type="button">🔊 Sound on</button><button id="invBtn" class="ghost" type="button">Mouse</button></div>
     <div class="row" id="choiceRow">
-      <button id="hostBtn" type="button">🚀 Create Game<small id="onlineCount" class="onlineCount"></small></button>
+      <button id="hostBtn" type="button">🚀 Create Game</button>
     </div>
     <p id="netMsg"></p>
   </div>
@@ -4473,8 +4489,9 @@ window.RubenLB = (function () {
     g.fillStyle = 'rgba(10,26,40,0.92)'; roundRect(g, 4, 4, W - 8, H - 8, 14); g.fill(); g.strokeStyle = 'rgba(120,220,255,0.5)'; g.lineWidth = 3; g.stroke();
     g.fillStyle = '#9fe8ff'; g.font = '600 18px Arial'; g.fillText('VELOCITY', 18, 30);
     g.fillStyle = '#e8fbff'; g.font = '700 50px Arial'; g.fillText(String(Math.round(me.vel.length())), 18, 84); g.font = '600 18px Arial'; g.fillText('m/s', 18 + g.measureText(String(Math.round(me.vel.length()))).width * 2.8, 84);
-    var th = me.thrust, lights = [['F', th.f], ['B', th.b], ['L', th.l], ['R', th.r], ['U', th.u], ['D', th.d]];
-    lights.forEach(function (L, i) { var x = 150 + (i % 3) * 32, y = 40 + Math.floor(i / 3) * 40; g.fillStyle = L[1] > 0 && !me.frozen ? '#52f502' : '#1d3a2a'; roundRect(g, x, y, 26, 28, 6); g.fill(); g.fillStyle = L[1] > 0 ? '#0a1a05' : '#6a8a7a'; g.font = '700 16px Arial'; g.fillText(L[0], x + 7, y + 20); });
+    var th = me.thrust, lights = [['U', th.u, 186, 18], ['L', th.l, 154, 50], ['R', th.r, 218, 50], ['D', th.d, 186, 82]];     // (a cross, like the keys; forward thrust is automatic)
+    g.fillStyle = 'rgba(120,220,255,0.35)'; g.beginPath(); g.arc(200, 64, 5, 0, 6.283); g.fill();
+    lights.forEach(function (L) { var x = L[2], y = L[3]; g.fillStyle = L[1] > 0 && !me.frozen ? '#52f502' : '#1d3a2a'; roundRect(g, x, y, 26, 28, 6); g.fill(); g.fillStyle = L[1] > 0 ? '#0a1a05' : '#6a8a7a'; g.font = '700 16px Arial'; g.fillText(L[0], x + 7, y + 20); });
     DASH.left.userData.tex.needsUpdate = true;
     // right: ice, freeze ray, place
     cv = DASH.right.userData.cv; g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
@@ -4689,7 +4706,6 @@ window.RubenLB = (function () {
   $('invBtn').addEventListener('click', function (e) { blurBtn(e); invertY = !invertY; try { localStorage.setItem('spaceInvert', invertY ? '1' : '0'); } catch (er) {} paintInvert(); });
   function paintInvert() { $('invBtn').textContent = invertY ? '✈️ Mouse: inverted (pull back to climb)' : '🖱️ Mouse: normal (push forward to climb)'; }
   paintInvert(); setSound(soundOn);
-  if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   if (window.RubenAuth && RubenAuth.friendsBox) RubenAuth.friendsBox($('friendsBox'), { game: 'space', code: function () { return state === 'lobby' && NET.host && NET.code ? NET.code : ''; } });
   window.RG_JOIN = function (code) { if (state !== 'menu') return false; $('netMsg').textContent = ''; netOpen(String(code).replace(/\D/g, '').slice(0, 5), false); return true; };
   (function () {

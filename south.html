@@ -1471,7 +1471,22 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
+  // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
+  // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
+  var verNewSince = 0, verNewSeen = '';
+  function verCheck(v) {
+    if (!v || v === RG_VERSION) { verNewSince = 0; verNewSeen = ''; return; }
+    if (v < RG_VERSION) return;                                   // (an old copy of the server, mid-update: nothing to do)
+    verStale = true;
+    if (v !== verNewSeen) { verNewSeen = v; verNewSince = Date.now(); return; }
+    if (verShown || Date.now() - verNewSince < 20000) return;
+    var told = ''; try { told = localStorage.getItem('rgVerTold') || ''; } catch (e) {}
+    if (told === v) { verShown = true; return; }                  // (already offered for this update: once is enough)
+    verShown = true; try { localStorage.setItem('rgVerTold', v); } catch (e) {}
+    bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
+  }
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1530,11 +1545,7 @@ window.RubenAuth = (function () {
       if (r.prefs) NOTIF = r.prefs;
       if (MS.priv !== !!r.priv) { MS.priv = !!r.priv; privPaint(); }
       if (r.inbox) bell(r.inbox);
-      if (r.ver && r.ver !== RG_VERSION) verStale = true;
-      if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
-        verShown = true;
-        bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
-      }
+      verCheck(r.ver);
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
       newInv.forEach(toastInvite);

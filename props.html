@@ -193,6 +193,12 @@
   #intro.painter { border: 3px solid #ff4fe0; } #intro.painter b { color: #ff8ae4; } #intro.prop { border: 3px solid #58c7ff; } #intro.prop b { color: #8ad8ff; }
   #intro.top.painter, #intro.top.prop { border-width: 2px; }
   .needMore { color: #ffd199; font-size: 15px; }
+  #propPick .pnum { display: inline-block; min-width: 1.6em; text-align: center; font-size: 22px; }
+  /* the same Create Game button in every multiplayer game: one size, shape and font (each game keeps its own colors and icon) */
+  #hostBtn#hostBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1510,7 +1516,22 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
+  // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
+  // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
+  var verNewSince = 0, verNewSeen = '';
+  function verCheck(v) {
+    if (!v || v === RG_VERSION) { verNewSince = 0; verNewSeen = ''; return; }
+    if (v < RG_VERSION) return;                                   // (an old copy of the server, mid-update: nothing to do)
+    verStale = true;
+    if (v !== verNewSeen) { verNewSeen = v; verNewSince = Date.now(); return; }
+    if (verShown || Date.now() - verNewSince < 20000) return;
+    var told = ''; try { told = localStorage.getItem('rgVerTold') || ''; } catch (e) {}
+    if (told === v) { verShown = true; return; }                  // (already offered for this update: once is enough)
+    verShown = true; try { localStorage.setItem('rgVerTold', v); } catch (e) {}
+    bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
+  }
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1569,11 +1590,7 @@ window.RubenAuth = (function () {
       if (r.prefs) NOTIF = r.prefs;
       if (MS.priv !== !!r.priv) { MS.priv = !!r.priv; privPaint(); }
       if (r.inbox) bell(r.inbox);
-      if (r.ver && r.ver !== RG_VERSION) verStale = true;
-      if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
-        verShown = true;
-        bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
-      }
+      verCheck(r.ver);
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
       newInv.forEach(toastInvite);
@@ -3243,7 +3260,7 @@ window.RubenLB = (function () {
     <p id="msg">One Painter hunts Props disguised as everyday things (barrels, crates, cacti…). Props must collect an invisibility token every minute to stay disguised, so keep moving! Painters have 6 minutes to tag every Prop, and every tagged Prop becomes a Painter. Paint is limited, so aim well.<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> look &nbsp;·&nbsp; <span class="keys">Click</span> shoot (Painter)  &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game<small id="onlineCount" class="onlineCount"></small></button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game</button></div>
     <p id="netMsg"></p>
     <div id="me"></div>
   </div>
@@ -3251,7 +3268,7 @@ window.RubenLB = (function () {
     <h2 id="lobbyHead">Group Game</h2>
     <div id="mapPick" class="sizePick mapPick"><span>Map</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
-    <div id="propPick" class="sizePick"><span>Players</span><button type="button" data-n="2">2 props</button><button type="button" data-n="3">3 props</button><button type="button" data-n="4">4 props</button><button type="button" data-n="5">5 props</button></div>
+    <div id="propPick" class="sizePick"><span>Number of players</span><button type="button" data-d="-1" aria-label="Fewer players">−</button><b id="playerN" class="pnum">4</b><button type="button" data-d="1" aria-label="More players">+</button></div>
     <div id="setup" class="setup" hidden></div>
     <p id="lobbyNote"></p>
     <ul id="players"></ul>
@@ -8912,7 +8929,7 @@ window.RubenLB = (function () {
   var NET = { ws: null, open: false, you: '', others: {}, code: '', host: false, hostId: '', hostSeen: 0, opened: 0, sendT: 0, beaconT: 0, slots: null, phase: 0, painterHash: 0, bots: 0 };
   var LOBBY = [], pendingShots = [], PAINTER0 = 0;
   // how many Props (2 to 5; the empty places are bots), each bot's skill (1-5, 3 to start), and who starts as the Painter
-  var PROP_N = 3, MAXPROPS = 5, BOT_LV = [3, 3, 3, 3, 3, 3], PAINTER_PICK = 'me';
+  var PROP_N = 3, MAXPROPS = 11, BOT_LV = new Array(11).fill(3), PAINTER_PICK = 'me';     // (3 to 12 players: a Painter and 2 to 11 props)
   try { PROP_N = clamp(+localStorage.getItem('propsPropN') || 3, 2, MAXPROPS); } catch (e) {}
   function botCount() { return Math.max(0, PROP_N + 1 - LOBBY.length); }
   function hashId(id) { var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
@@ -9019,12 +9036,13 @@ window.RubenLB = (function () {
     $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode !== 'host';
     var humans = L.filter(function (e) { return !e.bot; }).length;
+    $('playerN').textContent = pn + 1;
     Array.prototype.forEach.call(document.querySelectorAll('#propPick button'), function (b) {
-      var n = +b.getAttribute('data-n'); b.classList.toggle('on', n === pn); b.disabled = !host;
+      var dd = +b.getAttribute('data-d'); b.disabled = !host || (dd < 0 ? pn <= 2 || L.filter(function (e) { return !e.bot; }).length > pn : pn >= MAXPROPS);
     });
     $('propPick').classList.toggle('ro', !host);
-    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick how many props there are (empty places are bots) and who starts as the Painter. (Sign in on the live arcade to invite friends.)'
-      : host ? 'Invite friends who are online below and pick how many props there are: every empty place is a bot. Pick who starts as the Painter; everyone else hides as a Prop.'
+    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick the number of players (empty places are bots) and who starts as the Painter. (Sign in on the live arcade to invite friends.)'
+      : host ? 'Invite friends who are online below and pick the number of players: every empty place is a bot. Pick who starts as the Painter; everyone else hides as a Prop.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.'
       : L.some(function (e) { return e.me; }) ? 'You\'re in! The organizer picks the map, the players and the Painter; waiting for them to start…' : 'This game is full. Ask the organizer to make room for more props.';
     // what the organizer is setting up, at a glance: the map, the players, and what you'll be
@@ -9033,7 +9051,7 @@ window.RubenLB = (function () {
     $('setup').hidden = !ready || host;
     $('mapPick').hidden = false; $('propPick').hidden = false;          // (a friend sees everything the organizer sees; only the organizer can change it)
     if (ready && !host) $('setup').innerHTML = '<div><small>Map</small><b>' + MAPI + ' ' + esc(MAP ? MAP.name : '') + '</b></div>' +
-      '<div><small>Players</small><b>' + pn + ' props + a Painter</b></div>' +
+      '<div><small>Players</small><b>' + (pn + 1) + ' (a Painter + ' + pn + ' props)</b></div>' +
       '<div><small>Bots</small><b>' + (bots.length ? '🤖 ' + bots.length : 'None') + '</b></div>' +
       '<div class="role ' + (mineP ? 'painter' : 'prop') + '"><small>You start as</small><b>' + (mineP ? '🎨 the Painter' : '📦 a Prop') + '</b></div>';
     $('players').innerHTML = L.map(function (e) {
@@ -9062,12 +9080,13 @@ window.RubenLB = (function () {
     var mb = e.target.closest && e.target.closest('#mapPick button');
     if (mb) { switchMap(+mb.getAttribute('data-m')); afterMapSwitch(); renderLobby(); beacon(); return; }
     var pb = e.target.closest && e.target.closest('#propPick button');
-    if (pb) setPropN(+pb.getAttribute('data-n'));
+    if (pb) setPropN(PROP_N + (+pb.getAttribute('data-d')));
   });
   function setPropN(n) {
     if (mode === 'client' || n === PROP_N) return;
-    if (LOBBY.length > n + 1) { pop('There are too many players for ' + n + ' props', 'small'); return; }
-    PROP_N = clamp(n, 2, 5); try { localStorage.setItem('propsPropN', String(PROP_N)); } catch (x) {}
+    if (n < 2 || n > MAXPROPS) return;
+    if (LOBBY.length > n + 1) { pop('There are more people here than ' + (n + 1) + ' players', 'small'); return; }
+    PROP_N = clamp(n, 2, MAXPROPS); try { localStorage.setItem('propsPropN', String(PROP_N)); } catch (x) {}
     renderLobby(); beacon();
   }
   // (organizer) the lobby list always matches who is really in the room: someone who arrived (or whose
@@ -9182,11 +9201,11 @@ window.RubenLB = (function () {
       if (type === 2) {
         if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) {
           NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 2 + MAXP);
-          var k = 2 + MAXP, mp = d[k] | 0; NET.painterHash = d[k + 1]; NET.propN = clamp(d[k + 2] | 0, 2, MAXPROPS); NET.botLvs = d.slice(k + 3, k + 9).map(function (v) { return clamp(v | 0, 1, 5); });
+          var k = 2 + MAXP, mp = d[k] | 0; NET.painterHash = d[k + 1]; NET.propN = clamp(d[k + 2] | 0, 2, MAXPROPS); NET.botLvs = d.slice(k + 3, k + 3 + MAXPROPS).map(function (v) { return clamp(v | 0, 1, 5); });
           NET.bots = Math.max(0, NET.propN + 1 - NET.slots.filter(Boolean).length);
           if (mp >= 0 && mp < MAPS.length && mp !== MAP_ID && (state === 'lobby' || state === 'menu')) { switchMap(mp); afterMapSwitch(); }
           // a round is on that I'm in, but I never got its start (or I'm still looking at the last one's results): ask to be brought in
-          var rs = d[k + 9] || 0, ros = d.slice(k + 10, k + 10 + MAXP), mine = hashId(NET.you);
+          var rs = d[k + 3 + MAXPROPS] || 0, ros = d.slice(k + 4 + MAXPROPS, k + 4 + MAXPROPS + MAXP), mine = hashId(NET.you);
           if (NET.phase === 1 && rs && rs !== roundSeed && (state === 'lobby' || state === 'over') && !NET.away && ros.indexOf(mine) >= 0 && now - (NET.askT || -99) > 2.5) { NET.askT = now; NET.missed = true; netSend('s17'); }
           // the organizer is back in the lobby but I'm still playing: I missed the end
           if (state === 'playing' && NET.phase === 0) { NET.zeros = (NET.zeros || 0) + 1; if (NET.zeros >= 2) { NET.zeros = 0; banner('The round is over.', '', 2); backToLobby(); } } else NET.zeros = 0;
@@ -9290,10 +9309,14 @@ window.RubenLB = (function () {
     NET.sendT -= dt; if (NET.sendT > 0) return;
     if (NET.host) {
       NET.sendT = 0.1;
-      var list = PEOPLE.filter(function (p) { return p && p.active && (p === ME || p.bot); }), a = [8, netStamp(), list.length];
-      list.forEach(function (p) { a.push(p.slot); a.push.apply(a, poseArr(p)); });
-      var shots = pendingShots.splice(0, 6); a.push(shots.length); shots.forEach(function (s) { a.push.apply(a, s); });
-      netSend('s' + a.join(','));
+      var list = PEOPLE.filter(function (p) { return p && p.active && (p === ME || p.bot); }), st = netStamp();
+      var shots = pendingShots.splice(0, 6), half = list.length > 6 ? Math.ceil(list.length / 2) : list.length;     // (big games: in two messages, each well under the size limit)
+      [list.slice(0, half), list.slice(half)].forEach(function (part, k) {
+        if (!part.length) return;
+        var a = [8, st, part.length]; part.forEach(function (p) { a.push(p.slot); a.push.apply(a, poseArr(p)); });
+        var sh = k ? [] : shots; a.push(sh.length); sh.forEach(function (s) { a.push.apply(a, s); });
+        netSend('s' + a.join(','));
+      });
     } else if (ME) {
       NET.sendT = 0.085;
       netSend('s' + [1].concat(poseArr(ME), [netStamp()]).join(','));
@@ -9369,7 +9392,6 @@ window.RubenLB = (function () {
   // =====================================================================
   var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {}, funPlay: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
-  if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   $('playBtn').addEventListener('click', function () { audio(); hostPlay(); });
   $('leaveBtn').addEventListener('click', leaveLobby);
   $('rejoinBtn').addEventListener('click', function () { audio(); rejoinRound(); });

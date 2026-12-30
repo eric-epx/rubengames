@@ -140,6 +140,11 @@
 .lobGhost canvas { width: 30px; height: 30px; }
   .onlineCount { display: block; font-size: 12px; font-weight: 500; opacity: 0.85; margin-top: 2px; }
   .onlineCount:empty { display: none; }
+  /* the same Create Game button in every multiplayer game: one size, shape and font (each game keeps its own colors and icon) */
+  #hostBtn#hostBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1457,7 +1462,22 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
+  // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
+  // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
+  var verNewSince = 0, verNewSeen = '';
+  function verCheck(v) {
+    if (!v || v === RG_VERSION) { verNewSince = 0; verNewSeen = ''; return; }
+    if (v < RG_VERSION) return;                                   // (an old copy of the server, mid-update: nothing to do)
+    verStale = true;
+    if (v !== verNewSeen) { verNewSeen = v; verNewSince = Date.now(); return; }
+    if (verShown || Date.now() - verNewSince < 20000) return;
+    var told = ''; try { told = localStorage.getItem('rgVerTold') || ''; } catch (e) {}
+    if (told === v) { verShown = true; return; }                  // (already offered for this update: once is enough)
+    verShown = true; try { localStorage.setItem('rgVerTold', v); } catch (e) {}
+    bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
+  }
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -1516,11 +1536,7 @@ window.RubenAuth = (function () {
       if (r.prefs) NOTIF = r.prefs;
       if (MS.priv !== !!r.priv) { MS.priv = !!r.priv; privPaint(); }
       if (r.inbox) bell(r.inbox);
-      if (r.ver && r.ver !== RG_VERSION) verStale = true;
-      if (r.ver && r.ver !== RG_VERSION && !verShown) {             // the site was updated since this page opened: offer a reload
-        verShown = true;
-        bubble('✨', 'Ruben Games has been updated. Reload to get the newest version.', [['Reload', function () { location.reload(); }, 'go'], ['Later', function () {}, 'no']], 60000);
-      }
+      verCheck(r.ver);
       renderBadges();
       var newInv = (r.invites || []).filter(function (m) { return !seenInv[m.id]; });
       newInv.forEach(toastInvite);
@@ -3193,7 +3209,7 @@ window.RubenLB = (function () {
     <p id="msg">Capture the flag with paintball. Grab the other team's flag and bring it home!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> aim &amp; shoot &nbsp;·&nbsp; <span class="keys">Right-click</span> switch weapon &nbsp;·&nbsp; <span class="keys">C</span> invisibility cloak &nbsp;·&nbsp; <span class="keys">Space</span> crouch &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
-    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game<small id="onlineCount" class="onlineCount"></small></button></div>
+    <div class="row" id="choiceRow"><button id="hostBtn" type="button">🎯 Create Game</button></div>
     <div id="joinBox" hidden>
       <p class="joinAsk">Enter your friend's 5-digit game code</p>
       <div class="row"><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="code" aria-label="Game code"><button id="joinBtn" type="button">Join</button><button id="joinBack" class="ghost" type="button">Back</button></div>
@@ -3204,7 +3220,7 @@ window.RubenLB = (function () {
   <div class="panel" id="lobbyPanel" hidden>
     <h2 id="lobbyHead">Group Game</h2>
     <div id="codeBig" hidden></div>
-    <div id="sizePick" class="sizePick"><span>Teams of</span><button type="button" data-n="2">2 v 2</button><button type="button" data-n="3">3 v 3</button><button type="button" data-n="4">4 v 4</button></div>
+    <div id="sizePick" class="sizePick"><span>Teams of</span><button type="button" data-n="2">2 v 2</button><button type="button" data-n="3">3 v 3</button><button type="button" data-n="4">4 v 4</button><button type="button" data-n="5">5 v 5</button><button type="button" data-n="6">6 v 6</button></div>
     <div id="mapPick" class="sizePick mapPick"><span>Course</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
     <p id="lobbyNote"></p>
@@ -3237,7 +3253,7 @@ window.RubenLB = (function () {
   var EYE = 1.58, CROUCH_EYE = 1.08, BODY_R = 0.34, BODY_H = 1.8, STEP_UP = 0.46;
   var RUN = 4.7, CROUCH_RUN = 2.1, JUMP_V = 4.3, GRAV = 15.5;
   var BALL_SPEED = 70, BALL_G = 9.8, FIRE_GAP = 0.2;
-  var JAIL_SECS = 10, SAFE_SECS = 2.5, MATCH_SECS = 600, TEAM_N = 4;
+  var JAIL_SECS = 10, SAFE_SECS = 2.5, MATCH_SECS = 600, TEAM_N = 6, SLOTS = TEAM_N * 2;     // (teams of up to 6: 12 places)
   var TEAM_COL = [0xd32f2a, 0x2a5fd3], TEAM_CSS = ['#e5403a', '#3f7cf0'], TEAM_NAME = ['Red', 'Blue'];
   var PAINT_COL = [0xff1e1e, 0x1a62ff];       // Red shoots red paint, Blue shoots blue
   var SOUND_KEY = 'opexSound';
@@ -7387,7 +7403,7 @@ window.RubenLB = (function () {
   // how many a side: 2, 3 or 4 (the organizer picks; the places stay numbered 0-3 for Red and 4-7 for Blue, and the
   // ones past the team size are simply left out of the game)
   var TEAM_SIZE = 4;
-  try { TEAM_SIZE = clamp(+localStorage.getItem('opexTeamSize') || 4, 2, 4); } catch (e) {}
+  try { TEAM_SIZE = clamp(+localStorage.getItem('opexTeamSize') || 4, 2, TEAM_N); } catch (e) {}
   function teamSize() { return mode === 'client' ? (NET.teamSize || 4) : TEAM_SIZE; }
   function setTeamSize(n) {
     if (mode === 'client' || n === TEAM_SIZE) return;
@@ -7445,7 +7461,7 @@ window.RubenLB = (function () {
   // ---- the menu's two buttons ----
   function hostGame() {
     $('netMsg').textContent = '';
-    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }, null, null, null, null, null, null, null];
+    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }].concat(new Array(SLOTS - 1).fill(null));
     if (canNet()) { mode = 'host'; NET.code = String(10000 + Math.floor(Math.random() * 90000)); netOpen(NET.code, true); }
     else { mode = 'offline'; NET.code = ''; }
     state = 'lobby'; showPanel('lobby'); renderLobby();
@@ -7453,7 +7469,7 @@ window.RubenLB = (function () {
   // Single player: the same lobby (teams, course, bots), no room for friends
   function soloGame() {
     $('netMsg').textContent = '';
-    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }, null, null, null, null, null, null, null];
+    LOBBY = [{ kind: 'me', id: '', hash: 0, name: myName(), av: myAvatar() }].concat(new Array(SLOTS - 1).fill(null));
     netClose(); mode = 'offline'; NET.code = '';
     state = 'lobby'; showPanel('lobby'); renderLobby();
   }
@@ -7510,7 +7526,7 @@ window.RubenLB = (function () {
   function lobbySlots() {                 // [{ name, av, me, host, kind }] for the 8 places
     if (NET.host || mode === 'offline') return LOBBY.map(function (e) { return e ? { name: e.kind === 'me' ? e.name : e.name, av: e.av, me: e.kind === 'me', host: e.kind === 'me', slot: 0 } : null; });
     var mine = NET.you ? hashId(NET.you) : -1;
-    return (NET.slots || [0, 0, 0, 0, 0, 0, 0, 0]).map(function (h) {
+    return (NET.slots || new Array(SLOTS).fill(0)).map(function (h) {
       if (!h) return null;
       if (h === mine) return { name: myName(), av: myAvatar(), me: true };
       for (var id in NET.others) if (hashId(id) === h) return { name: NET.others[id].name, av: NET.others[id].av, host: id === NET.hostId };
@@ -7603,7 +7619,7 @@ window.RubenLB = (function () {
     if (mb && state === 'lobby' && mode !== 'client') pickMap(+mb.getAttribute('data-m'));
   });
   // each bot's skill, 1 (a beginner) to 5 (advanced), set by the organizer in the lobby; 3 is how the bots always were
-  var BOT_LV = [3, 3, 3, 3, 3, 3, 3, 3];
+  var BOT_LV = new Array(SLOTS).fill(3);
   function botSkill(lv) { var r = [[0.02, 0.14], [0.26, 0.44], [0.55, 0.95], [1.0, 1.14], [1.22, 1.36]][clamp(lv, 1, 5) - 1]; return r[0] + Math.random() * (r[1] - r[0]); }
   function pickMap(id) {                 // (the organizer picks the course: everyone in the lobby sees it change)
     switchMap(id); renderLobby(); beacon();
@@ -7627,13 +7643,13 @@ window.RubenLB = (function () {
     if (!NET.host || !NET.open) return;
     NET.beaconT = 1;
     var inRound = state === 'playing' || state === 'countdown' || state === 'over', ros = [];
-    for (var r = 0; r < 8; r++) { var q = inRound && PEOPLE[r]; ros.push(q && q.kind === 'human' ? q.hash || hashId(q.id || '') : 0); }
+    for (var r = 0; r < SLOTS; r++) { var q = inRound && PEOPLE[r]; ros.push(q && q.kind === 'human' ? q.hash || hashId(q.id || '') : 0); }
     netSend('s' + [2, state === 'lobby' || state === 'menu' ? 0 : 1].concat(LOBBY.map(function (e) { return e ? (e.kind === 'me' ? hashId(NET.you) : e.hash) : 0; }), [TEAM_SIZE, MAP_ID], BOT_LV, [inRound ? ROUND : 0], ros).join(','));
   }
   // (a friend) the organizer's roll call: a game is on that I'm in but never got the start of (or I'm still on the
   // last one's results): ask to be brought in. The organizer is back in the lobby but I'm still playing: I missed the end.
   function catchUp(d) {
-    var rs = d[20] || 0, ros = d.slice(21, 29), mine = hashId(NET.you);
+    var rs = d[4 + 2 * SLOTS] || 0, ros = d.slice(5 + 2 * SLOTS, 5 + 3 * SLOTS), mine = hashId(NET.you);
     if (d[1] === 1 && rs && rs !== ROUND && (state === 'lobby' || state === 'over') && !NET.away && ros.indexOf(mine) >= 0 && now - (NET.askT || -99) > 2.5) { NET.askT = now; NET.missed = true; netSend('s17'); }
     if ((state === 'playing' || state === 'countdown') && d[1] === 0) { NET.zeros = (NET.zeros || 0) + 1; if (NET.zeros >= 2) { NET.zeros = 0; banner('The game is over.', '', 2); backToLobby(); } } else NET.zeros = 0;
   }
@@ -7656,9 +7672,9 @@ window.RubenLB = (function () {
     beacon();
   }
   function clientStart(d) {
-    var skills = d.slice(2, 10), hashes = d.slice(10, 18), mine = hashId(NET.you), slot = -1, size = d[1] >= 2 && d[1] <= 4 ? d[1] : 4;
+    var skills = d.slice(2, 2 + SLOTS), hashes = d.slice(2 + SLOTS, 2 + 2 * SLOTS), mine = hashId(NET.you), slot = -1, size = d[1] >= 2 && d[1] <= TEAM_N ? d[1] : 4;
     NET.teamSize = size;
-    if (d.length > 18 && d[18] >= 0 && d[18] < MAPS.length) switchMap(d[18] | 0);
+    if (d.length > 2 + 2 * SLOTS && d[2 + 2 * SLOTS] >= 0 && d[2 + 2 * SLOTS] < MAPS.length) switchMap(d[2 + 2 * SLOTS] | 0);
     var roster = hashes.map(function (h, i) {
       if (i % TEAM_N >= size) return { kind: 'none' };
       if (!h) return { kind: 'bot', skill: skills[i] / 100 };
@@ -7667,7 +7683,7 @@ window.RubenLB = (function () {
       return { kind: 'human', id: '', hash: h, name: 'Player', av: null };
     });
     if (slot < 0) { $('lobbyNote').textContent = 'A game is under way. You\'ll play in the next one.'; return; }
-    if (d.length > 19 && d[19]) ROUND = d[19];
+    if (d.length > 3 + 2 * SLOTS && d[3 + 2 * SLOTS]) ROUND = d[3 + 2 * SLOTS];
     NET.away = false; NET.missed = false; NET.zeros = 0; mode = 'client'; startMatch(roster, slot, REJOIN);
   }
 
@@ -7719,8 +7735,8 @@ window.RubenLB = (function () {
       var type = d[0], fromHost = id === NET.hostId, inGame = state === 'playing' || state === 'countdown' || state === 'over';
       if (type === 2 && !NET.host && id === NET.hostId) catchUp(d);
       if (type === 2) {
-        if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 10); NET.teamSize = d[10] >= 2 && d[10] <= 4 ? d[10] : 4; if (d.length > 11 && d[11] >= 0 && d[11] < MAPS.length && d[11] !== MAP_ID && (state === 'lobby' || state === 'menu')) switchMap(d[11] | 0); if (d.length >= 20) for (var bl = 0; bl < 8; bl++) BOT_LV[bl] = clamp(d[12 + bl] | 0, 1, 5); if (state === 'lobby') renderLobby(); } }
-      } else if (type === 3 && fromHost && (state === 'lobby' || ((state === 'over' || state === 'playing' || state === 'countdown') && d[19] && d[19] !== ROUND))) clientStart(d);     // (a new game: even if I missed the end of the last one)
+        if (!NET.host) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = now || 1; NET.phase = d[1]; NET.slots = d.slice(2, 2 + SLOTS); var ts = d[2 + SLOTS], mp = d[3 + SLOTS]; NET.teamSize = ts >= 2 && ts <= TEAM_N ? ts : 4; if (d.length > 3 + SLOTS && mp >= 0 && mp < MAPS.length && mp !== MAP_ID && (state === 'lobby' || state === 'menu')) switchMap(mp | 0); if (d.length >= 4 + 2 * SLOTS) for (var bl = 0; bl < SLOTS; bl++) BOT_LV[bl] = clamp(d[4 + SLOTS + bl] | 0, 1, 5); if (state === 'lobby') renderLobby(); } }
+      } else if (type === 3 && fromHost && (state === 'lobby' || ((state === 'over' || state === 'playing' || state === 'countdown') && d[3 + 2 * SLOTS] && d[3 + 2 * SLOTS] !== ROUND))) clientStart(d);     // (a new game: even if I missed the end of the last one)
       else if (type === 40 || type === 41 || type === 42) { if (window.RubenAuth && RubenAuth.radio) RubenAuth.radio.onNet(id, d); }
       else if (type === 16 && NET.host && (state === 'playing' || state === 'countdown')) { var ap = personById(id); if (ap && !ap.bot) { ap.away = true; ap.bot = newBotBrain(0.6, 'mid'); ap.snaps = []; } }
       else if (type === 17 && NET.host && (state === 'playing' || state === 'countdown')) { var rp = personById(id); if (rp && (rp.away || rp.kind === 'human')) { rp.away = false; rp.bot = null; rp.snaps = []; sendRejoin(rp); setTimeout(function () { sendRejoin(rp); }, 300); } }
@@ -7752,7 +7768,7 @@ window.RubenLB = (function () {
       if (NET.host) {
         if (Object.keys(NET.others).length) { netClose(); hostGame(); return; }      // somebody's already using this code
         LOBBY[0].id = NET.you; LOBBY[0].hash = hashId(NET.you); beacon();
-      } else if (Object.keys(NET.others).length >= 8) { netError('That game is full (8 players).'); return; }
+      } else if (Object.keys(NET.others).length >= SLOTS) { netError('That game is full (' + SLOTS + ' players).'); return; }
     } else if (j2.t === 'join') {
       netAdd(j2);
       if (NET.host && (state === 'lobby' || state === 'over')) { if (!lobbyPlace({ kind: 'human', id: j2.id, hash: hashId(j2.id), name: NET.others[j2.id].name, av: NET.others[j2.id].av })) {} beacon(); }
@@ -7788,10 +7804,10 @@ window.RubenLB = (function () {
       f.state = ['home', 'carried', 'dropped'][d[k]] || 'home'; f.carrier = d[k + 1]; f.x = d[k + 2]; f.y = d[k + 3]; f.z = d[k + 4];
       if (f.state === 'carried' && was !== f.state + f.carrier && PEOPLE[f.carrier]) announceFlag(PEOPLE[f.carrier], 'took');
     }
-    for (var s = 0; s < 8; s++) {
+    for (var s = 0; s < SLOTS; s++) {
       var p = PEOPLE[s]; if (!p) continue;
       var j = d[12 + s] / 10, before = p.jailT;
-      p.jailT = j; p.tags = d[20 + s];
+      p.jailT = j; p.tags = d[12 + SLOTS + s];
       if (p !== ME && before > 0 && j <= 0) p.fxPending = 2;        // (released: show the shimmer where they come back)
       if (p === ME && before > 0 && j <= 0) { ME.safeT = SAFE_SECS; releaseFrom(ME); onReleased(); }
       if (p === ME && j > 0 && before <= 0 && !ME.run) { sendToJail(ME); $('jailBox').hidden = false; }
@@ -7803,8 +7819,8 @@ window.RubenLB = (function () {
     if (!NET.host || !NET.open) return;
     var a = [9, r2(matchT)];
     FLAG.forEach(function (f) { a.push(f.state === 'home' ? 0 : f.state === 'carried' ? 1 : 2, f.carrier, r2(f.x), r2(f.y), r2(f.z)); });
-    for (var s = 0; s < 8; s++) a.push(PEOPLE[s] ? Math.ceil(Math.max(0, PEOPLE[s].jailT) * 10) : 0);
-    for (s = 0; s < 8; s++) a.push(PEOPLE[s] ? PEOPLE[s].tags : 0);
+    for (var s = 0; s < SLOTS; s++) a.push(PEOPLE[s] ? Math.ceil(Math.max(0, PEOPLE[s].jailT) * 10) : 0);
+    for (s = 0; s < SLOTS; s++) a.push(PEOPLE[s] ? PEOPLE[s].tags : 0);
     netSend('s' + a.join(','));
   }
   function netShot(slot, ox, oy, oz, vx, vy, vz) {
@@ -7825,10 +7841,14 @@ window.RubenLB = (function () {
     NET.sendT -= dt; if (NET.sendT > 0) return;
     if (NET.host) {
       NET.sendT = 0.1;
-      var list = PEOPLE.filter(function (p) { return p && (p === ME || p.bot); }), a = [8, netStamp(), list.length];
-      list.forEach(function (p) { a.push(p.slot); a.push.apply(a, poseArr(p)); });
-      var shots = pendingShots.splice(0, 6); a.push(shots.length); shots.forEach(function (s) { a.push.apply(a, s); });
-      netSend('s' + a.join(','));
+      var list = PEOPLE.filter(function (p) { return p && (p === ME || p.bot); }), st = netStamp();
+      var shots = pendingShots.splice(0, 6), half = list.length > 7 ? Math.ceil(list.length / 2) : list.length;     // (big games: in two messages, each well under the size limit)
+      [list.slice(0, half), list.slice(half)].forEach(function (part, k) {
+        if (!part.length) return;
+        var a = [8, st, part.length]; part.forEach(function (p) { a.push(p.slot); a.push.apply(a, poseArr(p)); });
+        var sh = k ? [] : shots; a.push(sh.length); sh.forEach(function (s) { a.push.apply(a, s); });
+        netSend('s' + a.join(','));
+      });
     } else if (ME) {
       NET.sendT = 0.085;
       netSend('s' + [1, ME.slot].concat(poseArr(ME), [netStamp()]).join(','));
@@ -7855,15 +7875,15 @@ window.RubenLB = (function () {
   // (organizer) a player back from the lobby: the teams, and where their player is now
   function sendRejoin(p) {
     var skills = [], hashes = [];
-    for (var i = 0; i < 8; i++) { var q = PEOPLE[i]; skills.push(q && q.kind === 'bot' ? Math.round(((q.bot && q.bot.skill) || 0.6) * 100) : 0); hashes.push(q && q.kind === 'human' ? (q.hash || hashId(q.id || '')) : 0); }
+    for (var i = 0; i < SLOTS; i++) { var q = PEOPLE[i]; skills.push(q && q.kind === 'bot' ? Math.round(((q.bot && q.bot.skill) || 0.6) * 100) : 0); hashes.push(q && q.kind === 'human' ? (q.hash || hashId(q.id || '')) : 0); }
     netSend('s' + [18, hashId(p.id), TEAM_SIZE].concat(skills, hashes, [MAP_ID, p.slot, r2(matchT), r2(p.x), r2(p.z), r2(p.yaw), ROUND]).join(','));
   }
   function clientRejoin(d) {
     if (d[1] !== hashId(NET.you) || !(NET.away || NET.missed)) return;
-    var s3 = [3, d[2]].concat(d.slice(3, 11), d.slice(11, 19), [d[19], d[25] || 0]);
+    var S2 = 2 * SLOTS, s3 = [3, d[2]].concat(d.slice(3, 3 + SLOTS), d.slice(3 + SLOTS, 3 + S2), [d[3 + S2], d[9 + S2] || 0]);
     NET.away = false; NET.missed = false; REJOIN = true; clientStart(s3); REJOIN = false;
     if (!ME) return;
-    matchT = d[21]; ME.x = d[22]; ME.z = d[23]; ME.y = floorAt(ME.x, ME.z, heightAt(ME.x, ME.z) + 0.6, 0.2); ME.yaw = d[24];
+    matchT = d[5 + S2]; ME.x = d[6 + S2]; ME.z = d[7 + S2]; ME.y = floorAt(ME.x, ME.z, heightAt(ME.x, ME.z) + 0.6, 0.2); ME.yaw = d[8 + S2];
     banner('Welcome back! You\'re on the ' + TEAM_NAME[ME.team] + ' team.', '', 2.5); radioRefresh();
   }
   var REJOIN = false;
@@ -9213,7 +9233,6 @@ window.RubenLB = (function () {
   var lb = { beginRun: function () {}, finishRun: function () {}, cancelRun: function () {}, funPlay: function () {} };
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
   // "X friends online now" on the group button, so you know if a group game is on
-  if (window.RubenAuth && RubenAuth.onFriends) RubenAuth.onFriends(function (n) { var o = $('onlineCount'); if (o) o.textContent = n === null ? '' : n === 1 ? '1 friend online now' : n + ' friends online now'; });
   // Join Game first asks for the code; Back (or Esc) goes back to the two choices
   function showJoin(on) {
     $('choiceRow').hidden = on; $('joinBox').hidden = !on; $('netMsg').textContent = '';
