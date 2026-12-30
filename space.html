@@ -112,6 +112,21 @@
   table.res tr.me td { background: rgba(82,245,2,0.12); }
   #overlay #home { color: #e9eef8; text-decoration: none; }
   @media (max-width: 640px) { #hint { top: 62px; font-size: 13px; white-space: normal; text-align: center; width: 86vw; } #hud { top: 54px; font-size: 15px; } #clock { font-size: 17px; } }
+  #ice em { display: inline-block; width: 14px; }
+  #ice i.bst { color: rgba(255,190,90,0.35); border-color: rgba(255,176,46,0.3); background: rgba(60,36,10,0.55); }
+  #ice i.bst.on { background: rgba(255,176,46,0.92); color: #2a1600; box-shadow: 0 0 12px #ffb02e; }
+  #ice i.bst.burn { background: rgba(255,120,30,0.5); animation: burn .3s infinite alternate; }
+  @keyframes burn { from { box-shadow: 0 0 4px #ff8a1a; } to { box-shadow: 0 0 16px #ffb02e; } }
+  .popup.boostp { color: #ffc24a; text-shadow: 0 2px 0 #000, 0 0 14px #ff8a1a; }
+  #speedLines { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .3s;
+    background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,220,170,0) 0deg 5deg, rgba(255,220,170,0.13) 5.4deg, rgba(255,220,170,0) 6deg 11deg);
+    -webkit-mask: radial-gradient(circle at center, transparent 32%, #000 75%); mask: radial-gradient(circle at center, transparent 32%, #000 75%); }
+  body.boosting #speedLines { opacity: 1; animation: lines .25s linear infinite; }
+  @keyframes lines { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #boostBtn { display: none; }
+  body.touch.racing #boostBtn { display: flex; position: fixed; right: 118px; bottom: calc(34% - 30px); z-index: 5; width: 70px; height: 70px; border-radius: 50%; padding: 0; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 28px; background: rgba(230,130,20,0.78); border: 2px solid #ffc24a; box-shadow: 0 0 16px rgba(255,176,46,0.6); }
+  #boostBtn small { font-size: 11px; font-weight: 700; }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1429,7 +1444,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-29m', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-29o', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   var PAGE_ID = (location.pathname.replace(/^\/+/, '').replace(/\.html$/, '').replace(/\/.*/, '') || 'index').toLowerCase();
   var seenInv = {}, seenReq = {}, seenRep = {};
   try { seenReq = JSON.parse(store && store.getItem('rgSeenReq') || '{}') || {}; seenRep = JSON.parse(store && store.getItem('rgSeenRep') || '{}') || {}; } catch (e) {}
@@ -3152,15 +3167,17 @@ window.RubenLB = (function () {
 <div id="lockHint" hidden>Click to take control of the ship</div>
 <div id="pause" hidden><div class="pbox"><b>Paused</b><p>Click anywhere to keep flying</p><button id="pauseQuit" class="ghost" type="button">Leave the race</button></div></div>
 <div id="stick" hidden><i id="stickKnob"></i></div>
-<button id="fireBtn" type="button" aria-label="Fire the freeze ray">❄<small>FIRE</small></button>
+<button id="fireBtn" type="button" aria-label="Fire a freeze rocket">❄<small>ROCKET</small></button>
+<button id="boostBtn" type="button" aria-label="Boost">⚡<small>BOOST</small></button>
+<div id="speedLines"></div>
 <div id="overlay">
   <div class="panel" id="menuPanel">
     <h1>Space Race</h1>
     <p id="msg">Race through a drifting asteroid field, through the <b>purple rings</b> in order, and dock at the space station.
-      Grab <b>ice crystals</b> to charge your freeze ray and freeze rivals for 5 seconds.<br>
+      Grab <b>ice crystals</b> for freeze rockets (they go off near the first thing they meet and lock it in ice for 5 seconds), and <b>orange fuel cells</b> for a 5-second speed boost.<br>
       Your engine flies you forwards all the time.<br>
       <span id="howto"><span class="keys">Mouse</span> steer &nbsp;·&nbsp; <span class="keys">W</span><span class="keys">S</span> slide up / down &nbsp;·&nbsp; <span class="keys">A</span><span class="keys">D</span> slide left / right &nbsp;·&nbsp;
-        <span class="keys">Click</span> or <span class="keys">Space</span> freeze ray</span></p>
+        <span class="keys">Click</span> freeze rocket &nbsp;·&nbsp; <span class="keys">Space</span> boost</span></p>
     <div class="row"><button id="sndBtn" class="ghost" type="button">🔊 Sound on</button><button id="invBtn" class="ghost" type="button">Mouse</button></div>
     <div class="row" id="choiceRow">
       <div class="soloBox"><button id="soloBtn" type="button">🚀 Race the Bots</button>
@@ -3200,7 +3217,8 @@ window.RubenLB = (function () {
   var RING_R = 22;                 // a ring's opening (radius)
   var DOCK_R = 26;                 // the station's docking ring
   var MAX_RACERS = 6;
-  var MAX_ICE = 3;                 // ice crystals a ship can carry
+  var MAX_ICE = 3;                 // freeze rockets a ship can carry (an ice crystal is one rocket)
+  var MAX_BOOST = 3, BOOST_S = 5, BOOST_K = 1.5;     // booster fuel cells: carry 3; each gives 5 s at 1.5x speed
   var FREEZE_S = 5;                // a freeze ray hit holds a ship for this long
   var SHIP_R = 2.3;                // a ship, for bumping into rocks
 
@@ -3305,7 +3323,7 @@ window.RubenLB = (function () {
         var a = vadd(base, vmul(side, off));
         // each rock drifts a little off the common direction, at its own speed
         var d = vnorm(vadd(drift, v3((R() - 0.5) * 0.35, (R() - 0.5) * 0.35, (R() - 0.5) * 0.35)));
-        var spd = tier === 0 ? lerp(0.8, 2.5, R()) : tier === 1 ? lerp(2, 6, R()) : lerp(3, 13, R());
+        var spd = tier === 0 ? lerp(1.2, 3.5, R()) : tier === 1 ? lerp(3, 9, R()) : lerp(5, 20, R());
         // clear of the starting grid and the dock's approach, wherever the rock is along its drift
         var bad = false;
         if (tier < 4) for (var k = 0; k < keepOut.length && !bad; k++) {
@@ -3320,6 +3338,7 @@ window.RubenLB = (function () {
       }
     }
     F.n = F.tier.length; F.solid = F.tier.filter(function (t) { return t < 4; }).length;
+    F.iceUntil = new Float32Array(F.n).fill(-1e9);       // a rock caught by a freeze rocket sits in an ice ball until then
     F.px = new Float32Array(F.n); F.py = new Float32Array(F.n); F.pz = new Float32Array(F.n); F.ps = new Float32Array(F.n);
     F.vx = new Float32Array(F.n); F.vy = new Float32Array(F.n); F.vz = new Float32Array(F.n);
     return F;
@@ -3339,7 +3358,7 @@ window.RubenLB = (function () {
   function makeIce(C) {
     var R = rng(C.seed * 29 + 3), out = [];
     for (var s = 0; s < C.pts.length - 1; s++) {
-      var n = s === 0 ? 2 : 4;
+      var n = s === 0 ? 1 : 2;
       for (var i = 0; i < n; i++) {
         var t = lerp(0.18, 0.86, (i + R()) / n), a = C.pts[s], b = C.pts[s + 1], dir = vnorm(vsub(b, a));
         var side = vnorm(vcross(dir, v3(R() - 0.5, R() - 0.5, R() - 0.5)));
@@ -3349,11 +3368,25 @@ window.RubenLB = (function () {
     return out;
   }
 
+  // booster fuel cells: about four on each leg, scattered round the racing line
+  function makeBoost(C) {
+    var R = rng(C.seed * 41 + 9), out = [];
+    for (var s = 0; s < C.pts.length - 1; s++) {
+      var n = s === 0 ? 2 : 4;
+      for (var i = 0; i < n; i++) {
+        var t = lerp(0.12, 0.9, (i + R()) / n), a = C.pts[s], b = C.pts[s + 1], dir = vnorm(vsub(b, a));
+        var side = vnorm(vcross(dir, v3(R() - 0.5, R() - 0.5, R() - 0.5)));
+        out.push({ p: vadd(vadd(a, vmul(vsub(b, a), t)), vmul(side, lerp(3, 36, R()))), spin: R() * 6 });
+      }
+    }
+    return out;
+  }
+
   // =====================================================================
   // The 3-D world (three.js): stars and nebula, the rocks, the rings, the station, ice crystals, ships and the cockpit
   // =====================================================================
   var renderer = null, scene, camera, cockScene, cockCam, canvas = $('game'), SUN = new THREE.Vector3(0.55, 0.42, 0.72).normalize();
-  var ROCKS = null, RINGMESH = [], STATION = null, ICEMESH = [], SKY = null, glLost = false;
+  var ROCKS = null, RINGMESH = [], STATION = null, ICEMESH = [], BOOSTMESH = [], SKY = null, glLost = false;
 
   function makeRenderer(canvasEl) {
     var tries = [{ antialias: true, powerPreference: 'high-performance' }, { antialias: false, powerPreference: 'default' },
@@ -3605,6 +3638,51 @@ window.RubenLB = (function () {
     });
   }
 
+  // ---- booster fuel cells: glowing orange canisters with bright bands ----
+  var CELL_GEO = null, BAND_GEO = null;
+  function buildBoost(list) {
+    BOOSTMESH.forEach(function (m) { scene.remove(m); }); BOOSTMESH = [];
+    if (!CELL_GEO) { CELL_GEO = new THREE.CylinderGeometry(1.1, 1.1, 3.2, 16); BAND_GEO = new THREE.TorusGeometry(1.18, 0.16, 8, 24); }
+    var body = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.35, metalness: 0.8 }),
+      glowM = new THREE.MeshBasicMaterial({ color: 0xffb02e }), cap = new THREE.MeshStandardMaterial({ color: 0xff8a1a, emissive: 0xff6a00, emissiveIntensity: 0.9, roughness: 0.3 });
+    list.forEach(function (c) {
+      var g = new THREE.Group(), m = new THREE.Mesh(CELL_GEO, body); g.add(m);
+      [-1.0, 0, 1.0].forEach(function (y) { var b = new THREE.Mesh(BAND_GEO, glowM); b.rotation.x = Math.PI / 2; b.position.y = y; g.add(b); });
+      [-1.75, 1.75].forEach(function (y) { var k = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 0.35, 12), cap); k.position.y = y; k.scale.y = y < 0 ? -1 : 1; g.add(k); });
+      var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#ffb02e'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+      glow.scale.set(10, 10, 1); g.add(glow);
+      g.position.set(c.p[0], c.p[1], c.p[2]); g.rotation.z = 0.5; scene.add(g); BOOSTMESH.push(g);
+    });
+  }
+  // ---- the ice ball a freeze rocket leaves round whatever it caught ----
+  var ICEBALL_GEO = null, ICEBALL_MAT = null;
+  function makeIceBall() {
+    if (!ICEBALL_GEO) {
+      ICEBALL_GEO = new THREE.IcosahedronGeometry(1, 2);
+      var p = ICEBALL_GEO.attributes.position, v = new THREE.Vector3();
+      for (var i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); var k = 1 + (vnoise3(v.x * 3 + 9, v.y * 3, v.z * 3) - 0.5) * 0.25; p.setXYZ(i, v.x * k, v.y * k, v.z * k); }
+      ICEBALL_GEO.computeVertexNormals();
+      ICEBALL_MAT = new THREE.MeshStandardMaterial({ color: 0xd8f6ff, emissive: 0x3a8fc0, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.72, flatShading: true, depthWrite: false });
+    }
+    var g = new THREE.Group(), m = new THREE.Mesh(ICEBALL_GEO, ICEBALL_MAT.clone()); g.add(m);
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#9fe8ff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.16 }));
+    glow.scale.set(2.3, 2.3, 1); g.add(glow);
+    return g;
+  }
+  // ---- a freeze rocket in flight: a little white-and-blue rocket with a glowing exhaust ----
+  function makeRocket() {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.2, 10), new THREE.MeshStandardMaterial({ color: 0xe8eef6, roughness: 0.35, metalness: 0.4 }));
+    body.rotation.x = Math.PI / 2; g.add(body);
+    var nose = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 10), new THREE.MeshStandardMaterial({ color: 0x3aa0ff, emissive: 0x1a5fa0, roughness: 0.3 }));
+    nose.rotation.x = -Math.PI / 2; nose.position.z = -1.5; g.add(nose);
+    var fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#bff0ff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    fire.position.z = 1.4; fire.scale.set(3.5, 3.5, 1); g.add(fire);
+    var trail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.45, 18, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+    trail.rotation.x = Math.PI / 2; trail.position.z = 10; g.add(trail);
+    return g;
+  }
+
   // ---- ships (the other racers): a sleek dart with wings, a cockpit bubble and an engine glow ----
   var SHIP_COLORS = [0xe0322f, 0x2f7fd8, 0xffc21a, 0x24a35a, 0x9b4dff, 0xff7a1a];
   function makeShip(color) {
@@ -3694,13 +3772,13 @@ window.RubenLB = (function () {
   //   (A rock still knocks you back for a moment.)
   // =====================================================================
   var VMAX = 70, V_BACK = 30, V_SIDE = 34, V_UP = 30, GRIP = 2.6;     // top speeds (m/s), and how quickly the ship gets to them
-  var C = null, F = null, ICE = [], ships = [], me = null, raceT = 0;
+  var C = null, F = null, ICE = [], BOOST = [], ships = [], me = null, raceT = 0;
   var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _a = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 
   function newShip(o) {
     var s = { id: o.id || '', name: o.name || 'Racer', idx: o.idx || 0, color: SHIP_COLORS[(o.idx || 0) % SHIP_COLORS.length], bot: !!o.bot, remote: !!o.remote,
       pos: new THREE.Vector3(), vel: new THREE.Vector3(), q: new THREE.Quaternion(), prev: new THREE.Vector3(), next: 0, finished: false, finishT: 0, left: false,
-      frozen: 0, ice: 0, iceT: new Float32Array(ICE.length), bumpT: 0, bumps: 0, fireCd: 0, thrust: { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0 }, thrustAmt: 0,
+      frozen: 0, ice: 0, iceT: new Float32Array(ICE.length), boosts: 0, boostT: 0, boostTk: new Float32Array(BOOST.length), bumpT: 0, bumps: 0, fireCd: 0, thrust: { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0 }, thrustAmt: 0,
       yaw: 0, pitch: 0, stun: 0, skill: o.skill || 1, top: o.top || 70, acc: o.acc || 20, aiT: 0, aiFire: 0, mesh: null, tag: null, snaps: [], dockT: 0 };
     return s;
   }
@@ -3727,46 +3805,52 @@ window.RubenLB = (function () {
     s.prev.copy(s.pos);
     s.fireCd = Math.max(0, s.fireCd - dt); s.bumpT = Math.max(0, s.bumpT - dt);
     for (var j = 0; j < s.iceT.length; j++) if (s.iceT[j] > 0) s.iceT[j] -= dt;
+    for (var j2 = 0; j2 < s.boostTk.length; j2++) if (s.boostTk[j2] > 0) s.boostTk[j2] -= dt;
+    if (s.boostT > 0) s.boostT = Math.max(0, s.boostT - dt);
+    s.stun = Math.max(0, s.stun - dt);
     if (s.finished) { dockGlide(s, dt); return; }
     if (s.immune > 0) s.immune -= dt;
-    if (s.frozen > 0) { s.frozenSum = (s.frozenSum || 0) + dt; s.frozen = Math.max(0, s.frozen - dt); if (s.frozen === 0) s.immune = 2; s.vel.set(0, 0, 0); s.thrustAmt = 0; return; }     // frozen in place
-    if (!s.bot) {
+    var iced = s.frozen > 0;
+    if (iced) { s.frozenSum = (s.frozenSum || 0) + dt; s.frozen = Math.max(0, s.frozen - dt); if (s.frozen === 0) s.immune = 2; s.thrustAmt = 0; }
+    if (iced) {
+      // frozen in a block of ice: no engine and no steering. The ship just coasts on the way it was going (and can drift into rocks)
+    } else if (!s.bot) {
       var t = s.thrust; fwdOf(s, _f); _r.set(1, 0, 0).applyQuaternion(s.q);
       _u.set(0, 1, 0).applyQuaternion(s.q);
-      _a.set(0, 0, 0).addScaledVector(_f, VMAX).addScaledVector(_r, V_SIDE * (t.r - t.l)).addScaledVector(_u, V_UP * (t.u - t.d));      // (forwards: always)
+      _a.set(0, 0, 0).addScaledVector(_f, VMAX * (s.boostT > 0 ? BOOST_K : 1)).addScaledVector(_r, V_SIDE * (t.r - t.l)).addScaledVector(_u, V_UP * (t.u - t.d));      // (forwards: always)
       s.thrustAmt = Math.min(1, _a.length() / VMAX);
-      s.stun = Math.max(0, s.stun - dt);
-      var k = 1 - Math.exp(-dt * (s.stun > 0 ? 0.4 : GRIP));         // (just hit a rock: the controls barely bite for a moment)
+      var k = 1 - Math.exp(-dt * (s.stun > 0 ? 0.3 : s.boostT > 0 ? GRIP * 0.8 : GRIP));         // (just hit a rock: the controls barely bite for a moment)
       s.vel.lerp(_a, k);
     } else {
       botThink(s, dt, _a);
       s.vel.addScaledVector(_a, dt);
-      var sp = s.vel.length(); if (sp > s.top) s.vel.multiplyScalar(s.top / sp);
+      var cap = s.top * (s.boostT > 0 ? BOOST_K : 1), sp = s.vel.length(); if (sp > cap) s.vel.multiplyScalar(cap / sp);
     }
     s.pos.addScaledVector(s.vel, dt);
     bumpRocks(s);
     bumpStation(s);
     passRings(s);
     takeIce(s);
+    takeBoost(s);
   }
   function bumpRocks(s) {
     var px = s.pos.x, py = s.pos.y, pz = s.pos.z;
     for (var i = 0; i < F.n; i++) {
       if (F.tier[i] > 3) continue;
-      var rr = F.size[i] * F.ps[i] * 0.95 + SHIP_R, dx = px - F.px[i]; if (dx > rr || dx < -rr) continue;
+      var rr = rockR(i) + SHIP_R, dx = px - F.px[i]; if (dx > rr || dx < -rr) continue;
       var dy = py - F.py[i]; if (dy > rr || dy < -rr) continue;
       var dz = pz - F.pz[i]; if (dz > rr || dz < -rr) continue;
-      var d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rr * rr || F.ps[i] < 0.15) continue;
+      var d2 = dx * dx + dy * dy + dz * dz; if (d2 >= rr * rr || (F.ps[i] < 0.15 && F.iceUntil[i] <= raceT)) continue;
       var d = Math.sqrt(d2) || 0.001, nx = dx / d, ny = dy / d, nz = dz / d;
       s.pos.set(F.px[i] + nx * rr, F.py[i] + ny * rr, F.pz[i] + nz * rr); px = s.pos.x; py = s.pos.y; pz = s.pos.z;
       // bounce off (in the rock's own frame, since it's moving too) and lose a good part of the speed
       var rvx = s.vel.x - F.vx[i], rvy = s.vel.y - F.vy[i], rvz = s.vel.z - F.vz[i], vn = rvx * nx + rvy * ny + rvz * nz;
       if (vn < 0) {
         var hit = -vn; rvx -= nx * vn * 1.45; rvy -= ny * vn * 1.45; rvz -= nz * vn * 1.45;
-        rvx *= 0.6; rvy *= 0.6; rvz *= 0.6;
+        rvx *= 0.45; rvy *= 0.45; rvz *= 0.45;
         s.vel.set(F.vx[i] + rvx, F.vy[i] + rvy, F.vz[i] + rvz);
         if (s.bot) { s.away = s.away || new THREE.Vector3(); s.away.set(nx, ny, nz); }
-        else s.stun = 0.45;
+        s.stun = 1.1; s.boostT = 0;                      // a hit costs you: a second with weak controls, and it ends a boost
         if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, hit, F.size[i]); }
       }
     }
@@ -3780,7 +3864,7 @@ window.RubenLB = (function () {
     var axisD = Math.sqrt(Math.max(0, _a.lengthSq() - along * along));
     if (axisD < DOCK_R - SHIP_R) return;
     _d.normalize(); s.pos.copy(c).addScaledVector(_d, R + SHIP_R);
-    var vn = s.vel.dot(_d); if (vn < 0) { s.vel.addScaledVector(_d, -vn * 1.45); s.vel.multiplyScalar(0.6); if (!s.bot) s.stun = 0.45; if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, -vn, 60); } }
+    var vn = s.vel.dot(_d); if (vn < 0) { s.vel.addScaledVector(_d, -vn * 1.45); s.vel.multiplyScalar(0.45); s.stun = 1.1; s.boostT = 0; if (s.bumpT <= 0) { s.bumpT = 0.35; s.bumps++; onBump(s, -vn, 60); } }
   }
   function passRings(s) {
     var rg = C.rings[s.next]; if (!rg) return;
@@ -3810,39 +3894,84 @@ window.RubenLB = (function () {
     }
   }
 
-  // ---- the freeze ray: straight out of the nose; it locks onto a ship close to the crosshair, unless a rock is in the way ----
-  function aimFreeze(s) {
-    fwdOf(s, _f); var best = null;
-    ships.forEach(function (t) {
-      if (t === s || t.finished || t.left || t.frozen > 0 || t.frozenNet > 0 || t.frozenShown > 0 || t.immune > 0) return;      // (no re-freezing a ship just thawed)
-      _d.copy(t.pos).sub(s.pos); var dist = _d.length(); if (dist > 700) return;
-      var along = _d.dot(_f); if (along <= 5) return;
-      var perp = Math.sqrt(Math.max(0, dist * dist - along * along)), allow = Math.max(5, along * 0.045);      // about 2.5 degrees of help
-      if (perp > allow) return;
-      if (!best || along < best.along) best = { t: t, along: along };
+  // a rock's size for bumping into: bigger while it's in an ice ball
+  function rockR(i) { var r = F.size[i] * F.ps[i] * 0.95; return F.iceUntil[i] > raceT ? Math.max(r, F.size[i] * 1.3 + 4) : r; }
+  function takeBoost(s) {
+    if (s.boosts >= MAX_BOOST) return;
+    for (var j = 0; j < BOOST.length; j++) {
+      if (s.boostTk[j] > 0) continue;
+      var p = BOOST[j].p, dx = s.pos.x - p[0], dy = s.pos.y - p[1], dz = s.pos.z - p[2];
+      if (dx * dx + dy * dy + dz * dz < 72) { s.boosts++; s.boostTk[j] = 15; onBoostCell(s); if (s.boosts >= MAX_BOOST) return; }
+    }
+  }
+  function useBoost(s) {
+    if (s.boosts < 1 || s.boostT > 0 || s.finished || s.frozen > 0 || state !== 'race') return false;
+    s.boosts--; s.boostT = BOOST_S; return true;
+  }
+
+  // ---- freeze rockets: fly straight from the nose and go off near the first thing they meet (a ship or a rock),
+  // wrapping it in a big ball of ice for 5 seconds. Any other ship caught in the blast is frozen too. ----
+  var ROCKET_V = 240, ROCKET_LIFE = 4, NEAR_SHIP = 7, BLAST_R = 14, ROCKETS = [], rocketSeq = 0;
+  function launchRocket(s) {
+    if (s.ice < 1 || s.fireCd > 0 || s.finished || s.frozen > 0) return null;
+    s.ice--; s.fireCd = 0.8;
+    var f = fwdOf(s, new THREE.Vector3()), p = s.pos.clone().addScaledVector(f, 6);
+    if (s === me) p.add(new THREE.Vector3(0, -1.4, 0).applyQuaternion(s.q));
+    var r = { id: s.idx * 1000 + (++rocketSeq % 1000), owner: s, pos: p, vel: f.multiplyScalar(ROCKET_V + Math.max(0, s.vel.dot(f))), life: ROCKET_LIFE, auth: true, mesh: null };
+    ROCKETS.push(r); return r;
+  }
+  function stepRockets(dt) {
+    for (var k = ROCKETS.length - 1; k >= 0; k--) {
+      var r = ROCKETS[k]; r.pos.addScaledVector(r.vel, dt); r.life -= dt;
+      if (!r.auth) { if (r.life < -0.5) dropRocket(r); continue; }        // someone else's rocket: their game says where it goes off
+      var hit = null;
+      for (var j = 0; j < ships.length && !hit; j++) { var t = ships[j]; if (t !== r.owner && !t.left && !t.finished && t.pos.distanceTo(r.pos) < NEAR_SHIP) hit = { kind: 1, what: t.idx }; }
+      if (!hit) for (var i = 0; i < F.n; i++) {
+        if (F.tier[i] > 3) continue;
+        var rr = rockR(i) + 1.5, dx = r.pos.x - F.px[i]; if (dx > rr || dx < -rr) continue;
+        var dy = r.pos.y - F.py[i]; if (dy > rr || dy < -rr) continue;
+        var dz = r.pos.z - F.pz[i]; if (dz > rr || dz < -rr) continue;
+        if (dx * dx + dy * dy + dz * dz < rr * rr && (F.ps[i] > 0.15 || F.iceUntil[i] > raceT)) { hit = { kind: 2, what: i }; break; }
+      }
+      if (!hit && r.life <= 0) hit = { kind: 0, what: -1 };
+      if (hit) blastRocket(r, hit.kind, hit.what);
+    }
+  }
+  // the blast: who's caught (any ship near it, not the one that fired), and the ice ball
+  function blastRocket(r, kind, what) {
+    var hits = [];
+    if (kind) ships.forEach(function (t) {
+      if (t === r.owner || t.left || t.finished || t.frozen > 0 || t.frozenNet > 0 || t.frozenShown > 0 || t.immune > 0) return;
+      if ((kind === 1 && t.idx === what) || t.pos.distanceTo(r.pos) < BLAST_R) hits.push(t.idx);
     });
-    if (best && blocked(s.pos, best.t.pos)) best = null;
+    blastAt(r, kind, what, r.pos, hits);
+    onBlast(r, kind, what, hits);
+  }
+  function blastAt(r, kind, what, p, hits) {         // (also used when another player's game reports a blast)
+    if (kind === 2 && F.iceUntil[what] <= raceT) F.iceUntil[what] = raceT + FREEZE_S;
+    hits.forEach(function (idx) { var t = ships[idx]; if (t) catchShip(t, r ? r.owner : null); });
+    showBlast(p, kind, what, hits);
+    if (r) dropRocket(r);
+  }
+  function catchShip(t, by) {
+    if (t === me) { freezeShip(me); onFrozen(me, by); }
+    else if (!t.remote) freezeShip(t);
+    else t.frozenShown = FREEZE_S;
+  }
+  function dropRocket(r) { var i = ROCKETS.indexOf(r); if (i >= 0) ROCKETS.splice(i, 1); if (r.mesh) { scene.remove(r.mesh); r.mesh = null; } }
+  function freezeShip(t) { if (!t.finished) { t.frozen = FREEZE_S; t.boostT = 0; if (t.vel.length() > VMAX) t.vel.setLength(VMAX); } }     // (it keeps its speed and heading)
+  // where a ship would be worth firing at (for the crosshair, and the bots): close to the line of the nose
+  function inSights(s, maxDist, slack) {
+    var f = fwdOf(s, _f), best = null;
+    ships.forEach(function (t) {
+      if (t === s || t.finished || t.left || t.frozen > 0 || t.frozenNet > 0 || t.frozenShown > 0 || t.immune > 0) return;
+      _d.copy(t.pos).sub(s.pos); var dist = _d.length(); if (dist > maxDist) return;
+      var along = _d.dot(f); if (along <= 10) return;
+      var perp = Math.sqrt(Math.max(0, dist * dist - along * along));
+      if (perp < Math.max(NEAR_SHIP, along * slack) && (!best || along < best.along)) best = { t: t, along: along };
+    });
     return best && best.t;
   }
-  function blocked(a, b) {
-    var dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= L; dy /= L; dz /= L;
-    for (var i = 0; i < F.n; i++) {
-      if (F.tier[i] > 3) continue;
-      var rx = F.px[i] - a.x, ry = F.py[i] - a.y, rz = F.pz[i] - a.z, t = rx * dx + ry * dy + rz * dz;
-      if (t <= 0 || t >= L) continue;
-      var px = rx - dx * t, py = ry - dy * t, pz = rz - dz * t, r = F.size[i] * F.ps[i] * 0.8;
-      if (px * px + py * py + pz * pz < r * r) return true;
-    }
-    return false;
-  }
-  // fire: uses a crystal whether it hits or not. Returns the target hit (or null), and the beam's far end
-  function fireFreeze(s) {
-    if (s.ice < 1 || s.fireCd > 0 || s.finished || s.frozen > 0) return null;
-    s.ice--; s.fireCd = 0.7;
-    var t = aimFreeze(s), end = t ? t.pos.clone() : s.pos.clone().addScaledVector(fwdOf(s, new THREE.Vector3()), 600);
-    return { target: t, end: end };
-  }
-  function freezeShip(t) { if (!t.finished) { t.frozen = FREEZE_S; t.vel.set(0, 0, 0); } }
 
   // ---- the bots: fly for the next ring, line up to pass through it, steer round rocks, grab ice, and shoot ----
   function botThink(s, dt, acc) {
@@ -3865,6 +3994,8 @@ window.RubenLB = (function () {
     var after = C.rings[s.next + 1], sharp = 0;
     if (after && dist < 220) { var d2 = new THREE.Vector3(after.c[0] - rg.c[0], after.c[1] - rg.c[1], after.c[2] - rg.c[2]).normalize(); sharp = clamp((1 - d2.dot(n)) * 1.4, 0, 1); }
     var vd = s.top * lerp(1, 0.55, sharp * smooth(1 - dist / 220)) * (side > 0 ? 0.6 : 1);
+    if (s.boosts > 0 && s.boostT <= 0 && dist > 420 && side <= 0 && s.stun <= 0 && Math.random() < dt * 0.6) useBoost(s);      // a long clear stretch: boost
+    vd *= s.boostT > 0 ? BOOST_K : 1;
     acc.copy(to).multiplyScalar(vd).sub(s.vel).multiplyScalar(1.6);
     // rocks ahead: push away from the ones the ship would clip
     var sp = s.vel.length();
@@ -3886,7 +4017,7 @@ window.RubenLB = (function () {
       acc.add(push);
     }
     if (s.unstick > 0) { s.unstick -= dt; if (s.away) acc.addScaledVector(s.away, s.acc * 1.5); }      // just hit a rock: back off it first
-    var lim = s.acc; if (acc.length() > lim) acc.setLength(lim);
+    var lim = s.acc * (s.stun > 0 ? 0.3 : 1); if (acc.length() > lim) acc.setLength(lim);
     s.thrustAmt = acc.length() / lim;
     // turn the nose where it's going
     _m.lookAt(new THREE.Vector3(0, 0, 0), to.clone().multiplyScalar(-1).negate(), _u.set(0, 1, 0).applyQuaternion(s.q));
@@ -3895,8 +4026,8 @@ window.RubenLB = (function () {
     s.aiFire -= dt;
     if (s.ice > 0 && s.aiFire <= 0) {
       s.aiFire = lerp(0.5, 1.2, Math.random());
-      var tgt = Math.random() < 0.2 && aimFreeze(s);
-      if (tgt && tgt.pos.distanceTo(s.pos) < 350 && progressOf(tgt) > progressOf(s) - 150) botShoot(s);          // bots only bother shooting at ships ahead of them
+      var tgt = Math.random() < 0.15 && inSights(s, 380, 0.03);
+      if (tgt && progressOf(tgt) > progressOf(s) - 150) botShoot(s);          // bots only bother shooting at ships ahead of them
     }
   }
   function progressOf(s) {               // how far round the course (for the standings)
@@ -3911,7 +4042,9 @@ window.RubenLB = (function () {
   // the empty seats and starts the race. The live server passes along numbers only:
   //   [1, ...]  my ship (10 a second)              [2, racing, bots]  the organizer is here (once a second)
   //   [3, delay, seed, bots, h1, h2, ...]  start   [4, ms, racer]     a racer finished
-  //   [5, stamp, n, ...]  the organizer's bots     [6, shooter, target, x, y, z]  a freeze ray shot (target -1: a miss)
+  //   [5, stamp, n, ...]  the organizer's bots
+  //   [7, rocket, shooter, x, y, z, vx, vy, vz]  a freeze rocket fired
+  //   [8, rocket, kind, what, x, y, z, n, ships...]  it went off (kind 0: nothing, 1: a ship, 2: a rock; what: which), and who was caught
   //   [40-42]  the radio
   // =====================================================================
   var NET = { ws: null, open: false, you: '', others: {}, code: '', host: false, hostId: '', hostSeen: 0, hostRacing: false, hostBots: 0, opened: 0, sendT: 0, botT: 0, beaconT: 0 };
@@ -3990,14 +4123,16 @@ window.RubenLB = (function () {
         var fs = ships[d[2] | 0]; if (!fs) return;
         if (fs.bot && id !== NET.hostId) return; if (!fs.bot && fs.id !== id) return;
         if (!fs.finished) { fs.finished = true; fs.finishT = d[1] / 1000; fs.next = C.rings.length; onFinish(fs, true); }
-      } else if (type === 6) {
-        var sh = ships[d[1] | 0], tg = d[2] >= 0 ? ships[d[2] | 0] : null; if (!sh) return;
-        if (sh.bot ? id !== NET.hostId : sh.id !== id) return;
-        showBeam(sh, tg ? null : new THREE.Vector3(d[3], d[4], d[5]), tg);
-        if (tg === me) { freezeShip(me); onFrozen(me, sh); }
-        else if (tg && tg.bot && NET.host) freezeShip(tg);
-        else if (tg) tg.frozenShown = FREEZE_S;
-        if (tg) sfx('freezeHit', tg.pos);
+      } else if (type === 7) {
+        var sh = ships[d[2] | 0]; if (!sh || (sh.bot ? id !== NET.hostId : sh.id !== id)) return;
+        var rk = { id: d[1] | 0, owner: sh, pos: new THREE.Vector3(d[3], d[4], d[5]), vel: new THREE.Vector3(d[6], d[7], d[8]), life: ROCKET_LIFE, auth: false, mesh: null };
+        rk.pos.addScaledVector(rk.vel, NET_DELAY * 0.5); ROCKETS.push(rk);
+        if (me && sh.pos.distanceTo(me.pos) < 500) sfx('launch', sh.pos, 0.6);
+      } else if (type === 8) {
+        var rid = d[1] | 0, own = ships[Math.floor(rid / 1000)]; if (!own || (own.bot ? id !== NET.hostId : own.id !== id)) return;
+        var rk2 = ROCKETS.filter(function (x) { return x.id === rid && !x.auth; })[0] || null, n = d[7] | 0, hits = d.slice(8, 8 + n).map(function (x) { return x | 0; });
+        if (rk2) rk2.pos.set(d[4], d[5], d[6]);
+        blastAt(rk2 || { owner: own }, d[2] | 0, d[3] | 0, new THREE.Vector3(d[4], d[5], d[6]), hits.filter(function (k) { var t = ships[k]; return t && (t === me || (t.bot && NET.host) || t.remote); }));
       }
       return;
     }
@@ -4044,7 +4179,7 @@ window.RubenLB = (function () {
       if (NET.sendT <= 0) {
         NET.sendT = 0.1;
         netSend('s' + [1, r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r4(me.q.x), r4(me.q.y), r4(me.q.z), r4(me.q.w), r2(me.vel.x), r2(me.vel.y), r2(me.vel.z),
-          me.next, r2(me.frozen), netStamp(), r2(me.thrustAmt)].join(','));
+          me.next, r2(me.frozen), netStamp(), me.boostT > 0 ? 2 : r2(me.thrustAmt)].join(','));
       }
       if (NET.host) {
         NET.botT -= dt;
@@ -4080,7 +4215,7 @@ window.RubenLB = (function () {
   var BOT_NAMES = ['Nova', 'Comet', 'Orbit', 'Quasar', 'Pulsar', 'Vega', 'Astro', 'Nebula', 'Zephyr', 'Ion'];
   var isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   var KEYS = { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0, rl: 0, rr: 0 };
-  var beams = [];
+  var baseFov = 74;
 
   function myName() { var u = window.RubenAuth && RubenAuth.user && RubenAuth.user(); return (u && (u.name || u.display_name)) || 'You'; }
   function showPanel(which) {
@@ -4095,9 +4230,10 @@ window.RubenLB = (function () {
   function startRace(mode, seed, bots, humans, delay) {
     audio();
     raceMode = mode;
-    C = makeCourse(seed); F = makeField(C); ICE = makeIce(C);
+    C = makeCourse(seed); F = makeField(C); ICE = makeIce(C); BOOST = makeBoost(C);
     placeRocks(F, -delay);
-    buildRocks(F); buildRings(C); buildStation(C); buildIce(ICE);
+    buildRocks(F); buildRings(C); buildStation(C); buildIce(ICE); buildBoost(BOOST);
+    ROCKETS.slice().forEach(dropRocket); ICEBALLS.forEach(function (b) { scene.remove(b.m); }); ICEBALLS = [];
     clearShips();
     var list = [];
     if (mode === 'solo') list.push({ id: 'me', name: myName() });
@@ -4112,9 +4248,9 @@ window.RubenLB = (function () {
       if (o.id === 'me' || (mode === 'group' && o.id === NET.you)) me = s;
       else { s.mesh = makeShip(s.color); scene.add(s.mesh); s.tag = nameTag(s.name, s.color); scene.add(s.tag); }
     });
-    raceT = -delay; firstFinish = 0; resultsAt = 0; beams.forEach(function (b) { scene.remove(b.m); }); beams = [];
+    raceT = -delay; firstFinish = 0; resultsAt = 0;
     for (var k in KEYS) KEYS[k] = 0;
-    state = 'count'; showPanel(null); hint(isTouch ? 'Drag: steer · left thumb: slide up/down/sideways · ❄ FIRE' : 'Mouse: steer · W/S: slide up/down · A/D: slide left/right · click or Space: freeze ray', 6);
+    state = 'count'; showPanel(null); hint(isTouch ? 'Drag: steer · left thumb: slide · ❄ rocket · ⚡ boost' : 'Mouse: steer · W/S: up/down · A/D: left/right · click: freeze rocket · SPACE: boost', 6);
     if (!isTouch && lookMode === 'lock') requestLock(false);
     try { if (window.google && google.script && google.script.run && RubenAuth.token && RubenAuth.token()) google.script.run.withFailureHandler(function () {}).lbFunPlay(RubenAuth.token(), 'space'); } catch (e) {}
     lastCount = 99;
@@ -4135,41 +4271,73 @@ window.RubenLB = (function () {
     else if (s.mesh && me && s.pos.distanceTo(me.pos) < 150) sfx('bump', s.pos, 0.3);
   }
   function onRing(s, i) { if (s === me) { sfx('ring'); pop(i + 1 < RINGS ? 'Ring ' + (i + 1) + ' / ' + RINGS : 'Last ring! Now dock at the station', i + 1 < RINGS ? '' : 'gold'); } }
-  function onIce(s) { if (s === me) { sfx('ice'); pop('❄ Ice crystal (' + s.ice + '/' + MAX_ICE + ')', 'ice small'); } }
+  function onIce(s) { if (s === me) { sfx('ice'); pop('❄ Freeze rocket (' + s.ice + '/' + MAX_ICE + ')' + (isTouch ? '' : ' · click to fire'), 'ice small'); } }
+  function onBoostCell(s) { if (s === me) { sfx('cell'); pop('⚡ Booster (' + s.boosts + '/' + MAX_BOOST + ')' + (isTouch ? '' : ' · SPACE to boost'), 'boostp small'); } }
   function onFinish(s, fromNet) {
     if (!firstFinish) firstFinish = raceT;
     if (s === me) { sfx('finish'); var p = standings().filter(function (x) { return x.finished; }).length; pop('Docked! ' + ordinal(p) + ' place · ' + fmtTime(s.finishT), 'gold big'); resultsAt = now + 3.5; if (document.pointerLockElement) document.exitPointerLock(); }
     if (raceMode === 'group' && !fromNet && (s === me || (s.bot && NET.host))) netSend('s' + [4, Math.round(s.finishT * 1000), s.idx].join(','));
     if (state === 'results') renderResults();
   }
-  function onFrozen(s, by) { if (s === me) { sfx('frozen'); pop('❄ FROZEN by ' + by.name + '!', 'ice big'); } }
+  function onFrozen(s, by) { if (s === me) { sfx('frozen'); pop('❄ FROZEN by ' + (by ? by.name : 'a freeze rocket') + '!', 'ice big'); } }
   function botShoot(s) {
-    var r = fireFreeze(s); if (!r) return;
-    showBeam(s, r.end, r.target);
-    if (r.target) { if (r.target === me) { freezeShip(me); onFrozen(me, s); } else if (!r.target.remote) freezeShip(r.target); else r.target.frozenShown = FREEZE_S; sfx('freezeHit', r.target.pos); }
-    if (raceMode === 'group' && NET.host) netSend('s' + [6, s.idx, r.target ? r.target.idx : -1, r2(r.end.x), r2(r.end.y), r2(r.end.z)].join(','));
+    var r = launchRocket(s); if (!r) return;
+    if (me && s.pos.distanceTo(me.pos) < 500) sfx('launch', s.pos, 0.6);
+    if (raceMode === 'group' && NET.host) sendLaunch(r);
   }
   function myShoot() {
     if (!me || state !== 'race') return;
-    if (me.ice < 1) { if (me.fireCd <= 0) { me.fireCd = 0.4; sfx('empty'); pop('No ice: fly through an ice crystal to charge the freeze ray', 'small'); } return; }
-    var r = fireFreeze(me); if (!r) return;
-    showBeam(me, r.end, r.target); sfx('zap');
-    if (r.target) {
-      pop('❄ Hit! ' + r.target.name + ' is frozen', 'ice');
-      if (!r.target.remote) freezeShip(r.target); else r.target.frozenShown = FREEZE_S;
-      sfx('freezeHit', r.target.pos);
-    }
-    if (raceMode === 'group') netSend('s' + [6, me.idx, r.target ? r.target.idx : -1, r2(r.end.x), r2(r.end.y), r2(r.end.z)].join(','));
+    if (me.ice < 1) { if (me.fireCd <= 0) { me.fireCd = 0.4; sfx('empty'); pop('No freeze rockets: fly through an ice crystal to get one', 'small'); } return; }
+    var r = launchRocket(me); if (!r) return;
+    sfx('launch');
+    if (raceMode === 'group') sendLaunch(r);
   }
-  // the beam: a bright blue bolt from the shooter's nose to the target (or off into space)
-  var BEAM_GEO = null;
-  function showBeam(s, end, target) {
-    if (!BEAM_GEO) { BEAM_GEO = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true); BEAM_GEO.translate(0, 0.5, 0); BEAM_GEO.rotateX(Math.PI / 2); }
-    var from = s.pos.clone(); if (s === me) from.add(new THREE.Vector3(0, -1.6, -2).applyQuaternion(me.q));
-    var to = target ? target.pos.clone() : end.clone(), m = new THREE.Mesh(BEAM_GEO, new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-    m.position.copy(from); m.lookAt(to); m.scale.set(0.35, 0.35, from.distanceTo(to));
-    scene.add(m); beams.push({ m: m, t: 0.45 });
-    if (s !== me && me && s.pos.distanceTo(me.pos) < 500) sfx('zap', s.pos, 0.5);
+  function myBoost() {
+    if (!me) return;
+    if (me.boosts < 1) { if (state === 'race' && me.boostT <= 0) { sfx('empty'); pop('No boosters: fly through an orange fuel cell to get one', 'small'); } return; }
+    if (useBoost(me)) { sfx('boost'); pop('⚡ BOOST!', 'boostp'); }
+  }
+  function sendLaunch(r) { netSend('s' + [7, r.id, r.owner.idx, r2(r.pos.x), r2(r.pos.y), r2(r.pos.z), r2(r.vel.x), r2(r.vel.y), r2(r.vel.z)].join(',')); }
+  // a rocket of ours (or, for the organizer, a bot's) went off: tell everyone, and say what happened
+  function onBlast(r, kind, what, hits) {
+    if (raceMode === 'group' && (r.owner === me || (r.owner.bot && NET.host)))
+      netSend('s' + [8, r.id, kind, what, r2(r.pos.x), r2(r.pos.y), r2(r.pos.z), hits.length].concat(hits).join(','));
+    if (r.owner === me) {
+      var names = hits.map(function (k) { return ships[k].name; });
+      if (names.length) pop('❄ Hit! ' + names.join(' and ') + (names.length > 1 ? ' are' : ' is') + ' frozen', 'ice');
+      else if (kind === 2) pop('❄ You froze an asteroid', 'ice small');
+    }
+  }
+  // the blast: a burst of ice, and an ice ball round whatever was caught (it follows the ship or rock for 5 s)
+  var ICEBALLS = [];
+  function showBlast(p, kind, what, hits) {
+    if (!scene) return;
+    var flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('#dff8ff'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    flash.position.copy(p); flash.scale.set(22, 22, 1); flash.material.opacity = 0.8; scene.add(flash); ICEBALLS.push({ m: flash, flash: true, t: 0.4 });
+    function ball(follow, r) { var m = makeIceBall(), b = { m: m, follow: follow, r: r, t: FREEZE_S, age: 0 }; m.scale.setScalar(0.1); scene.add(m); ICEBALLS.push(b); return b; }
+    if (kind === 2 && what >= 0) ball({ rock: what }, F.size[what] * 1.3 + 4);
+    hits.forEach(function (k) { if (ships[k] && ships[k] !== me) ball({ ship: ships[k] }, 8); });
+    if (kind === 0 && !hits.length) ball({ at: p.clone() }, 5).t = 1.2;
+    if (me) sfx('blast', p, 1);
+  }
+  function drawIceBalls(dt) {
+    for (var i = ICEBALLS.length - 1; i >= 0; i--) {
+      var b = ICEBALLS[i]; b.t -= dt;
+      if (b.flash) { b.m.material.opacity = Math.max(0, b.t / 0.4) * 0.8; b.m.scale.setScalar(22 + (0.4 - b.t) * 70); }
+      else {
+        b.age += dt; var f = b.follow, grow = Math.min(1, b.age / 0.25), fade = Math.min(1, b.t / 0.4);
+        if (f.ship) b.m.position.copy(f.ship.pos); else if (f.rock !== undefined) b.m.position.set(F.px[f.rock], F.py[f.rock], F.pz[f.rock]); else b.m.position.copy(f.at);
+        b.m.scale.setScalar(b.r * grow * (0.6 + 0.4 * fade)); b.m.rotation.y += dt * 0.3; b.m.children[0].material.opacity = 0.72 * fade;
+      }
+      if (b.t <= 0) { scene.remove(b.m); ICEBALLS.splice(i, 1); }
+    }
+  }
+  function drawRockets() {
+    ROCKETS.forEach(function (r) {
+      if (!r.mesh) { r.mesh = makeRocket(); scene.add(r.mesh); }
+      r.mesh.position.copy(r.pos); r.mesh.lookAt(_p.copy(r.pos).sub(r.vel));
+      r.mesh.children[2].scale.setScalar(3 + Math.random() * 1.5);
+    });
   }
 
   // ---- the main loop ----
@@ -4183,6 +4351,7 @@ window.RubenLB = (function () {
       if (raceT >= 0) { state = 'race'; sfx('go'); count('GO!'); setTimeout(function () { count(''); }, 700); }
     }
     placeRocks(F, raceT);
+    if (state === 'race' || state === 'results') stepRockets(dt);
     if (state === 'race' || state === 'results') {
       // me: thrusters from the keys (or the touch stick)
       if (me) {
@@ -4219,12 +4388,16 @@ window.RubenLB = (function () {
       if (!vis) return;
       s.mesh.position.copy(s.pos); s.mesh.quaternion.copy(s.q);
       var fr = s.remote ? (s.bot ? s.frozenNet : (s.frozenNet || s.frozenShown)) : s.frozen;
-      s.mesh.userData.ice.visible = fr > 0;
-      var fl = s.mesh.userData.flame, amt = fr > 0 ? 0 : (s.thrustAmt || 0); fl.scale.setScalar(2 + amt * 5 + Math.random() * 0.6); fl.material.opacity = 0.35 + amt * 0.65;
+      s.mesh.userData.ice.visible = false;
+      var fl = s.mesh.userData.flame, amt = fr > 0 ? 0 : (s.boostT > 0 ? 2 : (s.thrustAmt || 0)); fl.scale.setScalar(2 + amt * 5 + Math.random() * 0.6); fl.material.opacity = Math.min(1, 0.35 + amt * 0.65);
       var dist = s.pos.distanceTo(camera.position), sc = clamp(dist * 0.035, 1.6, 30);
       s.tag.position.copy(s.pos).add(new THREE.Vector3(0, 4 + sc * 0.4, 0).applyQuaternion(camera.quaternion)); s.tag.scale.set(sc * s.tag.userData.aspect, sc, 1);
     });
-    for (var i = beams.length - 1; i >= 0; i--) { var b = beams[i]; b.t -= dt; b.m.material.opacity = Math.max(0, b.t / 0.45); if (b.t <= 0) { scene.remove(b.m); beams.splice(i, 1); } }
+    drawRockets(); drawIceBalls(dt);
+    BOOSTMESH.forEach(function (g, j) { var on = !me || me.boostTk[j] <= 0; g.visible = on; if (on) { g.rotation.y = now * 1.4 + BOOST[j].spin; } });
+    // boosting: the view stretches a little
+    var wantFov = baseFov + (me && me.boostT > 0 ? 12 : 0); if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+    document.body.classList.toggle('boosting', !!(me && me.boostT > 0 && state === 'race'));
     // the cockpit: lit by the sun from wherever it is now
     var sunV = SUN.clone().applyQuaternion(camera.quaternion.clone().invert()); cockScene.userData.sun.position.copy(sunV);
     renderer.clear(); renderer.render(scene, camera); renderer.clearDepth(); renderer.render(cockScene, cockCam);
@@ -4253,9 +4426,11 @@ window.RubenLB = (function () {
     $('pos').textContent = ordinal(place) + ' / ' + st.length;
     $('ringN').textContent = me.next < RINGS ? '◯ Ring ' + (me.next + 1) + ' / ' + RINGS : me.finished ? '🏁 Docked' : '🛰 Dock at the station';
     $('spd').textContent = Math.round(me.vel.length()) + ' m/s';
-    var iceHtml = ''; for (var i = 0; i < MAX_ICE; i++) iceHtml += '<i class="' + (i < me.ice ? 'on' : '') + '">❄</i>'; $('ice').innerHTML = iceHtml;
-    $('iceNote').textContent = me.ice ? (isTouch ? 'tap ❄ to fire' : 'click to fire the freeze ray') : 'collect ice crystals to charge the freeze ray';
-    var lock = state === 'race' && me.ice > 0 && aimFreeze(me);
+    var iceHtml = ''; for (var i = 0; i < MAX_ICE; i++) iceHtml += '<i class="' + (i < me.ice ? 'on' : '') + '">❄</i>';
+    iceHtml += '<em></em>'; for (var b = 0; b < MAX_BOOST; b++) iceHtml += '<i class="bst' + (b < me.boosts ? ' on' : '') + (me.boostT > 0 && b === me.boosts ? ' burn' : '') + '">⚡</i>';
+    if ($('ice')._h !== iceHtml) { $('ice').innerHTML = iceHtml; $('ice')._h = iceHtml; }
+    $('iceNote').textContent = me.boostT > 0 ? '⚡ boosting: ' + me.boostT.toFixed(1) + ' s' : isTouch ? '❄ fire a freeze rocket · ⚡ boost' : 'click: freeze rocket · SPACE: booster';
+    var lock = state === 'race' && me.ice > 0 && inSights(me, 650, 0.02);
     $('cross').className = lock ? 'lock' : ''; $('cross').hidden = !(state === 'race' || state === 'count');
     // frozen: frost on the canopy
     $('frost').hidden = !(me.frozen > 0); if (me.frozen > 0) $('frostT').textContent = 'FROZEN ' + me.frozen.toFixed(1);
@@ -4305,10 +4480,11 @@ window.RubenLB = (function () {
     // right: ice, freeze ray, place
     cv = DASH.right.userData.cv; g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(10,26,40,0.92)'; roundRect(g, 4, 4, W - 8, H - 8, 14); g.fill(); g.strokeStyle = 'rgba(120,220,255,0.5)'; g.lineWidth = 3; g.stroke();
-    g.fillStyle = '#9fe8ff'; g.font = '600 18px Arial'; g.fillText('FREEZE RAY', 18, 30);
-    for (var k = 0; k < MAX_ICE; k++) { g.fillStyle = k < me.ice ? '#8fe6ff' : '#203848'; roundRect(g, 18 + k * 44, 44, 36, 36, 8); g.fill(); if (k < me.ice) { g.fillStyle = '#0a2a3a'; g.font = '700 24px Arial'; g.fillText('❄', 25 + k * 44, 71); } }
+    g.fillStyle = '#9fe8ff'; g.font = '600 17px Arial'; g.fillText('ROCKETS · BOOST', 18, 30);
+    for (var k = 0; k < MAX_ICE; k++) { g.fillStyle = k < me.ice ? '#8fe6ff' : '#203848'; roundRect(g, 18 + k * 34, 40, 28, 28, 6); g.fill(); if (k < me.ice) { g.fillStyle = '#0a2a3a'; g.font = '700 18px Arial'; g.fillText('❄', 23 + k * 34, 61); } }
+    for (var q = 0; q < MAX_BOOST; q++) { g.fillStyle = q < me.boosts ? '#ffb02e' : '#3a2a14'; roundRect(g, 18 + q * 34, 74, 28, 22, 6); g.fill(); if (q < me.boosts) { g.fillStyle = '#2a1600'; g.font = '700 15px Arial'; g.fillText('⚡', 25 + q * 34, 91); } }
     var st = standings(); g.fillStyle = '#e8fbff'; g.font = '700 34px Arial'; g.fillText(ordinal(st.indexOf(me) + 1), 170, 76);
-    g.fillStyle = me.ice ? '#52f502' : '#ff8a7a'; g.font = '600 15px Arial'; g.fillText(me.frozen > 0 ? 'FROZEN!' : me.ice ? 'READY' : 'NO ICE', 18, 110);
+    g.fillStyle = me.boostT > 0 ? '#ffb02e' : me.ice ? '#52f502' : '#ff8a7a'; g.font = '600 15px Arial'; g.fillText(me.frozen > 0 ? 'FROZEN!' : me.boostT > 0 ? 'BOOST ' + me.boostT.toFixed(1) : me.ice ? 'ARMED' : 'NO ROCKETS', 18, 118);
     DASH.right.userData.tex.needsUpdate = true;
   }
   function hexPath(g, x, y, rx, ry) { g.beginPath(); for (var i = 0; i < 6; i++) { var a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rx, y + Math.sin(a) * ry); } g.closePath(); }
@@ -4386,6 +4562,10 @@ window.RubenLB = (function () {
     else if (name === 'freezeHit') { noise(t, 0.6, 0.2 * vol, 'highpass', 4500); [1760, 2217, 2637].forEach(function (f, i) { tone('sine', f, f * 0.7, t + i * 0.05, 0.6, 0.06 * vol); }); }
     else if (name === 'frozen') { noise(t, 1.2, 0.25, 'highpass', 5000); for (var i = 0; i < 8; i++) noise(t + i * 0.09 + Math.random() * 0.05, 0.06, 0.18, 'bandpass', 3000 + Math.random() * 3000, 6); tone('sine', 300, 120, t, 1.0, 0.12); }
     else if (name === 'empty') { tone('square', 220, 160, t, 0.12, 0.08); }
+    else if (name === 'launch') { noise(t, 0.6, 0.3 * vol, 'bandpass', 900, 0.7).frequency.exponentialRampToValueAtTime(3500, t + 0.5); tone('sine', 140, 60, t, 0.3, 0.3 * vol); }
+    else if (name === 'blast') { noise(t, 0.9, 0.45 * vol, 'lowpass', 1400); tone('sine', 90, 35, t, 0.6, 0.4 * vol); noise(t + 0.05, 1.1, 0.2 * vol, 'highpass', 5200); [2637, 3136, 3951].forEach(function (f, i) { tone('sine', f, f * 0.8, t + 0.08 + i * 0.07, 0.7, 0.07 * vol); }); }
+    else if (name === 'boost') { var fb = noise(t, 1.4, 0.35, 'bandpass', 300, 0.8); fb.frequency.exponentialRampToValueAtTime(2200, t + 1.0); tone('sawtooth', 80, 240, t, 1.0, 0.14); tone('sine', 160, 480, t, 0.9, 0.12); }
+    else if (name === 'cell') { [523, 784, 1047].forEach(function (f, i) { tone('square', f, 0, t + i * 0.05, 0.3, 0.07); tone('triangle', f * 2, 0, t + i * 0.05, 0.3, 0.06); }); }
     else if (name === 'beep') { tone('sine', 660, 0, t, 0.22, 0.25); }
     else if (name === 'go') { tone('sine', 1320, 0, t, 0.5, 0.3); tone('triangle', 660, 0, t, 0.5, 0.15); }
     else if (name === 'finish') { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { tone('triangle', f, 0, t + i * 0.13, 0.32, 0.2); tone('sine', f / 2, 0, t + i * 0.13, 0.32, 0.12); }); }
@@ -4413,7 +4593,7 @@ window.RubenLB = (function () {
   // Controls: the mouse points the nose (pointer lock, as in Opex), keys fire the thrusters
   // =====================================================================
   var SENS = 0.0023, locked = false, lookMode = 'lock', lockFails = 0, lockByClick = false, drag = null;
-  function look(dx, dy, k) { if (!me || me.finished || (state !== 'race' && state !== 'count')) return; turnShip(me, -dx * k, -dy * k * (invertY ? -1 : 1)); }
+  function look(dx, dy, k) { if (!me || me.finished || me.frozen > 0 || (state !== 'race' && state !== 'count')) return; turnShip(me, -dx * k, -dy * k * (invertY ? -1 : 1)); }      // (frozen: the controls are locked)
   var invertY = false; try { invertY = localStorage.getItem('spaceInvert') === '1'; } catch (e) {}
   function requestLock(byClick) {
     if (!canvas.requestPointerLock || isTouch) { lookMode = isTouch ? 'touch' : 'drag'; return; }
@@ -4451,7 +4631,8 @@ window.RubenLB = (function () {
     if (typing(e) || document.querySelector('.rga-modal:not([hidden])')) return;
     var k = KEYMAP[e.code];
     if (k && (state === 'race' || state === 'count')) { KEYS[k] = 1; e.preventDefault(); return; }
-    if ((e.code === 'KeyF' || e.code === 'Space') && (state === 'race' || state === 'count')) { if (!e.repeat && state === 'race') myShoot(); e.preventDefault(); }
+    if (e.code === 'KeyF' && state === 'race' && !e.repeat) { myShoot(); e.preventDefault(); }
+    if (e.code === 'Space' && (state === 'race' || state === 'count')) { if (!e.repeat && state === 'race') myBoost(); e.preventDefault(); }
     if (e.code === 'KeyM' && !e.repeat) setSound(!soundOn);
     if (e.code === 'Escape' && (state === 'race' || state === 'count') && !locked) { if ($('pause').hidden) $('pause').hidden = false; }
   });
@@ -4472,12 +4653,13 @@ window.RubenLB = (function () {
   function touchEnd(e) { if (e.pointerId === touchMove.id) { touchMove.id = null; touchMove.active = false; touchMove.x = touchMove.y = 0; $('stick').hidden = true; $('stickKnob').style.transform = ''; } delete touchLook[e.pointerId]; }
   canvas.addEventListener('pointerup', touchEnd); canvas.addEventListener('pointercancel', touchEnd);
   $('fireBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); myShoot(); });
+  $('boostBtn').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); myBoost(); });
   if (isTouch) { $('invBtn').hidden = true; document.body.classList.add('touch'); $('howto').innerHTML = '<span class="keys">Drag</span> steer &nbsp;·&nbsp; <span class="keys">Left thumb</span> slide up, down and sideways &nbsp;·&nbsp; <span class="keys">❄</span> freeze ray'; }
 
   function resize() {
     if (!renderer) return;
     var w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = w / h < 0.9 ? 92 : 74; camera.updateProjectionMatrix();
+    camera.aspect = w / h; baseFov = camera.fov = w / h < 0.9 ? 92 : 74; camera.updateProjectionMatrix();
     cockCam.aspect = w / h; cockCam.fov = camera.fov; cockCam.updateProjectionMatrix(); layoutCockpit();
   }
   window.addEventListener('resize', resize);
@@ -4519,7 +4701,7 @@ window.RubenLB = (function () {
   var menuShip = null;
   try {
     init3D();
-    C = makeCourse(4242); F = makeField(C); ICE = makeIce(C); placeRocks(F, 0); buildRocks(F); buildRings(C); buildStation(C); buildIce(ICE);
+    C = makeCourse(4242); F = makeField(C); ICE = makeIce(C); BOOST = makeBoost(C); placeRocks(F, 0); buildRocks(F); buildRings(C); buildStation(C); buildIce(ICE); buildBoost(BOOST);
     var demo = newShip({ id: 'demo', idx: 0 }); placeOnGrid(demo); demo.pos.add(new THREE.Vector3(0, 0, 0)); ships = []; menuShip = demo;
   } catch (e) {
     if (window.console) console.error('Space Race 3D:', e); renderer = null;
