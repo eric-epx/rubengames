@@ -212,7 +212,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-30c';
+const SITE_VERSION = '2026-12-30d';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -647,6 +647,7 @@ const API = {
   async prefsSet(c, token, prefs) {
     const s = await c.session(token), out = {};
     for (const k of ['msg', 'req', 'inv']) { const v = String(prefs && prefs[k] || ''); out[k] = NOTIF_SOUNDS.includes(v) ? v : NOTIF_DEFAULT[k]; }
+    if (prefs && prefs.off) out.off = 1;          // (every notification sound off, keeping the sounds picked for later)
     await c.run('INSERT INTO prefs (player_id, data) VALUES (?, ?) ON CONFLICT (player_id) DO UPDATE SET data = excluded.data', s.id, JSON.stringify(out));
     return out;
   },
@@ -675,6 +676,30 @@ const API = {
     return { ok: true };
   },
 
+  /** Friend Suggestions: friends of your friends you aren't connected to yet, the ones who know the most of your friends first.
+   *  Only names and how many friends you share (never emails); players in Privacy Mode are left out. */
+  async friendSuggest(c, token) {
+    const s = await c.session(token), me = s.id;
+    const mine = await c.all("SELECT CASE WHEN a = ? THEN b ELSE a END AS id FROM friends WHERE (a = ? OR b = ?) AND status = 'friends'", me, me, me);
+    if (!mine.length) return [];
+    const known = new Set((await c.all('SELECT CASE WHEN a = ? THEN b ELSE a END AS id FROM friends WHERE a = ? OR b = ?', me, me, me)).map(r => r.id)); known.add(me);
+    const ids = mine.slice(0, 200).map(r => r.id), q = ids.map(() => '?').join(',');
+    const rows = await c.all("SELECT a, b FROM friends WHERE status = 'friends' AND (a IN (" + q + ') OR b IN (' + q + '))', ...ids, ...ids);
+    const mutual = new Map(), mineSet = new Set(ids);
+    for (const r of rows) for (const [x, y] of [[r.a, r.b], [r.b, r.a]]) {
+      if (!mineSet.has(x) || known.has(y)) continue;          // (x is my friend; y is someone they know that I don't)
+      if (!mutual.has(y)) mutual.set(y, new Set()); mutual.get(y).add(x);
+    }
+    const top = [...mutual.entries()].sort((p, q2) => q2[1].size - p[1].size).slice(0, 40);
+    if (!top.length) return [];
+    const need = [...new Set(top.flatMap(([y, xs]) => [y, ...xs]))], q3 = need.map(() => '?').join(',');
+    const ps = await c.all('SELECT p.id, p.username, p.display_name, pv.since AS priv FROM players p LEFT JOIN privacy pv ON pv.player_id = p.id WHERE p.id IN (' + q3 + ')', ...need);
+    const by = new Map(ps.map(p => [p.id, p]));
+    return top.filter(([y]) => by.has(y) && !by.get(y).priv).slice(0, 12).map(([y, xs]) => ({
+      u: by.get(y).username, n: by.get(y).display_name, m: xs.size,
+      via: [...xs].map(x => by.get(x)).filter(Boolean).map(p => p.display_name).sort().slice(0, 3)
+    })).sort((p, q2) => q2.m - p.m || String(p.n).localeCompare(String(q2.n)));
+  },
   /** Unfriend, or take back a request. */
   async friendRemove(c, token, who) {
     const s = await c.session(token), p = await c.playerByUser(who), r = await c.friendRow(s.id, p.id);

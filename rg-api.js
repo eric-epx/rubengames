@@ -6,7 +6,7 @@
   var API_URL = '/api';
   var FUNCS = ['authList', 'authSignUp', 'authSignIn', 'authMe', 'authChangePassword', 'avSet',
                'authPinState', 'authSetPin', 'authRecoverStart', 'authRecover',
-               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatRename', 'chatLeave', 'chatMessages', 'chatSend', 'chatEdit', 'chatReact', 'chatInvite', 'gameInvite', 'inviteReply', 'inviteClose', 'inviteHistory', 'inviteNote', 'lobbySay', 'lobbyRead', 'problemReport', 'problemMine', 'apProblems', 'apProblemReply', 'apProblemDelete', 'apSetRadio', 'lzHost', 'lzJoin', 'lzView', 'lzStart', 'lzAct', 'lzLeave', 'lzAgain', 'lzBot', 'lzSetup', 'apScoresOf', 'apPurgeScores', 'prefsSet', 'privacySet',
+               'msgState', 'friendRequest', 'friendRespond', 'friendRemove', 'chatOpen', 'chatAdd', 'chatRename', 'chatLeave', 'chatMessages', 'chatSend', 'chatEdit', 'chatReact', 'chatInvite', 'gameInvite', 'inviteReply', 'inviteClose', 'inviteHistory', 'inviteNote', 'lobbySay', 'lobbyRead', 'problemReport', 'problemMine', 'apProblems', 'apProblemReply', 'apProblemDelete', 'apSetRadio', 'lzHost', 'lzJoin', 'lzView', 'lzStart', 'lzAct', 'lzLeave', 'lzAgain', 'lzBot', 'lzSetup', 'friendSuggest', 'apScoresOf', 'apPurgeScores', 'prefsSet', 'privacySet',
                'lbInit', 'lbBoard', 'lbSetName', 'lbStartRun', 'lbSubmitScore', 'lbCancelRun', 'lbFunPlay',
                'apStatus', 'apPing', 'apLogin', 'apData', 'apRename', 'apDelete', 'apEraseAll', 'apChangePassword', 'apImport', 'apResetPin', 'apUnlock'];
   function call(fn, args, ok, fail) {
