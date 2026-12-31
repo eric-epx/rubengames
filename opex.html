@@ -9,7 +9,7 @@
 <meta property="og:title" content="Opex · Ruben Games"><meta property="og:description" content="Paintball capture the flag on four courses: stone castles in the pines, a wild west town, a burned-out boneyard and a moon city of glass towers and catwalks. Pick up paint grenades and rockets. Play with friends or against bots."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=20"></script>
+<script src="rg-api.js?v=21"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -145,6 +145,27 @@
     height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
     display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
   @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
+  /* the lobby set-up, the same in every multiplayer game: the number of players first, then the bots' skill */
+  .rgSetup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px auto 12px; }
+  .rgRow { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; }
+  .rgRow .lbl { font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; opacity: .9; margin: 0; }
+  .rgRow .rgStep.rgStep { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font: 700 26px/1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  .rgRow .rgStep:disabled { opacity: .35; cursor: default; }
+  .rgRow #nVal { min-width: 1.4em; text-align: center; font-size: 32px; line-height: 1; }
+  .rgRow #nSub { font-size: 15px; font-weight: 500; opacity: .8; }
+  .rgRow #nSub:empty { display: none; }
+  .rgSkill { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .rgSkill button.rgSkill, .rgSkill button { font: 600 15px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; padding: 7px 13px; min-width: 0; height: auto; border-radius: 999px; opacity: .45; box-shadow: none; }
+  .rgSkill button.on { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .rgSetup.ro .rgStep { visibility: hidden; }
+  .rgSetup.ro .rgSkill button { cursor: default; } .rgSetup.ro .rgSkill button.on { opacity: 1; }
+  #skillRow.none { opacity: .45; }
+  /* the Start button: the same size, shape, font and words in every game, in the colors of that game's Create Game button */
+  #playBtn#playBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  #playBtn#playBtn[hidden] { display: none; }
+  @media (max-width: 600px), (max-height: 520px) { #playBtn#playBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } .rgRow, .rgRow .lbl { font-size: 16px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1462,7 +1483,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3220,7 +3241,10 @@ window.RubenLB = (function () {
   <div class="panel" id="lobbyPanel" hidden>
     <h2 id="lobbyHead">Group Game</h2>
     <div id="codeBig" hidden></div>
-    <div id="sizePick" class="sizePick"><span>Teams of</span><button type="button" data-n="2">2 v 2</button><button type="button" data-n="3">3 v 3</button><button type="button" data-n="4">4 v 4</button><button type="button" data-n="5">5 v 5</button><button type="button" data-n="6">6 v 6</button></div>
+    <div id="rgSetup" class="rgSetup">
+      <div class="rgRow" id="nRow"><span class="lbl">Number of players</span><button type="button" class="rgStep" id="nMinus" aria-label="Fewer players">−</button><b id="nVal">4</b><button type="button" class="rgStep" id="nPlus" aria-label="More players">+</button><small id="nSub"></small></div>
+      <div class="rgRow" id="skillRow"><span class="lbl">Bot skill</span><span class="rgSkill"><button type="button" data-s="1">Rookie</button><button type="button" data-s="2">Easy</button><button type="button" data-s="3">Normal</button><button type="button" data-s="4">Hard</button><button type="button" data-s="5">Expert</button></span></div>
+    </div>
     <div id="mapPick" class="sizePick mapPick"><span>Course</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
     <p id="lobbyNote"></p>
@@ -3229,7 +3253,7 @@ window.RubenLB = (function () {
       <div><h3>🔵 Blue</h3><ul id="teamB"></ul></div>
     </div>
     <div id="friendsBox"></div>
-    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the game</button><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
+    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the game</button><button id="playBtn" type="button">🎯 Start Game</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
   <div class="panel" id="resPanel" hidden>
     <p id="resHead"></p>
@@ -7501,6 +7525,7 @@ window.RubenLB = (function () {
   function lobbyPlace(entry) {            // a newcomer goes on the team with fewer people
     var r = LOBBY.slice(0, TEAM_N).filter(Boolean).length, b = LOBBY.slice(TEAM_N).filter(Boolean).length, from = r <= b ? 0 : TEAM_N;
     for (var k = 0; k < 2; k++) { for (var i = from; i < from + TEAM_SIZE; i++) if (!LOBBY[i]) { LOBBY[i] = entry; return true; } from = from ? 0 : TEAM_N; }
+    if (TEAM_SIZE < TEAM_N) { TEAM_SIZE++; return lobbyPlace(entry); }          // (no room: one more place on each team)
     return false;
   }
   function switchTeam(slot) {             // the organizer clicks a name: they move to the other team (if there's room)
@@ -7533,25 +7558,37 @@ window.RubenLB = (function () {
       return { name: '…', av: null };
     });
   }
+  // ---- the lobby's set-up, the same in every multiplayer game: the number of players first (every place nobody takes is a bot), then the bots' skill ----
+  var SKILL_NAMES = ['Rookie', 'Easy', 'Normal', 'Hard', 'Expert'];
+  function renderSetup(host, n, lo, hi, sub, lv, bots) {
+    document.getElementById('nVal').textContent = n; document.getElementById('nSub').textContent = sub || '';
+    document.getElementById('nMinus').disabled = !host || n <= lo; document.getElementById('nPlus').disabled = !host || n >= hi;
+    document.getElementById('rgSetup').classList.toggle('ro', !host);
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === lv); b.disabled = !host; });
+    var sr = document.getElementById('skillRow'); sr.classList.toggle('none', !bots); sr.title = bots ? '' : 'No bots in this game: every place has a player';
+  }
+  function wireSetup(onStep, onSkill) {
+    document.getElementById('nMinus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(-1); });
+    document.getElementById('nPlus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(1); });
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.addEventListener('click', function () { b.blur(); onSkill(+b.getAttribute('data-s')); }); });
+  }
   function renderLobby() {
     var slots = lobbySlots(), host = mode !== 'client', size = teamSize();
-    Array.prototype.forEach.call(document.querySelectorAll('#sizePick button'), function (b) {
-      var n = +b.getAttribute('data-n'); b.classList.toggle('on', n === size); b.disabled = !host;
-    });
-    $('sizePick').classList.toggle('ro', !host);
+    var people = slots.filter(Boolean).length;
+    renderSetup(host, size * 2, Math.max(4, Math.ceil(people / 2) * 2), TEAM_N * 2, size + ' v ' + size, BOT_LV[0] || 3, size * 2 - people);
     Array.prototype.forEach.call(document.querySelectorAll('#mapPick button'), function (b) { var m = +b.getAttribute('data-m'); b.classList.toggle('on', m === MAP_ID); b.disabled = !host; });
     $('mapPick').classList.toggle('ro', !host); $('mapBlurb').textContent = MAP ? MAP.blurb : '';
     $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode === 'offline';
-    $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick the team size and the bots\' skill, then press <b>Play</b>. (Sign in on the live arcade to invite friends.)'
-      : host ? 'Invite friends who are online below, pick the team size, and set each bot\'s skill: every empty place is a bot. Drag a name to the other team (or onto someone to swap them), or click a name to move it across.'
+    $('lobbyNote').innerHTML = mode === 'offline' ? 'Every place is a bot except yours. (Sign in on the live arcade to invite friends.)'
+      : host ? 'Invite friends who are online below: every place nobody takes is a bot. Drag a name to the other team (or onto someone to swap them), or click a name to move it across.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.slots && NET.you && NET.slots.indexOf(hashId(NET.you)) < 0 && NET.phase !== 1 ? 'The teams are full. Ask the organizer to pick a bigger game.' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
     [0, 1].forEach(function (t) {
       var html = '';
       for (var i = t * TEAM_N; i < t * TEAM_N + size; i++) {
         var s = slots[i];
         html += s ? '<li data-slot="' + i + '" class="' + (host ? 'drag ' : '') + (host && !s.me ? 'move' : '') + '"><canvas class="head" width="60" height="60" data-slot="' + i + '"></canvas><span>' + esc(s.me ? s.name + ' (you)' : s.name) + '</span>' + (s.host ? ' <small>⭐</small>' : '') + '</li>'
-          : '<li class="bot" data-empty="' + i + '"><i>🤖</i><span>Bot</span><em class="lv">Skill ' + (host ? '<button type="button" data-lv="-1" data-i="' + i + '"' + (BOT_LV[i] <= 1 ? ' disabled' : '') + '>−</button>' : '') + '<b>' + BOT_LV[i] + '</b>' + (host ? '<button type="button" data-lv="1" data-i="' + i + '"' + (BOT_LV[i] >= 5 ? ' disabled' : '') + '>+</button>' : '') + '</em></li>';
+          : '<li class="bot" data-empty="' + i + '"><i>🤖</i><span>Bot</span><em class="lv">' + SKILL_NAMES[clamp(BOT_LV[i] || 3, 1, 5) - 1] + '</em></li>';
       }
       $(t ? 'teamB' : 'teamR').innerHTML = html;
     });
@@ -7611,15 +7648,14 @@ window.RubenLB = (function () {
     if (Date.now() - lobDragged < 300) return;                // (the end of a drag isn't a click)
     var li = e.target.closest && e.target.closest('#lobbyPanel li.move');
     if (li && state === 'lobby' && mode !== 'client') switchTeam(+li.getAttribute('data-slot'));
-    var sb = e.target.closest && e.target.closest('#sizePick button');
-    if (sb && state === 'lobby' && mode !== 'client') setTeamSize(+sb.getAttribute('data-n'));
-    var lb = e.target.closest && e.target.closest('li.bot button[data-lv]');
-    if (lb && state === 'lobby' && mode !== 'client') { var bi = +lb.getAttribute('data-i'); BOT_LV[bi] = clamp(BOT_LV[bi] + (+lb.getAttribute('data-lv')), 1, 5); renderLobby(); beacon(); return; }
     var mb = e.target.closest && e.target.closest('#mapPick button');
     if (mb && state === 'lobby' && mode !== 'client') pickMap(+mb.getAttribute('data-m'));
   });
   // each bot's skill, 1 (a beginner) to 5 (advanced), set by the organizer in the lobby; 3 is how the bots always were
   var BOT_LV = new Array(SLOTS).fill(3);
+  try { BOT_LV.fill(clamp(+localStorage.getItem('opexBotLv') || 3, 1, 5)); } catch (e) {}
+  wireSetup(function (d) { if (state === 'lobby' && mode !== 'client') setTeamSize(clamp(TEAM_SIZE + d, 2, TEAM_N)); },
+    function (lv) { if (state !== 'lobby' || mode === 'client') return; BOT_LV.fill(lv); try { localStorage.setItem('opexBotLv', String(lv)); } catch (e) {} renderLobby(); beacon(); });
   function botSkill(lv) { var r = [[0.02, 0.14], [0.26, 0.44], [0.55, 0.95], [1.0, 1.14], [1.22, 1.36]][clamp(lv, 1, 5) - 1]; return r[0] + Math.random() * (r[1] - r[0]); }
   function pickMap(id) {                 // (the organizer picks the course: everyone in the lobby sees it change)
     switchMap(id); renderLobby(); beacon();

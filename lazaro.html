@@ -9,7 +9,7 @@
 <meta property="og:title" content="Lazaro · Ruben Games"><meta property="og:description" content="Lazaro: a board game of gold, cards and castles for 3 to 6 players. Buy weapons and armor, play fortune cards, and be the last one standing. With team radio and chat."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=20"></script>
+<script src="rg-api.js?v=21"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -182,6 +182,27 @@
     height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
     display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
   @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
+  /* the lobby set-up, the same in every multiplayer game: the number of players first, then the bots' skill */
+  .rgSetup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px auto 12px; }
+  .rgRow { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; }
+  .rgRow .lbl { font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; opacity: .9; margin: 0; }
+  .rgRow .rgStep.rgStep { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font: 700 26px/1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  .rgRow .rgStep:disabled { opacity: .35; cursor: default; }
+  .rgRow #nVal { min-width: 1.4em; text-align: center; font-size: 32px; line-height: 1; }
+  .rgRow #nSub { font-size: 15px; font-weight: 500; opacity: .8; }
+  .rgRow #nSub:empty { display: none; }
+  .rgSkill { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .rgSkill button.rgSkill, .rgSkill button { font: 600 15px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; padding: 7px 13px; min-width: 0; height: auto; border-radius: 999px; opacity: .45; box-shadow: none; }
+  .rgSkill button.on { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .rgSetup.ro .rgStep { visibility: hidden; }
+  .rgSetup.ro .rgSkill button { cursor: default; } .rgSetup.ro .rgSkill button.on { opacity: 1; }
+  #skillRow.none { opacity: .45; }
+  /* the Start button: the same size, shape, font and words in every game, in the colors of that game's Create Game button */
+  #startBtn#startBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  #startBtn#startBtn[hidden] { display: none; }
+  @media (max-width: 600px), (max-height: 520px) { #startBtn#startBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } .rgRow, .rgRow .lbl { font-size: 16px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1499,7 +1520,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3236,11 +3257,14 @@ window.RubenLB = (function () {
 <section id="lobby" class="screen" hidden>
   <div class="lobbyCard">
     <h2>Lazaro table</h2>
+    <div id="rgSetup" class="rgSetup">
+      <div class="rgRow" id="nRow"><span class="lbl">Number of players</span><button type="button" class="rgStep" id="nMinus" aria-label="Fewer players">−</button><b id="nVal">4</b><button type="button" class="rgStep" id="nPlus" aria-label="More players">+</button><small id="nSub"></small></div>
+      <div class="rgRow" id="skillRow"><span class="lbl">Bot skill</span><span class="rgSkill"><button type="button" data-s="1">Rookie</button><button type="button" data-s="2">Easy</button><button type="button" data-s="3">Normal</button><button type="button" data-s="4">Hard</button><button type="button" data-s="5">Expert</button></span></div>
+    </div>
     <p class="sub" id="lobbySub"></p>
     <ol id="seats"></ol>
     <div id="friendsBox"></div>
-    <div class="row"><button id="addBotBtn" class="ghost" type="button">🤖 Add a bot</button></div>
-    <div class="row"><button id="startBtn" class="go big" type="button">▶ Start the game</button><button id="leaveLobbyBtn" class="ghost" type="button">Leave</button></div>
+    <div class="row"><button id="startBtn" class="go big" type="button">🏰 Start Game</button><button id="leaveLobbyBtn" class="ghost" type="button">Leave</button></div>
     <p class="err" id="lobbyErr"></p>
     <div class="quick">
       <h3>Lazaro in 30 seconds</h3>
@@ -3552,28 +3576,47 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   // =====================================================================
   // The lobby
   // =====================================================================
+  // ---- the lobby's set-up, the same in every multiplayer game: the number of players first (every place nobody takes is a bot), then the bots' skill ----
+  var SKILL_NAMES = ['Rookie', 'Easy', 'Normal', 'Hard', 'Expert'];
+  function renderSetup(host, n, lo, hi, sub, lv, bots) {
+    document.getElementById('nVal').textContent = n; document.getElementById('nSub').textContent = sub || '';
+    document.getElementById('nMinus').disabled = !host || n <= lo; document.getElementById('nPlus').disabled = !host || n >= hi;
+    document.getElementById('rgSetup').classList.toggle('ro', !host);
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === lv); b.disabled = !host; });
+    var sr = document.getElementById('skillRow'); sr.classList.toggle('none', !bots); sr.title = bots ? '' : 'No bots in this game: every place has a player';
+  }
+  function wireSetup(onStep, onSkill) {
+    document.getElementById('nMinus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(-1); });
+    document.getElementById('nPlus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(1); });
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.addEventListener('click', function () { b.blur(); onSkill(+b.getAttribute('data-s')); }); });
+  }
+  var LZ_N = 4, LZ_LV = 3, setupFor = '';
+  try { LZ_N = Math.max(3, Math.min(6, +localStorage.getItem('lazaroPlayers') || 4)); LZ_LV = Math.max(1, Math.min(5, +localStorage.getItem('lazaroBotLv') || 3)); } catch (e) {}
   function renderLobby() {
-    var L = V.lobby, n = L.length, ol = $('seats'); ol.innerHTML = '';
-    for (var i = 0; i < 6; i++) {
-      var p = L[i], li = el('li', p ? '' : 'empty');
-      if (p) {
-        li.appendChild(document.createTextNode((p.host ? '👑 ' : p.bot ? '' : '⚔️ ') + p.name)); if (p.me) li.appendChild(el('small', '', 'you')); else if (p.host) li.appendChild(el('small', '', 'organizer'));
-        if (p.bot) { li.className = 'bot'; if (V.host) { var rm = el('button', 'ghost sm rmBot', '✕'); rm.type = 'button'; rm.title = 'Remove this bot'; (function (slot) { rm.addEventListener('click', function () { botSeat(false, slot); }); })(i); li.appendChild(rm); } }
-      }
-      else li.textContent = i < 3 ? 'Open seat (needed)' : 'Open seat';
+    var L = V.lobby, n = L.length, ol = $('seats'), people = L.filter(function (p) { return !p.bot; }).length, bots = n - people, lv = bots ? L.filter(function (p) { return p.bot; })[0].lv || 3 : LZ_LV;
+    // (a new table: the organizer's own number of players and bot skill, filled in once)
+    if (V.host && setupFor !== code && n < 3) { setupFor = code; setup(LZ_N, LZ_LV); }
+    if (V.host) setupFor = code;
+    ol.innerHTML = '';
+    L.forEach(function (p) {
+      var li = el('li', p.bot ? 'bot' : '');
+      li.appendChild(document.createTextNode((p.host ? '👑 ' : p.bot ? '' : '⚔️ ') + p.name));
+      if (p.me) li.appendChild(el('small', '', 'you')); else if (p.host) li.appendChild(el('small', '', 'organizer')); else if (p.bot) li.appendChild(el('small', '', SKILL_NAMES[(p.lv || 3) - 1]));
       ol.appendChild(li);
-    }
-    $('lobbySub').textContent = V.host ? (n < 3 ? 'Invite friends below and/or add bots: ' + (3 - n) + ' more ' + (3 - n === 1 ? 'player' : 'players') + ' needed (Lazaro is for 3 to 6).' : 'Ready! Start whenever everyone is here (up to 6 players: friends and/or bots).')
+    });
+    renderSetup(V.host, n, Math.max(3, people), 6, '', lv, bots);
+    $('lobbySub').textContent = V.host ? 'Invite friends below: a friend who joins takes a bot\'s seat. Lazaro is for 3 to 6 players.'
       : 'Waiting for ' + V.hostName + ' to start the game…';
     $('startBtn').hidden = !V.host; $('startBtn').disabled = n < 3;
     $('startBtn').title = n < 3 ? 'Lazaro needs at least 3 players' : '';
     $('friendsBox').hidden = !V.host;
-    $('addBotBtn').hidden = !V.host; $('addBotBtn').disabled = n >= 6;
   }
-  function botSeat(add, slot) {
+  function setup(n, lv) {
     $('lobbyErr').textContent = '';
-    call('lzBot', [token(), code, !!add, slot | 0], function (v) { apply(v); ping(); }, function (e) { $('lobbyErr').textContent = e.message; });
+    call('lzSetup', [token(), code, n, lv], function (v) { apply(v); ping(); }, function (e) { $('lobbyErr').textContent = e.message; });
   }
+  wireSetup(function (d) { if (!V || !V.host || V.status !== 'lobby') return; var n = Math.max(3, Math.min(6, V.lobby.length + d)); LZ_N = n; try { localStorage.setItem('lazaroPlayers', String(n)); } catch (e) {} setup(n, LZ_LV); },
+    function (lv) { if (!V || !V.host || V.status !== 'lobby') return; LZ_LV = lv; try { localStorage.setItem('lazaroBotLv', String(lv)); } catch (e) {} setup(V.lobby.length, lv); });
 
   // =====================================================================
   // The table
@@ -4031,7 +4074,6 @@ window.LZ_IMG = {"alchemist": "data:image/webp;base64,UklGRtieAABXRUJQVlA4IMyeAA
   // =====================================================================
   $('titleImg').src = IMG.title || '';
   $('hostBtn').addEventListener('click', function () { try { SND.ctx(); } catch (e) {} host(); });
-  $('addBotBtn').addEventListener('click', function () { botSeat(true); });       // (sound trouble must never stop the table opening)
   $('rulesBtn').addEventListener('click', function () { openRules('turn'); });
   $('rulesBtn2').addEventListener('click', function () { openRules('turn'); });
   $('startBtn').addEventListener('click', function () { SND.ctx(); call('lzStart', [token(), code], function (v) { apply(v); ping(); }, function (e) { $('lobbyErr').textContent = e.message; }); });

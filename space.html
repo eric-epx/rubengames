@@ -9,7 +9,7 @@
 <meta property="og:title" content="Space Race · Ruben Games"><meta property="og:description" content="Race your friends or bots through a drifting asteroid field: fly the purple rings, freeze rivals with your ice ray, and dock first at the space station."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=20"></script>
+<script src="rg-api.js?v=21"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -132,6 +132,27 @@
     height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
     display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
   @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
+  /* the lobby set-up, the same in every multiplayer game: the number of players first, then the bots' skill */
+  .rgSetup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px auto 12px; }
+  .rgRow { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; }
+  .rgRow .lbl { font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; opacity: .9; margin: 0; }
+  .rgRow .rgStep.rgStep { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font: 700 26px/1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  .rgRow .rgStep:disabled { opacity: .35; cursor: default; }
+  .rgRow #nVal { min-width: 1.4em; text-align: center; font-size: 32px; line-height: 1; }
+  .rgRow #nSub { font-size: 15px; font-weight: 500; opacity: .8; }
+  .rgRow #nSub:empty { display: none; }
+  .rgSkill { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .rgSkill button.rgSkill, .rgSkill button { font: 600 15px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; padding: 7px 13px; min-width: 0; height: auto; border-radius: 999px; opacity: .45; box-shadow: none; }
+  .rgSkill button.on { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .rgSetup.ro .rgStep { visibility: hidden; }
+  .rgSetup.ro .rgSkill button { cursor: default; } .rgSetup.ro .rgSkill button.on { opacity: 1; }
+  #skillRow.none { opacity: .45; }
+  /* the Start button: the same size, shape, font and words in every game, in the colors of that game's Create Game button */
+  #startRace#startRace { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  #startRace#startRace[hidden] { display: none; }
+  @media (max-width: 600px), (max-height: 520px) { #startRace#startRace { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } .rgRow, .rgRow .lbl { font-size: 16px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1449,7 +1470,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3202,12 +3223,14 @@ window.RubenLB = (function () {
   </div>
   <div class="panel" id="lobbyPanel" hidden>
     <h2>Group Race</h2>
+    <div id="rgSetup" class="rgSetup">
+      <div class="rgRow" id="nRow"><span class="lbl">Number of players</span><button type="button" class="rgStep" id="nMinus" aria-label="Fewer players">−</button><b id="nVal">4</b><button type="button" class="rgStep" id="nPlus" aria-label="More players">+</button><small id="nSub"></small></div>
+      <div class="rgRow" id="skillRow"><span class="lbl">Bot skill</span><span class="rgSkill"><button type="button" data-s="1">Rookie</button><button type="button" data-s="2">Easy</button><button type="button" data-s="3">Normal</button><button type="button" data-s="4">Hard</button><button type="button" data-s="5">Expert</button></span></div>
+    </div>
     <p id="lobbyNote"></p>
     <ul id="roster"></ul>
-    <div class="row" id="botRow" hidden><span class="lbl">Bots in the empty seats</span>
-      <div class="counter"><button id="botMinus" class="mini" type="button" aria-label="Fewer bots">−</button><span><b id="botN">3</b></span><button id="botPlus" class="mini" type="button" aria-label="More bots">+</button></div></div>
     <div id="friendsBox"></div>
-    <div class="row"><button id="startRace" type="button">🚀 Start Race</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
+    <div class="row"><button id="startRace" type="button">🚀 Start Game</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
   <div class="panel" id="resultsPanel" hidden>
     <h2>Results</h2>
@@ -4119,7 +4142,7 @@ window.RubenLB = (function () {
       var d = m.slice(bar + 1).split(',').map(Number); if (!d.every(isFinite)) return;
       var type = d[0];
       if (type === 40 || type === 41 || type === 42) { if (window.RubenAuth && RubenAuth.radio) RubenAuth.radio.onNet(id, d); return; }
-      if (type === 2) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = Date.now(); NET.hostRacing = !!d[1]; NET.hostBots = d[2] | 0; if (state === 'lobby') renderLobby(); } return; }
+      if (type === 2) { if (!NET.hostId) NET.hostId = id; if (id === NET.hostId) { NET.hostSeen = Date.now(); NET.hostRacing = !!d[1]; NET.hostBots = d[2] | 0; NET.hostLv = d[3] || 3; if (state === 'lobby') renderLobby(); } return; }
       if (type === 3 && id === NET.hostId && (state === 'lobby' || state === 'results')) { netStart(d); return; }
       if (state !== 'count' && state !== 'race' && state !== 'results') return;
       if (type === 1 && d.length >= 14) {
@@ -4186,7 +4209,7 @@ window.RubenLB = (function () {
   function netTick(dt) {
     if (!NET.ws) return;
     NET.beaconT -= dt;
-    if (NET.host && NET.open && NET.beaconT <= 0) { NET.beaconT = 1; netSend('s2,' + (state === 'race' || state === 'count' ? 1 : 0) + ',' + lobbyBots); }
+    if (NET.host && NET.open && NET.beaconT <= 0) { NET.beaconT = 1; netSend('s2,' + (state === 'race' || state === 'count' ? 1 : 0) + ',' + botsNow() + ',' + SPACE_LV); }
     if (!NET.host && state === 'lobby' && NET.open && !NET.hostSeen && Date.now() - NET.opened > 4500) { netError('That group race has ended (or hasn\'t started yet). Ask your friend to invite you again.'); return; }
     if ((state === 'race' || state === 'count' || state === 'results') && raceMode === 'group' && me) {
       NET.sendT -= dt;
@@ -4209,24 +4232,28 @@ window.RubenLB = (function () {
   }
   // the organizer starts the race: a seed for the course, the bot count, and who's racing (as numbers)
   function hostStart() {
-    if (NET.offline) { startRace('solo', 1 + Math.floor(Math.random() * 900000), Math.min(lobbyBots, MAX_RACERS - 1), null, 3.8); return; }
+    RACE_LV = SPACE_LV;
+    if (NET.offline) { startRace('solo', 1 + Math.floor(Math.random() * 900000), Math.min(botsNow(), MAX_RACERS - 1), null, 3.8); return; }
     if (!NET.host || !NET.open || !NET.you) return;
-    var humans = netHumans().slice(0, MAX_RACERS), bots = Math.min(lobbyBots, MAX_RACERS - humans.length), seed = 1 + Math.floor(Math.random() * 900000), delay = 3800;
-    var msg = 's' + [3, delay, seed, bots].concat(humans.map(hashId)).join(',');
+    var humans = netHumans().slice(0, MAX_RACERS), bots = Math.min(botsNow(), MAX_RACERS - humans.length), seed = 1 + Math.floor(Math.random() * 900000), delay = 3800;
+    var msg = 's' + [3, delay, seed, bots, SPACE_LV].concat(humans.map(hashId)).join(',');
     netSend(msg); setTimeout(function () { netSend(msg); }, 250);
     startRace('group', seed, bots, humans, delay / 1000);
   }
   function netStart(d) {
-    var delay = clamp(d[1] / 1000, 1, 8), seed = d[2] | 0, bots = clamp(d[3] | 0, 0, 5), want = d.slice(4), all = netHumans(), humans = [];
+    var delay = clamp(d[1] / 1000, 1, 8), seed = d[2] | 0, bots = clamp(d[3] | 0, 0, 5), want = d.slice(5), all = netHumans(), humans = [];
     want.forEach(function (h) { var id = all.filter(function (x) { return hashId(x) === h; })[0]; if (id) humans.push(id); });
     if (humans.indexOf(NET.you) < 0) { $('lobbyNote').textContent = 'A race started without you. You\'ll be in the next one.'; return; }
-    startRace('group', seed, bots, humans, delay - 0.12);
+    RACE_LV = clamp(d[4] || 3, 1, 5); startRace('group', seed, bots, humans, delay - 0.12);
   }
 
   // =====================================================================
   // The race: menu → (lobby) → countdown → race → results
   // =====================================================================
-  var state = 'menu', raceMode = 'solo', lobbyBots = 3, now = 0, lastFrame = 0, resultsAt = 0, firstFinish = 0, shake = 0;
+  var lobbyN = 4, SPACE_LV = 3, RACE_LV = 3;          // (lobbyN: the number of racers the organizer picked; every place nobody takes is a bot)
+  try { lobbyN = Math.max(1, Math.min(MAX_RACERS, +localStorage.getItem('spacePlayers') || 4)); SPACE_LV = Math.max(1, Math.min(5, +localStorage.getItem('spaceBotLv') || 3)); } catch (e) {}
+  function botsNow() { return Math.max(0, Math.min(lobbyN, MAX_RACERS) - Math.min(MAX_RACERS, netHumans().length)); }
+  var state = 'menu', raceMode = 'solo', now = 0, lastFrame = 0, resultsAt = 0, firstFinish = 0, shake = 0;
   var BOT_NAMES = ['Nova', 'Comet', 'Orbit', 'Quasar', 'Pulsar', 'Vega', 'Astro', 'Nebula', 'Zephyr', 'Ion'];
   var isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   var KEYS = { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0, rl: 0, rr: 0 };
@@ -4255,8 +4282,8 @@ window.RubenLB = (function () {
     else humans.forEach(function (id) { list.push({ id: id, name: id === NET.you ? myName() : (NET.others[id] && NET.others[id].name) || 'Racer', remote: id !== NET.you }); });
     var R = rng(seed * 3 + 11), names = BOT_NAMES.slice().sort(function () { return R() - 0.5; });
     for (var b = 0; b < bots && list.length < MAX_RACERS; b++) {
-      var skill = lerp(0.85, 1.15, R());
-      list.push({ id: 'bot' + b, name: names[b] + ' 🤖', bot: true, remote: mode === 'group' && !NET.host, skill: skill, top: lerp(55, 70, R()), acc: lerp(16, 21, R()) });
+      var skill = lerp(0.85, 1.15, R()), k = [0.74, 0.87, 1, 1.08, 1.16][Math.max(1, Math.min(5, RACE_LV | 0)) - 1];     // (the bot skill the organizer picked; 3 is how they always flew)
+      list.push({ id: 'bot' + b, name: names[b] + ' 🤖', bot: true, remote: mode === 'group' && !NET.host, skill: skill * k, top: lerp(55, 70, R()) * k, acc: lerp(16, 21, R()) * k });
     }
     list.forEach(function (o, i) {
       o.idx = i; var s = newShip(o); ships.push(s); placeOnGrid(s);
@@ -4541,9 +4568,26 @@ window.RubenLB = (function () {
     netClose(); NET.offline = true; NET.host = true; NET.you = 'me'; NET.others = {};
     state = 'lobby'; showPanel('lobby'); renderLobby();
   }
+  // ---- the lobby's set-up, the same in every multiplayer game: the number of players first (every place nobody takes is a bot), then the bots' skill ----
+  var SKILL_NAMES = ['Rookie', 'Easy', 'Normal', 'Hard', 'Expert'];
+  function renderSetup(host, n, lo, hi, sub, lv, bots) {
+    document.getElementById('nVal').textContent = n; document.getElementById('nSub').textContent = sub || '';
+    document.getElementById('nMinus').disabled = !host || n <= lo; document.getElementById('nPlus').disabled = !host || n >= hi;
+    document.getElementById('rgSetup').classList.toggle('ro', !host);
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === lv); b.disabled = !host; });
+    var sr = document.getElementById('skillRow'); sr.classList.toggle('none', !bots); sr.title = bots ? '' : 'No bots in this game: every place has a player';
+  }
+  function wireSetup(onStep, onSkill) {
+    document.getElementById('nMinus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(-1); });
+    document.getElementById('nPlus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(1); });
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.addEventListener('click', function () { b.blur(); onSkill(+b.getAttribute('data-s')); }); });
+  }
   function renderLobby() {
-    var humans = netHumans(), seats = MAX_RACERS - Math.min(MAX_RACERS, humans.length), bots = NET.host ? Math.min(lobbyBots, seats) : Math.min(NET.hostBots, seats);
-    $('lobbyNote').innerHTML = NET.offline ? 'Pick how many bots to race against, then start the race. (Sign in on the live arcade to invite friends.)' : NET.host ? 'Invite friends who are online below and/or add bots, then start the race.'
+    var humans = netHumans(), seats = MAX_RACERS - Math.min(MAX_RACERS, humans.length), have = Math.min(MAX_RACERS, humans.length);
+    if (NET.host && lobbyN < have) lobbyN = have;          // (a friend arrived and every place was taken: one more place)
+    var bots = NET.host ? botsNow() : Math.min(NET.hostBots, seats);
+    renderSetup(!!NET.host, have + bots, Math.max(1, have), MAX_RACERS, '', NET.host ? SPACE_LV : (NET.hostLv || 3), bots);
+    $('lobbyNote').innerHTML = NET.offline ? 'Every racer but you is a bot. (Sign in on the live arcade to invite friends.)' : NET.host ? 'Invite friends who are online below: every place nobody takes is a bot.'
       : !NET.hostSeen ? 'Looking for the race…' : NET.hostRacing ? 'A race is under way. You\'ll fly in the next one.' : 'You\'re in! Waiting for the organizer to start the race…';
     var html = '';
     humans.slice(0, MAX_RACERS).forEach(function (id, i) {
@@ -4553,7 +4597,6 @@ window.RubenLB = (function () {
     for (var b = 0; b < bots; b++) html += '<li class="bot"><i class="dot" style="background:#' + ('00000' + SHIP_COLORS[(humans.length + b) % 6].toString(16)).slice(-6) + '"></i><span>Bot ' + (b + 1) + ' 🤖</span></li>';
     if (humans.length > MAX_RACERS) html += '<li><small>+' + (humans.length - MAX_RACERS) + ' waiting (6 racers at most)</small></li>';
     $('roster').innerHTML = NET.you ? html : '<li><small>Connecting…</small></li>';
-    $('botRow').hidden = !NET.host; $('botN').textContent = Math.min(lobbyBots, seats); $('botMinus').disabled = lobbyBots <= 0; $('botPlus').disabled = lobbyBots >= seats;
     $('startRace').hidden = !NET.host; $('startRace').disabled = !(NET.open || NET.offline) || !NET.you;
     $('friendsBox').hidden = !!NET.offline;
   }
@@ -4694,8 +4737,8 @@ window.RubenLB = (function () {
   // ---- the buttons ----
   function blurBtn(e) { if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur(); }
   $('hostBtn').addEventListener('click', function (e) { blurBtn(e); audio(); createGame(); });
-  $('botMinus').addEventListener('click', function (e) { blurBtn(e); lobbyBots = Math.max(0, lobbyBots - 1); renderLobby(); NET.beaconT = 0; });
-  $('botPlus').addEventListener('click', function (e) { blurBtn(e); lobbyBots = Math.min(MAX_RACERS - Math.min(MAX_RACERS, netHumans().length), lobbyBots + 1); renderLobby(); NET.beaconT = 0; });
+  wireSetup(function (d) { if (!NET.host || state !== 'lobby') return; var have = Math.min(MAX_RACERS, netHumans().length); lobbyN = Math.max(Math.max(1, have), Math.min(MAX_RACERS, Math.min(lobbyN, MAX_RACERS) + d)); try { localStorage.setItem('spacePlayers', String(lobbyN)); } catch (e) {} renderLobby(); NET.beaconT = 0; },
+    function (lv) { if (!NET.host || state !== 'lobby') return; SPACE_LV = lv; try { localStorage.setItem('spaceBotLv', String(lv)); } catch (e) {} renderLobby(); NET.beaconT = 0; });
   $('startRace').addEventListener('click', function (e) { blurBtn(e); hostStart(); });
   $('leaveBtn').addEventListener('click', function (e) { blurBtn(e); netClose(); NET.offline = false; state = 'menu'; showPanel('menu'); });
   $('resAgain').addEventListener('click', function (e) { blurBtn(e); if (NET.host) { clearShips(); state = 'lobby'; hostStart(); } });

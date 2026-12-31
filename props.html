@@ -9,7 +9,7 @@
 <meta property="og:title" content="Props · Ruben Games"><meta property="og:description" content="Paintball hide-and-seek: one Painter hunts while everyone else hides disguised as barrels, crates, cacti and oxygen tanks. One splat and a Prop becomes a Painter. Four maps, play with friends or computer players."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=20"></script>
+<script src="rg-api.js?v=21"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -199,6 +199,27 @@
     height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
     display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
   @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
+  /* the lobby set-up, the same in every multiplayer game: the number of players first, then the bots' skill */
+  .rgSetup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px auto 12px; }
+  .rgRow { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; }
+  .rgRow .lbl { font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; opacity: .9; margin: 0; }
+  .rgRow .rgStep.rgStep { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font: 700 26px/1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  .rgRow .rgStep:disabled { opacity: .35; cursor: default; }
+  .rgRow #nVal { min-width: 1.4em; text-align: center; font-size: 32px; line-height: 1; }
+  .rgRow #nSub { font-size: 15px; font-weight: 500; opacity: .8; }
+  .rgRow #nSub:empty { display: none; }
+  .rgSkill { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .rgSkill button.rgSkill, .rgSkill button { font: 600 15px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; padding: 7px 13px; min-width: 0; height: auto; border-radius: 999px; opacity: .45; box-shadow: none; }
+  .rgSkill button.on { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .rgSetup.ro .rgStep { visibility: hidden; }
+  .rgSetup.ro .rgSkill button { cursor: default; } .rgSetup.ro .rgSkill button.on { opacity: 1; }
+  #skillRow.none { opacity: .45; }
+  /* the Start button: the same size, shape, font and words in every game, in the colors of that game's Create Game button */
+  #playBtn#playBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  #playBtn#playBtn[hidden] { display: none; }
+  @media (max-width: 600px), (max-height: 520px) { #playBtn#playBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } .rgRow, .rgRow .lbl { font-size: 16px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1516,7 +1537,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3266,14 +3287,17 @@ window.RubenLB = (function () {
   </div>
   <div class="panel" id="lobbyPanel" hidden>
     <h2 id="lobbyHead">Group Game</h2>
+    <div id="rgSetup" class="rgSetup">
+      <div class="rgRow" id="nRow"><span class="lbl">Number of players</span><button type="button" class="rgStep" id="nMinus" aria-label="Fewer players">−</button><b id="nVal">4</b><button type="button" class="rgStep" id="nPlus" aria-label="More players">+</button><small id="nSub"></small></div>
+      <div class="rgRow" id="skillRow"><span class="lbl">Bot skill</span><span class="rgSkill"><button type="button" data-s="1">Rookie</button><button type="button" data-s="2">Easy</button><button type="button" data-s="3">Normal</button><button type="button" data-s="4">Hard</button><button type="button" data-s="5">Expert</button></span></div>
+    </div>
     <div id="mapPick" class="sizePick mapPick"><span>Map</span><button type="button" data-m="0">🏰 Flesh Wound</button><button type="button" data-m="1">🌵 Singing Bush</button><button type="button" data-m="2">🔥 Boneyard</button><button type="button" data-m="3">🌃 City of Stars</button></div>
     <p id="mapBlurb" class="mapBlurb"></p>
-    <div id="propPick" class="sizePick"><span>Number of players</span><button type="button" data-d="-1" aria-label="Fewer players">−</button><b id="playerN" class="pnum">4</b><button type="button" data-d="1" aria-label="More players">+</button></div>
     <div id="setup" class="setup" hidden></div>
     <p id="lobbyNote"></p>
     <ul id="players"></ul>
     <div id="friendsBox"></div>
-    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the round</button><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
+    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the round</button><button id="playBtn" type="button">🎯 Start Game</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
   <div class="panel" id="resPanel" hidden>
     <p id="resHead"></p>
@@ -8930,7 +8954,7 @@ window.RubenLB = (function () {
   var LOBBY = [], pendingShots = [], PAINTER0 = 0;
   // how many Props (2 to 5; the empty places are bots), each bot's skill (1-5, 3 to start), and who starts as the Painter
   var PROP_N = 3, MAXPROPS = 11, BOT_LV = new Array(11).fill(3), PAINTER_PICK = 'me';     // (3 to 12 players: a Painter and 2 to 11 props)
-  try { PROP_N = clamp(+localStorage.getItem('propsPropN') || 3, 2, MAXPROPS); } catch (e) {}
+  try { PROP_N = clamp(+localStorage.getItem('propsPropN') || 3, 2, MAXPROPS); BOT_LV.fill(clamp(+localStorage.getItem('propsBotLv') || 3, 1, 5)); } catch (e) {}
   function botCount() { return Math.max(0, PROP_N + 1 - LOBBY.length); }
   function hashId(id) { var h = 7; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h % 2000000000) + 1; }
   function myName() { var u = window.RubenAuth && RubenAuth.user && RubenAuth.user(); return (u && (u.name || u.displayName)) || 'You'; }
@@ -9029,6 +9053,20 @@ window.RubenLB = (function () {
     if (mode === 'client') { var h = NET.painterHash, mine = NET.you ? hashId(NET.you) : -1; for (var i = 0; i < L.length; i++) if ((L[i].me && h === mine) || L[i].hash === h) return L[i].key; return ''; }
     return L.some(function (e) { return e.key === PAINTER_PICK; }) ? PAINTER_PICK : 'me';
   }
+  // ---- the lobby's set-up, the same in every multiplayer game: the number of players first (every place nobody takes is a bot), then the bots' skill ----
+  var SKILL_NAMES = ['Rookie', 'Easy', 'Normal', 'Hard', 'Expert'];
+  function renderSetup(host, n, lo, hi, sub, lv, bots) {
+    document.getElementById('nVal').textContent = n; document.getElementById('nSub').textContent = sub || '';
+    document.getElementById('nMinus').disabled = !host || n <= lo; document.getElementById('nPlus').disabled = !host || n >= hi;
+    document.getElementById('rgSetup').classList.toggle('ro', !host);
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === lv); b.disabled = !host; });
+    var sr = document.getElementById('skillRow'); sr.classList.toggle('none', !bots); sr.title = bots ? '' : 'No bots in this game: every place has a player';
+  }
+  function wireSetup(onStep, onSkill) {
+    document.getElementById('nMinus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(-1); });
+    document.getElementById('nPlus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(1); });
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.addEventListener('click', function () { b.blur(); onSkill(+b.getAttribute('data-s')); }); });
+  }
   function renderLobby() {
     var host = mode !== 'client', L = lobbyList(), pk = painterKey(), pn = host ? PROP_N : (NET.propN || 3);
     Array.prototype.forEach.call(document.querySelectorAll('#mapPick button'), function (b) { var m = +b.getAttribute('data-m'); b.classList.toggle('on', m === MAP_ID); b.disabled = !host; });
@@ -9036,11 +9074,8 @@ window.RubenLB = (function () {
     $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode !== 'host';
     var humans = L.filter(function (e) { return !e.bot; }).length;
-    $('playerN').textContent = pn + 1;
-    Array.prototype.forEach.call(document.querySelectorAll('#propPick button'), function (b) {
-      var dd = +b.getAttribute('data-d'); b.disabled = !host || (dd < 0 ? pn <= 2 || L.filter(function (e) { return !e.bot; }).length > pn : pn >= MAXPROPS);
-    });
-    $('propPick').classList.toggle('ro', !host);
+    var lvNow = host ? BOT_LV[0] : (NET.botLvs ? NET.botLvs[0] : 3);
+    renderSetup(host, pn + 1, Math.max(3, humans), MAXPROPS + 1, '', lvNow, pn + 1 - humans);
     $('lobbyNote').innerHTML = mode === 'offline' ? 'Pick the number of players (empty places are bots) and who starts as the Painter. (Sign in on the live arcade to invite friends.)'
       : host ? 'Invite friends who are online below and pick the number of players: every empty place is a bot. Pick who starts as the Painter; everyone else hides as a Prop.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.phase === 1 ? 'A round is under way. You\'ll play in the next one.'
@@ -9049,15 +9084,14 @@ window.RubenLB = (function () {
     var MAPI = ['🏰', '🌵', '🔥', '🌃'][MAP_ID] || '', bots = L.filter(function (e) { return e.bot; }), me = L.filter(function (e) { return e.me; })[0], mineP = me && me.key === pk;
     var ready = host || (NET.hostSeen && me);
     $('setup').hidden = !ready || host;
-    $('mapPick').hidden = false; $('propPick').hidden = false;          // (a friend sees everything the organizer sees; only the organizer can change it)
+    $('mapPick').hidden = false;          // (a friend sees everything the organizer sees; only the organizer can change it)
     if (ready && !host) $('setup').innerHTML = '<div><small>Map</small><b>' + MAPI + ' ' + esc(MAP ? MAP.name : '') + '</b></div>' +
       '<div><small>Players</small><b>' + (pn + 1) + ' (a Painter + ' + pn + ' props)</b></div>' +
       '<div><small>Bots</small><b>' + (bots.length ? '🤖 ' + bots.length : 'None') + '</b></div>' +
       '<div class="role ' + (mineP ? 'painter' : 'prop') + '"><small>You start as</small><b>' + (mineP ? '🎨 the Painter' : '📦 a Prop') + '</b></div>';
     $('players').innerHTML = L.map(function (e) {
       var isP = e.key === pk, bi = e.bot ? +e.key.slice(4) : -1, lv = e.bot ? (host ? BOT_LV[bi] : (NET.botLvs ? NET.botLvs[bi] : 3)) : 0;
-      var skill = e.bot ? '<span class="lv">Skill ' + (host ? '<button type="button" data-lv="-1" data-i="' + bi + '"' + (lv <= 1 ? ' disabled' : '') + '>−</button>' : '') + '<b>' + lv + '</b>' +
-        (host ? '<button type="button" data-lv="1" data-i="' + bi + '"' + (lv >= 5 ? ' disabled' : '') + '>+</button>' : '') + '</span>' : '';
+      var skill = e.bot ? '<span class="lv">' + SKILL_NAMES[clamp(lv || 3, 1, 5) - 1] + '</span>' : '';
       var right = isP ? '<em>🎨 Painter</em>' : host ? '<em>📦 Prop</em><button type="button" class="setP" data-painter="' + esc(e.key) + '">Set as Painter</button>' : '<em>📦 Prop</em>';
       return '<li data-key="' + esc(e.key) + '" class="' + (isP ? 'painter ' : '') + (e.me ? 'mine ' : '') + (e.bot ? 'botrow' : '') + '">' + (e.bot ? '<i>🤖</i>' : '<canvas class="head" width="60" height="60" data-key="' + esc(e.key) + '"></canvas>') +
         '<span class="nm">' + esc(e.me ? e.name + ' (you)' : e.name) + (e.host ? ' <small>⭐</small>' : '') + '</span>' + skill + right + '</li>';
@@ -9075,13 +9109,11 @@ window.RubenLB = (function () {
     if (state !== 'lobby' || mode === 'client') return;
     var sp = e.target.closest && e.target.closest('#players button[data-painter]');
     if (sp) { PAINTER_PICK = sp.getAttribute('data-painter'); renderLobby(); beacon(); return; }
-    var lb = e.target.closest && e.target.closest('#players button[data-lv]');
-    if (lb) { var i = +lb.getAttribute('data-i'); BOT_LV[i] = clamp(BOT_LV[i] + (+lb.getAttribute('data-lv')), 1, 5); renderLobby(); beacon(); return; }
     var mb = e.target.closest && e.target.closest('#mapPick button');
     if (mb) { switchMap(+mb.getAttribute('data-m')); afterMapSwitch(); renderLobby(); beacon(); return; }
-    var pb = e.target.closest && e.target.closest('#propPick button');
-    if (pb) setPropN(PROP_N + (+pb.getAttribute('data-d')));
   });
+  wireSetup(function (d) { if (state === 'lobby' && mode !== 'client') setPropN(PROP_N + d); },
+    function (lv) { if (state !== 'lobby' || mode === 'client') return; BOT_LV.fill(lv); try { localStorage.setItem('propsBotLv', String(lv)); } catch (e) {} renderLobby(); beacon(); });
   function setPropN(n) {
     if (mode === 'client' || n === PROP_N) return;
     if (n < 2 || n > MAXPROPS) return;

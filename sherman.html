@@ -9,7 +9,7 @@
 <meta property="og:title" content="Sherman · Ruben Games"><meta property="og:description" content="Top-down tank battles on a WWII battlefield. Ricochet shells off walls, lay mines and knock out every enemy tank across 100 missions, or team up with a friend."><meta property="og:site_name" content="Ruben Games">
 <meta name="theme-color" content="#0d1016">
 <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
-<script src="rg-api.js?v=20"></script>
+<script src="rg-api.js?v=21"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -91,6 +91,27 @@
     height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
     display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
   @media (max-width: 600px), (max-height: 520px) { #hostBtn#hostBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } }
+  /* the lobby set-up, the same in every multiplayer game: the number of players first, then the bots' skill */
+  .rgSetup { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px auto 12px; }
+  .rgRow { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; }
+  .rgRow .lbl { font: 600 18px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; opacity: .9; margin: 0; }
+  .rgRow .rgStep.rgStep { width: 44px; height: 44px; min-width: 0; padding: 0; border-radius: 50%; font: 700 26px/1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; display: inline-flex; align-items: center; justify-content: center; }
+  .rgRow .rgStep:disabled { opacity: .35; cursor: default; }
+  .rgRow #nVal { min-width: 1.4em; text-align: center; font-size: 32px; line-height: 1; }
+  .rgRow #nSub { font-size: 15px; font-weight: 500; opacity: .8; }
+  .rgRow #nSub:empty { display: none; }
+  .rgSkill { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .rgSkill button.rgSkill, .rgSkill button { font: 600 15px 'Fredoka', 'Trebuchet MS', Arial, sans-serif; padding: 7px 13px; min-width: 0; height: auto; border-radius: 999px; opacity: .45; box-shadow: none; }
+  .rgSkill button.on { opacity: 1; box-shadow: 0 0 0 3px rgba(255,255,255,.9); }
+  .rgSetup.ro .rgStep { visibility: hidden; }
+  .rgSetup.ro .rgSkill button { cursor: default; } .rgSetup.ro .rgSkill button.on { opacity: 1; }
+  #skillRow.none { opacity: .45; }
+  /* the Start button: the same size, shape, font and words in every game, in the colors of that game's Create Game button */
+  #playBtn#playBtn { font: 600 24px/1.1 'Fredoka', 'Trebuchet MS', Arial, sans-serif; letter-spacing: 0; text-transform: none;
+    height: 62px; min-width: 290px; padding: 0 30px; border-radius: 999px; box-sizing: border-box;
+    display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; }
+  #playBtn#playBtn[hidden] { display: none; }
+  @media (max-width: 600px), (max-height: 520px) { #playBtn#playBtn { font-size: 21px; height: 54px; min-width: 250px; padding: 0 24px; } .rgRow, .rgRow .lbl { font-size: 16px; } }
 </style>
 <!-- Ruben Games shared leaderboard panel (HTML file named "lbpanel" in Apps Script).
      Games pull it in with the include scriptlet, and it pulls in the shared sign-in file ("auth").
@@ -1408,7 +1429,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-30b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-30c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3154,12 +3175,15 @@ window.RubenLB = (function () {
   <div class="panel" id="lobbyPanel" hidden>
     <h2 id="lobbyHead">Your Game</h2>
     <div id="codeBig" hidden></div>
+    <div id="rgSetup" class="rgSetup">
+      <div class="rgRow" id="nRow"><span class="lbl">Number of players</span><button type="button" class="rgStep" id="nMinus" aria-label="Fewer players">−</button><b id="nVal">4</b><button type="button" class="rgStep" id="nPlus" aria-label="More players">+</button><small id="nSub"></small></div>
+      <div class="rgRow" id="skillRow"><span class="lbl">Bot skill</span><span class="rgSkill"><button type="button" data-s="1">Rookie</button><button type="button" data-s="2">Easy</button><button type="button" data-s="3">Normal</button><button type="button" data-s="4">Hard</button><button type="button" data-s="5">Expert</button></span></div>
+    </div>
     <p id="lobbyNote"></p>
     <ul class="slots"><li id="slot1"></li><li id="slot2"></li></ul>
-    <div class="row" id="p2Ctl" hidden><button id="botAdd" class="ghost" type="button">🤖 Add a bot teammate</button><button id="botDel" class="ghost" type="button">Remove the bot</button></div>
     <div class="row" id="startRow" hidden><label>Start at <select id="startAt"></select></label></div>
     <div id="friendsBox"></div>
-    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the mission</button><button id="playBtn" type="button">▶ Play</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
+    <div class="row"><button id="rejoinBtn" type="button" hidden>▶ Rejoin the mission</button><button id="playBtn" type="button">🎖️ Start Game</button><button id="leaveBtn" class="ghost" type="button">Leave</button></div>
   </div>
   <div class="panel" id="resultsPanel" hidden>
     <h2 id="resHead">Game over</h2>
@@ -4119,7 +4143,8 @@ window.RubenLB = (function () {
   // ---- the menu's buttons ----
   // one button for everything: a lobby with a partner seat that can stay empty (the 100 single-player missions) or take
   // a friend or a bot teammate (the 20 two-player missions). Not signed in to the live arcade: the lobby's just for you and a bot
-  var lobbyBot = false;
+  var lobbyBot = false, ALLY_LV = 3;          // (two players and no friend: the second tank is a bot teammate, at the skill the organizer picks)
+  try { ALLY_LV = Math.max(1, Math.min(5, +localStorage.getItem('shermanBotLv') || 3)); } catch (e) {}
   function hostGame() {
     $('netMsg').textContent = ''; lobbyBot = false;
     if (!canNet()) { mode = 'offline'; AUTH = true; NET.code = ''; state = 'lobby'; showPanel('lobby'); renderLobby(); return; }
@@ -4150,18 +4175,33 @@ window.RubenLB = (function () {
     setTimeout(wait, 0);          // (after the page has finished setting up, so its start screen can't cover the lobby)
   })();
   function friendName() { var o = NET.others[mode === 'host' ? NET.friendId : NET.hostId]; return o ? o.name : ''; }
+  // ---- the lobby's set-up, the same in every multiplayer game: the number of players first (every place nobody takes is a bot), then the bots' skill ----
+  var SKILL_NAMES = ['Rookie', 'Easy', 'Normal', 'Hard', 'Expert'];
+  function renderSetup(host, n, lo, hi, sub, lv, bots) {
+    document.getElementById('nVal').textContent = n; document.getElementById('nSub').textContent = sub || '';
+    document.getElementById('nMinus').disabled = !host || n <= lo; document.getElementById('nPlus').disabled = !host || n >= hi;
+    document.getElementById('rgSetup').classList.toggle('ro', !host);
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') === lv); b.disabled = !host; });
+    var sr = document.getElementById('skillRow'); sr.classList.toggle('none', !bots); sr.title = bots ? '' : 'No bots in this game: every place has a player';
+  }
+  function wireSetup(onStep, onSkill) {
+    document.getElementById('nMinus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(-1); });
+    document.getElementById('nPlus').addEventListener('click', function (e) { e.currentTarget.blur(); onStep(1); });
+    Array.prototype.forEach.call(document.querySelectorAll('#skillRow button'), function (b) { b.addEventListener('click', function () { b.blur(); onSkill(+b.getAttribute('data-s')); }); });
+  }
   function renderLobby() {
     var host = mode !== 'client';
     var f = mode === 'host' ? friendName() : '', bot = host && !f && lobbyBot;
+    renderSetup(host, host ? (f || lobbyBot ? 2 : 1) : 2, host && f ? 2 : 1, 2, '', ALLY_LV, bot ? 1 : 0);
     $('slot1').innerHTML = '<b>P1</b> ' + esc(host ? myName() + ' (you)' : friendName() || '…');
     $('slot2').innerHTML = '<b>P2</b> ' + (host ? (f ? esc(f) : bot ? '🤖 Bot teammate' : '<i>empty</i>') : esc(myName() + ' (you)'));
+    $('slot2').hidden = host && !f && !bot;          // (one player: just you)
     $('lobbyHead').textContent = mode === 'client' ? 'Group Game' : 'Your Game';
     $('friendsBox').hidden = mode !== 'host';
-    $('p2Ctl').hidden = !host || !!f; $('botAdd').hidden = bot; $('botDel').hidden = !bot;
     $('startRow').hidden = !host || !!f || bot || !$('startRow').dataset.many;
-    $('lobbyNote').innerHTML = host ? (f ? 'Ready! Press <b>Play</b> to start the 20 two-player missions together.'
-        : bot ? 'Press <b>Play</b> to start the 20 two-player missions with a bot teammate.'
-        : 'Press <b>Play</b> for the 100 single-player missions, or ' + (mode === 'host' ? 'invite a friend who\'s online below or ' : '') + 'add a bot teammate for the 20 two-player missions.')
+    $('lobbyNote').innerHTML = host ? (f ? 'Ready! Press <b>Start Game</b> for the 20 two-player missions together.'
+        : bot ? 'Two players: the 20 two-player missions, with a bot teammate' + (mode === 'host' ? ' (or invite a friend who\'s online below to take its place)' : '') + '.'
+        : 'One player: the 100 single-player missions. Pick 2 players for the 20 two-player missions' + (mode === 'host' ? ', with a friend who\'s online below or a bot teammate' : ' with a bot teammate') + '.')
       : !NET.hostSeen ? 'Looking for the game…' : 'You\'re in! Waiting for ' + esc(f || 'the organizer') + ' to start…';
     $('playBtn').hidden = !host; $('playBtn').disabled = false;
     var away = mode === 'client' && NET.away && NET.phase === 1;
@@ -4205,6 +4245,7 @@ window.RubenLB = (function () {
     if (mode === 'client') return;
     if (mode !== 'host' || !NET.friendId) {                // (no friend: on your own, or with a bot teammate)
       var withBot = lobbyBot, from = +$('startAt').value || 1;
+      setAllySkill(ALLY_LV);
       netClose(); mode = 'offline'; AUTH = true;
       startCampaign(withBot ? { coop: true, start: 1, bot: true } : { coop: false, start: from }); return;
     }
@@ -4347,6 +4388,12 @@ window.RubenLB = (function () {
 
   // a bot teammate: drives and shoots like the cleverer enemy commanders, with a player's tank (speed, shells, gun)
   var ALLY_T = { id: 'ally', name: 'Bot', col: 0xff4a3d, speed: PLAYER.speed * 0.85, turret: 3.4, gap: 0.8, shell: PLAYER.shellSpeed, bounces: 1, max: PLAYER.maxShells, bank: 1, err: 0.03, react: 0.45, mines: 0, dodge: 0.75, burst: 1 };
+  // the bot teammate's skill, 1 (a rookie) to 5 (an expert); 3 is how it always played
+  function setAllySkill(lv) {
+    var i = Math.max(1, Math.min(5, lv | 0)) - 1;
+    ALLY_T.speed = PLAYER.speed * [0.7, 0.78, 0.85, 0.93, 1.0][i]; ALLY_T.turret = [2.2, 2.8, 3.4, 4.0, 4.6][i];
+    ALLY_T.err = [0.12, 0.07, 0.03, 0.015, 0.006][i]; ALLY_T.react = [1.0, 0.7, 0.45, 0.3, 0.2][i]; ALLY_T.dodge = [0.3, 0.5, 0.75, 0.88, 0.95][i];
+  }
   function startCampaign(o) {
     run = { bot: !!o.bot, coop: !!o.coop, idx: o.start || 1, lives: o.lives || LIVES0, kills: o.kills || [0, 0], start: o.start || 1, ranked: !o.rejoin && (o.start || 1) === 1, cleared: o.cleared || 0, dead: {} };
     if (o.dead) run.dead[run.idx] = o.dead;
@@ -4677,8 +4724,8 @@ window.RubenLB = (function () {
   }
   function tryJoin() { audio(); joinGame(); if (!$('netMsg').textContent) { $('choiceRow').hidden = false; $('joinBox').hidden = true; } }
   $('hostBtn').addEventListener('click', function () { audio(); hostGame(); });
-  $('botAdd').addEventListener('click', function () { lobbyBot = true; renderLobby(); });
-  $('botDel').addEventListener('click', function () { lobbyBot = false; renderLobby(); });
+  wireSetup(function (d) { if (state !== 'lobby' || mode === 'client') return; if (d < 0 && mode === 'host' && NET.friendId) return; lobbyBot = d > 0; renderLobby(); },
+    function (lv) { if (state !== 'lobby' || mode === 'client') return; ALLY_LV = lv; try { localStorage.setItem('shermanBotLv', String(lv)); } catch (e) {} renderLobby(); });
   // "X friends online now" on the group button
   $('joinBack').addEventListener('click', function () { showJoin(false); });
   $('joinBtn').addEventListener('click', tryJoin);
