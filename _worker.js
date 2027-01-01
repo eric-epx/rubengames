@@ -109,9 +109,22 @@ const GAMES = [
     "title": "Space Race",
     "emoji": "🚀",
     "color": "#7b3fe4"
+  },
+  {
+    "id": "dodge",
+    "title": "Five D's",
+    "emoji": "🔴",
+    "color": "#d8342c"
   }
 ];
 const LB_GAMES = {
+  // Five D's: no leaderboard (games are counted as plays)
+  "dodge": {
+    "noScores": true,
+    "maxPerSecond": 1,
+    "maxScore": 1,
+    "minSeconds": 10
+  },
   // Space Race: no leaderboard (races are counted as plays)
   "space": {
     "noScores": true,
@@ -212,11 +225,11 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-30e';
+const SITE_VERSION = '2026-12-31a';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
-function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick|lazaro|space)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
+function cleanRoom(room) { const r = String(room || ''); if (!/^(props|opex|sherman|wick|lazaro|space|dodge)-\d{5}$/.test(r) && r !== 'south') throw oops('That game room isn\'t there.'); return r; }
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '👏', '😀', '🙌', '💯', '🤔'];   // the emoji people can tag a message with
 const NOTE_MAX = 24;                 // a reply to an invitation: this many letters at most
 const PROBLEM_MAX = 1000, PROBLEMS_PER_HOUR = 6;              // an unanswered invitation expires after this long anyway   // bump with each update: open pages see it and offer to reload
@@ -276,7 +289,7 @@ export default {
 // with their player name and avatar attached, so nobody can pretend to be someone else.
 const LIVE_ROOMS = ['south'];
 // group races in The Wick: one room per 5-digit code the organizer was given
-const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^props-\d{5}$/, /^lazaro-\d{5}$/, /^space-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
+const LIVE_ROOM_PATTERNS = [/^wick-\d{5}$/, /^opex-\d{5}$/, /^sherman-\d{5}$/, /^props-\d{5}$/, /^lazaro-\d{5}$/, /^space-\d{5}$/, /^dodge-\d{5}$/, /^inbox-p[A-Za-z0-9]{8,40}$/];
 async function liveConnect(request, env, url) {
   if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return new Response('Expected a WebSocket.', { status: 426 });
   if (!env.LIVE) return new Response('Live play isn\'t set up yet.', { status: 503 });
