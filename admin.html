@@ -474,8 +474,8 @@
   function renderAll() { renderKpis(); renderReportControls(); renderReport(); renderPlayerSel(); renderChart2(); renderGames(); renderPlayers(); }
 
   function renderKpis() {
-    var d = DATA, wk = addDays(d.today, -6), total = 0, act = {}, recentPlays = 0, byGame = {};
-    d.plays.forEach(function (r) { total += r[3]; byGame[r[1]] = (byGame[r[1]] || 0) + r[3]; if (r[2] >= wk) { act[r[0]] = 1; recentPlays += r[3]; } });
+    var d = DATA, wk = addDays(d.today, -6), mo = addDays(d.today, -29), total = 0, act = {}, recentPlays = 0, byGame = {};          // (active: played at least once in the last 30 days)
+    d.plays.forEach(function (r) { total += r[3]; byGame[r[1]] = (byGame[r[1]] || 0) + r[3]; if (r[2] >= mo) act[r[0]] = 1; if (r[2] >= wk) recentPlays += r[3]; });
     var real = d.players.filter(function (p) { return !p.gone; });
     var newWk = real.filter(function (p) { return p.made && p.made >= wk; }).length;
     var top = Object.keys(byGame).sort(function (a, b) { return byGame[b] - byGame[a]; })[0];
@@ -483,7 +483,7 @@
       ['Players', fmt(real.length), newWk ? '+' + newWk + ' new in the last 7 days' : 'none new in the last 7 days'],
       ['Games played', fmt(total), 'all time'],
       ['Played this week', fmt(recentPlays), 'last 7 days'],
-      ['Active players', fmt(Object.keys(act).length), 'played in the last 7 days'],
+      ['Active players', fmt(Object.keys(act).length), 'played in the last 30 days'],
       ['PINs set up', fmt(real.filter(function (p) { return p.pin === 'set'; }).length) + ' / ' + fmt(real.length), real.filter(function (p) { return p.pin !== 'set'; }).length + ' still to set one up'],
       ['Most played', top ? (d.gi[top].emoji + ' ' + d.gi[top].title) : '—', top ? fmt(byGame[top]) + ' plays' : '', true]
     ];
