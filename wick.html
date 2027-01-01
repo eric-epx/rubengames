@@ -1499,7 +1499,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -5258,7 +5258,7 @@ window.RubenLB = (function () {
         _col: { shirt: team, shirt2: team, pants: pick(BOT_PANTS), hair: pick(BOT_HAIR), skin: pick(BOT_SKIN) }, _helmet: pick([team, team, 0xf2f2ee, 0x111111]) };
       var num = 2 + Math.floor(Math.random() * 97);
       var R = makeRider(av, num, team); world.add(R.root);
-      riders.push({ name: 'BOT' + tags[b],       // (computer players are named BOT1..BOT7, so nobody mistakes them for people)
+      riders.push({ name: 'Bot' + tags[b],       // (computer players are named Bot1..Bot7, so nobody mistakes them for people)
          num: num, R: R, bot: true, skill: skill, st: botState(b), rowL: 0, finished: false, finishT: 0 });
     }
   }
@@ -6146,7 +6146,7 @@ window.RubenLB = (function () {
     var racersN = Math.min(GATE_N, netRacers().length); if (NET.host && lobbyN < racersN) lobbyN = racersN;      // (a friend arrived and every place was taken: one more place)
     var nb = NET.host ? botsNow() : Math.min(NET.hostBots || 0, seatsLeft());
     renderSetup(!!NET.host, racersN + nb, Math.max(1, racersN), GATE_N, '', NET.host ? WICK_LV : (NET.hostLv || 3), nb);
-    for (var b = 0; b < nb; b++) html += '<li class="bot"><i>🤖</i><span>Bot ' + (b + 1) + '</span></li>';
+    for (var b = 0; b < nb; b++) html += '<li class="bot"><i>🤖</i><span>Bot' + (b + 1) + '</span></li>';
     if (all.length > ids.length) html += '<li><small>+' + (all.length - ids.length) + ' waiting (the gate holds 8)</small></li>';
     $('roster').innerHTML = NET.you ? html : '<li><small>Connecting…</small></li>';
     // each racer's own avatar head, drawn just like in the arcade's sign-in chip

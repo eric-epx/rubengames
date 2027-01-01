@@ -225,7 +225,7 @@ const MSG_MAX = 300;                // characters in a chat message
 const MSG_PER_MIN = 20;             // messages a player may send in a minute
 const GROUP_MAX = 12;               // people in a group chat
 const ONLINE_MS = 50000;            // seen this recently = online
-const SITE_VERSION = '2026-12-31b';
+const SITE_VERSION = '2026-12-31c';
 const INVITE_MIN = 15;
 const LOBBY_MAX = 200;               // a lobby chat line: this many letters at most
 const LOBBY_PER_MIN = 20;            // lobby chat lines a player can send a minute
@@ -1380,7 +1380,7 @@ function lzTick(S) {
 // Bots: computer players run by the server. Whenever anyone looks at the table (every few seconds), a bot whose
 // move it is takes one step of its turn (so people can follow along); every bot move goes through the same rules.
 // =====================================================================
-const LZ_BOT_NAMES = ['Sir Rowan', 'Lady Wren', 'Baron Ash', 'Duke Finch', 'Countess Ivy', 'Lord Bramble', 'Dame Hazel', 'Squire Pip'];
+const LZ_BOT_NAMES = ['Bot1', 'Bot2', 'Bot3', 'Bot4', 'Bot5', 'Bot6'];          // (computer players are always Bot1, Bot2, …)
 const LZ_BOT_WAIT = 1600;                 // a moment between a bot's steps
 function lzBotValue(k) {                  // how much a bot wants to keep a card (low ones go first when it has too many)
   const C = LZ_CARDS[k];
@@ -1676,7 +1676,7 @@ const LZ_API = {
       const level = Math.max(1, Math.min(5, (lv | 0) || 3)), want = Math.max(3, Math.min(6, n | 0), people.length) - people.length;
       while (bots.length > want) bots.pop();
       const used = new Set(pl.map(x => x.name));
-      while (bots.length < want) { const nm = LZ_BOT_NAMES.find(x => !used.has(x + ' 🤖')) || 'Bot'; used.add(nm + ' 🤖'); bots.push({ id: 'bot:' + crypto.randomUUID().slice(0, 8), name: nm + ' 🤖', bot: true }); }
+      while (bots.length < want) { const nm = LZ_BOT_NAMES.find(x => !used.has(x)) || 'Bot'; used.add(nm); bots.push({ id: 'bot:' + crypto.randomUUID().slice(0, 8), name: nm, bot: true }); }
       bots.forEach(b => { b.lv = level; });
       g.players = JSON.stringify(people.concat(bots));
     }, s);
@@ -1690,8 +1690,8 @@ const LZ_API = {
       const pl = JSON.parse(g.players);
       if (add) {
         if (pl.length >= 6) throw lzErr('The table is full (6 players).');
-        const used = new Set(pl.map(x => x.name)), name = LZ_BOT_NAMES.find(n => !used.has(n + ' 🤖')) || 'Bot';
-        pl.push({ id: 'bot:' + crypto.randomUUID().slice(0, 8), name: name + ' 🤖', bot: true });
+        const used = new Set(pl.map(x => x.name)), name = LZ_BOT_NAMES.find(n => !used.has(n)) || 'Bot';
+        pl.push({ id: 'bot:' + crypto.randomUUID().slice(0, 8), name: name, bot: true });
       } else {
         const i = slot | 0; if (!pl[i] || !pl[i].bot) throw lzErr('That isn\'t a bot.');
         pl.splice(i, 1);
@@ -2189,6 +2189,7 @@ function cleanName(raw) {
   if (!/^[A-Za-z0-9À-ÖØ-öø-ÿ .'_\-]+$/.test(v)) return { ok: false, error: 'Use letters, numbers, spaces and . \' - _ only.' };
   if (!/[A-Za-z0-9À-ÖØ-öø-ÿ]/.test(v)) return { ok: false, error: 'Names need at least one letter or number.' };
   if (isRude(v)) return { ok: false, error: 'Ruben Games is a family-friendly arcade, so that name isn\'t allowed. Please pick a different one.' };
+  if (/^bot[\s._\-]*\d*$/i.test(v)) return { ok: false, error: 'Names like Bot1 are kept for the arcade\'s computer players. Please pick a different one.' };
   return { ok: true, value: v };
 }
 

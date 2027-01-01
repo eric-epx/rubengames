@@ -1432,7 +1432,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -4479,7 +4479,7 @@ window.RubenLB = (function () {
   function reached() { try { return clamp(+localStorage.getItem(REACH_KEY) || 1, 1, MISSIONS); } catch (e) { return 1; } }
 
   // a bot teammate: drives and shoots like the cleverer enemy commanders, with a player's tank (speed, shells, gun)
-  var ALLY_T = { id: 'ally', name: 'Bot', col: 0xff4a3d, speed: PLAYER.speed * 0.85, turret: 3.4, gap: 0.8, shell: PLAYER.shellSpeed, bounces: 1, max: PLAYER.maxShells, bank: 1, err: 0.03, react: 0.45, mines: 0, dodge: 0.75, burst: 1 };
+  var ALLY_T = { id: 'ally', name: 'Bot1', col: 0xff4a3d, speed: PLAYER.speed * 0.85, turret: 3.4, gap: 0.8, shell: PLAYER.shellSpeed, bounces: 1, max: PLAYER.maxShells, bank: 1, err: 0.03, react: 0.45, mines: 0, dodge: 0.75, burst: 1 };
   // the bot teammate's skill, 1 (a rookie) to 5 (an expert); 3 is how it always played
   function setAllySkill(lv) {
     var i = Math.max(1, Math.min(5, lv | 0)) - 1;
@@ -4500,7 +4500,7 @@ window.RubenLB = (function () {
     buildArena(M); clearOrdnance(); clearTanks(); FX.forEach(function (f) { scene.remove(f.sp); fxPool.push(f.sp); }); FX = [];
     var dead = run.dead[run.idx] || {};
     M.spawns.forEach(function (sp, k) { if (k < (run.coop ? 2 : 1)) addTank({ id: k + 1, side: 'P', slot: k, x: sp.x, z: sp.z, hull: Math.PI / 2 }); });
-    if (run.coop && run.bot) { var al = tankById(2); if (al) { al.ally = true; al.type = ALLY_T; al.name = 'Bot'; } }
+    if (run.coop && run.bot) { var al = tankById(2); if (al) { al.ally = true; al.type = ALLY_T; al.name = 'Bot1'; } }
     if (mode === 'host' && NET.away2) setTimeout(parkP2, 0);          // (the friend's still out in the lobby)
     M.enemies.forEach(function (e, k) { if (!dead[k]) { var t = addTank({ id: 10 + k, side: 'E', type: e.type, x: e.x, z: e.z, hull: -Math.PI / 2, num: k + 1 }); t.turret = -Math.PI / 2; t.k = k; } });
     ME = tankById(mode === 'client' ? 2 : 1);

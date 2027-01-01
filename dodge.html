@@ -1456,7 +1456,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -4536,14 +4536,16 @@ window.RubenLB = (function () {
   function heldN(p) { var n = 0; for (var i = 0; i < BALLS.length; i++) if (BALLS[i].st === 'held' && BALLS[i].own === p.slot) n++; return n; }
 
   // ---- setting up a round ----
-  var BOT_NAMES = ['Dex', 'Pip', 'Juno', 'Rocco', 'Tilly', 'Bo', 'Mika', 'Ziggy', 'Nell', 'Ash', 'Kip', 'Lulu'];
+  function botName(i) { return 'Bot' + (i + 1); }          // (computer players are always Bot1, Bot2, … so nobody mistakes them for people)
   function botAvatar(slot) {
     var hair = ['brunette', 'blonde', 'black', 'red', 'brunette', 'black'], skin = ['light', 'medium', 'dark', 'white', 'medium', 'light'], len = ['short', 'medium', 'long', 'buzzed', 'medium', 'long'], style = ['straight', 'wavy', 'ponytail', 'straight', 'curly', 'bun'];
     var hat = ['none', 'capB', 'none', 'beanie', 'none', 'none'], shoe = ['white', 'black', 'red', 'blue', 'ngreen', 'gray'];
     return { hairColor: hair[slot % 6], hairLength: len[(slot * 5) % 6], hairStyle: style[(slot * 7) % 6], hat: hat[(slot * 3) % 6], skin: skin[(slot * 11) % 6], shirt: 'red', pants: 'black', shoe: 'sneaker', shoeColor: shoe[slot % 6] };
   }
   function clearPeople() {
-    PEOPLE.forEach(function (p) { if (p && p.R && p.R.obj.parent) p.R.obj.parent.remove(p.R.obj); if (p && p.tag && p.tag.parent) p.tag.parent.remove(p.tag); });
+    // (and free what they used on the graphics card, so a long evening of rounds doesn't keep growing)
+    function free(o) { o.traverse(function (m) { if (m.geometry && m.geometry !== BALL_GEO) m.geometry.dispose(); if (m.material) [].concat(m.material).forEach(function (mt) { if (mt === MAT.ball) return; if (mt.map) mt.map.dispose(); mt.dispose(); }); }); }
+    PEOPLE.forEach(function (p) { if (p && p.R) { if (p.R.obj.parent) p.R.obj.parent.remove(p.R.obj); free(p.R.obj); } if (p && p.tag) { if (p.tag.parent) p.tag.parent.remove(p.tag); free(p.tag); } });
     PEOPLE = []; ME = null; mySlot = -1; clearCranes();
   }
   // where each player starts: against the glass, facing in (a team on each side; or spread evenly all round)
@@ -4561,7 +4563,7 @@ window.RubenLB = (function () {
     var n = roster.filter(function (r) { return r.kind !== 'none'; }).length, idx = [0, 0], cnt = [0, 0];
     roster.forEach(function (r) { if (r.kind !== 'none') cnt[r.team | 0]++; });
     roster.forEach(function (r, s) {
-      var p = { slot: s, active: r.kind !== 'none', kind: r.kind === 'none' ? 'none' : r.kind, name: r.name || BOT_NAMES[s % 12], av: r.av || botAvatar(s), id: r.id || '', hash: r.hash || 0,
+      var p = { slot: s, active: r.kind !== 'none', kind: r.kind === 'none' ? 'none' : r.kind, name: r.name || botName(s), av: r.av || botAvatar(s), id: r.id || '', hash: r.hash || 0,
         team: GM === 'team' ? r.team | 0 : s, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, duckK: 0, diveT: 0, diveCool: 0,
         st: 'in', out: false, hang: false, cleared: GM !== 'team', tags: 0, catches: 0, outBy: -1, outAt: 0, throwT: 0, catchT: 0, catchCool: 0, throwCool: 0, held: 0, snaps: [], lastT: 0 };
       PEOPLE[s] = p;
@@ -4600,7 +4602,7 @@ window.RubenLB = (function () {
     if (GM === 'team') outQueue[q.team] = outQueue[q.team].filter(function (s) { return s !== q.slot; });
     q.st = 'craneIn'; q.outBy = -1;
     var spot = bx !== undefined ? { x: bx, z: bz } : courtSpotFor(q);
-    var go = function () { startCrane(q, 'in', spot.x, spot.z, function () { q.st = 'in'; q.out = false; q.cleared = true; if (q === ME) { banner('You\'re back in!', 'gold', 2); sfxBackIn(); } }); };
+    var go = function () { startCrane(q, 'in', spot.x, spot.z, function () { q.st = 'in'; q.out = false; q.cleared = true; q.safeUntil = now + 1.5; if (q === ME) { banner('You\'re back in!', 'gold', 2); sfxBackIn(); } }); };
     var c = craneFor(q); if (c && !c.released) c.after = go; else go();          // (still on the way out: straight back in once they're set down)
     cheer(0.5);
   }
@@ -4650,7 +4652,7 @@ window.RubenLB = (function () {
   function touchCheck(b) {
     for (var i = 0; i < PEOPLE.length; i++) {
       var p = PEOPLE[i];
-      if (!p || !p.active || p.st !== 'in' || p.slot === b.thr || !speaksFor(p)) continue;
+      if (!p || !p.active || p.st !== 'in' || p.slot === b.thr || !speaksFor(p) || (p.safeUntil || 0) > now) continue;          // (just set down by the crane: a moment's grace)
       if (bodyDist(p, b.x, b.y, b.z) > BALL_R) continue;
       var th = personBySlot(b.thr);
       b.lastThr = b.thr;
@@ -4670,7 +4672,7 @@ window.RubenLB = (function () {
   }
   // (organizer) a friend says a ball touched them
   function onClaim(p, b, kind) {
-    if (!p || !b || p.st !== 'in') return;
+    if (!p || !b || p.st !== 'in' || (p.safeUntil || 0) > now + 0.3) return;
     var thr = b.st === 'live' ? b.thr : (now - (b.deadAt || -9) < 0.6 ? b.lastThr : -1);
     if (thr < 0 || thr === p.slot) return;
     var th = personBySlot(thr); if (!th) return;
@@ -4839,7 +4841,26 @@ window.RubenLB = (function () {
       if (phase === 'rush') { rushT -= dt; if (rushT <= 0 || PEOPLE.every(function (p) { return !p || !p.active || p.cleared || p.st !== 'in'; })) { phase = 'play'; PEOPLE.forEach(function (p) { if (p) p.cleared = true; }); } }
       if (matchT <= 0) timeUp();
     }
-    stateSendT -= dt; if (stateSendT <= 0) sendState();
+    stateSendT -= dt; if (stateSendT <= 0) { tidyUp(); sendState(); checkEnd(); }
+  }
+  // Every half second the organizer makes sure everyone is really where their state says: nobody counted as "in"
+  // who isn't on the court, nobody waiting for a crane that isn't coming. (Whatever went wrong, the game fixes it.)
+  function placeAs(p, st) {
+    var c = craneFor(p); if (c) { c.arm.busy = false; c.arm.g.visible = false; cranes = cranes.filter(function (x) { return x !== c; }); }
+    var a = Math.atan2(p.z, p.x), r = st === 'in' ? R_OUT - 1.6 : (WALK_IN + WALK_OUT) / 2;
+    p.st = st; p.out = st === 'out'; p.hang = false; p.x = Math.cos(a) * r; p.z = Math.sin(a) * r; p.y = 0; p.vx = p.vy = p.vz = 0; p.onGround = true;
+    if (st === 'in') { p.cleared = true; p.safeUntil = now + 1.5; } else dropBalls(p);
+  }
+  function tidyUp() {
+    PEOPLE.forEach(function (p) {
+      if (!p || !p.active) return;
+      var c = craneFor(p), r = Math.hypot(p.x, p.z);
+      if (p.st === 'craneIn' && !c) placeAs(p, 'in');
+      else if (p.st === 'craneOut' && !c) placeAs(p, 'out');
+      else if (p.st === 'in' && !c && (p.hang || p.out || r > R_OUT + 0.1)) placeAs(p, 'in');
+      else if (p.st === 'out' && !c && (p.hang || r < R_OUT)) placeAs(p, 'out');
+      if (p.st === 'out' && GM === 'team' && outQueue[p.team].indexOf(p.slot) < 0) outQueue[p.team].push(p.slot);
+    });
   }
   // (friends) the count and the Rush run on their own clocks too, kept in step by the organizer's state messages
   function clientTick(dt) {
@@ -5520,10 +5541,10 @@ window.RubenLB = (function () {
       if (GM_PICK === 'team') {
         var half = n / 2, cnt = [0, 0];
         LOBBY.forEach(function (e) { if (cnt[e.team] >= half) e.team = 1 - e.team; cnt[e.team]++; out.push({ key: e.kind === 'me' ? 'me' : e.id, name: e.name, av: e.av, me: e.kind === 'me', host: e.kind === 'me', team: e.team }); });
-        var b = 0; [0, 1].forEach(function (t) { for (var i = cnt[t]; i < half; i++) out.push({ key: 'bot:' + b, name: BOT_NAMES[b % 12], bot: true, team: t, bi: b++ }); });
+        var b = 0; [0, 1].forEach(function (t) { for (var i = cnt[t]; i < half; i++) out.push({ key: 'bot:' + b, name: botName(b), bot: true, team: t, bi: b++ }); });
       } else {
         LOBBY.forEach(function (e) { out.push({ key: e.kind === 'me' ? 'me' : e.id, name: e.name, av: e.av, me: e.kind === 'me', host: e.kind === 'me', team: 0 }); });
-        for (var j = LOBBY.length, k = 0; j < n; j++, k++) out.push({ key: 'bot:' + k, name: BOT_NAMES[k % 12], bot: true, team: 0, bi: k });
+        for (var j = LOBBY.length, k = 0; j < n; j++, k++) out.push({ key: 'bot:' + k, name: botName(k), bot: true, team: 0, bi: k });
       }
       return out;
     }
@@ -5531,7 +5552,7 @@ window.RubenLB = (function () {
     (NET.slots || []).forEach(function (h, i) {
       var t = NET.teams ? NET.teams[i] | 0 : 0;
       if (!h) return;
-      if (h === -1) { out.push({ key: 'bot:' + bn, name: BOT_NAMES[bn % 12], bot: true, team: t, bi: bn }); bn++; return; }
+      if (h === -1) { out.push({ key: 'bot:' + bn, name: botName(bn), bot: true, team: t, bi: bn }); bn++; return; }
       if (h === mine) { out.push({ key: 'me', name: myName(), av: myAvatar(), me: true, team: t }); return; }
       var f = null; for (var id in NET.others) if (hashId(id) === h) f = { key: id, name: NET.others[id].name, av: NET.others[id].av, host: id === NET.hostId, team: t };
       out.push(f || { key: String(h), name: 'Player', team: t });
@@ -5654,7 +5675,7 @@ window.RubenLB = (function () {
     for (var i = 0; i < MAXP; i++) {
       var h = d[4 + i * 2], t = d[5 + i * 2] | 0;
       if (!h) { roster.push({ kind: 'none' }); continue; }
-      if (h === -1) { roster.push({ kind: 'bot', name: BOT_NAMES[bn % 12], team: t }); bn++; continue; }
+      if (h === -1) { roster.push({ kind: 'bot', name: botName(bn), team: t }); bn++; continue; }
       if (h === mine) { slot = i; roster.push({ kind: 'me', id: NET.you, hash: h, name: myName(), av: myAvatar(), team: t }); continue; }
       var f = null; for (var id in NET.others) if (hashId(id) === h) f = { kind: 'human', id: id, hash: h, name: NET.others[id].name, av: NET.others[id].av, team: t };
       roster.push(f || { kind: 'human', id: '', hash: h, name: 'Player', av: null, team: t });
@@ -5713,9 +5734,12 @@ window.RubenLB = (function () {
       var p = PEOPLE[s], k = 4 + s * 5; if (!p || !p.active) continue;
       var st = P_ST[d[k]] || p.st;
       p.tags = d[k + 1] | 0; p.catches = d[k + 2] | 0; if (d[k + 3]) p.cleared = true; p.outBy = d[k + 4] | 0;
-      // news we missed (a lost message): catch up
+      // news we missed (a lost message): catch up, and if we still disagree after 2 seconds, just match the organizer
       if ((st === 'out' || st === 'craneOut') && (p.st === 'in') && now - (p.stAt || 0) > 1.5) goOut(p, p.outBy);
       if ((st === 'in' || st === 'craneIn') && p.st === 'out' && now - (p.stAt || 0) > 1.5) comeBack(p);
+      var same = st === p.st || (st === 'in' && p.st === 'craneIn') || (st === 'out' && p.st === 'craneOut') || (st === 'craneIn' && p.st === 'out') || (st === 'craneOut' && p.st === 'in');
+      p.offT = same ? 0 : (p.offT || 0) + 0.5;
+      if (p.offT >= 2 && (st === 'in' || st === 'out')) { placeAs(p, st); p.offT = 0; }
     }
   }
   function applyBalls(d) {

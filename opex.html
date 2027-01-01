@@ -1486,7 +1486,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -7675,12 +7675,13 @@ window.RubenLB = (function () {
     $('lobbyNote').innerHTML = mode === 'offline' ? 'Every place is a bot except yours. (Sign in on the live arcade to invite friends.)'
       : host ? 'Invite friends who are online below: every place nobody takes is a bot. Drag a name to the other team (or onto someone to swap them), or click a name to move it across.'
       : !NET.hostSeen ? 'Looking for the game…' : NET.slots && NET.you && NET.slots.indexOf(hashId(NET.you)) < 0 && NET.phase !== 1 ? 'The teams are full. Ask the organizer to pick a bigger game.' : NET.phase === 1 ? 'A game is under way. You\'ll play in the next one.' : 'You\'re in! Waiting for the organizer to start…';
+    var botNo = 0;          // (bots are Bot1, Bot2, … in the order they'll play)
     [0, 1].forEach(function (t) {
       var html = '';
       for (var i = t * TEAM_N; i < t * TEAM_N + size; i++) {
         var s = slots[i];
         html += s ? '<li data-slot="' + i + '" class="' + (host ? 'drag ' : '') + (host && !s.me ? 'move' : '') + '"><canvas class="head" width="60" height="60" data-slot="' + i + '"></canvas><span>' + esc(s.me ? s.name + ' (you)' : s.name) + '</span>' + (s.host ? ' <small>⭐</small>' : '') + '</li>'
-          : '<li class="bot" data-empty="' + i + '"><i>🤖</i><span>Bot</span><em class="lv">' + SKILL_NAMES[clamp(BOT_LV[i] || 3, 1, 5) - 1] + '</em></li>';
+          : '<li class="bot" data-empty="' + i + '"><i>🤖</i><span>Bot' + (++botNo) + '</span><em class="lv">' + SKILL_NAMES[clamp(BOT_LV[i] || 3, 1, 5) - 1] + '</em></li>';
       }
       $(t ? 'teamB' : 'teamR').innerHTML = html;
     });
@@ -8081,7 +8082,7 @@ window.RubenLB = (function () {
                 x: sp.x, y: heightAt(sp.x, sp.z), z: sp.z, vx: 0, vy: 0, vz: 0, yaw: team ? 0 : Math.PI, pitch: 0, crouchK: 0, onGround: true,
                 jailT: 0, safeT: 0, tags: 0, caps: 0, snaps: [], lastT: -9, bot: null };
       if (r.kind === 'none') { p.active = false; p.name = ''; p.kind = 'none'; p.y = -50; }         // (a place past the team size: not in this game)
-      if (r.kind === 'bot') { botN++; p.name = r.name || ('BOT' + botN); p.bot = newBotBrain(r.skill || 0.6, 'mid'); p.av = botAvatar(slot); }
+      if (r.kind === 'bot') { botN++; p.name = r.name || ('Bot' + botN); p.bot = newBotBrain(r.skill || 0.6, 'mid'); p.av = botAvatar(slot); }
       p.R = buildPerson(p.av || AV_DEF, team); scene.add(p.R.obj);
       p.tag = nameTag(p.name, team); scene.add(p.tag);
       return p;

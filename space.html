@@ -1473,7 +1473,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -4346,7 +4346,7 @@ window.RubenLB = (function () {
   try { lobbyN = Math.max(1, Math.min(MAX_RACERS, +localStorage.getItem('spacePlayers') || 4)); SPACE_LV = Math.max(1, Math.min(5, +localStorage.getItem('spaceBotLv') || 3)); } catch (e) {}
   function botsNow() { return Math.max(0, Math.min(lobbyN, MAX_RACERS) - Math.min(MAX_RACERS, netHumans().length)); }
   var state = 'menu', raceMode = 'solo', now = 0, lastFrame = 0, resultsAt = 0, firstFinish = 0, shake = 0;
-  var BOT_NAMES = ['Nova', 'Comet', 'Orbit', 'Quasar', 'Pulsar', 'Vega', 'Astro', 'Nebula', 'Zephyr', 'Ion'];
+  var BOT_NAMES = ['Bot1', 'Bot2', 'Bot3', 'Bot4', 'Bot5', 'Bot6', 'Bot7', 'Bot8', 'Bot9', 'Bot10'];          // (computer players are always Bot1, Bot2, …)
   var isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   var KEYS = { f: 0, b: 0, l: 0, r: 0, u: 0, d: 0, rl: 0, rr: 0 };
   var baseFov = 74;
@@ -4375,7 +4375,7 @@ window.RubenLB = (function () {
     var R = rng(seed * 3 + 11), names = BOT_NAMES.slice().sort(function () { return R() - 0.5; });
     for (var b = 0; b < bots && list.length < MAX_RACERS; b++) {
       var skill = lerp(0.85, 1.15, R()), k = [0.74, 0.87, 1, 1.08, 1.16][Math.max(1, Math.min(5, RACE_LV | 0)) - 1];     // (the bot skill the organizer picked; 3 is how they always flew)
-      list.push({ id: 'bot' + b, name: names[b] + ' 🤖', bot: true, remote: mode === 'group' && !NET.host, skill: skill * k, top: lerp(55, 70, R()) * k, acc: lerp(16, 21, R()) * k });
+      list.push({ id: 'bot' + b, name: names[b], bot: true, remote: mode === 'group' && !NET.host, skill: skill * k, top: lerp(55, 70, R()) * k, acc: lerp(16, 21, R()) * k });
     }
     list.forEach(function (o, i) {
       o.idx = i; var s = newShip(o); ships.push(s); placeOnGrid(s);
@@ -4686,7 +4686,7 @@ window.RubenLB = (function () {
       var mine = id === NET.you, o = NET.others[id];
       html += '<li><i class="dot" style="background:#' + ('00000' + SHIP_COLORS[i % 6].toString(16)).slice(-6) + '"></i><span>' + esc(mine ? 'You' : o.name) + '</span>' + ((mine ? NET.host : id === NET.hostId) ? ' <small>⭐ organizer</small>' : '') + '</li>';
     });
-    for (var b = 0; b < bots; b++) html += '<li class="bot"><i class="dot" style="background:#' + ('00000' + SHIP_COLORS[(humans.length + b) % 6].toString(16)).slice(-6) + '"></i><span>Bot ' + (b + 1) + ' 🤖</span></li>';
+    for (var b = 0; b < bots; b++) html += '<li class="bot"><i class="dot" style="background:#' + ('00000' + SHIP_COLORS[(humans.length + b) % 6].toString(16)).slice(-6) + '"></i><span>Bot' + (b + 1) + '</span></li>';
     if (humans.length > MAX_RACERS) html += '<li><small>+' + (humans.length - MAX_RACERS) + ' waiting (6 racers at most)</small></li>';
     $('roster').innerHTML = NET.you ? html : '<li><small>Connecting…</small></li>';
     $('startRace').hidden = !NET.host; $('startRace').disabled = !(NET.open || NET.offline) || !NET.you;
