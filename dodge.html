@@ -1456,7 +1456,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31b', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3333,9 +3333,10 @@ window.RubenLB = (function () {
   var SEAT_R0 = R_OUT + 3.2, SEAT_ROWS = 14, SEAT_DR = 1.0, SEAT_DY = 0.62;   // the bleachers
   var EYE = 1.6, DUCK_EYE = 1.05, BODY_R = 0.3, BODY_H = 1.78, DUCK_H = 1.15;
   var RUN = 5.6, DUCK_RUN = 2.6, JUMP_V = 4.6, GRAV = 15.5;
-  var BALL_R = 0.12, THROW_V = 21, MAX_HELD = 2;
+  var BALL_R = 0.12, THROW_V = 22, MAX_HELD = 2, LIVE_G = 6;          // (a thrown ball arcs: it falls a little less sharply than a dropped one)
   var CURVE_MAX = 15 * Math.PI / 180, CURVE_DIST = 2 * R_OUT, CURVE_MIN = 1.2 * Math.PI / 180, FLICK_SECS = 1.0;   // spin: up to 15° of turn, spread over the arena's width
-  var CATCH_WIN = 0.32, CATCH_COOL = 0.75, CATCH_LO = 0.62, CATCH_HI = 1.8;   // a catch: right-click just before the ball arrives, at arm height
+  var CATCH_WIN = 0.32, CATCH_COOL = 0.75, CATCH_LO = 0.85, CATCH_HI = 1.8;   // (a catch needs the ball above the legs)
+  var SWING_SECS = 0.24, SWING_RELEASE = 0.112;          // your throwing arm: it swings down from above and lets go at the crosshair's height   // a catch: right-click just before the ball arrives, at arm height
   var MAXP = 12, ROUND_SECS = 360, COUNT_SECS = 3, RUSH_SECS = 25;
   var TEAM_COL = [0xd8342c, 0x2a62d8], TEAM_CSS = ['#ff5a4e', '#5b8cff'], TEAM_NAME = ['Red', 'Blue'];
   // in the free-for-all everyone wears their own colour
@@ -4297,8 +4298,8 @@ window.RubenLB = (function () {
     return Math.hypot(x - o.x, y - cy, z - o.z) - BODY_R;
   }
   // =====================================================================
-  // The balls. A thrown ball flies dead straight (no drop) the way it was aimed, unless it was thrown with spin:
-  // then its heading turns a little (up to 15°) spread evenly over the arena's width, so the curve it makes depends
+  // The balls. A thrown ball flies the way it was aimed, dropping in a gentle arc (so a far target needs aiming a bit
+  // higher). With spin its heading also turns a little (up to 15°) spread evenly over the arena's width, so the curve it makes depends
   // on how far away the target is. It's "live" until it touches the floor, the cone, the roof or the glass a second
   // time; one bounce off the curved glass still counts. After the glass it comes back about a quarter of the court's
   // width before it lands, bounces a little and rolls to a stop. A ball that lands on the cone rolls back off it.
@@ -4337,7 +4338,7 @@ window.RubenLB = (function () {
   // where the ball leaves the hand: in front of the eyes, a little to the right and low
   function handOrigin(p, yaw, pitch) {
     var d = throwDir(yaw, pitch), rx = Math.cos(yaw), rz = -Math.sin(yaw), ey = eyeOf(p);
-    var o = { x: p.x + d.x * 0.5 + rx * 0.16, y: ey - 0.12 + d.y * 0.5, z: p.z + d.z * 0.5 + rz * 0.16 };
+    var o = { x: p.x + d.x * 0.5 + rx * 0.2, y: ey - 0.03 + d.y * 0.5, z: p.z + d.z * 0.5 + rz * 0.2 };
     var r = Math.hypot(o.x, o.z), lim = R_OUT - BALL_R - 0.02; if (r > lim) { o.x *= lim / r; o.z *= lim / r; }        // (never from the far side of the glass)
     return o;
   }
@@ -4363,7 +4364,7 @@ window.RubenLB = (function () {
         var sp = Math.hypot(b.vx, b.vz), ds = Math.min(b.sl, sp * h), th = b.k * ds, c = Math.cos(th), s = Math.sin(th), vx = b.vx;
         b.vx = vx * c + b.vz * s; b.vz = b.vz * c - vx * s; b.sl -= ds;
       }
-      if (b.grav) b.vy -= BG * h;
+      if (b.grav) b.vy -= BG * h; else if (b.st === 'live') b.vy -= LIVE_G * h;
       b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
       var r = Math.hypot(b.x, b.z) || 0.0001, nx = b.x / r, nz = b.z / r;
       if (b.toss) { if (r < R_OUT - 1) b.toss = false; else continue; }          // (on its way back in from the crowd, over the glass)
@@ -4712,7 +4713,7 @@ window.RubenLB = (function () {
     cheer(0.6);
     if (GM !== 'practice') { banner(GM === 'team' ? 'Team Mode: you\'re ' + TEAM_NAME[ME.team] + '!' : 'Revenge Free-for-All!', GM === 'team' ? (ME.team ? 'blue' : 'red') : 'gold', 2.6); sfxBeep(false); }
     else banner('Target Practice', 'gold', 2);
-    if (ME) { ME.pitch = 0; }
+    if (ME) { ME.pitch = 0; ME.swing = null; handsSkin(); }
     drawRadarBase();
     lb.funPlay();
     radioRefresh();
@@ -4761,15 +4762,16 @@ window.RubenLB = (function () {
 
   // ---- you ----
   var press = null, aimMark = null;              // press: the left button going down (where you were aiming, and when)
-  function canThrow(p) { return p && p.st === 'in' && !p.hang && phase !== 'count' && (p.throwCool || 0) <= 0 && heldN(p) > 0; }
+  function canThrow(p) { return p && p.st === 'in' && !p.hang && phase !== 'count' && (p.throwCool || 0) <= 0 && heldN(p) > 0 && !(p.swing && !p.swing.out); }
   function doThrow(p, yaw, pitch, curve) {
     var hb = heldBy(p.slot); if (!hb.length) return null;
     if (!p.cleared) { if (p === ME) { pop('Touch the glass first!', 'small'); sfxDry(); } return null; }
+    if (p === ME && !p.swingNow) { p.swing = { t0: now, yaw: yaw, pitch: pitch, curve: curve || 0, out: false }; p.throwCool = SWING_SECS + 0.16; sfxThrow(null); return hb[hb.length - 1]; }       // (your arm swings first)
     var b = hb[hb.length - 1], o = handOrigin(p, yaw, pitch);
     pitch = clamp(pitch, -0.9, 0.62);
     launch(b, p.slot, o.x, o.y, o.z, yaw, pitch, curve);
-    p.throwT = 0.3; p.throwCool = 0.38; p.threwFrom = hb.length;
-    sfxThrow(p === ME ? null : p);
+    p.throwT = 0.3; p.throwCool = Math.max(p.throwCool, 0.38); p.threwFrom = hb.length;
+    if (p !== ME) sfxThrow(p);
     if (isHost()) netEvent([11, b.id, p.slot, r3(o.x), r3(o.y), r3(o.z), r3(yaw), r3(pitch), r3(curve || 0)]);
     else netSend('s' + [5, b.id, r3(o.x), r3(o.y), r3(o.z), r3(yaw), r3(pitch), r3(curve || 0)].join(','));
     return b;
@@ -4798,6 +4800,12 @@ window.RubenLB = (function () {
     var p = ME; if (!p) return;
     p.duckK += ((keys.duck && p.st === 'in' ? 1 : 0) - p.duckK) * Math.min(1, dt * 12);
     timers(p, dt);
+    // your throwing arm: the ball leaves your hand when the arm comes down to the crosshair's height
+    if (p.swing && !p.swing.out && now - p.swing.t0 >= SWING_RELEASE) {
+      p.swing.out = true;
+      if (p.st === 'in' && !p.hang && heldN(p) > 0) { p.swingNow = true; doThrow(p, p.swing.yaw, p.swing.pitch, p.swing.curve); p.swingNow = false; }
+    }
+    if (p.swing && now - p.swing.t0 > SWING_SECS) p.swing = null;
     if (p.hang) return;
     var f = (keys.up ? 1 : 0) - (keys.down ? 1 : 0), s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     if (touchMove.active) { f = -touchMove.y; s = touchMove.x; }
@@ -4882,7 +4890,7 @@ window.RubenLB = (function () {
     else st = '🎯 Target Practice';
     var clock = GM === 'practice' ? '' : phase === 'count' ? Math.ceil(countT) + '' : fmtClock(matchT);
     var hint = '';
-    if (GM === 'practice') hint = press ? 'Flick the mouse and let go to curve the throw…' : heldN(p) ? 'Click to throw · flick the mouse while you let go for a curve' : 'Run over a ball to pick it up';
+    if (GM === 'practice') hint = press ? 'Flick the mouse and let go to curve the throw…' : heldN(p) ? 'Click to throw (aim a little high for far targets) · flick the mouse as you let go for a curve' : 'Run over a ball to pick it up';
     else if (p.st === 'craneOut' || p.st === 'out') hint = GM === 'team' ? 'You\'re out: you come back in when a teammate catches a ball' + (outQueue[p.team].indexOf(p.slot) > 0 ? ' (' + (outQueue[p.team].indexOf(p.slot) + 1) + ' in line)' : '') : 'You\'re out: you come back in when ' + esc((personBySlot(p.outBy) || { name: 'whoever tagged you' }).name) + ' is tagged';
     else if (p.st === 'craneIn') hint = 'Here you come!';
     else if (phase === 'count') hint = GM === 'team' ? 'Get ready for the Rush: grab a ball, then touch the glass' : 'Get ready…';
@@ -5074,31 +5082,45 @@ window.RubenLB = (function () {
   canvas.addEventListener('webglcontextrestored', function () { glLost = false; });
 
   // ---- your own hands, holding your balls (drawn on top of everything) ----
-  var handScene = null, handCam = null, myHands = null;
+  // ---- what you see of yourself: your balls peeking up at the bottom of the screen (the first on the right, the second
+  // on the left); when you throw, your arm swings down from above, lets the ball go at the crosshair's height, and
+  // carries on down out of sight. A catch brings both hands up. (Drawn on top of everything.)
+  var handScene = null, handCam = null, restBalls = [], armG = null, armBall = null, catchHands = null, skinM = null, sleeveM = null;
   function buildHands() {
     handScene = new THREE.Scene(); handCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
     handScene.add(new THREE.HemisphereLight(0xffffff, 0x554433, 1.0)); var dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(1, 2, 1); handScene.add(dl);
-    var skin = new THREE.MeshLambertMaterial({ color: 0xc8906a });
-    myHands = [1, -1].map(function (s) {
-      var g = new THREE.Group(), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.5, 10), skin); arm.rotation.x = Math.PI / 2; arm.position.z = 0.22; g.add(arm);
-      var palm = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), skin); palm.scale.set(1, 0.8, 1.2); g.add(palm);
-      var ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 14), MAT.ball); ball.position.set(-s * 0.02, 0.1, -0.04); g.add(ball);
-      handScene.add(g); return { g: g, ball: ball, s: s, skin: skin };
+    skinM = new THREE.MeshLambertMaterial({ color: 0xc8906a }); sleeveM = new THREE.MeshLambertMaterial({ color: 0xd8342c });
+    var bgeo = new THREE.SphereGeometry(BALL_R, 24, 16);
+    restBalls = [0, 1].map(function () { var m = new THREE.Mesh(bgeo, MAT.ball); handScene.add(m); return m; });
+    armG = new THREE.Group(); armG.position.set(0.36, 0.05, 0.45); armG.scale.setScalar(1.8); handScene.add(armG);          // (a long arm from a shoulder behind you, so the ball looks its real size at the release)
+    var up = new THREE.CylinderGeometry(0.055, 0.06, 0.28, 12); up.translate(0, 0.14, 0);
+    var fore = new THREE.CylinderGeometry(0.042, 0.052, 0.3, 12); fore.translate(0, 0.42, 0);
+    armG.add(new THREE.Mesh(up, sleeveM)); armG.add(new THREE.Mesh(fore, skinM));
+    var palm = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 9), skinM); palm.scale.set(1.1, 0.85, 1); palm.position.set(0, 0.6, 0); armG.add(palm);
+    armBall = new THREE.Mesh(bgeo, MAT.ball); armBall.position.set(0, 0.64, -0.06); armBall.scale.setScalar(0.8 / 1.8); armG.add(armBall);          // (the ball keeps its real size)
+    catchHands = new THREE.Group(); handScene.add(catchHands);
+    [-1, 1].forEach(function (s) {
+      var f = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.34, 12), skinM); f.position.set(s * 0.16, -0.3, -0.5); f.rotation.set(0.9, 0, -s * 0.25); catchHands.add(f);
+      var p = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 9), skinM); p.scale.set(1.1, 0.8, 1); p.position.set(s * 0.12, -0.18, -0.62); catchHands.add(p);
     });
   }
-  function handsSkin() { if (!myHands || !ME) return; var c = avColors(ME.av); myHands[0].skin.color.setHex(c.skin); }
+  function handsSkin() { if (!skinM || !ME) return; skinM.color.setHex(avColors(ME.av).skin); sleeveM.color.setHex(colorOf(ME)); }
   function animateHands() {
-    if (!myHands || !ME) return;
-    var n = heldN(ME), t = ME.throwT > 0 ? 1 - ME.throwT / 0.3 : 1, ct = ME.catchT > 0 ? 1 : 0, sp = Math.hypot(ME.vx, ME.vz), bob = Math.sin(bobT * 2) * 0.012 * clamp(sp / RUN, 0, 1);
-    myHands.forEach(function (H, i) {
-      var show = ct || (i === 0 ? n >= 1 || ME.throwT > 0 : n >= 2);
-      H.g.visible = !!show && ME.st === 'in' && !ME.hang;
-      H.ball.visible = i === 0 ? n >= 1 && !(ME.throwT > 0 && t > 0.35 && ME.threwFrom === 1) : n >= 2;
-      if (ct) H.g.position.set(H.s * 0.2, -0.26, -0.7);
-      else if (i === 0 && ME.throwT > 0) { var k = smooth(t); H.g.position.set(lerp(0.42, 0.08, k), lerp(-0.12, -0.3, k) + Math.sin(k * Math.PI) * 0.14, lerp(-0.45, -0.95, k)); }
-      else H.g.position.set(H.s * 0.36, -0.4 + bob, -0.78);
-      H.g.rotation.set(-0.2, H.s * 0.2, 0);
+    if (!restBalls.length || !ME) return;
+    var playingNow = ME.st === 'in' && !ME.hang, sw = ME.swing, n = heldN(ME) - (sw && !sw.out ? 1 : 0), sp = Math.hypot(ME.vx, ME.vz), bob = Math.sin(bobT * 2) * 0.01 * clamp(sp / RUN, 0, 1);
+    // the balls at rest: only their tops show, along the bottom edge of the screen
+    var z = -0.95, half = Math.tan(handCam.fov * Math.PI / 360) * -z, edge = -half, xw = Math.min(0.22, half * handCam.aspect * 0.7), dip = ME.catchT > 0 ? 0.12 : 0;
+    restBalls.forEach(function (m, i) {
+      m.visible = playingNow && n > i;
+      m.position.set(i === 0 ? xw : -xw, edge - BALL_R * 0.5 + bob * (i ? -1 : 1) - dip, z);
     });
+    // the throwing arm: from above the screen, down through the crosshair's height (where the ball goes), and on down out of sight
+    if (sw && playingNow) {
+      var k = clamp((now - sw.t0) / SWING_SECS, 0, 1), th = (40 + 125 * Math.pow(k, 1.2)) * Math.PI / 180;
+      armG.visible = true; armG.rotation.set(-th, 0.12, 0.08);
+      armBall.visible = !sw.out;
+    } else armG.visible = false;
+    catchHands.visible = playingNow && ME.catchT > 0 && !(sw && !sw.out);
   }
 
   // ---- every frame ----
@@ -5143,6 +5165,12 @@ window.RubenLB = (function () {
   // the Rush, picks a target, leads it, and throws; it watches for balls coming its way and ducks, jumps, dives or
   // tries a catch. Skill (0 to about 1.15) sets how well it aims, how fast it reacts and how often it dodges.
   // =====================================================================
+  // the low angle that lands a throw d metres away, dy higher (the arc: see LIVE_G)
+  function aimPitch(d, dy) {
+    var v2 = THROW_V * THROW_V, g = LIVE_G, disc = v2 * v2 - g * (g * d * d + 2 * dy * v2);
+    if (disc < 0 || d < 0.01) return 0.6;
+    return Math.atan((v2 - Math.sqrt(disc)) / (g * d));
+  }
   function botSkill(lv) { var r = [[0.05, 0.2], [0.3, 0.45], [0.55, 0.75], [0.8, 0.95], [1.0, 1.15]][clamp(lv, 1, 5) - 1]; return r[0] + Math.random() * (r[1] - r[0]); }
   function newBrain(skill) { return { skill: skill, think: Math.random() * 0.3, goal: null, target: null, aimT: 0, react: 0, dodge: null, wander: Math.random() * 6.28, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0 }; }
   // where will someone be in t seconds (as they're moving now)?
@@ -5155,7 +5183,7 @@ window.RubenLB = (function () {
       var th = personBySlot(b.thr); if (th && !foes(th, p)) return;
       var dx = p.x - b.x, dz = p.z - b.z, vx = b.vx, vz = b.vz, v2 = vx * vx + vz * vz; if (v2 < 1) return;
       var t = (dx * vx + dz * vz) / v2; if (t < 0 || t > 1.1) return;
-      var cx = b.x + vx * t - p.x, cz = b.z + vz * t - p.z, d = Math.hypot(cx, cz), hy = b.y + b.vy * t - (b.grav ? 4.9 * t * t : 0) - p.y;
+      var cx = b.x + vx * t - p.x, cz = b.z + vz * t - p.z, d = Math.hypot(cx, cz), hy = b.y + b.vy * t - 0.5 * (b.grav ? BG : LIVE_G) * t * t - p.y;
       if (d < 0.75 && hy > -0.2 && hy < 2.1 && (!best || t < best.t)) best = { t: t, b: b, h: hy, side: cx * -vz + cz * vx };
     });
     return best;
@@ -5241,7 +5269,7 @@ window.RubenLB = (function () {
     if (B.target && playing(B.target)) {
       var q = B.target, d = Math.hypot(q.x - p.x, q.z - p.z), L = leadOf(q, d / THROW_V * clamp(sk, 0.2, 1.05)), err = (1.25 - clamp(sk, 0, 1.15)) * 0.1;
       var yaw = yawTo(p.x, p.z, L.x, L.z), ey = eyeOf(p), aimY = q.y + (q.duckK > 0.5 ? 0.7 : 1.1);
-      p.yaw = yaw; p.pitch = Math.atan2(aimY - (ey - 0.12), d);
+      p.yaw = yaw; p.pitch = aimPitch(d, aimY - (ey - 0.03));
       B.aimT += dt;
       if (B.aimT > lerp(1.6, 0.6, clamp(sk, 0, 1.1)) * (B.wait || 1) && canThrow(p) && p.cleared) {
         B.wait = rand(0.7, 1.6);
