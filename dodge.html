@@ -1456,7 +1456,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31c', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2026-12-31d', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3285,7 +3285,7 @@ window.RubenLB = (function () {
   <div class="panel" id="menuPanel">
     <h1 class="title">Five <em>D</em>'s</h1>
     <p class="tagline">Dodge, Duck, Dip, Dive, and Dodge</p>
-    <p id="msg">Dodgeball in a round arena with a glass wall all the way round and a crowd behind it. Pick up to two balls, tag the other players, and stay out of the way. A ball still counts after one bounce off the glass, and if you catch a ball, the thrower is out. Get tagged and the crane lifts you out!<br>
+    <p id="msg">Dodgeball in a round arena with a glass wall all the way round and a crowd behind it. Pick up to two balls, tag the other players, and stay out of the way. The court is split into four quarters: you can only tag players in the quarter straight across from you. A ball still counts after one bounce off the glass, and if you catch a ball, the thrower is out. Get tagged and the crane lifts you out!<br>
       <span id="howto"><span class="keys">W A S D</span> move &nbsp;·&nbsp; <span class="keys">Mouse</span> aim &nbsp;·&nbsp; <span class="keys">Click</span> throw (flick the mouse as you let go to curve it) &nbsp;·&nbsp; <span class="keys">Right-click</span> catch &nbsp;·&nbsp; <span class="keys">C</span> duck &nbsp;·&nbsp; <span class="keys">Space</span> jump &nbsp;·&nbsp; <span class="keys">Shift</span> dive &nbsp;·&nbsp; <span class="keys">Esc</span> leave</span></p>
     <button id="sndBtn" type="button">🔊 Sound on</button>
     <div class="row" id="choiceRow"><button id="hostBtn" type="button">🔴 Create Game</button></div>
@@ -3333,7 +3333,7 @@ window.RubenLB = (function () {
   var SEAT_R0 = R_OUT + 3.2, SEAT_ROWS = 14, SEAT_DR = 1.0, SEAT_DY = 0.62;   // the bleachers
   var EYE = 1.6, DUCK_EYE = 1.05, BODY_R = 0.3, BODY_H = 1.78, DUCK_H = 1.15;
   var RUN = 5.6, DUCK_RUN = 2.6, JUMP_V = 4.6, GRAV = 15.5;
-  var BALL_R = 0.12, THROW_V = 22, MAX_HELD = 2, LIVE_G = 6;          // (a thrown ball arcs: it falls a little less sharply than a dropped one)
+  var BALL_R = 0.12, THROW_V = 28, MAX_HELD = 2, LIVE_G = 4;          // (a thrown ball arcs: it falls a little less sharply than a dropped one)
   var CURVE_MAX = 15 * Math.PI / 180, CURVE_DIST = 2 * R_OUT, CURVE_MIN = 1.2 * Math.PI / 180, FLICK_SECS = 1.0;   // spin: up to 15° of turn, spread over the arena's width
   var CATCH_WIN = 0.32, CATCH_COOL = 0.75, CATCH_LO = 0.85, CATCH_HI = 1.8;   // (a catch needs the ball above the legs)
   var SWING_SECS = 0.24, SWING_RELEASE = 0.112;          // your throwing arm: it swings down from above and lets go at the crosshair's height   // a catch: right-click just before the ball arrives, at arm height
@@ -3368,6 +3368,10 @@ window.RubenLB = (function () {
     return hit;
   }
   function angleOf(x, z) { return Math.atan2(z, x); }
+  // the four quarters of the ring: 0 is Red's side (centred on +x), 2 is Blue's, 1 and 3 between. A throw can only put
+  // someone out if they're in the quarter straight across from the one it was thrown from.
+  function quadOf(x, z) { var a = Math.atan2(z, x) + Math.PI / 4; a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.floor(a / (Math.PI / 2)) % 4; }
+  function acrossOf(q) { return (q + 2) % 4; }
   function onRing(a, r) { return { x: Math.cos(a) * r, z: Math.sin(a) * r }; }
   // the yaw that looks from (x, z) towards (tx, tz)
   function yawTo(x, z, tx, tz) { return Math.atan2(-(tx - x), -(tz - z)); }
@@ -3917,8 +3921,11 @@ window.RubenLB = (function () {
     var grdR = g.createRadialGradient(c, c, (R_OUT - 1.1) * k, c, c, R_OUT * k);
     g.beginPath(); g.arc(c, c, R_OUT * k, 0, Math.PI * 2); g.arc(c, c, (R_OUT - 1.0) * k, 0, Math.PI * 2, true); g.fillStyle = '#1d3566'; g.fill();
     [[0, '#d8342c'], [Math.PI, '#2a62d8']].forEach(function (t) {
-      g.save(); g.globalAlpha = 0.16; g.beginPath(); g.moveTo(c, c); g.arc(c, c, (R_OUT - 1.0) * k, t[0] - 0.5, t[0] + 0.5); g.closePath(); g.fillStyle = t[1]; g.fill(); g.restore();
+      g.save(); g.globalAlpha = 0.16; g.beginPath(); g.moveTo(c, c); g.arc(c, c, (R_OUT - 1.0) * k, t[0] - Math.PI / 4, t[0] + Math.PI / 4); g.closePath(); g.fillStyle = t[1]; g.fill(); g.restore();
     });
+    // the quarter lines: four white lines from the inner line to the glass
+    g.lineWidth = 0.1 * k; g.strokeStyle = '#ffffff';
+    for (var qi = 0; qi < 4; qi++) { var qa = Math.PI / 4 + qi * Math.PI / 2; g.beginPath(); g.moveTo(c + Math.cos(qa) * R_IN * k, c + Math.sin(qa) * R_IN * k); g.lineTo(c + Math.cos(qa) * R_OUT * k, c + Math.sin(qa) * R_OUT * k); g.stroke(); }
     // the inner line: nobody may step inside it
     g.lineWidth = 0.14 * k; g.strokeStyle = '#ffd21a'; g.beginPath(); g.arc(c, c, (R_IN + 0.07) * k, 0, Math.PI * 2); g.stroke();
     g.lineWidth = 0.06 * k; g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(c, c, (R_OUT - 1.0) * k, 0, Math.PI * 2); g.stroke();
@@ -4331,7 +4338,7 @@ window.RubenLB = (function () {
   function throwDir(yaw, pitch) { var cp = Math.cos(pitch); return { x: -Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp }; }
   function launch(b, thr, ox, oy, oz, yaw, pitch, curve) {
     var d = throwDir(yaw, pitch);
-    b.st = 'live'; b.own = -1; b.thr = thr; b.x = ox; b.y = oy; b.z = oz;
+    b.st = 'live'; b.own = -1; b.thr = thr; b.x = ox; b.y = oy; b.z = oz; b.q = quadOf(ox, oz);          // (the quarter it was thrown from)
     b.vx = d.x * THROW_V; b.vy = d.y * THROW_V; b.vz = d.z * THROW_V;
     b.k = clamp(curve || 0, -CURVE_MAX, CURVE_MAX) / CURVE_DIST; b.sl = b.k ? CURVE_DIST : 0; b.bnc = 0; b.grav = false; b.t = 0; b.spin = (curve || 0) * 40; b.launchAt = typeof now === 'number' ? now : 0; b.lastThr = thr;
   }
@@ -4643,6 +4650,8 @@ window.RubenLB = (function () {
   }
   // ---- a live ball touching someone (each computer speaks for its own player; the organizer for the bots) ----
   function speaksFor(p) { return p === ME || (isHost() && p.bot); }
+  // can this ball put this person out? Only if they're in the quarter straight across from where it was thrown
+  function canTag(b, p) { return GM === 'practice' || (b.q !== undefined && quadOf(p.x, p.z) === acrossOf(b.q)); }
   function catchable(p, b) {
     if (!(p.catchT > 0)) return false;
     var rel = b.y - p.y, sp = Math.hypot(b.vx, b.vy, b.vz) || 1, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -4657,7 +4666,7 @@ window.RubenLB = (function () {
       var th = personBySlot(b.thr);
       b.lastThr = b.thr;
       if (GM === 'practice') return;
-      if (th && !foes(th, p)) { deflect(b, p); if (!isHost()) netSend('s' + [6, b.id, 3, r2(b.x), r2(b.y), r2(b.z)].join(',')); return; }       // (a teammate's ball just bounces off)
+      if ((th && !foes(th, p)) || !canTag(b, p)) { deflect(b, p); if (!isHost()) netSend('s' + [6, b.id, 3, r2(b.x), r2(b.y), r2(b.z)].join(',')); return; }       // (a teammate's ball, or one thrown from a quarter that isn't straight across: it just bounces off)
       if (catchable(p, b)) {
         if (heldN(p) >= MAX_HELD) { blocked(p, b); if (!isHost()) netSend('s' + [6, b.id, 3, r2(b.x), r2(b.y), r2(b.z)].join(',')); return; }
         if (isHost()) caught(p, b);
@@ -4671,7 +4680,7 @@ window.RubenLB = (function () {
     }
   }
   // (organizer) a friend says a ball touched them
-  function onClaim(p, b, kind) {
+  function onClaim(p, b, kind, cx, cz) {
     if (!p || !b || p.st !== 'in' || (p.safeUntil || 0) > now + 0.3) return;
     var thr = b.st === 'live' ? b.thr : (now - (b.deadAt || -9) < 0.6 ? b.lastThr : -1);
     if (thr < 0 || thr === p.slot) return;
@@ -4679,6 +4688,7 @@ window.RubenLB = (function () {
     b.lastThr = thr;
     if (kind === 3) { if (b.st === 'live') deflect(b, p); return; }
     if (!foes(th, p)) return;
+    if (b.q !== undefined && quadOf(cx !== undefined ? cx : p.x, cz !== undefined ? cz : p.z) !== acrossOf(b.q)) { if (b.st === 'live') deflect(b, p); return; }          // (not from straight across: no out)
     if (kind === 2) { if (b.st !== 'live') { b.st = 'live'; } caught(p, b); return; }
     if (b.st === 'live') deflect(b, p);
     tagOut(p, thr, b);
@@ -4893,11 +4903,30 @@ window.RubenLB = (function () {
         var d = camera.position.distanceTo(p.R.obj.position), s = clamp(d * 0.035, 0.32, 1.1);
         p.tag.position.set(p.x, p.y + bodyTop(p) + 0.36 + s * 0.15, p.z); p.tag.scale.set(s * p.tag.userData.aspect * 0.5, s * 0.5, 1);
         p.tag.visible = p.st !== 'out' || d < 14;
-        p.tag.material.opacity = p.st === 'in' ? 1 : 0.55;
+        var tagHere = ME && GM !== 'practice' && p.st === 'in' && foes(ME, p) && quadOf(p.x, p.z) === acrossOf(quadOf(ME.x, ME.z));
+        p.tag.material.opacity = p.st !== 'in' ? 0.4 : tagHere || GM === 'team' && p.team === ME.team ? 1 : 0.55;
       }
     });
   }
 
+  // ---- the glow on the floor: the quarter straight across from you, where you can tag people ----
+  var quadGlow = null;
+  function drawQuadGlow() {
+    if (!ME || GM === 'practice' || ME.st !== 'in') { if (quadGlow) quadGlow.visible = false; return; }
+    if (!quadGlow) {
+      var g = new THREE.RingGeometry(R_IN + 0.15, R_OUT - 0.05, 48, 1, 0, Math.PI / 2); g.rotateX(-Math.PI / 2);
+      quadGlow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      quadGlow.material.polygonOffset = true; quadGlow.material.polygonOffsetFactor = -4; quadGlow.material.polygonOffsetUnits = -4;
+      quadGlow.position.y = 0.03; quadGlow.renderOrder = 1; scene.add(quadGlow);
+      // and a light strip along the foot of the glass in that quarter, easy to see from anywhere
+      var sg = new THREE.CylinderGeometry(R_OUT - 0.08, R_OUT - 0.08, 0.7, 48, 1, true, Math.PI / 2, Math.PI / 2); sg.translate(0, 0.35, 0);
+      var strip = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      quadGlow.add(strip); quadGlow.userData.strip = strip;
+    }
+    var q = acrossOf(quadOf(ME.x, ME.z));
+    quadGlow.visible = true; quadGlow.rotation.y = -(q * Math.PI / 2 + Math.PI / 4);
+    quadGlow.material.opacity = 0.34 + 0.08 * Math.sin(now * 3);
+  }
   // ---- the screen ----
   function fmtClock(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
   var hudKey = '';
@@ -4915,7 +4944,8 @@ window.RubenLB = (function () {
     else if (p.st === 'craneOut' || p.st === 'out') hint = GM === 'team' ? 'You\'re out: you come back in when a teammate catches a ball' + (outQueue[p.team].indexOf(p.slot) > 0 ? ' (' + (outQueue[p.team].indexOf(p.slot) + 1) + ' in line)' : '') : 'You\'re out: you come back in when ' + esc((personBySlot(p.outBy) || { name: 'whoever tagged you' }).name) + ' is tagged';
     else if (p.st === 'craneIn') hint = 'Here you come!';
     else if (phase === 'count') hint = GM === 'team' ? 'Get ready for the Rush: grab a ball, then touch the glass' : 'Get ready…';
-    else if (GM === 'team' && !p.cleared) hint = heldN(p) ? '🏃 Touch the glass to be cleared to throw!' : '🏃 The Rush: grab a ball from the middle!';
+    else if (phase === 'play' || (GM === 'team' && p.cleared)) hint = heldN(p) ? '🎯 You can tag players in the glowing quarter, straight across from you' : '';
+    if (!hint && GM === 'team' && !p.cleared && p.st === 'in' && phase !== 'count') hint = heldN(p) ? '🏃 Touch the glass to be cleared to throw!' : '🏃 The Rush: grab a ball from the middle!';
     var balls = heldN(p), catchReady = p.catchCool <= 0 && p.st === 'in';
     var key = st + '|' + clock + '|' + hint + '|' + balls + '|' + catchReady + '|' + (p.catchT > 0);
     if (key !== hudKey) {
@@ -4958,6 +4988,7 @@ window.RubenLB = (function () {
     g.fillStyle = 'rgba(217,178,122,0.55)'; g.beginPath(); g.arc(m, m, R_OUT * k, 0, 6.3); g.arc(m, m, R_IN * k, 0, 6.3, true); g.fill();
     g.fillStyle = 'rgba(255,122,30,0.6)'; g.beginPath(); g.arc(m, m, R_IN * k, 0, 6.3); g.fill();
     g.strokeStyle = 'rgba(214,236,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.arc(m, m, R_OUT * k, 0, 6.3); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 1.5; for (var qi = 0; qi < 4; qi++) { var qa = Math.PI / 4 + qi * Math.PI / 2; g.beginPath(); g.moveTo(m + Math.cos(qa) * R_IN * k, m + Math.sin(qa) * R_IN * k); g.lineTo(m + Math.cos(qa) * R_OUT * k, m + Math.sin(qa) * R_OUT * k); g.stroke(); }
   }
   function drawRadar() {
     var c = $('radar'); if (!radarBase || !ME) return;
@@ -4965,6 +4996,7 @@ window.RubenLB = (function () {
     g.clearRect(0, 0, W, W);
     g.save(); g.translate(m, m); g.rotate(ME.yaw); g.translate(-m, -m); g.drawImage(radarBase, 0, 0);
     function pt(x, z) { return [m + x * k, m + z * k]; }
+    if (GM !== 'practice' && ME.st === 'in') { var qa0 = acrossOf(quadOf(ME.x, ME.z)) * Math.PI / 2 - Math.PI / 4; g.fillStyle = 'rgba(255,210,26,0.35)'; g.beginPath(); g.arc(m, m, R_OUT * k, qa0, qa0 + Math.PI / 2); g.arc(m, m, R_IN * k, qa0 + Math.PI / 2, qa0, true); g.closePath(); g.fill(); }
     BALLS.forEach(function (b) { if (b.st !== 'dead' && b.st !== 'live') return; var q = pt(b.x, b.z); g.fillStyle = b.st === 'live' ? '#ffffff' : '#ff4a3a'; g.beginPath(); g.arc(q[0], q[1], b.st === 'live' ? 2.5 : 3, 0, 6.3); g.fill(); });
     PEOPLE.forEach(function (p) {
       if (!p || !p.active || p === ME || p.st === 'out') return;
@@ -5175,7 +5207,7 @@ window.RubenLB = (function () {
     if (state === 'menu' || state === 'lobby' || (state === 'over' && !overlay.hidden)) {
       var a = now * 0.06; camera.position.set(Math.cos(a) * (R_OUT - 3), 7.5 + Math.sin(a * 0.7) * 1.2, Math.sin(a) * (R_OUT - 3));
       camera.lookAt(-Math.cos(a) * 6, 1.5, -Math.sin(a) * 6);
-    } else { drawPeople(dt); placeCamera(dt); }
+    } else { drawPeople(dt); placeCamera(dt); drawQuadGlow(); }
     drawBalls(); updateParticles(dt); updateCrowd(dt); drawTargets(dt); crowdSound();
     if (!testNoRender) { renderer.autoClear = true; renderer.render(scene, camera); }
     if (state === 'playing' && ME && handScene && !testNoRender) { animateHands(); renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); }
@@ -5202,6 +5234,7 @@ window.RubenLB = (function () {
     BALLS.forEach(function (b) {
       if (b.st !== 'live' || b.thr === p.slot) return;
       var th = personBySlot(b.thr); if (th && !foes(th, p)) return;
+      if (!canTag(b, p)) return;          // (it can't put me out from there)
       var dx = p.x - b.x, dz = p.z - b.z, vx = b.vx, vz = b.vz, v2 = vx * vx + vz * vz; if (v2 < 1) return;
       var t = (dx * vx + dz * vz) / v2; if (t < 0 || t > 1.1) return;
       var cx = b.x + vx * t - p.x, cz = b.z + vz * t - p.z, d = Math.hypot(cx, cz), hy = b.y + b.vy * t - 0.5 * (b.grav ? BG : LIVE_G) * t * t - p.y;
@@ -5259,9 +5292,17 @@ window.RubenLB = (function () {
       else {
         // the nearest foe worth throwing at
         var best = null, bd = 1e9;
-        PEOPLE.forEach(function (q) { if (!playing(q) || !foes(p, q)) return; var d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } });
-        if (held > 0 && p.cleared && best && bd < 20) B.target = best;
-        if (held > 0 && p.cleared && best && bd >= 20) B.goal = { x: lerp(p.x, best.x, 0.5), z: lerp(p.z, best.z, 0.5), why: 'closer' };          // (too far: get closer)
+        var myQ = quadOf(p.x, p.z), near = null, nd0 = 1e9;
+        PEOPLE.forEach(function (q) {
+          if (!playing(q) || !foes(p, q)) return; var d = Math.hypot(q.x - p.x, q.z - p.z);
+          if (d < nd0) { nd0 = d; near = q; }
+          if (quadOf(q.x, q.z) === acrossOf(myQ) && d < bd) { bd = d; best = q; }          // (only someone straight across can be tagged)
+        });
+        if (held > 0 && p.cleared && best && bd < 40) B.target = best;
+        if (held > 0 && p.cleared && !B.target && near) {          // (nobody across from me: get across from someone)
+          var fa = acrossOf(quadOf(near.x, near.z)) * Math.PI / 2 + Math.sin(p.slot * 2.3) * 0.45, rr0 = lerp(R_IN + 1.5, R_OUT - 1, 0.5 + 0.4 * Math.sin(p.slot));          // (into the quarter across from them: a fixed spot, so nobody chases anybody round the ring)
+          B.goal = { x: Math.cos(fa) * rr0, z: Math.sin(fa) * rr0, why: 'across' };
+        }
         if (held < MAX_HELD && (!B.target || held === 0)) {
           var nb = null, nd = 1e9;
           BALLS.forEach(function (b) {
@@ -5744,7 +5785,8 @@ window.RubenLB = (function () {
   }
   function applyBalls(d) {
     var n = d[1] | 0, k = 2;
-    for (var i = 0; i < n; i++, k += 13) {
+    for (var i = 0; i < n; i++, k += 14) {
+      if (d[k + 13] >= 0 && BALLS[d[k]]) BALLS[d[k]].q = d[k + 13];
       var b = BALLS[d[k]]; if (!b) continue;
       var st = CODE_ST[d[k + 1]] || b.st, own = d[k + 2] | 0, thr = d[k + 3] | 0;
       if (b.pend > now && b.own === mySlot && b.st === 'held') { if (st === 'held' && own !== mySlot) { b.pend = 0; } else if (!(st === 'held' && own === mySlot)) continue; else { b.pend = 0; } }
@@ -5793,7 +5835,7 @@ window.RubenLB = (function () {
         var pp = personById(id), pb = BALLS[d[1]];
         if (pp && pb && pp.st === 'in' && pb.st === 'dead' && heldN(pp) < MAX_HELD && Math.hypot(pb.x - pp.x, pb.z - pp.z) < 3) { pb.st = 'held'; pb.own = pp.slot; pb.thr = -1; NET.ballT = 0; }
       }
-      else if (type === 6 && NET.host) { var cp = personById(id), cb = BALLS[d[1]]; if (cp && cb) onClaim(cp, cb, d[2] | 0); NET.ballT = 0; }
+      else if (type === 6 && NET.host) { var cp = personById(id), cb = BALLS[d[1]]; if (cp && cb) onClaim(cp, cb, d[2] | 0, d[3], d[5]); NET.ballT = 0; }
       else if (type === 7 && fromHost) {
         var kind = d[1], a = PEOPLE[d[2]], bb = PEOPLE[d[3]], ball = BALLS[d[4]];
         if (kind === 1 && a) { if (bb) bb.tags++; feed('<b style="color:' + cssOf(bb || a) + '">' + esc(bb ? bb.name : '?') + '</b> tagged <b style="color:' + cssOf(a) + '">' + esc(a.name) + '</b>'); if (ball && a === ME) deflect(ball, a); goOut(a, d[3], d[5], d[6]); a.stAt = now; }
@@ -5850,7 +5892,7 @@ window.RubenLB = (function () {
     [list.slice(0, half), list.slice(half)].forEach(function (part) {
       if (!part.length) return;
       var a = [13, part.length];
-      part.forEach(function (b) { a.push(b.id, ST_CODE[b.st], b.own, b.thr, r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vy), r2(b.vz), Math.round(b.k * 100000) / 100000, r2(b.sl), b.bnc); });
+      part.forEach(function (b) { a.push(b.id, ST_CODE[b.st], b.own, b.thr, r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vy), r2(b.vz), Math.round(b.k * 100000) / 100000, r2(b.sl), b.bnc, b.q === undefined ? -1 : b.q); });
       netSend('s' + a.join(','));
     });
   }
