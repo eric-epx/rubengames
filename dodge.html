@@ -1456,7 +1456,7 @@ window.RubenAuth = (function () {
   function gameInfo(id) { for (var i = 0; i < GAMES_LIST.length; i++) if (GAMES_LIST[i][0] === id) return GAMES_LIST[i]; return [id, id, '🎮']; }
   var EMOJI = '😀 😂 🤣 😊 😎 🤩 😜 🤔 😮 😢 😡 🥳 😴 🤯 👍 👎 👋 🙌 👏 💪 🙏 🤝 ✌️ 🤞 ❤️ 💙 💚 💜 🔥 ⭐ 🌟 ✨ 🎉 🎮 🕹️ 🏆 🥇 🎯 🛹 🏍️ 🏂 🦖 🍕 🍫 🎃 ⛄ 🐶 🐱 🦄 🐸 🌈 ☀️ ❄️ ⚡ 💯 ✅ ❌ ❓ ⏰ 🚀'.split(' ');
   var MS = { friends: [], chats: [], invites: [], unread: 0, requests: 0, loaded: false }, msgTimer = null, msgBusy = false;
-  var RG_VERSION = '2026-12-31d', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
+  var RG_VERSION = '2027-01-01a', verShown = false, verStale = false;     // (matches SITE_VERSION in _worker.js)
   // "Ruben Games has been updated": offered once per update, in this browser, and only when it's real. While a new
   // version is going live, the server can answer from old and new copies for a minute (and the pages can land a little
   // after the server), so a newer version has to be seen steadily for 20 seconds first; an older one is ignored.
@@ -3326,8 +3326,9 @@ window.RubenLB = (function () {
   // the curved glass (one bounce still counts), roll down the cone back onto the court, and can be caught.
   // World: y is up, the middle of the arena is (0, 0, 0). A player facing yaw 0 looks down -z.
   // =====================================================================
-  var R_IN = 6, R_OUT = 18, RING_W = R_OUT - R_IN;         // the court: between the inner line and the glass
+  var R_IN = 4.8, R_OUT = 18, RING_W = R_OUT - R_IN;       // the court: between the inner line and the glass
   var CONE_H = 0.5;                                          // the cone in the middle: half a metre high at its peak (about 1.6 feet)
+  var DROP = 0.45;                                           // the court slopes gently down from the glass to the inner line, so loose balls roll to the middle
   var GLASS_H = 10, CEIL = 15, CRANE_Y = 13.6, CARRY_Y = 11.4; // the glass, the roof, the crane booms, how high the crane carries people
   var WALK_IN = R_OUT + 0.45, WALK_OUT = R_OUT + 2.7;        // the walkway outside the glass, where players who are out wait
   var SEAT_R0 = R_OUT + 3.2, SEAT_ROWS = 14, SEAT_DR = 1.0, SEAT_DY = 0.62;   // the bleachers
@@ -3357,8 +3358,10 @@ window.RubenLB = (function () {
   function r3(v) { return Math.round(v * 1000) / 1000; }
   var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
 
-  // ---- the floor: flat on the court, the cone in the middle (its peak at the very centre) ----
-  function floorAt(x, z) { var r = Math.hypot(x, z); return r < R_IN ? CONE_H * (1 - r / R_IN) : 0; }
+  // ---- the floor: level with the walkway at the glass, sloping gently down to the inner line (where loose balls
+  // collect), then the cone rising to its peak at the very centre ----
+  function floorAt(x, z) { var r = Math.hypot(x, z); return r < R_IN ? -DROP + CONE_H * (1 - r / R_IN) : r < R_OUT ? -DROP * (R_OUT - r) / RING_W : 0; }
+  function floorSlope(r) { return r < R_IN ? -CONE_H / R_IN : r < R_OUT ? DROP / RING_W : 0; }          // (how fast the floor rises going outward)
   function radius(x, z) { return Math.hypot(x, z); }
   // where a player may stand: on the court (in), or on the walkway outside the glass (out)
   function keepOnCourt(o, out) {
@@ -3992,10 +3995,12 @@ window.RubenLB = (function () {
   var crowd = null, board = null, boardCtx = null, boardKey = '';
   function buildArena() {
     // the court
-    var court = meshOf(new THREE.CircleGeometry(R_OUT, 128), new THREE.MeshLambertMaterial({ map: TEX.court }));
-    court.rotation.x = -Math.PI / 2;
+    var cg = new THREE.RingGeometry(R_IN - 0.05, R_OUT, 128, 6); cg.rotateX(-Math.PI / 2);
+    var cp = cg.attributes.position; for (var ci = 0; ci < cp.count; ci++) cp.setY(ci, floorAt(cp.getX(ci), cp.getZ(ci)));
+    cg.computeVertexNormals();
+    meshOf(cg, new THREE.MeshLambertMaterial({ map: TEX.court }));
     // the cone in the middle (its peak at the very centre)
-    var coneGeo = new THREE.ConeGeometry(R_IN, CONE_H, 96, 1, true); coneGeo.translate(0, CONE_H / 2, 0);
+    var coneGeo = new THREE.ConeGeometry(R_IN, CONE_H, 96, 1, true); coneGeo.translate(0, CONE_H / 2 - DROP, 0);
     meshOf(coneGeo, new THREE.MeshPhongMaterial({ map: TEX.cone, shininess: 40, specular: 0x222222 }), false, true);
     // the walkway outside the glass, and the floor under the bleachers
     var walk = meshOf(new THREE.RingGeometry(R_OUT, SEAT_R0 + 0.1, 128, 1), new THREE.MeshLambertMaterial({ color: 0x2a2d35 }));
@@ -4055,6 +4060,34 @@ window.RubenLB = (function () {
     board.userData.tex = btex;
     drawBoard(['FIVE D\'S', '', '']);
     buildCrowd(topR);
+    buildBanners(topR, topY);
+  }
+  // ---- Ruben Games banners all the way round the wall above the top row of seats ----
+  function buildBanners(topR, topY) {
+    var logo = new Image(), texs = [];
+    function paint(kind) {
+      return canvasTex(1024, 256, function (g, w, h) {
+        var grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#13203f'); grd.addColorStop(1, '#0a1124'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
+        g.strokeStyle = '#52f502'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (kind) { g.fillStyle = '#ffffff'; g.font = '400 118px "Black Ops One", Impact, sans-serif'; g.fillText('FIVE D\'S', w * 0.29, h / 2 + 4); }
+        else { g.fillStyle = '#52f502'; g.font = '700 70px "Fredoka", Arial, sans-serif'; g.fillText('RUBEN GAMES', w / 2, h / 2); }
+      });
+    }
+    function drawLogo(t, kind) {
+      var c = t.image, g = c.getContext('2d'), w = c.width, h = c.height, lh = h * 0.86, lw = lh * logo.width / logo.height;
+      if (kind) { var bw = w * 0.42 - 30; if (lw > bw) { lw = bw; lh = lw * logo.height / logo.width; } g.fillStyle = '#0d1630'; g.fillRect(w * 0.58, 14, w * 0.42 - 14, h - 28); g.drawImage(logo, w * 0.79 - lw / 2, (h - lh) / 2, lw, lh); }
+      else { g.fillStyle = '#0d1630'; g.fillRect(14, 14, w - 28, h - 28); g.drawImage(logo, (w - lw) / 2, (h - lh) / 2, lw, lh); }
+      t.needsUpdate = true;
+    }
+    [0, 1].forEach(function (k) { var t = paint(k); t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; texs.push(t); });    // (flipped: they're seen from inside the ring)
+    logo.onload = function () { texs.forEach(function (t, k) { drawLogo(t, k); }); };
+    logo.src = 'logo.png';
+    var N = 12, H = 2.6, W = H * 4, arc = W / topR;          // (above the top row's heads)
+    for (var i = 0; i < N; i++) {
+      var mid = i / N * Math.PI * 2, geo = new THREE.CylinderGeometry(topR - 0.06, topR - 0.06, H, 24, 1, true, mid - arc / 2, arc);
+      var m = meshOf(geo, new THREE.MeshBasicMaterial({ map: texs[i % 2], side: THREE.DoubleSide }), false, false); m.position.y = topY + 2.6;
+    }
   }
   // ---- the scoreboard's screens ----
   function drawBoard(lines) {
@@ -4286,7 +4319,8 @@ window.RubenLB = (function () {
     o.x += o.vx * dt; o.z += o.vz * dt;
     o.vy -= GRAV * dt; o.y += o.vy * dt;
     keepOnCourt(o, o.out);
-    if (o.y <= 0) { o.y = 0; o.vy = 0; o.onGround = true; } else o.onGround = false;
+    var gy = o.out ? 0 : floorAt(o.x, o.z);          // (the court slopes; the walkway is level)
+    if (o.y <= gy + 0.02 && o.vy <= 0) { o.y = gy; o.vy = 0; o.onGround = true; } else o.onGround = false;
   }
   // a dive: a quick low lunge the way you're moving (or to your left if you're standing still)
   function startDive(o, wx, wz) {
@@ -4350,7 +4384,7 @@ window.RubenLB = (function () {
     return o;
   }
   // ---- the physics ----
-  function fallTime(y, vy) { var h = Math.max(0, y - BALL_R); return (vy + Math.sqrt(vy * vy + 2 * BG * h)) / BG; }
+  function fallTime(y, vy, g) { var h = Math.max(0, y - BALL_R); return (vy + Math.sqrt(vy * vy + 2 * g * h)) / g; }
   function ballStep(b, dt, touch) {
     if (b.st === 'held') return;
     if (b.st === 'crowd') {
@@ -4387,9 +4421,10 @@ window.RubenLB = (function () {
         if (vn > 0) {
           var tx = b.vx - vn * nx, tz = b.vz - vn * nz;
           if (b.st === 'live' && b.bnc === 0) {
-            // the first bounce: it comes back about a quarter of the court's width before it lands (and stays live)
-            var vy2 = b.vy * 0.4, tl = fallTime(b.y, vy2), u = Math.min(vn * 0.9, (RING_W / 4) / tl);
-            b.vx = tx * 0.72 - u * nx; b.vz = tz * 0.72 - u * nz; b.vy = vy2; b.grav = true; b.sl = 0; b.bnc = 1;
+            // the first bounce: a lively one, coming back about half the court's width before it lands (and still live,
+            // so it can tag someone standing near the glass)
+            var vy2 = b.vy * 0.5, tl = fallTime(b.y + DROP * 0.5, vy2, LIVE_G), u = Math.min(vn * 0.85, (RING_W / 2) / tl);
+            b.vx = tx * 0.8 - u * nx; b.vz = tz * 0.8 - u * nz; b.vy = vy2; b.grav = false; b.sl = 0; b.bnc = 1;
           } else {
             b.vx = tx * 0.8 - vn * 0.45 * nx; b.vz = tz * 0.8 - vn * 0.45 * nz; if (b.st === 'live') dead(b);
           }
@@ -4401,8 +4436,8 @@ window.RubenLB = (function () {
       // the floor and the cone
       var fl = floorAt(b.x, b.z) + BALL_R;
       if (b.y <= fl) {
-        var onCone = r < R_IN, sl0 = onCone ? CONE_H / R_IN : 0, gx = nx * sl0, gz = nz * sl0, gl = Math.sqrt(1 + sl0 * sl0);
-        var Nx = gx / gl, Ny = 1 / gl, Nz = gz / gl, vN = b.vx * Nx + b.vy * Ny + b.vz * Nz;
+        var onCone = r < R_IN, s0 = floorSlope(r), gl = Math.sqrt(1 + s0 * s0);
+        var Nx = -s0 * nx / gl, Ny = 1 / gl, Nz = -s0 * nz / gl, vN = b.vx * Nx + b.vy * Ny + b.vz * Nz;
         b.y = fl;
         if (vN < 0) {
           var e = b.st === 'live' ? 0.42 : 0.45, f = 0.72;
@@ -4412,12 +4447,13 @@ window.RubenLB = (function () {
           if (b.st === 'live') dead(b);
         }
         b.grav = true;
-        // rolling: friction slows it, and the cone's slope rolls it back out onto the court
+        // rolling: the slopes roll it down to the inner line (the court from outside, the cone from inside), and
+        // friction slows it; it comes to rest in the dip along the inner line
         if (b.y <= fl + 0.002 && Math.abs(b.vy) < 0.6) {
           b.vy = 0;
-          if (onCone) { var acc = BG * sl0 / (1 + sl0 * sl0); b.vx += nx * acc * h; b.vz += nz * acc * h; }
-          var spd = Math.hypot(b.vx, b.vz), dec = (onCone ? 0.25 + 0.3 * spd : 1.1 + 0.9 * spd) * h;
-          if (spd <= dec) { if (!onCone) { b.vx = 0; b.vz = 0; } }
+          var acc = -BG * s0 / (1 + s0 * s0); b.vx += nx * acc * h; b.vz += nz * acc * h;
+          var spd = Math.hypot(b.vx, b.vz), dec = (0.16 + 0.45 * spd) * h;
+          if (spd <= dec || (Math.abs(r - R_IN) < 0.3 && spd < 0.12)) { b.vx = 0; b.vz = 0; if (Math.abs(r - R_IN) < 0.3) { b.x = nx * (R_IN + 0.02); b.z = nz * (R_IN + 0.02); } }
           else { b.vx -= b.vx / spd * dec; b.vz -= b.vz / spd * dec; }
         }
       }
@@ -4512,7 +4548,7 @@ window.RubenLB = (function () {
       if (c.grabbed && !c.released) {
         p.x = tipX; p.z = tipZ; p.y = hy - HANG; p.onGround = false; p.hang = true;
         p.yaw += dt * 1.6;                                     // (they twirl a little on the hook)
-        if (t >= CRANE_DROP) { c.released = true; p.hang = false; p.x = c.bx; p.z = c.bz; p.y = 0; p.onGround = true; if (c.done) c.done(c); if (c.after) { var then = c.after; c.after = null; then(); } }
+        if (t >= CRANE_DROP) { c.released = true; p.hang = false; p.x = c.bx; p.z = c.bz; p.y = c.kind === 'in' ? floorAt(c.bx, c.bz) : 0; p.onGround = true; if (c.done) c.done(c); if (c.after) { var then = c.after; c.after = null; then(); } }
       }
       if (t >= CRANE_SECS) { A.busy = false; A.g.visible = false; cranes.splice(i, 1); }
     }
@@ -4858,7 +4894,7 @@ window.RubenLB = (function () {
   function placeAs(p, st) {
     var c = craneFor(p); if (c) { c.arm.busy = false; c.arm.g.visible = false; cranes = cranes.filter(function (x) { return x !== c; }); }
     var a = Math.atan2(p.z, p.x), r = st === 'in' ? R_OUT - 1.6 : (WALK_IN + WALK_OUT) / 2;
-    p.st = st; p.out = st === 'out'; p.hang = false; p.x = Math.cos(a) * r; p.z = Math.sin(a) * r; p.y = 0; p.vx = p.vy = p.vz = 0; p.onGround = true;
+    p.st = st; p.out = st === 'out'; p.hang = false; p.x = Math.cos(a) * r; p.z = Math.sin(a) * r; p.y = st === 'in' ? floorAt(p.x, p.z) : 0; p.vx = p.vy = p.vz = 0; p.onGround = true;
     if (st === 'in') { p.cleared = true; p.safeUntil = now + 1.5; } else dropBalls(p);
   }
   function tidyUp() {
@@ -4914,10 +4950,11 @@ window.RubenLB = (function () {
   function drawQuadGlow() {
     if (!ME || GM === 'practice' || ME.st !== 'in') { if (quadGlow) quadGlow.visible = false; return; }
     if (!quadGlow) {
-      var g = new THREE.RingGeometry(R_IN + 0.15, R_OUT - 0.05, 48, 1, 0, Math.PI / 2); g.rotateX(-Math.PI / 2);
+      var g = new THREE.RingGeometry(R_IN + 0.15, R_OUT - 0.05, 48, 6, 0, Math.PI / 2); g.rotateX(-Math.PI / 2);
+      var gp = g.attributes.position; for (var gi = 0; gi < gp.count; gi++) gp.setY(gi, floorAt(gp.getX(gi), gp.getZ(gi)));          // (following the slope; it turns about the middle, and the slope is the same all round)
       quadGlow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
       quadGlow.material.polygonOffset = true; quadGlow.material.polygonOffsetFactor = -4; quadGlow.material.polygonOffsetUnits = -4;
-      quadGlow.position.y = 0.03; quadGlow.renderOrder = 1; scene.add(quadGlow);
+      quadGlow.position.y = 0.02; quadGlow.renderOrder = 1; scene.add(quadGlow);
       // and a light strip along the foot of the glass in that quarter, easy to see from anywhere
       var sg = new THREE.CylinderGeometry(R_OUT - 0.08, R_OUT - 0.08, 0.7, 48, 1, true, Math.PI / 2, Math.PI / 2); sg.translate(0, 0.35, 0);
       var strip = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
@@ -5325,7 +5362,7 @@ window.RubenLB = (function () {
     var wx = 0, wz = 0;
     if (B.goal) { var gx = B.goal.x - p.x, gz = B.goal.z - p.z, gl = Math.hypot(gx, gz); if (gl > 0.25) { wx = gx / gl; wz = gz / gl; } }
     // (never walk into the middle: slide round the inner line instead)
-    var rr2 = Math.hypot(p.x + wx, p.z + wz); if (rr2 < R_IN + BODY_R + 0.3) { var nx = p.x / (Math.hypot(p.x, p.z) || 1), nz = p.z / (Math.hypot(p.x, p.z) || 1), dn = wx * nx + wz * nz; if (dn < 0) { wx -= dn * nx; wz -= dn * nz; } }
+    var rr2 = Math.hypot(p.x + wx * 0.25, p.z + wz * 0.25); if (rr2 < R_IN + BODY_R + 0.05) { var nx = p.x / (Math.hypot(p.x, p.z) || 1), nz = p.z / (Math.hypot(p.x, p.z) || 1), dn = wx * nx + wz * nz; if (dn < 0) { wx -= dn * nx; wz -= dn * nz; } }
     moveBody(p, wx, wz, RUN * (0.82 + 0.15 * clamp(sk, 0, 1)), dt, false);
     // ---- facing and throwing ----
     if (B.target && playing(B.target)) {
@@ -5388,7 +5425,7 @@ window.RubenLB = (function () {
       // a live ball hitting the board
       if (T.down <= 0) BALLS.forEach(function (b) {
         if (b.st !== 'live') return;
-        var dy = b.y - 1.42, dh = Math.hypot(b.x - T.x, b.z - T.z);
+        var dy = b.y - floorAt(T.x, T.z) - 1.42, dh = Math.hypot(b.x - T.x, b.z - T.z);
         if (dh < 0.55 + BALL_R && Math.abs(dy) < 0.5 + BALL_R) {
           T.down = 2.2; deflect(b, { x: T.x, z: T.z });
           var how = b.bnc ? 'Bank shot off the glass! 🪟' : b.k ? 'Curve shot! 🌀' : 'Hit! 🎯';
@@ -5399,7 +5436,7 @@ window.RubenLB = (function () {
   }
   function drawTargets() {
     TARGETS.forEach(function (T) {
-      var g = T.m.g; g.position.set(T.x, 0, T.z);
+      var g = T.m.g; g.position.set(T.x, floorAt(T.x, T.z), T.z);
       var face = camera ? Math.atan2(camera.position.x - T.x, camera.position.z - T.z) : 0;
       g.rotation.y = face;
       var fall = T.down > 0 ? Math.min(1, (2.2 - T.down) * 6) * (T.down < 0.3 ? T.down / 0.3 : 1) : 0;
@@ -5792,9 +5829,9 @@ window.RubenLB = (function () {
       if (b.pend > now && b.own === mySlot && b.st === 'held') { if (st === 'held' && own !== mySlot) { b.pend = 0; } else if (!(st === 'held' && own === mySlot)) continue; else { b.pend = 0; } }
       if (b.st === 'live' && b.thr === mySlot && st !== 'live' && now - (b.launchAt || 0) < 0.5) continue;       // (my own throw, not there yet)
       var far = Math.hypot(b.x - d[k + 4], b.y - d[k + 5], b.z - d[k + 6]);
-      if (st !== b.st || own !== b.own) { b.st = st; b.own = own; b.thr = thr; b.x = d[k + 4]; b.y = d[k + 5]; b.z = d[k + 6]; b.vx = d[k + 7]; b.vy = d[k + 8]; b.vz = d[k + 9]; b.k = d[k + 10]; b.sl = d[k + 11]; b.bnc = d[k + 12] | 0; b.grav = st !== 'live' || b.bnc > 0; continue; }
+      if (st !== b.st || own !== b.own) { b.st = st; b.own = own; b.thr = thr; b.x = d[k + 4]; b.y = d[k + 5]; b.z = d[k + 6]; b.vx = d[k + 7]; b.vy = d[k + 8]; b.vz = d[k + 9]; b.k = d[k + 10]; b.sl = d[k + 11]; b.bnc = d[k + 12] | 0; b.grav = st !== 'live'; continue; }
       if (st === 'dead' && far > 0.35) { b.x = lerp(b.x, d[k + 4], 0.5); b.y = lerp(b.y, d[k + 5], 0.5); b.z = lerp(b.z, d[k + 6], 0.5); b.vx = d[k + 7]; b.vy = d[k + 8]; b.vz = d[k + 9]; }
-      if (st === 'live' && far > 4) { b.x = d[k + 4]; b.y = d[k + 5]; b.z = d[k + 6]; b.vx = d[k + 7]; b.vy = d[k + 8]; b.vz = d[k + 9]; b.k = d[k + 10]; b.sl = d[k + 11]; b.bnc = d[k + 12] | 0; b.grav = b.bnc > 0; }
+      if (st === 'live' && far > 4) { b.x = d[k + 4]; b.y = d[k + 5]; b.z = d[k + 6]; b.vx = d[k + 7]; b.vy = d[k + 8]; b.vz = d[k + 9]; b.k = d[k + 10]; b.sl = d[k + 11]; b.bnc = d[k + 12] | 0; b.grav = false; }
     }
   }
   function netMsg(m) {
